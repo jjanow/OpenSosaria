@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../OpenSosaria.Core/OpenSosaria.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OpenSosaria.Importer/OpenSosaria.Importer.csproj" />
+    <InternalsVisibleTo Include="OpenSosaria.Importer.Cli.Tests" />
+  </ItemGroup>
+</Project>
