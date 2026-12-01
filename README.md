@@ -29,6 +29,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 **Engine skeleton.** The shared .NET solution builds and runs smoke tests. Game import and gameplay are still pending.
 
+The [game-data format](docs/data-format.md) specifies how the importer will build modules from original files.
+
 ## Build and test
 
 Install the .NET 10 SDK and run these commands from the repository root. The smoke tests need no game files.
