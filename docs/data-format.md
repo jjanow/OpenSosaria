@@ -1,0 +1,190 @@
+# Game-data format
+
+Version 1 is the contract for modules built from a player's own files. `OpenSosaria.Importer` decodes the source
+and records how to rebuild it. `OpenSosaria.Data` reads the module and supplies typed resources to the engine.
+Core runs the rules profile named by the module. The Client resolves graphics and sound through a presentation
+pack. The specification comes before the loader and the individual game adapters.
+
+## Module layout and version
+
+The unit of import is a directory for one game and one rules release. `module.json` is its entry point.
+
+| Path | Contents |
+| --- | --- |
+| `module.json` | Version, module identity, rules profile, default locale, resource index, presentation pack index and source set index. |
+| `data/` | Gameplay resource documents, including original rule tables and strings. |
+| `packs/<id>/` | A pack manifest, indexed presentation resources and any media payloads. |
+| `sources/<id>/` | A source manifest, reconstruction metadata and opaque byte ranges used by the importer. |
+
+`module.json` requires `formatVersion` (integer `1`), `id`, `game`, `rulesProfile`, `defaultLocale`,
+`resources`, `presentationPacks` and `sourceSets`. The latter three are arrays. Entries in `resources` are
+`{ "key": "<kind>/<bank>/<id>", "path": "data/<file>.json" }`. The other two arrays index manifests with
+`id` and `path`. `defaultPresentationPack`, if present, names an indexed pack. Profiles determine the resources
+required for play and the start procedure. An unrecognized profile or a missing required resource prevents play
+and reports the offending key. An import that is still being decoded can be checked for byte parity before it is playable.
+
+`formatVersion` applies to the whole directory. A reader accepts only explicitly supported versions and reports
+the found version and the versions it supports. Changes to required fields, meanings or encodings require a new
+version. Reserve the top-level `extensions` object in each document for optional, namespaced metadata that can be
+ignored without changing play or reconstruction. The format version is independent of the original release,
+the importer version and the engine save version. An unsupported imported module can be rebuilt from the player's files.
+
+JSON is UTF-8 without a BOM, with case-sensitive property names and no duplicate properties. Array order is
+significant wherever a resource contract uses it. Numeric fields declared as integers are exact. Resource key
+components, index IDs and path segments use lower-case ASCII letters, digits, hyphens and underscores, with dots
+also allowed within path segments for extensions. Paths resolve from the module root, use `/`, and must stay
+within the directory. Reject absolute paths, empty segments, `.` and `..`, symlinks, duplicate indexed paths,
+trailing dots and platform-reserved file names. Original file names are metadata and retain their source spelling
+independently of module paths. If verification writes reconstructed outputs, it uses an empty destination and
+checks containment and name collisions before writing.
+
+## Resource identity and gameplay data
+
+A key has three components, `kind/bank/id`. Use `base` for a single ID space and named banks where the original
+reuses IDs across disks, tables or areas. Decimal source IDs retain their value without zero padding. Preserve
+source IDs wherever they identify records, and document any adapter-assigned IDs and conversions in the release's
+format spec. Keys stay stable across repeat imports of that release. References contain full keys and resolve
+within the current module. Validate uniqueness, target existence and target kind before exposing gameplay data.
+An explicitly optional reference can be omitted. An unresolved reference cannot stand for an optional feature.
+
+The resource families below define the common representation. Each game's format spec defines the known fields,
+source units, IDs, enum mappings and ordering for that game's records before its importer or Core code consumes them.
+Loaders validate each document against the resource contract for its kind and profile. Unknown kinds, unknown
+fields outside `extensions` and missing required fields fail validation.
+
+| Resource kind | Data carried forward |
+| --- | --- |
+| `tile-set`, `tile` | Ordered source tile references, terrain and gameplay flags, and presentation slots. Collision and interaction rules use the tile record and profile. |
+| `map` | `kind` (`overworld`, `town`, `dungeon` or `combat`), `width`, `height`, a `tileSet` reference and named `layers` for a stored grid. Entries, exits, placed actors and triggers are ordered where the source uses order. Exits reference a map and destination position, or the profile's named transition procedure. Each stored dungeon floor can have its own map key. |
+| `map-generator` | A named profile routine and its imported constants or tables. The profile uses the original seed and RNG state at the corresponding point in play. |
+| `creature` | Identity, source-ordered variants, stats, encounter and behavior parameters, and references to drops and presentation slots. |
+| `item`, `spell` | Identity, prices or costs, availability, flags, and references to names, descriptions and effects. Effects use the profile's documented identifiers and parameters. |
+| `conversation`, `script` | Ordered prompts, keyword matches, replies, conditions and effects. A script names the dialect the profile supports. Preserve match and branch ordering and any source-specific comparison rules. |
+| `schedule` | Actor or group reference, ordered time conditions and destination or action references. Use the profile's documented clock units, calendar and tie-breaking rules. |
+| `string-table` | `locale` as a BCP 47 tag and `entries` keyed within the table. A string reference names the default-locale table key and an entry ID. Locale variants use the same table ID with the lower-case locale tag as the bank. Resolve the requested locale first, then use the default entry if the localized table or entry is absent. Explicit empty strings remain empty. Values carry text or ordered text and control tokens, with original encodings handled by the adapter. |
+| `rule-table` | Original constants, lists and lookup tables. Values retain their documented units, ordering and exact precision. The profile defines their interpretation. |
+
+Grid positions use zero-based tile coordinates from the upper-left, with `x` increasing right and `y` increasing
+down. Each layer for a stored map is a flat array with `width * height` entries, row first, at index `y * width + x`.
+The `terrain` layer contains one tile key from the referenced set per cell. Each additional layer documents its
+cell type and empty value. Actor positions refer to a map key and `(x, y)`. A profile defines edge behavior, facing,
+and conversion from other source coordinates. Procedural worlds such as Akalabeth's overworld and dungeon floors
+use `map-generator` data. Generated layouts, actor state and RNG state belong to the running game and its saves.
+
+## Presentation packs
+
+Each pack manifest has `sourceSet`, `resources` and `bindings`. `sourceSet` is the ID of the indexed source set it
+was imported from. `resources` uses the same key and path fields as the module index, with keys scoped to the pack
+and paths under `packs/<id>/`. `bindings` maps unique presentation slot IDs to resource keys within that pack.
+Reserve `module` for the gameplay scope when resolving resource keys. Gameplay documents and profiles use slot
+IDs for graphics and audio. Pack selection changes those bindings while the gameplay resources and rules profile
+stay fixed. A selected pack must resolve the profile's required slots.
+
+Presentation resources describe tile images, sprites, palettes, fonts, title images, sound effects and music.
+Images can reference indexed PNGs with palette, transparency, frame, anchor and timing metadata. Font documents
+map glyphs and supply metrics. Audio documents can reference PCM WAV samples or a named playback format with
+its timing and loop metadata. Pack resources can reference other resources in the same pack. Source-specific
+encoding choices needed to rebuild an original asset live in its source set.
+
+## Byte-for-byte reconstruction
+
+### Scope and provenance
+
+Each supported adapter and release documents its accepted inputs and the original blocks it exposes. A block
+is an exact byte sequence, such as a disk sector, file, record, compressed stream, or table in an executable.
+The adapter lists every original input in that boundary and every block in its format spec. With a folder
+adapter the boundary is the declared original files. With a disk-image adapter it includes the supplied image
+and the original blocks extracted from it. An extracted file has its on-disk payload bytes as defined by the
+adapter. Listings, decoded screenshots and relocated RAM are derived evidence. For example, a loader that
+rewrites program pointers in RAM still rebuilds the pointers as they were stored on disk.
+
+Each `sources/<id>/source.json` requires `platform`, `release`, `adapter`, `importerVersion`, `inputs` and
+`blocks`. `adapter` identifies a versioned decoder and encoder set whose implementation ships with the importer.
+The rules source set has ID `rules`. Packs can share this set or point to an alternate port's set. Each entry in
+`inputs` records `name` (the original relative file or image name) and `block` (the complete input's block ID).
+Each block has `id`, `length` in bytes, `sha256` (64 lower-case hex digits), and an ordered `parts` array. The
+adapter documents how to locate each block in the original inputs, including banks and extraction order. It
+computes lengths and hashes from the input bytes before normalization.
+
+### Reconstruction recipes
+
+Rebuild a block by concatenating its parts in order. A block of length zero has an empty `parts` array. Each
+nonempty part has a positive byte `length` and has one of the following shapes, selected by `kind`.
+
+| `kind` | Other fields and operation |
+| --- | --- |
+| `raw` | `path` names a local binary file under this source set. Read the entire file. |
+| `copy` | `block` names another block in this source set. Read `length` bytes from its zero-based byte `offset`. |
+| `encode` | `codec` names an encoder registered by the adapter. `resources` lists the resource keys to encode in argument order, `scope` selects `module` or an indexed pack ID, and `blocks` lists any reconstructed blocks the encoder needs. An optional `metadata` path names a JSON document under the source set for lossless encoding details. |
+
+Check that every part produces its stated length, every `copy` range is within bounds, and the total equals the
+block length. Treat both `copy` and `encode` block references as dependencies, rejecting cycles and missing IDs.
+All length and offset arithmetic is checked. An unknown adapter or codec fails reconstruction with its identifier.
+
+Encoders use the decoded resources for decoded fields. Keep information lost during decoding in reconstruction
+metadata or raw ranges. This includes reserved bits, padding and gaps, aliases, duplicate entries, original string
+bytes where conversion is ambiguous, container index ordering and compression choices. Reuse reconstructed blocks
+for repeated or overlapping byte ranges where possible. Opaque ranges can round-trip as raw bytes until decoded.
+Mark the undecoded ranges in the adapter's spec. Retaining a raw copy alone demonstrates preservation but gives
+no evidence that the decoder and encoder agree on the known fields. The runtime reads typed resource data and
+presentation payloads. Only importer and verification tools use the reconstruction section.
+
+### Acceptance checks
+
+1. Import the supported source into a clean module directory. Check version, paths, resources, references and the
+   adapter's expected inventory. A missing required input or an unrecognized release fails with a diagnostic.
+2. Rebuild every declared block using the module alone. Compare rebuilt lengths and SHA-256 values to the
+   manifest and compare the byte streams directly with the corresponding source blocks. Do the same for whole
+   inputs so gaps between decoded records and container metadata are tested. Report the source set, block ID and
+   first differing byte offset on a byte mismatch.
+3. Repeat the import on identical input bytes with the same adapter version. Compare outputs by relative path
+   and contents. Original file names within the import boundary are part of the input. Host paths, timestamps
+   and directory enumeration order must have no effect on the outputs.
+4. Exercise the encoders with synthetic data, including an edited decoded field whose change must reach the
+   expected reconstructed bytes. Check aliasing, opaque bytes and any release-specific edge cases. Use the
+   player's local files for original-byte checks. Keep original inputs, imported assets and raw ranges local.
+
+The adapter reports which blocks passed and which contain opaque ranges. Decoding completeness and gameplay
+parity are checked independently. Original save import/export has its own adapter contract. Engine saves are
+versioned runtime state outside the module.
+
+### Synthetic reconstruction example
+
+A two-byte rule table encoded as unsigned bytes is stored twice in an invented five-byte input. The final byte
+is opaque. The table resource `rule-table/base/example` contains `{"values":[4,9]}`.
+
+```json
+{
+  "platform": "example",
+  "release": "synthetic",
+  "adapter": "example-v1",
+  "importerVersion": "1.0.0",
+  "inputs": [{ "name": "Example.bin", "block": "file" }],
+  "blocks": [
+    {
+      "id": "table",
+      "length": 2,
+      "sha256": "fa3b026410137a2445d8b01e7f8ebca49f9bbc990589e5dfe7f83fc304f37e45",
+      "parts": [
+        {
+          "kind": "encode", "length": 2, "codec": "u8-table", "scope": "module",
+          "resources": ["rule-table/base/example"], "blocks": []
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "length": 5,
+      "sha256": "d30be00def76704c3b3409f1b211f044ae2e82fb75583d80a213a25785e6cc43",
+      "parts": [
+        { "kind": "copy", "length": 2, "block": "table", "offset": 0 },
+        { "kind": "copy", "length": 2, "block": "table", "offset": 0 },
+        { "kind": "raw", "length": 1, "path": "sources/rules/tail.bin" }
+      ]
+    }
+  ]
+}
+```
+
+With a tail byte of `0xff`, the reconstructed input is `[4, 9, 4, 9, 255]`. A byte-parity check on an edit to
+the table would report a mismatch against the input, and inspecting the output would show the edit in both copies.
