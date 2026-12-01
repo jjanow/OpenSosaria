@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+    <ProjectReference Include="../OpenSosaria.Core/OpenSosaria.Core.csproj" />
+    <ProjectReference Include="../OpenSosaria.Data/OpenSosaria.Data.csproj" />
+    <InternalsVisibleTo Include="OpenSosaria.Client.Tests" />
+  </ItemGroup>
+</Project>
