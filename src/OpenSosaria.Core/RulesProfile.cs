@@ -21,6 +21,9 @@ public sealed class RulesProfile
     public string Game { get; }
     public IReadOnlyList<string> RequiredResources { get; }
 
+    /// <summary>Starts retail character creation with the session's current RNG.</summary>
+    public AkalabethCharacterCreation CreateCharacterCreation(ApplesoftRandom random) => new(random);
+
     public static RulesProfile Resolve(string id, string game)
     {
         var profile = id switch

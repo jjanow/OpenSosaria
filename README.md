@@ -27,8 +27,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Engine skeleton.** The shared .NET solution builds and runs headless tests. The Client can check module rules-profile
-selection for retail Akalabeth. Game import and gameplay are still pending.
+**Engine skeleton.** Core implements retail Akalabeth character creation through class selection, verified in
+headless tests. The Client can check module rules-profile selection. Game import and on-screen play are still pending.
 
 The [game-data format](docs/data-format.md) specifies how the importer will build modules from original files.
 After building the solution in Release mode, check a module's profile and required resource keys without opening a window.
