@@ -52,7 +52,7 @@ internal sealed class SosariaGame : Game
         if (preview is not null)
         {
             preview.Title.Advance(gameTime.ElapsedGameTime);
-            controls.Poll(IsActive, HandleCombatKey, HandleAction, HandleClick);
+            controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
         }
         base.Update(gameTime);
     }
@@ -93,21 +93,32 @@ internal sealed class SosariaGame : Game
         if (displayedText != state)
         {
             textView!.Update(preview, cursor, padKey, choiceIndex, controls.PadLabel(StartupAction.Confirm),
-                controls.PadLabel(StartupAction.Attack));
+                controls.PadLabel(StartupAction.Attack), controls.PadLabel(StartupAction.Erase));
             displayedText = state;
         }
         textView!.Draw(sprites!);
     }
 
-    private bool HandleCombatKey(Keys key)
+    private bool HandlePromptKey(Keys key)
     {
-        if (preview!.CombatChoiceCount == 0)
+        if (!preview!.AnsweringCastleOffer && !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
             return false;
 
         // Modifier keys alone do not produce a key at the retail prompt.
         if (key is Keys.LeftShift or Keys.RightShift or Keys.LeftControl or Keys.RightControl
             or Keys.LeftAlt or Keys.RightAlt or Keys.LeftWindows or Keys.RightWindows)
             return true;
+
+        if (preview.AnsweringCastleOffer)
+        {
+            Choose(key == Keys.Y ? 0 : 1);
+            return true;
+        }
+        if (preview.AcknowledgingCastle)
+        {
+            Choose(0);
+            return true;
+        }
 
         var index = preview.Surface!.Step switch
         {
@@ -176,10 +187,13 @@ internal sealed class SosariaGame : Game
             case StartupAction.Confirm:
                 if (preview!.ChoiceCount != 0)
                     Choose(choiceIndex);
-                else if (pad && preview.Editing && padKey >= 0)
-                    ActivateKey(padKey);
+                else if (pad && preview.Editing && (padKey >= 0 || preview.EditingCastleName))
+                    ActivateKey(Math.Max(padKey, 0));
                 else
+                {
                     preview.Accept();
+                    padKey = -1;
+                }
                 break;
             case StartupAction.Erase:
                 preview!.Erase();
@@ -194,8 +208,13 @@ internal sealed class SosariaGame : Game
                     choiceIndex = (choiceIndex + choices + direction) % choices;
                 else if (pad && preview.Editing)
                 {
-                    var count = StartupTextView.KeyLabels.Length;
-                    padKey = padKey < 0 ? (direction > 0 ? 0 : count - 1) : (padKey + count + direction) % count;
+                    var name = preview.EditingCastleName;
+                    var count = StartupTextView.KeysFor(name).Length;
+                    var distance = name && action is (StartupAction.Previous or StartupAction.Next)
+                        ? StartupTextView.NameKeyColumns : 1;
+                    padKey = !name && padKey < 0
+                        ? (direction > 0 ? 0 : count - 1)
+                        : (Math.Max(padKey, 0) + count + direction * distance) % count;
                 }
                 break;
             case StartupAction.Exit:
@@ -228,7 +247,7 @@ internal sealed class SosariaGame : Game
         {
             for (var index = 0; index < preview.ChoiceCount; index++)
             {
-                if (StartupTextView.ChoiceBounds(index).Contains(point))
+                if (StartupTextView.ChoiceBounds(index, preview.InCastle).Contains(point))
                 {
                     Choose(index);
                     return;
@@ -238,9 +257,10 @@ internal sealed class SosariaGame : Game
         if (!preview.Editing)
             return;
 
-        for (var index = 0; index < StartupTextView.KeyLabels.Length; index++)
+        var name = preview.EditingCastleName;
+        for (var index = 0; index < StartupTextView.KeysFor(name).Length; index++)
         {
-            if (StartupTextView.KeyBounds(index).Contains(point))
+            if (StartupTextView.KeyBounds(index, name).Contains(point))
             {
                 padKey = -1;
                 ActivateKey(index);
@@ -259,12 +279,13 @@ internal sealed class SosariaGame : Game
 
     private void ActivateKey(int index)
     {
-        var label = StartupTextView.KeyLabels[index];
+        var label = StartupTextView.KeysFor(preview!.EditingCastleName)[index];
         switch (label)
         {
-            case "Del": preview!.Erase(); break;
-            case "Enter": preview!.Accept(); padKey = -1; break;
-            default: preview!.Type(label[0]); break;
+            case "Del": preview.Erase(); break;
+            case "Enter": preview.Accept(); padKey = -1; break;
+            case "Space": preview.Type(' '); break;
+            default: preview.Type(label[0]); break;
         }
     }
 

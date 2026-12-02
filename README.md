@@ -29,8 +29,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 **Akalabeth preview.** The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
-class selection, the opening shop, overworld movement, town shopping and first-person dungeon exploration
-and combat.
+class selection, the opening shop, overworld movement, town shopping, first-person dungeon exploration
+and combat, and the castle audience through knighthood.
 Headless sessions can load startup text and start character creation and the opening shop from an imported
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
@@ -56,7 +56,12 @@ on-screen buttons to step forward and turn. Use **X**, gamepad **A** or the ladd
 between floors or return to the overworld. Press **A** or **Escape** on the keyboard, press the gamepad's
 **right bumper**, or click **Attack** to choose a weapon. Use the displayed shortcut, the D-pad with
 gamepad **A**, or click an option to select a weapon, axe mode or amulet effect. Use **Enter**, gamepad
-**A**, or **Continue** to acknowledge a paused attack. Castle dialogue is still headless.
+**A**, or **Continue** to acknowledge a paused attack.
+
+At the castle, type your name and press **Enter**, or use the on-screen keys with the mouse or gamepad.
+Press **Y** to accept the quest or any other keyboard key to decline. You can also select **Accept**
+or **Decline** with the mouse or the D-pad and **A**. Press any key, click **Continue**, or press
+gamepad **A** to acknowledge the audience and return to the overworld.
 
 The [game-data format](docs/data-format.md) describes the module resources and reconstruction recipes.
 See the [bug-fix log](docs/bug-fixes.md) and [differences from the original games](docs/original-game-differences.md)

@@ -60,13 +60,21 @@ internal sealed class StartupPreview
         AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
         _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
         _ when Surface is { Step: AkalabethSurfaceStep.TownShop } surface => surface.Offers.Count + 1,
+        _ when AnsweringCastleOffer => 2,
+        _ when AcknowledgingCastle => 1,
         _ when Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.DungeonPause
             or AkalabethSurfaceStep.DungeonAttackPause or AkalabethSurfaceStep.Starved or AkalabethSurfaceStep.Dead
             or AkalabethSurfaceStep.RestartRequired => 1,
         _ => CombatChoiceCount
     };
-    internal bool Editing => Title.Stage == TitleStage.Startup &&
-        Creation.Step is AkalabethCreationStep.LuckyNumber or AkalabethCreationStep.Difficulty;
+    internal bool EditingCastleName => Surface?.Step == AkalabethSurfaceStep.CastleName;
+    internal bool AnsweringCastleOffer => Surface?.Step == AkalabethSurfaceStep.CastleOffer;
+    internal bool AcknowledgingCastle => Surface?.Step is AkalabethSurfaceStep.CastleDismissal
+        or AkalabethSurfaceStep.CastleFirstQuest or AkalabethSurfaceStep.CastleReminder
+        or AkalabethSurfaceStep.CastleNextQuest or AkalabethSurfaceStep.CastleKnighthood;
+    internal bool InCastle => EditingCastleName || AnsweringCastleOffer || AcknowledgingCastle;
+    internal bool Editing => EditingCastleName || (Title.Stage == TitleStage.Startup &&
+        Creation.Step is AkalabethCreationStep.LuckyNumber or AkalabethCreationStep.Difficulty);
     internal string Field { get; private set; } = "";
     internal string LuckyField => Creation.Step == AkalabethCreationStep.LuckyNumber ? Field : luckyField;
     internal string DifficultyField => Creation.Step == AkalabethCreationStep.Difficulty ? Field : difficultyField;
@@ -86,20 +94,29 @@ internal sealed class StartupPreview
             return;
         if (Title.Continue())
             return;
-        if (Editing && Field.Length < InputLength)
+        if (Editing && Field.Length < InputLength &&
+            (!char.IsHighSurrogate(character) || Field.Length < InputLength - 1))
             Field += character;
     }
 
     internal void Erase()
     {
         if (Editing && Field.Length > 0)
-            Field = Field[..^1];
+            Field = Field[..StringInfo.ParseCombiningCharacters(Field)[^1]];
     }
 
     internal void Accept()
     {
         if (Title.Continue() || !Editing)
             return;
+
+        if (EditingCastleName)
+        {
+            Surface!.SubmitCastleName(Field);
+            Field = "";
+            Revision++;
+            return;
+        }
 
         var step = Creation.Step;
         if (Creation.SubmitNumber(Field))
@@ -168,11 +185,19 @@ internal sealed class StartupPreview
     {
         switch (surface.Step)
         {
+            case AkalabethSurfaceStep.CastleOffer:
+                surface.AnswerCastleOffer(accept: index == 0);
+                break;
             case AkalabethSurfaceStep.TownShop when index < surface.Offers.Count:
                 PurchaseResult = surface.Buy(surface.Offers[index].ItemKey);
                 break;
             case AkalabethSurfaceStep.TownShop:
             case AkalabethSurfaceStep.Statistics:
+            case AkalabethSurfaceStep.CastleDismissal:
+            case AkalabethSurfaceStep.CastleFirstQuest:
+            case AkalabethSurfaceStep.CastleReminder:
+            case AkalabethSurfaceStep.CastleNextQuest:
+            case AkalabethSurfaceStep.CastleKnighthood:
                 PurchaseResult = null;
                 SurfaceOutcome = null;
                 DungeonOutcome = null;
