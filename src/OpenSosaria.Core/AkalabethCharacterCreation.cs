@@ -17,6 +17,28 @@ public enum AkalabethClass
 
 public readonly record struct AkalabethRoll(double HitPoints, double Strength, double Dexterity, double Stamina, double Wisdom, int Gold);
 
+public sealed class AkalabethCreationRules
+{
+    private const int RetailRollScale = 21;
+    internal const int RetailRollOffset = 4;
+
+    internal static AkalabethCreationRules Retail { get; } = new(1, 10, RetailRollScale, RetailRollOffset);
+
+    public AkalabethCreationRules(int minimumDifficulty, int maximumDifficulty, int rollScale, int rollOffset)
+    {
+        if (minimumDifficulty < 1 || maximumDifficulty < minimumDifficulty)
+            throw new InvalidDataException("Character creation difficulty must have positive, ordered bounds.");
+        if (rollScale != RetailRollScale || rollOffset != RetailRollOffset)
+            throw new InvalidDataException($"Unsupported Akalabeth roll operands: scale {rollScale}, offset {rollOffset}.");
+
+        MinimumDifficulty = minimumDifficulty;
+        MaximumDifficulty = maximumDifficulty;
+    }
+
+    public int MinimumDifficulty { get; }
+    public int MaximumDifficulty { get; }
+}
+
 /// <summary>The retail character creation rules through class selection.</summary>
 public sealed class AkalabethCharacterCreation
 {
@@ -29,13 +51,16 @@ public sealed class AkalabethCharacterCreation
         0x80518f6217, 0x8068331579, 0x8100000000
     ];
 
-    internal AkalabethCharacterCreation(ApplesoftRandom random)
+    internal AkalabethCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules)
     {
         ArgumentNullException.ThrowIfNull(random);
+        ArgumentNullException.ThrowIfNull(rules);
         Random = random;
+        Rules = rules;
     }
 
     internal ApplesoftRandom Random { get; }
+    internal AkalabethCreationRules Rules { get; }
 
     public AkalabethCreationStep Step { get; private set; }
     public double? LuckyNumber { get; private set; }
@@ -77,7 +102,7 @@ public sealed class AkalabethCharacterCreation
         }
 
         var difficulty = Math.Floor(value);
-        if (difficulty is < 1 or > 10)
+        if (difficulty < Rules.MinimumDifficulty || difficulty > Rules.MaximumDifficulty)
         {
             return false;
         }
@@ -122,7 +147,7 @@ public sealed class AkalabethCharacterCreation
     private int RollAttribute()
     {
         Random.Rnd();
-        var result = 4;
+        var result = AkalabethCreationRules.RetailRollOffset;
         foreach (var boundary in RollBoundaries)
         {
             if (Random.State < boundary)

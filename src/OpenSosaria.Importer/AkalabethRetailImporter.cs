@@ -112,7 +112,7 @@ public static class AkalabethRetailImporter
         foreach (var path in layout.Resources.Select(resource => resource.Path)
             .Concat(layout.PresentationPacks.Select(pack => pack.Path)))
         {
-            ValidatePath(path);
+            ModulePaths.Validate(path);
             if (!paths.Add(path))
                 throw new InvalidDataException($"Duplicate module index path '{path}'.");
         }

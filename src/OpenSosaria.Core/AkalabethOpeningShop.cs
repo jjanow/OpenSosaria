@@ -13,6 +13,7 @@ public enum ShopPurchaseResult
 public sealed class AkalabethOpeningShop
 {
     private readonly ApplesoftRandom random;
+    private readonly AkalabethCreationRules creationRules;
     private readonly double luckyNumber;
     private readonly int difficulty;
     private readonly AkalabethPlayer player;
@@ -29,6 +30,7 @@ public sealed class AkalabethOpeningShop
         }
 
         random = creation.Random;
+        creationRules = creation.Rules;
         luckyNumber = creation.LuckyNumber!.Value;
         difficulty = creation.Difficulty!.Value;
         player = new(creation.Class!.Value, creation.Roll!.Value, offers);
@@ -77,6 +79,6 @@ public sealed class AkalabethOpeningShop
             throw new InvalidOperationException("The surface session already has a designated food item.");
         }
 
-        return surface ??= new(EnterOverworld(), player, random, foodItemKey, luckyNumber, difficulty);
+        return surface ??= new(EnterOverworld(), player, random, creationRules, foodItemKey, luckyNumber, difficulty);
     }
 }

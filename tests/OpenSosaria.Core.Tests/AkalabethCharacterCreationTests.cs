@@ -66,6 +66,24 @@ public sealed class AkalabethCharacterCreationTests
     }
 
     [Fact]
+    public void SuppliedRulesControlDifficultyWithoutChangingTheRetailRoll()
+    {
+        var random = new ApplesoftRandom();
+        var rules = new AkalabethCreationRules(3, 5, 21, 4);
+        var creation = Retail.CreateCharacterCreation(random, rules);
+
+        Assert.True(creation.SubmitNumber("42"));
+        Assert.False(creation.SubmitNumber("2.9"));
+        Assert.False(creation.SubmitNumber("6"));
+        Assert.Equal(0x804fc752fful, random.State);
+
+        Assert.True(creation.SubmitNumber("5.9"));
+        Assert.Equal(5, creation.Difficulty);
+        Assert.Equal(new AkalabethRoll(21, 23, 15, 4, 12, 11), creation.Roll);
+        Assert.Equal(0x7e0bae0e12ul, random.State);
+    }
+
+    [Fact]
     public void ZeroOnRestartContinuesFromTheSessionState()
     {
         var random = new ApplesoftRandom();
