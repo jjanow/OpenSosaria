@@ -14,8 +14,11 @@ public enum ShopPurchaseResult
 
 public sealed class AkalabethOpeningShop
 {
+    private readonly ApplesoftRandom random;
+    private readonly double luckyNumber;
     private readonly Dictionary<string, AkalabethShopOffer> offersByKey = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> inventory = new(StringComparer.Ordinal);
+    private AkalabethOverworld? overworld;
 
     internal AkalabethOpeningShop(AkalabethCharacterCreation creation, IEnumerable<AkalabethShopOffer> offers)
     {
@@ -26,6 +29,8 @@ public sealed class AkalabethOpeningShop
             throw new InvalidOperationException("Select a class before entering the opening shop.");
         }
 
+        random = creation.Random;
+        luckyNumber = creation.LuckyNumber!.Value;
         Class = creation.Class!.Value;
         Attributes = creation.Roll!.Value;
         var offerList = new List<AkalabethShopOffer>();
@@ -86,4 +91,15 @@ public sealed class AkalabethOpeningShop
     }
 
     public void Leave() => IsOpen = false;
+
+    /// <summary>Generates the starting overworld once, using the session RNG after the shop closes.</summary>
+    public AkalabethOverworld EnterOverworld()
+    {
+        if (IsOpen)
+        {
+            throw new InvalidOperationException("Leave the opening shop before entering the overworld.");
+        }
+
+        return overworld ??= AkalabethOverworld.Generate(random, luckyNumber);
+    }
 }

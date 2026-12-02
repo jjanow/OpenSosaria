@@ -29,13 +29,13 @@ public sealed class AkalabethCharacterCreation
         0x80518f6217, 0x8068331579, 0x8100000000
     ];
 
-    private readonly ApplesoftRandom random;
-
     internal AkalabethCharacterCreation(ApplesoftRandom random)
     {
         ArgumentNullException.ThrowIfNull(random);
-        this.random = random;
+        Random = random;
     }
+
+    internal ApplesoftRandom Random { get; }
 
     public AkalabethCreationStep Step { get; private set; }
     public double? LuckyNumber { get; private set; }
@@ -83,7 +83,7 @@ public sealed class AkalabethCharacterCreation
         }
 
         Difficulty = (int)difficulty;
-        random.Rnd(-Math.Abs(LuckyNumber!.Value));
+        Random.Rnd(-Math.Abs(LuckyNumber!.Value));
         Roll = RollAttributes();
         Step = AkalabethCreationStep.ReviewRoll;
         return true;
@@ -121,11 +121,11 @@ public sealed class AkalabethCharacterCreation
 
     private int RollAttribute()
     {
-        random.Rnd();
+        Random.Rnd();
         var result = 4;
         foreach (var boundary in RollBoundaries)
         {
-            if (random.State < boundary)
+            if (Random.State < boundary)
             {
                 break;
             }
