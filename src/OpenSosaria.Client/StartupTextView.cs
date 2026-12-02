@@ -14,6 +14,8 @@ internal sealed class StartupTextView : IDisposable
     private const int CellWidth = 14;
     private const int Columns = Width / CellWidth;
     private const int KeyPitch = 32;
+    private const int Margin = 24;
+    private const int ChoiceLeft = 222;
 
     internal static readonly string[] KeyLabels =
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "-", "+", "E", "Del", "Enter"];
@@ -22,12 +24,14 @@ internal sealed class StartupTextView : IDisposable
     private readonly SKTypeface typeface = SKTypeface.FromFamilyName("monospace");
     private readonly SKPaint paint = new() { IsAntialias = true };
     private readonly SKFont font;
+    private readonly SKFont headingFont;
     private readonly Texture2D texture;
     private readonly SKCanvas canvas;
 
     internal StartupTextView(GraphicsDevice graphics)
     {
         font = new(typeface, 14);
+        headingFont = new(typeface, 22);
         texture = new(graphics, Width, Height);
         canvas = new(bitmap);
     }
@@ -43,14 +47,22 @@ internal sealed class StartupTextView : IDisposable
         };
     }
 
-    internal void Update(StartupPreview preview, bool cursor, int padKey, string padPrompt)
+    internal static Rectangle ChoiceBounds(int index) =>
+        new(ChoiceLeft, 63 + index * 43, Width - ChoiceLeft - Margin, 39);
+
+    internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex, string padConfirm)
     {
         canvas.Clear(SKColors.Black);
 
         if (preview.Title.Stage == TitleStage.Startup)
-            DrawStartup(preview, cursor, padKey);
+        {
+            if (preview.Creation.Roll is { } roll)
+                DrawCharacter(preview, roll, choiceIndex, padConfirm);
+            else
+                DrawStartup(preview, cursor, padKey);
+        }
         else
-            DrawWelcome(preview, cursor, padPrompt);
+            DrawWelcome(preview, cursor, padConfirm);
 
         canvas.Flush();
         texture.SetData(bitmap.GetPixelSpan().ToArray());
@@ -58,7 +70,7 @@ internal sealed class StartupTextView : IDisposable
 
     internal void Draw(SpriteBatch sprites) => sprites.Draw(texture, Vector2.Zero, Color.White);
 
-    private void DrawWelcome(StartupPreview preview, bool cursor, string padPrompt)
+    private void DrawWelcome(StartupPreview preview, bool cursor, string padConfirm)
     {
         foreach (var (row, column, entry, inverse) in StartupPreview.WelcomeLines)
             Write(row, column, preview.Text(entry), inverse);
@@ -69,21 +81,13 @@ internal sealed class StartupTextView : IDisposable
         if (stage == TitleStage.Welcome)
         {
             Fill(new(0, ScreenHeight, Width, Height), new(24, 28, 35));
-            Label($"Click to continue   /   {padPrompt}", Width / 2, ScreenHeight + 29, SKColors.White);
+            Label($"Click to continue   /   Pad {padConfirm} to continue", Width / 2, ScreenHeight + 29, SKColors.White);
         }
     }
 
     private void DrawStartup(StartupPreview preview, bool cursor, int padKey)
     {
         var step = preview.Creation.Step;
-        if (preview.Creation.Roll is { } roll)
-        {
-            double[] values = [roll.HitPoints, roll.Strength, roll.Dexterity, roll.Stamina, roll.Wisdom, roll.Gold];
-            for (var i = 0; i < values.Length; i++)
-                Write(5 + i, 1, $"{StartupPreview.PlainText(preview.AttributeLabels[i])} {values[i]}");
-            return;
-        }
-
         var lastRow = Write(5, 1, preview.Text("lucky-number") + preview.LuckyField,
             cursor: step == AkalabethCreationStep.LuckyNumber && cursor);
         if (step == AkalabethCreationStep.Difficulty)
@@ -97,6 +101,84 @@ internal sealed class StartupTextView : IDisposable
             Fill(new(key.Left, key.Top, key.Right, key.Bottom), selected ? new(62, 117, 162) : new(44, 50, 60));
             Label(KeyLabels[index], key.Center.X, key.Center.Y + 5, SKColors.White);
         }
+    }
+
+    private void DrawCharacter(StartupPreview preview, AkalabethRoll roll, int selected, string padConfirm)
+    {
+        canvas.Clear(new(17, 23, 31));
+        var shop = preview.Shop;
+        var heading = preview.Creation.Step switch
+        {
+            AkalabethCreationStep.ReviewRoll => "Review attributes",
+            AkalabethCreationStep.SelectClass => "Choose a class",
+            _ => shop!.IsOpen ? "Opening shop" : "Shop closed"
+        };
+        Label(heading, Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
+        Fill(new(Margin, 63, ChoiceLeft - 16, 251), new(30, 40, 52));
+        var attributes = shop?.Attributes ?? roll;
+        double[] values = [attributes.HitPoints, attributes.Strength, attributes.Dexterity,
+            attributes.Stamina, attributes.Wisdom, attributes.Gold];
+        for (var i = 0; i < values.Length; i++)
+        {
+            var label = StartupPreview.PlainText(preview.AttributeLabels[i]).Trim().TrimEnd('.');
+            var baseline = 88 + i * 29;
+            Label(label, Margin + 12, baseline, new(179, 199, 214), SKTextAlign.Left);
+            Label($"{values[i]}", ChoiceLeft - 28, baseline, SKColors.White, SKTextAlign.Right);
+        }
+
+        if (shop is null)
+        {
+            var reviewing = preview.Creation.Step == AkalabethCreationStep.ReviewRoll;
+            DrawChoice(0, reviewing ? "Keep roll" : "Fighter", selected);
+            DrawChoice(1, reviewing ? "Reroll" : "Mage", selected);
+        }
+        else
+        {
+            Label(shop.Class.ToString(), Margin + 12, 277, SKColors.White, SKTextAlign.Left);
+            DrawShop(preview, shop, selected);
+        }
+
+        if (preview.ChoiceCount > 0)
+        {
+            Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+            Label($"Click an option  /  Arrows + Enter  /  D-pad + {padConfirm}",
+                Width / 2, ScreenHeight + 29, SKColors.White);
+        }
+    }
+
+    private void DrawShop(StartupPreview preview, AkalabethOpeningShop shop, int selected)
+    {
+        for (var i = 0; i < shop.Offers.Count; i++)
+        {
+            var offer = shop.Offers[i];
+            var owned = shop.Inventory[offer.ItemKey];
+            var detail = shop.IsOpen ? $"{offer.Price} gold for {offer.Quantity}  /  {owned} owned" : $"{owned} owned";
+            DrawChoice(i, preview.ItemName(offer.ItemKey), shop.IsOpen ? selected : -1, detail);
+        }
+        if (!shop.IsOpen)
+            return;
+
+        DrawChoice(shop.Offers.Count, "Leave shop", selected);
+        var status = preview.PurchaseResult switch
+        {
+            ShopPurchaseResult.Purchased => "Purchase complete.",
+            ShopPurchaseResult.InsufficientGold => "You need more gold for that item.",
+            ShopPurchaseResult.ClassRestricted => "Your class cannot buy that item.",
+            ShopPurchaseResult.UnknownItem => "That item is unavailable.",
+            _ => ""
+        };
+        Label(status, Margin, 376, new(179, 199, 214), SKTextAlign.Left);
+    }
+
+    private void DrawChoice(int index, string label, int selected, string? detail = null)
+    {
+        var bounds = ChoiceBounds(index);
+        Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
+            index == selected ? new(49, 93, 127) : new(30, 40, 52));
+        Label(label, bounds.Left + 12, detail is null ? bounds.Top + 24 : bounds.Top + 16,
+            SKColors.White, SKTextAlign.Left);
+        if (detail is not null)
+            Label(detail, bounds.Left + 12, bounds.Top + 32, new(195, 214, 228), SKTextAlign.Left);
     }
 
     private int Write(int row, int column, string text, bool inverse = false, bool cursor = false)
@@ -131,10 +213,11 @@ internal sealed class StartupTextView : IDisposable
         }
     }
 
-    private void Label(string text, int x, int baseline, SKColor color)
+    private void Label(string text, int x, int baseline, SKColor color, SKTextAlign align = SKTextAlign.Center,
+        SKFont? style = null)
     {
         paint.Color = color;
-        canvas.DrawText(text, x, baseline, SKTextAlign.Center, font, paint);
+        canvas.DrawText(text, x, baseline, align, style ?? font, paint);
     }
 
     private void Fill(SKRect area, SKColor color)
@@ -149,6 +232,7 @@ internal sealed class StartupTextView : IDisposable
         canvas.Dispose();
         bitmap.Dispose();
         paint.Dispose();
+        headingFont.Dispose();
         font.Dispose();
         typeface.Dispose();
     }
