@@ -20,8 +20,22 @@ public static class ModuleRules
         }
 
         var profile = RulesProfile.Resolve(ReadString(root, "rulesProfile"), ReadString(root, "game"));
-        resources = new(StringComparer.Ordinal);
-        foreach (var resource in RequiredProperty(root, "resources", JsonValueKind.Array).EnumerateArray())
+        resources = ReadResourceIndex(root);
+        foreach (var required in profile.RequiredResources)
+        {
+            if (!resources.ContainsKey(required))
+            {
+                throw new InvalidDataException($"Rules profile '{profile.Id}' requires resource '{required}'.");
+            }
+        }
+
+        return profile;
+    }
+
+    internal static Dictionary<string, JsonElement> ReadResourceIndex(JsonElement manifest)
+    {
+        var resources = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var resource in RequiredProperty(manifest, "resources", JsonValueKind.Array).EnumerateArray())
         {
             var key = ReadString(resource, "key");
             if (key.Split('/') is not [var kind, var bank, var id] ||
@@ -35,15 +49,7 @@ public static class ModuleRules
             }
         }
 
-        foreach (var required in profile.RequiredResources)
-        {
-            if (!resources.ContainsKey(required))
-            {
-                throw new InvalidDataException($"Rules profile '{profile.Id}' requires resource '{required}'.");
-            }
-        }
-
-        return profile;
+        return resources;
     }
 
     /// <summary>Reads the opening shop rule table and starts a shop for the accepted character.</summary>
@@ -133,6 +139,6 @@ public static class ModuleRules
         return property;
     }
 
-    private static bool IsKeyComponent(string component) =>
+    internal static bool IsKeyComponent(string component) =>
         component.Length > 0 && component.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_');
 }
