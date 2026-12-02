@@ -37,6 +37,9 @@ After building the solution in Release mode, check a module's profile and requir
 dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --check-module "<directory>"
 ```
 
+See the [bug-fix log](docs/bug-fixes.md) and [differences from the original games](docs/original-game-differences.md)
+for changes implemented in OpenSosaria.
+
 ## Build and test
 
 Install the .NET 10 SDK and run these commands from the repository root. The tests need no game files.
