@@ -53,7 +53,8 @@ as their resource contracts are specified.
 
 The Client's `--check-module <directory>` command reads the manifest's version, profile, game and resource
 keys. A successful check confirms that the profile and its required keys are present. Full manifest and
-resource validation are later work. Core implements character creation, the opening shop and overworld generation.
+resource validation are later work. Core implements character creation, the opening shop, overworld generation
+and the surface command loop. The surface session takes the module's designated food item key.
 The Client will use the module resources to present prompts, attribute labels and shop offers.
 
 #### Opening shop rule table
