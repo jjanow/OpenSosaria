@@ -4,9 +4,12 @@ namespace OpenSosaria.Core;
 
 internal sealed class AkalabethPlayer
 {
+    internal const int RetailSlotCount = 6;
     private const int StatusLimit = 9999;
     private readonly Dictionary<string, AkalabethShopOffer> offersByKey = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, long> inventory = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, double> inventory = new(StringComparer.Ordinal);
+    private readonly string?[] inventorySlots = new string[RetailSlotCount];
+    private readonly double[] unlistedInventory = new double[RetailSlotCount];
 
     internal AkalabethPlayer(AkalabethClass playerClass, AkalabethRoll attributes, IEnumerable<AkalabethShopOffer> offers)
     {
@@ -34,13 +37,54 @@ internal sealed class AkalabethPlayer
         }
 
         Offers = offerList.AsReadOnly();
-        Inventory = new ReadOnlyDictionary<string, long>(inventory);
+        Inventory = new ReadOnlyDictionary<string, double>(inventory);
     }
 
     internal AkalabethClass Class { get; }
     internal AkalabethRoll Attributes { get; private set; }
     internal IReadOnlyList<AkalabethShopOffer> Offers { get; }
-    internal IReadOnlyDictionary<string, long> Inventory { get; }
+    internal IReadOnlyDictionary<string, double> Inventory { get; }
+
+    internal void SetRetailInventorySlots(string foodItemKey)
+    {
+        inventorySlots[0] = foodItemKey;
+        var slot = 1;
+        foreach (var offer in Offers)
+        {
+            if (offer.ItemKey != foodItemKey && slot < inventorySlots.Length)
+            {
+                inventorySlots[slot++] = offer.ItemKey;
+            }
+        }
+    }
+
+    internal double GetSlot(int slot)
+    {
+        if (slot >= inventorySlots.Length)
+        {
+            throw new OverflowException("The inventory slot is outside the retail array.");
+        }
+        return inventorySlots[slot] is { } key ? inventory[key] : unlistedInventory[slot];
+    }
+
+    internal void AddToSlot(int slot, int amount)
+    {
+        var quantity = ApplesoftNumericInput.RoundForStorage(GetSlot(slot) + amount);
+        if (inventorySlots[slot] is { } key)
+        {
+            inventory[key] = quantity;
+        }
+        else
+        {
+            unlistedInventory[slot] = quantity;
+        }
+    }
+
+    internal void ChangeHitPoints(int amount) =>
+        Attributes = Attributes with { HitPoints = Attributes.HitPoints + amount };
+
+    internal void AddGold(int amount) =>
+        Attributes = Attributes with { Gold = Attributes.Gold + amount };
 
     internal ShopPurchaseResult Buy(string itemKey)
     {
@@ -57,14 +101,21 @@ internal sealed class AkalabethPlayer
             return ShopPurchaseResult.InsufficientGold;
         }
 
-        inventory[itemKey] += offer.Quantity;
+        inventory[itemKey] = ApplesoftNumericInput.RoundForStorage(inventory[itemKey] + offer.Quantity);
         Attributes = Attributes with { Gold = Attributes.Gold - offer.Price };
         return ShopPurchaseResult.Purchased;
     }
 
-    internal bool ConsumeSurfaceFood(string itemKey)
+    internal bool ConsumeFood(string itemKey, bool underground)
     {
-        if (--inventory[itemKey] >= 0)
+        var food = ApplesoftNumericInput.RoundForStorage(inventory[itemKey] - 1);
+        if (underground)
+        {
+            food = ApplesoftNumericInput.RoundForStorage(food + ApplesoftNumericInput.RoundForStorage(0.9));
+        }
+
+        inventory[itemKey] = food;
+        if (food >= 0)
         {
             return true;
         }
@@ -72,6 +123,14 @@ internal sealed class AkalabethPlayer
         Attributes = Attributes with { HitPoints = 0 };
         return false;
     }
+
+    internal void TruncateFood(string itemKey)
+    {
+        var tenths = Math.Floor(ApplesoftNumericInput.TruncateWorking(inventory[itemKey] * 10));
+        inventory[itemKey] = ApplesoftNumericInput.RoundForStorage(tenths / 10);
+    }
+
+    internal void HalveFood() => inventory[inventorySlots[0]!] = Math.Floor(GetSlot(0) / 2);
 
     internal void CapStatus()
     {
@@ -85,6 +144,10 @@ internal sealed class AkalabethPlayer
         foreach (var offer in Offers)
         {
             inventory[offer.ItemKey] = Math.Min(inventory[offer.ItemKey], StatusLimit);
+        }
+        for (var slot = 0; slot < unlistedInventory.Length; slot++)
+        {
+            unlistedInventory[slot] = Math.Min(unlistedInventory[slot], StatusLimit);
         }
     }
 }

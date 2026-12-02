@@ -55,6 +55,9 @@ internal static class ApplesoftNumericInput
     internal static double RoundForStorage(double value) =>
         Math.CopySign(RoundMagnitude(Math.Abs(value)), value);
 
+    internal static double TruncateWorking(double value) =>
+        Math.CopySign(Quantize(Math.Abs(value), WorkingBits, 0), value);
+
     private static bool ConsumeSign(ref ReadOnlySpan<char> input)
     {
         if (input.IsEmpty || input[0] is not ('+' or '-'))
