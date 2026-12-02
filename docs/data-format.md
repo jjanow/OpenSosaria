@@ -53,7 +53,8 @@ as their resource contracts are specified.
 
 The Client's `--check-module <directory>` command reads the manifest's version, profile, game and resource
 keys. A successful check confirms that the profile and its required keys are present. Full manifest and
-resource validation and the original startup routines are later work.
+resource validation are later work. Core implements the character creation rules through class selection.
+The Client will use the module resources to present the prompts and attribute labels.
 
 ## Resource identity and gameplay data
 
