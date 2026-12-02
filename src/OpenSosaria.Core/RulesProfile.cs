@@ -24,6 +24,9 @@ public sealed class RulesProfile
     /// <summary>Starts retail character creation with the session's current RNG.</summary>
     public AkalabethCharacterCreation CreateCharacterCreation(ApplesoftRandom random) => new(random);
 
+    public AkalabethOpeningShop CreateOpeningShop(AkalabethCharacterCreation creation, IEnumerable<AkalabethShopOffer> offers) =>
+        new(creation, offers);
+
     public static RulesProfile Resolve(string id, string game)
     {
         var profile = id switch

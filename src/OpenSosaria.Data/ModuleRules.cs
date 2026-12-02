@@ -56,6 +56,64 @@ public static class ModuleRules
         }
     }
 
+    /// <summary>Reads the opening shop rule table and starts a shop for the accepted character.</summary>
+    public static AkalabethOpeningShop ReadOpeningShop(Stream ruleTable, RulesProfile profile, AkalabethCharacterCreation creation)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        List<AkalabethShopOffer> offers = [];
+        try
+        {
+            using var document = JsonDocument.Parse(ruleTable, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            foreach (var offer in RequiredProperty(document.RootElement, "offers", JsonValueKind.Array).EnumerateArray())
+            {
+                var itemKey = ReadString(offer, "item");
+                if (itemKey.Split('/') is not ["item", var bank, var id] || !IsKeyComponent(bank) || !IsKeyComponent(id))
+                {
+                    throw new InvalidDataException($"Invalid shop item key '{itemKey}'.");
+                }
+
+                offers.Add(new(itemKey, ReadPositiveInteger(offer, "price"), ReadPositiveInteger(offer, "quantity"),
+                    offer.TryGetProperty("requiredClass", out _) ? ReadShopClass(offer) : null));
+                ValidateShopFields(offer, "item", "price", "quantity", "requiredClass");
+            }
+            ValidateShopFields(document.RootElement, "offers");
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            throw new InvalidDataException($"Invalid opening shop JSON. {exception.Message}", exception);
+        }
+
+        return profile.CreateOpeningShop(creation, offers);
+    }
+
+    private static int ReadPositiveInteger(JsonElement element, string name)
+    {
+        if (!RequiredProperty(element, name, JsonValueKind.Number).TryGetInt32(out var value) || value <= 0)
+        {
+            throw new InvalidDataException($"Shop property '{name}' must be a positive integer.");
+        }
+        return value;
+    }
+
+    private static AkalabethClass ReadShopClass(JsonElement offer) => ReadString(offer, "requiredClass") switch
+    {
+        "fighter" => AkalabethClass.Fighter,
+        "mage" => AkalabethClass.Mage,
+        var value => throw new InvalidDataException($"Unknown shop class '{value}'.")
+    };
+
+    private static void ValidateShopFields(JsonElement element, params string[] names)
+    {
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!names.Contains(property.Name, StringComparer.Ordinal) &&
+                (property.Name != "extensions" || property.Value.ValueKind != JsonValueKind.Object))
+            {
+                throw new InvalidDataException($"Invalid shop property '{property.Name}'.");
+            }
+        }
+    }
+
     private static string ReadString(JsonElement element, string name)
     {
         var value = RequiredProperty(element, name, JsonValueKind.String).GetString()!;
