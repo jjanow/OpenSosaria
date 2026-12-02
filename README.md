@@ -27,9 +27,9 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Engine skeleton.** Headless tests verify Akalabeth character creation, the opening shop and the generated
-overworld in Core. The Client can check module rules-profile selection. Game import and on-screen play are
-still pending.
+**Engine skeleton.** Headless tests verify Akalabeth character creation, the opening shop, surface turns,
+and dungeon generation and entry. The Client can check module rules-profile selection. Game import
+and on-screen play are still pending.
 
 The [game-data format](docs/data-format.md) specifies how the importer will build modules from original files.
 After building the solution in Release mode, check a module's profile and required resource keys without opening a window.

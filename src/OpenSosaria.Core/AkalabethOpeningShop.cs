@@ -14,6 +14,7 @@ public sealed class AkalabethOpeningShop
 {
     private readonly ApplesoftRandom random;
     private readonly double luckyNumber;
+    private readonly int difficulty;
     private readonly AkalabethPlayer player;
     private AkalabethOverworld? overworld;
     private AkalabethSurface? surface;
@@ -29,13 +30,14 @@ public sealed class AkalabethOpeningShop
 
         random = creation.Random;
         luckyNumber = creation.LuckyNumber!.Value;
+        difficulty = creation.Difficulty!.Value;
         player = new(creation.Class!.Value, creation.Roll!.Value, offers);
     }
 
     public AkalabethClass Class => player.Class;
     public AkalabethRoll Attributes => player.Attributes;
     public IReadOnlyList<AkalabethShopOffer> Offers => player.Offers;
-    public IReadOnlyDictionary<string, long> Inventory => player.Inventory;
+    public IReadOnlyDictionary<string, double> Inventory => player.Inventory;
     public bool IsOpen { get; private set; } = true;
 
     public ShopPurchaseResult Buy(string itemKey)
@@ -75,6 +77,6 @@ public sealed class AkalabethOpeningShop
             throw new InvalidOperationException("The surface session already has a designated food item.");
         }
 
-        return surface ??= new(EnterOverworld(), player, random, foodItemKey);
+        return surface ??= new(EnterOverworld(), player, random, foodItemKey, luckyNumber, difficulty);
     }
 }

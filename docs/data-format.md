@@ -53,16 +53,18 @@ as their resource contracts are specified.
 
 The Client's `--check-module <directory>` command reads the manifest's version, profile, game and resource
 keys. A successful check confirms that the profile and its required keys are present. Full manifest and
-resource validation are later work. Core implements character creation, the opening shop, overworld generation
-and the surface command loop. The surface session takes the module's designated food item key.
+resource validation are later work. Core implements character creation, the opening shop, overworld generation,
+surface commands, dungeon generation, depth changes and monster turns. The session takes the module's designated food item key.
 The Client will use the module resources to present prompts, attribute labels and shop offers.
 
 #### Opening shop rule table
 
-For `akalabeth-apple2-retail`, `rule-table/base/opening-shop` contains an `offers` array in display order.
+For `akalabeth-apple2-retail`, `rule-table/base/opening-shop` contains an `offers` array in retail display order.
 Each offer has a unique `item` key referring to an `item` resource, a positive integer `price` in gold
 and a positive integer `quantity` per purchase. An optional `requiredClass` is `fighter` or `mage`.
 An offer without the field is available to both classes. Item names and shop prompts use string-table resources.
+Dungeon rules use the designated food item as inventory slot 0 and the remaining five offers in order
+as slots 1 through 5. Slot 3 holds the shield. Chest rewards and theft draw from these six slots.
 
 The headless `ModuleRules.ReadOpeningShop` entry point takes the table stream and a completed character.
 The manifest-only check retains its startup resource requirements. Importing the table and resolving
