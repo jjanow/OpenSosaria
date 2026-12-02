@@ -10,6 +10,7 @@
   <data name="Climb" xml:space="preserve"><value>No ladder</value></data>
   <data name="Pass" xml:space="preserve"><value>Pass</value></data>
   <data name="Statistics" xml:space="preserve"><value>Stats</value></data>
+  <data name="Attack" xml:space="preserve"><value>Attack</value></data>
   <data name="TogglePause" xml:space="preserve"><value>Pause</value></data>
   <data name="PauseOn" xml:space="preserve"><value>Pause on</value></data>
   <data name="ExitUp" xml:space="preserve"><value>Exit up</value></data>
@@ -37,6 +38,30 @@
   <data name="MonsterHit" xml:space="preserve"><value>A monster hits you for {0} HP.</value></data>
   <data name="MonsterStoleFood" xml:space="preserve"><value>A monster steals some food.</value></data>
   <data name="MonsterStoleItem" xml:space="preserve"><value>A monster steals an item.</value></data>
-  <data name="MovementHelp" xml:space="preserve"><value>Move and turn with arrows, D-pad, or buttons</value></data>
+  <data name="DungeonWeapon" xml:space="preserve"><value>Choose a weapon</value></data>
+  <data name="DungeonAxeMode" xml:space="preserve"><value>Use the axe</value></data>
+  <data name="DungeonAmuletEffect" xml:space="preserve"><value>Choose an effect</value></data>
+  <data name="Hands" xml:space="preserve"><value>Bare hands</value></data>
+  <data name="SwingAxe" xml:space="preserve"><value>Swing</value></data>
+  <data name="ThrowAxe" xml:space="preserve"><value>Throw</value></data>
+  <data name="UpLadder" xml:space="preserve"><value>Create an up ladder</value></data>
+  <data name="DownLadder" xml:space="preserve"><value>Create a down ladder</value></data>
+  <data name="MagicAttack" xml:space="preserve"><value>Magic attack</value></data>
+  <data name="Transformation" xml:space="preserve"><value>Transform</value></data>
+  <data name="Shortcut" xml:space="preserve"><value>{0}  {1}</value></data>
+  <data name="Owned" xml:space="preserve"><value>{0} owned</value></data>
+  <data name="NotOwned" xml:space="preserve"><value>You don't own that weapon.</value></data>
+  <data name="ClassRestricted" xml:space="preserve"><value>Your class can't use that weapon.</value></data>
+  <data name="Target" xml:space="preserve"><value>the monster</value></data>
+  <data name="AttackMissed" xml:space="preserve"><value>You miss.</value></data>
+  <data name="AttackHit" xml:space="preserve"><value>You hit {0}. HP left: {1}.</value></data>
+  <data name="AttackKilled" xml:space="preserve"><value>You kill {0} and gain {1} gold.</value></data>
+  <data name="AttackUpLadder" xml:space="preserve"><value>An up ladder appears beneath you.</value></data>
+  <data name="AttackDownLadder" xml:space="preserve"><value>A down ladder appears beneath you.</value></data>
+  <data name="AttackToad" xml:space="preserve"><value>You turn into a toad.</value></data>
+  <data name="AttackLizard" xml:space="preserve"><value>You turn into a lizard.</value></data>
+  <data name="AttackBackfire" xml:space="preserve"><value>The amulet backfires. You lose half your HP.</value></data>
+  <data name="CombatChoiceHelp" xml:space="preserve"><value>Press a letter or number, click, or use D-pad + {0}</value></data>
+  <data name="MovementHelp" xml:space="preserve"><value>Move: arrows or D-pad  /  Attack: A, Esc or pad {0}</value></data>
   <data name="ActionHelp" xml:space="preserve"><value>Climb: X or pad {0}   /   Pass: Space or B   /   Stats: S or X</value></data>
 </root>

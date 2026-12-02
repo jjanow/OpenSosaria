@@ -34,7 +34,8 @@ internal sealed class StartupTextView : IDisposable
         AkalabethDungeonAction.Forward, AkalabethDungeonAction.TurnAround,
         AkalabethDungeonAction.TurnLeft, AkalabethDungeonAction.TurnRight,
         AkalabethDungeonAction.Climb, AkalabethDungeonAction.Pass,
-        AkalabethDungeonAction.Statistics, AkalabethDungeonAction.TogglePause
+        AkalabethDungeonAction.Statistics, AkalabethDungeonAction.TogglePause,
+        AkalabethDungeonAction.Attack
     ];
 
     private static readonly ResourceManager DungeonStrings = new("OpenSosaria.Client.DungeonPreviewText",
@@ -110,12 +111,12 @@ internal sealed class StartupTextView : IDisposable
         return null;
     }
 
-    internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex, string padConfirm)
+    internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex, string padConfirm, string padAttack)
     {
         canvas.Clear(SKColors.Black);
 
         if (preview.Surface is { } surface)
-            DrawSurface(preview, surface, choiceIndex, padConfirm);
+            DrawSurface(preview, surface, choiceIndex, padConfirm, padAttack);
         else if (preview.Title.Stage == TitleStage.Startup)
         {
             if (preview.Creation.Roll is { } roll)
@@ -236,13 +237,15 @@ internal sealed class StartupTextView : IDisposable
         Label(status, Margin, 376, new(179, 199, 214), SKTextAlign.Left);
     }
 
-    private void DrawSurface(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm)
+    private void DrawSurface(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm, string padAttack)
     {
         canvas.Clear(new(17, 23, 31));
         var heading = surface.Step switch
         {
             AkalabethSurfaceStep.Command => "Overworld",
-            AkalabethSurfaceStep.DungeonCommand or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled
+            AkalabethSurfaceStep.DungeonCommand or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled or
+            AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect or
+            AkalabethSurfaceStep.DungeonAttackPause
                 => DungeonText("Heading", surface.Dungeon!.Depth),
             AkalabethSurfaceStep.TownShop => "Town shop",
             AkalabethSurfaceStep.Statistics => "Statistics",
@@ -261,7 +264,11 @@ internal sealed class StartupTextView : IDisposable
             case AkalabethSurfaceStep.DungeonCommand:
             case AkalabethSurfaceStep.DungeonPause:
             case AkalabethSurfaceStep.DungeonStalled:
-                DrawDungeon(surface, preview.DungeonOutcome, selected, padConfirm);
+            case AkalabethSurfaceStep.DungeonWeapon:
+            case AkalabethSurfaceStep.DungeonAxeMode:
+            case AkalabethSurfaceStep.DungeonAmuletEffect:
+            case AkalabethSurfaceStep.DungeonAttackPause:
+                DrawDungeon(preview, surface, selected, padConfirm, padAttack);
                 break;
             case AkalabethSurfaceStep.TownShop:
                 DrawAttributes(preview, surface.Attributes);
@@ -284,6 +291,7 @@ internal sealed class StartupTextView : IDisposable
             case AkalabethSurfaceStep.Dead:
             case AkalabethSurfaceStep.RestartRequired:
                 DrawChoice(0, "Create a new character", selected);
+                Label(AttackMessage(preview, surface), Margin, 125, SKColors.White, SKTextAlign.Left);
                 DrawChoiceHelp(padConfirm);
                 break;
             default:
@@ -292,7 +300,7 @@ internal sealed class StartupTextView : IDisposable
         }
     }
 
-    private void DrawDungeon(AkalabethSurface surface, AkalabethDungeonOutcome? outcome, int selected, string padConfirm)
+    private void DrawDungeon(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm, string padAttack)
     {
         var dungeon = surface.Dungeon!;
         var (x, y) = dungeon.Position;
@@ -326,46 +334,108 @@ internal sealed class StartupTextView : IDisposable
                 Label(label, bounds.Center.X, bounds.Center.Y + 5, SKColors.White);
             }
         }
-        else if (surface.Step == AkalabethSurfaceStep.DungeonPause)
+        else if (preview.CombatChoiceCount > 0)
+        {
+            DrawCombatChoices(preview, surface, selected, padConfirm);
+        }
+        else if (surface.Step is AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonAttackPause)
         {
             DrawChoice(0, DungeonText("Continue"), selected);
+            DrawChoiceHelp(padConfirm);
         }
 
         var displayedStatus = surface.Status;
-        if (surface.Step is AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled)
+        if (surface.Step != AkalabethSurfaceStep.DungeonCommand)
         {
             var food = surface.Inventory[surface.FoodItemKey];
             displayedStatus = new(food > 100 ? Math.Floor(food) : food, surface.Attributes.HitPoints, surface.Attributes.Gold);
         }
         if (displayedStatus is { } status)
         {
-            Label(DungeonText("Food", status.Food), 375, 252, SKColors.White, SKTextAlign.Left);
-            Label(DungeonText("HitPoints", status.HitPoints), 375, 277, SKColors.White, SKTextAlign.Left);
-            Label(DungeonText("Gold", status.Gold), 375, 302, SKColors.White, SKTextAlign.Left);
+            var statusX = preview.CombatChoiceCount > 0 ? Margin : 375;
+            var statusY = preview.CombatChoiceCount > 0 ? 202 : 282;
+            Label(DungeonText("Food", status.Food), statusX, statusY, SKColors.White, SKTextAlign.Left);
+            Label(DungeonText("HitPoints", status.HitPoints), statusX, statusY + 23, SKColors.White, SKTextAlign.Left);
+            Label(DungeonText("Gold", status.Gold), statusX, statusY + 46, SKColors.White, SKTextAlign.Left);
         }
 
         Label(DungeonText("Position", x, y, direction), Margin, 347, SKColors.White, SKTextAlign.Left);
+        var outcome = preview.DungeonOutcome;
+        var attack = AttackMessage(preview, surface);
         var message = surface.Step == AkalabethSurfaceStep.DungeonStalled ? DungeonText("Stalled") : outcome switch
         {
             AkalabethDungeonOutcome.Blocked or AkalabethDungeonOutcome.Unrecognized or
             AkalabethDungeonOutcome.Descended or AkalabethDungeonOutcome.Ascended or
             AkalabethDungeonOutcome.Fell or AkalabethDungeonOutcome.OpenedChest or
             AkalabethDungeonOutcome.Passed => DungeonText(outcome.Value.ToString()),
+            AkalabethDungeonOutcome.Attack => surface.Step switch
+            {
+                AkalabethSurfaceStep.DungeonWeapon when preview.WeaponResult is AkalabethWeaponResult.NotOwned
+                    or AkalabethWeaponResult.ClassRestricted => DungeonText(preview.WeaponResult.Value.ToString()),
+                AkalabethSurfaceStep.DungeonCommand => attack,
+                _ => ""
+            },
             _ => ""
         };
         Label(message, Margin, 368, new(195, 214, 228), SKTextAlign.Left);
 
+        if (surface.Step is AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonAttackPause or
+            AkalabethSurfaceStep.DungeonStalled)
+            Label(attack, Margin, 125, SKColors.White, SKTextAlign.Left);
+
         if (surface.Step == AkalabethSurfaceStep.DungeonPause)
         {
-            Label(MonsterMessage(surface.MonsterEvents[^1]), Margin, 125, SKColors.White, SKTextAlign.Left);
-            DrawChoiceHelp(padConfirm);
+            Label(MonsterMessage(surface.MonsterEvents[^1]), Margin, 148, SKColors.White, SKTextAlign.Left);
         }
         else if (surface.Step == AkalabethSurfaceStep.DungeonCommand)
         {
             Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
-            Label(DungeonText("MovementHelp"), Width / 2, ScreenHeight + 18, SKColors.White);
+            Label(DungeonText("MovementHelp", padAttack), Width / 2, ScreenHeight + 18, SKColors.White);
             Label(DungeonText("ActionHelp", padConfirm), Width / 2, ScreenHeight + 36, SKColors.White);
         }
+    }
+
+    private void DrawCombatChoices(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm)
+    {
+        Label(DungeonText(surface.Step.ToString()), Margin, 86, SKColors.White, SKTextAlign.Left);
+        for (var index = 0; index < preview.CombatChoiceCount; index++)
+        {
+            switch (surface.Step)
+            {
+                case AkalabethSurfaceStep.DungeonWeapon when index > 0:
+                    var item = surface.Offers[index].ItemKey;
+                    DrawChoice(index, DungeonText("Shortcut", StartupControls.WeaponKeys[index], preview.ItemName(item)),
+                        selected, DungeonText("Owned", surface.Inventory[item]));
+                    break;
+                case AkalabethSurfaceStep.DungeonWeapon:
+                    DrawChoice(index, DungeonText("Shortcut", StartupControls.WeaponKeys[index], DungeonText("Hands")), selected);
+                    break;
+                case AkalabethSurfaceStep.DungeonAxeMode:
+                    var mode = DungeonText(index == 0 ? "SwingAxe" : "ThrowAxe");
+                    DrawChoice(index, DungeonText("Shortcut", StartupControls.AxeModeKeys[index], mode), selected);
+                    break;
+                case AkalabethSurfaceStep.DungeonAmuletEffect:
+                    var effect = (AkalabethAmuletEffect)(index + 1);
+                    DrawChoice(index, DungeonText("Shortcut", index + 1, DungeonText(effect.ToString())), selected);
+                    break;
+            }
+        }
+        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+        Label(DungeonText("CombatChoiceHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
+    }
+
+    private static string AttackMessage(StartupPreview preview, AkalabethSurface surface)
+    {
+        if (preview.DungeonOutcome != AkalabethDungeonOutcome.Attack || surface.LastAttack is not { } attack)
+            return "";
+
+        var target = attack.TargetType is { } type ? preview.CreatureName(type) : null;
+        return attack.Outcome switch
+        {
+            AkalabethAttackOutcome.Hit => DungeonText("AttackHit", target ?? DungeonText("Target"), attack.TargetHitPoints!.Value),
+            AkalabethAttackOutcome.Killed => DungeonText("AttackKilled", target ?? DungeonText("Target"), attack.GoldAward),
+            _ => DungeonText("Attack" + attack.Outcome)
+        };
     }
 
     private static string DungeonText(string entry, params object[] values)

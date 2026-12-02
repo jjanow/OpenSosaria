@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using OpenSosaria.Core;
 
 namespace OpenSosaria.Client;
@@ -51,7 +52,7 @@ internal sealed class SosariaGame : Game
         if (preview is not null)
         {
             preview.Title.Advance(gameTime.ElapsedGameTime);
-            controls.Poll(IsActive, HandleAction, HandleClick);
+            controls.Poll(IsActive, HandleCombatKey, HandleAction, HandleClick);
         }
         base.Update(gameTime);
     }
@@ -91,11 +92,37 @@ internal sealed class SosariaGame : Game
             padKey, choiceIndex, preview.Revision, cursor);
         if (displayedText != state)
         {
-            var confirm = controls.PadBindings.First(binding => binding.Value == StartupAction.Confirm).Key;
-            textView!.Update(preview, cursor, padKey, choiceIndex, confirm.ToString());
+            textView!.Update(preview, cursor, padKey, choiceIndex, controls.PadLabel(StartupAction.Confirm),
+                controls.PadLabel(StartupAction.Attack));
             displayedText = state;
         }
         textView!.Draw(sprites!);
+    }
+
+    private bool HandleCombatKey(Keys key)
+    {
+        if (preview!.CombatChoiceCount == 0)
+            return false;
+
+        // Modifier keys alone do not produce a key at the retail prompt.
+        if (key is Keys.LeftShift or Keys.RightShift or Keys.LeftControl or Keys.RightControl
+            or Keys.LeftAlt or Keys.RightAlt or Keys.LeftWindows or Keys.RightWindows)
+            return true;
+
+        var index = preview.Surface!.Step switch
+        {
+            AkalabethSurfaceStep.DungeonWeapon => Math.Max(0, Array.IndexOf(StartupControls.WeaponKeys, key)),
+            AkalabethSurfaceStep.DungeonAxeMode => Math.Max(0, Array.IndexOf(StartupControls.AxeModeKeys, key)),
+            _ => key switch
+            {
+                >= Keys.D1 and <= Keys.D4 => key - Keys.D1,
+                >= Keys.NumPad1 and <= Keys.NumPad4 => key - Keys.NumPad1,
+                _ => -1
+            }
+        };
+        if (index >= 0)
+            Choose(index);
+        return true;
     }
 
     private void HandleAction(StartupAction action, bool pad)
@@ -122,7 +149,7 @@ internal sealed class SosariaGame : Game
             return;
         }
 
-        if (preview.Surface?.Step == AkalabethSurfaceStep.DungeonCommand && action != StartupAction.Exit)
+        if (preview.Surface?.Step == AkalabethSurfaceStep.DungeonCommand && !(pad && action == StartupAction.Exit))
         {
             var command = action switch
             {
@@ -136,6 +163,7 @@ internal sealed class SosariaGame : Game
                 StartupAction.Erase when pad => AkalabethDungeonAction.Pass,
                 StartupAction.Statistics => AkalabethDungeonAction.Statistics,
                 StartupAction.Pause => AkalabethDungeonAction.TogglePause,
+                StartupAction.Attack or StartupAction.Exit => AkalabethDungeonAction.Attack,
                 _ => (AkalabethDungeonAction?)null
             };
             if (command is { } dungeonAction)

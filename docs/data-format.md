@@ -86,7 +86,8 @@ as slots 1 through 5 for the rapier, axe, shield, bow and magic amulet. Chest re
 The startup loader requires six ordered offers, `string-table/base/shop`, and each offer's indexed item
 resource with a `name` reference. The stream-based `ModuleRules.ReadOpeningShop` entry point also accepts
 a standalone offer table and a completed character. The retail D13 importer verifies item and label
-references during reconstruction.
+references during reconstruction. The startup loader also reads `string-table/base/creatures` when present.
+Its decimal entry IDs correspond to dungeon monster types, and combat feedback uses those labels.
 
 ## Resource identity and gameplay data
 

@@ -10,6 +10,9 @@ internal enum StartupAction
 
 internal sealed class StartupControls
 {
+    internal static readonly Keys[] WeaponKeys = [Keys.H, Keys.R, Keys.A, Keys.S, Keys.B, Keys.M];
+    internal static readonly Keys[] AxeModeKeys = [Keys.S, Keys.T];
+
     internal Dictionary<Keys, StartupAction> KeyboardBindings { get; } = new()
     {
         [Keys.Enter] = StartupAction.Confirm,
@@ -37,6 +40,7 @@ internal sealed class StartupControls
         [Buttons.DPadRight] = StartupAction.Right,
         [Buttons.X] = StartupAction.Statistics,
         [Buttons.Y] = StartupAction.Pause,
+        [Buttons.RightShoulder] = StartupAction.Attack,
         [Buttons.Back] = StartupAction.Exit
     };
 
@@ -44,7 +48,14 @@ internal sealed class StartupControls
     private GamePadState pad;
     private MouseState mouse;
 
-    internal void Poll(bool active, Action<StartupAction, bool> onAction, Action<Point> onClick)
+    internal string PadLabel(StartupAction action) => PadBindings.First(binding => binding.Value == action).Key switch
+    {
+        Buttons.LeftShoulder => "LB",
+        Buttons.RightShoulder => "RB",
+        var button => button.ToString()
+    };
+
+    internal void Poll(bool active, Func<Keys, bool> onKey, Action<StartupAction, bool> onAction, Action<Point> onClick)
     {
         var currentKeys = Keyboard.GetState();
         var currentPad = GamePad.GetState(PlayerIndex.One);
@@ -52,9 +63,9 @@ internal sealed class StartupControls
 
         if (active)
         {
-            foreach (var (key, action) in KeyboardBindings)
+            foreach (var key in currentKeys.GetPressedKeys())
             {
-                if (currentKeys.IsKeyDown(key) && keyboard.IsKeyUp(key))
+                if (keyboard.IsKeyUp(key) && !onKey(key) && KeyboardBindings.TryGetValue(key, out var action))
                     onAction(action, false);
             }
             foreach (var (button, action) in PadBindings)
