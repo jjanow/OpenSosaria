@@ -38,6 +38,23 @@ trailing dots and platform-reserved file names. Original file names are metadata
 independently of module paths. If verification writes reconstructed outputs, it uses an empty destination and
 checks containment and name collisions before writing.
 
+### Rules profile selection
+
+Read `formatVersion` before interpreting the version-specific fields. Resolve the exact `rulesProfile` ID,
+check that it belongs to the declared `game`, and check the profile's required keys against `resources`.
+Report the profile ID and the missing key if a requirement is absent. Presentation pack selection has no
+effect on this lookup.
+
+The first profile is `akalabeth-apple2-retail` for game `akalabeth`, based on the 1980 Apple II retail
+release. The startup procedure presents the title, then character creation begins with the lucky-number
+prompt. The first startup resource contract requires `string-table/base/startup` for the prompts and
+`rule-table/base/character-creation` for the original character creation tables. Add later requirements
+as their resource contracts are specified.
+
+The Client's `--check-module <directory>` command reads the manifest's version, profile, game and resource
+keys. A successful check confirms that the profile and its required keys are present. Full manifest and
+resource validation and the original startup routines are later work.
+
 ## Resource identity and gameplay data
 
 A key has three components, `kind/bank/id`. Use `base` for a single ID space and named banks where the original
