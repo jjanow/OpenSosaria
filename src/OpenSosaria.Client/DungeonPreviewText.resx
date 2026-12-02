@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="Heading" xml:space="preserve"><value>Dungeon floor {0}</value></data>
+  <data name="Forward" xml:space="preserve"><value>Forward</value></data>
+  <data name="TurnAround" xml:space="preserve"><value>Turn back</value></data>
+  <data name="TurnLeft" xml:space="preserve"><value>Left</value></data>
+  <data name="TurnRight" xml:space="preserve"><value>Right</value></data>
+  <data name="Climb" xml:space="preserve"><value>No ladder</value></data>
+  <data name="Pass" xml:space="preserve"><value>Pass</value></data>
+  <data name="Statistics" xml:space="preserve"><value>Stats</value></data>
+  <data name="TogglePause" xml:space="preserve"><value>Pause</value></data>
+  <data name="PauseOn" xml:space="preserve"><value>Pause on</value></data>
+  <data name="ExitUp" xml:space="preserve"><value>Exit up</value></data>
+  <data name="Ascend" xml:space="preserve"><value>Ascend</value></data>
+  <data name="Descend" xml:space="preserve"><value>Descend</value></data>
+  <data name="North" xml:space="preserve"><value>North</value></data>
+  <data name="East" xml:space="preserve"><value>East</value></data>
+  <data name="South" xml:space="preserve"><value>South</value></data>
+  <data name="West" xml:space="preserve"><value>West</value></data>
+  <data name="Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="Food" xml:space="preserve"><value>Food {0:0.#}</value></data>
+  <data name="HitPoints" xml:space="preserve"><value>HP   {0}</value></data>
+  <data name="Gold" xml:space="preserve"><value>Gold {0}</value></data>
+  <data name="Position" xml:space="preserve"><value>({0}, {1})   Facing {2}</value></data>
+  <data name="Blocked" xml:space="preserve"><value>The way is blocked.</value></data>
+  <data name="Unrecognized" xml:space="preserve"><value>No way to climb here.</value></data>
+  <data name="Descended" xml:space="preserve"><value>You descend to the next floor.</value></data>
+  <data name="Ascended" xml:space="preserve"><value>You climb to the floor above.</value></data>
+  <data name="Fell" xml:space="preserve"><value>A trap drops you to the floor below.</value></data>
+  <data name="OpenedChest" xml:space="preserve"><value>You open a chest.</value></data>
+  <data name="Passed" xml:space="preserve"><value>You wait a turn.</value></data>
+  <data name="Exited" xml:space="preserve"><value>Back at the entrance.</value></data>
+  <data name="Stalled" xml:space="preserve"><value>The monster turn could not finish.</value></data>
+  <data name="MonsterMissed" xml:space="preserve"><value>A monster misses you.</value></data>
+  <data name="MonsterHit" xml:space="preserve"><value>A monster hits you for {0} HP.</value></data>
+  <data name="MonsterStoleFood" xml:space="preserve"><value>A monster steals some food.</value></data>
+  <data name="MonsterStoleItem" xml:space="preserve"><value>A monster steals an item.</value></data>
+  <data name="MovementHelp" xml:space="preserve"><value>Move and turn with arrows, D-pad, or buttons</value></data>
+  <data name="ActionHelp" xml:space="preserve"><value>Climb: X or pad {0}   /   Pass: Space or B   /   Stats: S or X</value></data>
+</root>

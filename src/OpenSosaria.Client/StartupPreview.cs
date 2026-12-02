@@ -43,6 +43,7 @@ internal sealed class StartupPreview
     internal AkalabethOpeningShop? Shop { get; private set; }
     internal AkalabethSurface? Surface { get; private set; }
     internal AkalabethSurfaceOutcome? SurfaceOutcome { get; private set; }
+    internal AkalabethDungeonOutcome? DungeonOutcome { get; private set; }
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
     internal int Revision { get; private set; }
     internal int ChoiceCount => Creation.Step switch
@@ -50,7 +51,7 @@ internal sealed class StartupPreview
         AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
         _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
         _ when Surface is { Step: AkalabethSurfaceStep.TownShop } surface => surface.Offers.Count + 1,
-        _ when Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.Starved
+        _ when Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.Starved
             or AkalabethSurfaceStep.Dead or AkalabethSurfaceStep.RestartRequired => 1,
         _ => 0
     };
@@ -134,6 +135,17 @@ internal sealed class StartupPreview
             return;
 
         SurfaceOutcome = surface.TakeCommand(action);
+        DungeonOutcome = null;
+        Revision++;
+    }
+
+    internal void TakeDungeonCommand(AkalabethDungeonAction action)
+    {
+        if (Surface is not { Step: AkalabethSurfaceStep.DungeonCommand } surface)
+            return;
+
+        SurfaceOutcome = null;
+        DungeonOutcome = surface.TakeDungeonCommand(action);
         Revision++;
     }
 
@@ -148,6 +160,10 @@ internal sealed class StartupPreview
             case AkalabethSurfaceStep.Statistics:
                 PurchaseResult = null;
                 SurfaceOutcome = null;
+                DungeonOutcome = null;
+                surface.CompleteInteraction();
+                break;
+            case AkalabethSurfaceStep.DungeonPause:
                 surface.CompleteInteraction();
                 break;
             case AkalabethSurfaceStep.Starved:
@@ -157,6 +173,7 @@ internal sealed class StartupPreview
                 Shop = null;
                 Surface = null;
                 SurfaceOutcome = null;
+                DungeonOutcome = null;
                 PurchaseResult = null;
                 Field = luckyField = difficultyField = "";
                 break;
