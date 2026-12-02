@@ -27,13 +27,19 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Engine skeleton.** The shared .NET solution builds and runs smoke tests. Game import and gameplay are still pending.
+**Engine skeleton.** The shared .NET solution builds and runs headless tests. The Client can check module rules-profile
+selection for retail Akalabeth. Game import and gameplay are still pending.
 
 The [game-data format](docs/data-format.md) specifies how the importer will build modules from original files.
+After building the solution in Release mode, check a module's profile and required resource keys without opening a window.
+
+```sh
+dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --check-module "<directory>"
+```
 
 ## Build and test
 
-Install the .NET 10 SDK and run these commands from the repository root. The smoke tests need no game files.
+Install the .NET 10 SDK and run these commands from the repository root. The tests need no game files.
 
 ```sh
 dotnet build OpenSosaria.sln --configuration Release
@@ -50,7 +56,7 @@ dotnet test OpenSosaria.sln --configuration Release --no-build
 | `src/OpenSosaria.Importer.Cli` | Command-line entry point for the importer. |
 | `src/OpenSosaria.Client` | The MonoGame front end. |
 | `src/OpenSosaria.Tools` | Developer tools: viewers, script runners, comparisons against the originals. |
-| `tests/` | Smoke tests for each project. |
+| `tests/` | Tests for each project. |
 
 ## License
 
