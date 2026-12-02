@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../OpenSosaria.Data/OpenSosaria.Data.csproj" />
+    <InternalsVisibleTo Include="OpenSosaria.Importer.Tests" />
   </ItemGroup>
 </Project>
