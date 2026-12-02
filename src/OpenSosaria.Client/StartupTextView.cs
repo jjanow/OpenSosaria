@@ -40,10 +40,21 @@ internal sealed class StartupTextView : IDisposable
 
     private static readonly ResourceManager DungeonStrings = new("OpenSosaria.Client.DungeonPreviewText",
         typeof(StartupTextView).Assembly);
+    private static readonly ResourceManager CastleStrings = new("OpenSosaria.Client.CastlePreviewText",
+        typeof(StartupTextView).Assembly);
     private static readonly SKRect DungeonBounds = new(Margin, 63, 351, 325);
 
-    internal static readonly string[] KeyLabels =
+    private static readonly string[] NumberKeys =
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "-", "+", "E", "Del", "Enter"];
+
+    internal const int NameKeyColumns = 11;
+    private static readonly string[] NameKeys =
+    [
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K",
+        "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V",
+        "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6",
+        "7", "8", "9", "-", "'", ".", ",", "/", "Space", "Del", "Enter"
+    ];
 
     private readonly SKBitmap bitmap = new(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
     private readonly SKTypeface typeface = SKTypeface.FromFamilyName("monospace");
@@ -62,10 +73,15 @@ internal sealed class StartupTextView : IDisposable
         canvas = new(bitmap);
     }
 
-    internal static Rectangle KeyBounds(int index)
+    internal static ReadOnlySpan<string> KeysFor(bool name) => name ? NameKeys : NumberKeys;
+
+    internal static Rectangle KeyBounds(int index, bool name)
     {
+        if (name)
+            return new(6 + index % NameKeyColumns * 50, 236 + index / NameKeyColumns * 36, 48, 33);
+
         var x = 8 + index * KeyPitch;
-        return KeyLabels[index] switch
+        return NumberKeys[index] switch
         {
             "Del" => new(x, ScreenHeight + 8, 37, 32),
             "Enter" => new(x + 9, ScreenHeight + 8, 55, 32),
@@ -73,8 +89,8 @@ internal sealed class StartupTextView : IDisposable
         };
     }
 
-    internal static Rectangle ChoiceBounds(int index) =>
-        new(ChoiceLeft, 63 + index * 43, Width - ChoiceLeft - Margin, 39);
+    internal static Rectangle ChoiceBounds(int index, bool castle = false) =>
+        new(ChoiceLeft, (castle ? 301 : 63) + index * 43, Width - ChoiceLeft - Margin, 39);
 
     private static Rectangle TileBounds(int column, int row) =>
         new(Margin + column * TileSize, MapTop + row * TileSize, TileSize - 3, TileSize - 3);
@@ -111,11 +127,14 @@ internal sealed class StartupTextView : IDisposable
         return null;
     }
 
-    internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex, string padConfirm, string padAttack)
+    internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex,
+        string padConfirm, string padAttack, string padErase)
     {
         canvas.Clear(SKColors.Black);
 
-        if (preview.Surface is { } surface)
+        if (preview.InCastle)
+            DrawCastle(preview, cursor, padKey, choiceIndex, padConfirm, padErase);
+        else if (preview.Surface is { } surface)
             DrawSurface(preview, surface, choiceIndex, padConfirm, padAttack);
         else if (preview.Title.Stage == TitleStage.Startup)
         {
@@ -157,14 +176,80 @@ internal sealed class StartupTextView : IDisposable
             Write(Math.Max(lastRow + 1, 7), 1, preview.Text("difficulty") + preview.DifficultyField, cursor: cursor);
 
         Fill(new(0, ScreenHeight, Width, Height), new(24, 28, 35));
-        for (var index = 0; index < KeyLabels.Length; index++)
+        DrawKeys(name: false, padKey);
+    }
+
+    private void DrawKeys(bool name, int padKey)
+    {
+        var labels = KeysFor(name);
+        for (var index = 0; index < labels.Length; index++)
         {
-            var key = KeyBounds(index);
+            var key = KeyBounds(index, name);
             var selected = index == padKey;
             Fill(new(key.Left, key.Top, key.Right, key.Bottom), selected ? new(62, 117, 162) : new(44, 50, 60));
-            Label(KeyLabels[index], key.Center.X, key.Center.Y + 5, SKColors.White);
+            var label = name && labels[index] is ("Space" or "Del" or "Enter")
+                ? CastleText(labels[index]) : labels[index];
+            Label(label, key.Center.X, key.Center.Y + 5, SKColors.White);
         }
     }
+
+    private void DrawCastle(StartupPreview preview, bool cursor, int padKey, int selected, string padConfirm,
+        string padErase)
+    {
+        var surface = preview.Surface!;
+        var step = surface.Step;
+        var name = surface.PlayerName;
+        canvas.Clear(new(17, 23, 31));
+        Label(CastleText(step == AkalabethSurfaceStep.CastleKnighthood ? "Knighthood" : "Heading"),
+            Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
+        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+
+        if (preview.EditingCastleName)
+        {
+            var row = DrawCastleLines(4, CastleText("Welcome"));
+            Write(row, 2, preview.Field, cursor: cursor, marginColumns: 1);
+            DrawKeys(name: true, Math.Max(padKey, 0));
+            Label(CastleText("NameHelp", padConfirm, padErase), Width / 2, ScreenHeight + 29, SKColors.White);
+            return;
+        }
+
+        if (preview.AnsweringCastleOffer)
+        {
+            var row = name.Length == 0 ? 5 : DrawCastleLines(5, name) + 1;
+            DrawCastleLines(row, CastleText("Offer"));
+            DrawChoice(0, CastleText("Accept"), selected, castle: true);
+            DrawChoice(1, CastleText("Decline"), selected, castle: true);
+            Label(CastleText("OfferHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
+            return;
+        }
+
+        var target = preview.CreatureName(surface.QuestTask);
+        var order = string.IsNullOrEmpty(target) ? CastleText("UnspecifiedQuest") : CastleText("Assignment", target);
+        var message = step switch
+        {
+            AkalabethSurfaceStep.CastleDismissal => CastleText("Dismissal"),
+            AkalabethSurfaceStep.CastleFirstQuest => CastleText("FirstQuest", order),
+            AkalabethSurfaceStep.CastleReminder => CastleText("Reminder", name, order),
+            AkalabethSurfaceStep.CastleNextQuest => CastleText("NextQuest", name, order),
+            _ => CastleText("Ending", name, surface.SuggestedDifficulty!.Value)
+        };
+        var end = DrawCastleLines(5, message);
+        if (step is AkalabethSurfaceStep.CastleFirstQuest or AkalabethSurfaceStep.CastleNextQuest)
+            DrawCastleLines(end + 1, CastleText("Reward"));
+
+        DrawChoice(0, CastleText("Continue"), selected, castle: true);
+        Label(CastleText("ContinueHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
+    }
+
+    private int DrawCastleLines(int row, string text)
+    {
+        foreach (var line in text.Split('\n'))
+            row = Write(row, 2, line, marginColumns: 1) + 1;
+        return row;
+    }
+
+    private static string CastleText(string entry, params object[] values) =>
+        PreviewText(CastleStrings, entry, values);
 
     private void DrawCharacter(StartupPreview preview, AkalabethRoll roll, int selected, string padConfirm)
     {
@@ -252,7 +337,7 @@ internal sealed class StartupTextView : IDisposable
             AkalabethSurfaceStep.Starved => "Out of food",
             AkalabethSurfaceStep.Dead => "Your character has died",
             AkalabethSurfaceStep.RestartRequired => "The world could not be drawn",
-            _ => "Castle reached"
+            _ => ""
         };
         Label(heading, Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
 
@@ -293,9 +378,6 @@ internal sealed class StartupTextView : IDisposable
                 DrawChoice(0, "Create a new character", selected);
                 Label(AttackMessage(preview, surface), Margin, 125, SKColors.White, SKTextAlign.Left);
                 DrawChoiceHelp(padConfirm);
-                break;
-            default:
-                Label("The preview ends here.", Margin, 86, SKColors.White, SKTextAlign.Left);
                 break;
         }
     }
@@ -438,9 +520,12 @@ internal sealed class StartupTextView : IDisposable
         };
     }
 
-    private static string DungeonText(string entry, params object[] values)
+    private static string DungeonText(string entry, params object[] values) =>
+        PreviewText(DungeonStrings, entry, values);
+
+    private static string PreviewText(ResourceManager strings, string entry, object[] values)
     {
-        var text = DungeonStrings.GetString(entry) ?? throw new InvalidOperationException($"Missing dungeon text '{entry}'.");
+        var text = strings.GetString(entry) ?? throw new InvalidOperationException($"Missing preview text '{entry}'.");
         return values.Length == 0 ? text : string.Format(CultureInfo.CurrentCulture, text, values);
     }
 
@@ -509,9 +594,9 @@ internal sealed class StartupTextView : IDisposable
         Label($"Enter: X / pad {padConfirm} / center tile", Width / 2, ScreenHeight + 36, SKColors.White);
     }
 
-    private void DrawChoice(int index, string label, int selected, string? detail = null)
+    private void DrawChoice(int index, string label, int selected, string? detail = null, bool castle = false)
     {
-        var bounds = ChoiceBounds(index);
+        var bounds = ChoiceBounds(index, castle);
         Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
             index == selected ? new(49, 93, 127) : new(30, 40, 52));
         Label(label, bounds.Left + 12, detail is null ? bounds.Top + 24 : bounds.Top + 16,
@@ -520,7 +605,8 @@ internal sealed class StartupTextView : IDisposable
             Label(detail, bounds.Left + 12, bounds.Top + 32, new(195, 214, 228), SKTextAlign.Left);
     }
 
-    private int Write(int row, int column, string text, bool inverse = false, bool cursor = false)
+    private int Write(int row, int column, string text, bool inverse = false, bool cursor = false,
+        int marginColumns = 0)
     {
         var glyphs = System.Globalization.StringInfo.GetTextElementEnumerator(text);
         while (glyphs.MoveNext())
@@ -530,7 +616,11 @@ internal sealed class StartupTextView : IDisposable
             if (inverse)
                 Fill(new(x, y, x + CellWidth, y + CellHeight), SKColors.White);
             Label(glyphs.GetTextElement(), x + CellWidth / 2, y + 13, inverse ? SKColors.Black : SKColors.White);
-            AdvanceCell(ref row, ref column);
+            if (++column > Columns - marginColumns)
+            {
+                column = 1 + marginColumns;
+                row++;
+            }
         }
 
         if (cursor)
@@ -540,16 +630,6 @@ internal sealed class StartupTextView : IDisposable
             Fill(new(x + 2, y - 3, x + CellWidth - 2, y - 1), SKColors.White);
         }
         return row;
-    }
-
-    private static void AdvanceCell(ref int row, ref int column)
-    {
-        column++;
-        if (column > Columns)
-        {
-            column = 1;
-            row++;
-        }
     }
 
     private void Label(string text, int x, int baseline, SKColor color, SKTextAlign align = SKTextAlign.Center,
