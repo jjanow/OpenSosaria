@@ -103,10 +103,11 @@ public sealed class AkalabethStartup
             ? value : throw new InvalidDataException($"Module property '{property}' must be a 32-bit integer.");
 }
 
-/// <summary>Character creation and the opening shop for one loaded module session.</summary>
+/// <summary>Character creation, shopping and surface play for one loaded module session.</summary>
 public sealed class AkalabethStartupSession
 {
     private AkalabethOpeningShop? shop;
+    private AkalabethSurface? surface;
 
     internal AkalabethStartupSession(AkalabethStartup startup, ApplesoftRandom random)
     {
@@ -115,7 +116,19 @@ public sealed class AkalabethStartupSession
     }
 
     public AkalabethStartup Startup { get; }
-    public AkalabethCharacterCreation Creation { get; }
+    public AkalabethCharacterCreation Creation { get; private set; }
 
     public AkalabethOpeningShop OpenShop() => shop ??= Startup.Profile.CreateOpeningShop(Creation, Startup.ShopOffers);
+
+    public AkalabethSurface StartSurface() => surface ??= OpenShop().StartSurface(Startup.FoodItemKey);
+
+    public void Restart()
+    {
+        if (surface is null)
+            throw new InvalidOperationException("The surface session has not started.");
+
+        Creation = surface.Restart();
+        surface = null;
+        shop = null;
+    }
 }

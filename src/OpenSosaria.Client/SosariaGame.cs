@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using OpenSosaria.Core;
 
 namespace OpenSosaria.Client;
 
@@ -14,7 +15,7 @@ internal sealed class SosariaGame : Game
     private StartupTextView? textView;
     private (int Plate, int BytesWritten)? displayedImage;
     private (TitleStage Stage, Core.AkalabethCreationStep Step, Core.AkalabethRoll? Roll, string Field,
-        int Key, int Choice, int Purchases, bool ShopOpen, bool Cursor)? displayedText;
+        int Key, int Choice, int Revision, bool Cursor)? displayedText;
     private int padKey = -1;
     private int choiceIndex;
 
@@ -32,7 +33,7 @@ internal sealed class SosariaGame : Game
                     preview.Type(input.Character);
             };
         }
-        Window.Title = preview is null ? "OpenSosaria" : "OpenSosaria | Title preview";
+        Window.Title = preview is null ? "OpenSosaria" : "OpenSosaria | Akalabeth preview";
         IsMouseVisible = true;
     }
 
@@ -87,7 +88,7 @@ internal sealed class SosariaGame : Game
         var cursor = (preview!.Title.Stage == TitleStage.Welcome || preview.Editing) &&
             elapsed.TotalMilliseconds % 1000 < 500;
         var state = (preview.Title.Stage, preview.Creation.Step, preview.Creation.Roll, preview.Field,
-            padKey, choiceIndex, preview.PurchaseAttempts, preview.Shop is { IsOpen: true }, cursor);
+            padKey, choiceIndex, preview.Revision, cursor);
         if (displayedText != state)
         {
             var confirm = controls.PadBindings.First(binding => binding.Value == StartupAction.Confirm).Key;
@@ -99,6 +100,28 @@ internal sealed class SosariaGame : Game
 
     private void HandleAction(StartupAction action, bool pad)
     {
+        if (preview!.Surface?.Step == AkalabethSurfaceStep.Command && action != StartupAction.Exit)
+        {
+            var command = action switch
+            {
+                StartupAction.Previous => AkalabethSurfaceAction.North,
+                StartupAction.Next or StartupAction.South => AkalabethSurfaceAction.South,
+                StartupAction.Left => AkalabethSurfaceAction.West,
+                StartupAction.Right => AkalabethSurfaceAction.East,
+                StartupAction.Confirm => pad ? AkalabethSurfaceAction.Enter : AkalabethSurfaceAction.North,
+                StartupAction.EnterLocation => AkalabethSurfaceAction.Enter,
+                StartupAction.Pass => AkalabethSurfaceAction.Pass,
+                StartupAction.Erase when pad => AkalabethSurfaceAction.Pass,
+                StartupAction.Statistics => AkalabethSurfaceAction.Statistics,
+                StartupAction.Pause => AkalabethSurfaceAction.TogglePause,
+                StartupAction.Attack => AkalabethSurfaceAction.Attack,
+                _ => (AkalabethSurfaceAction?)null
+            };
+            if (command is { } surfaceAction)
+                preview.TakeSurfaceCommand(surfaceAction);
+            return;
+        }
+
         switch (action)
         {
             case StartupAction.Confirm:
@@ -114,7 +137,9 @@ internal sealed class SosariaGame : Game
                 break;
             case StartupAction.Previous:
             case StartupAction.Next:
-                var direction = action == StartupAction.Next ? 1 : -1;
+            case StartupAction.Left:
+            case StartupAction.Right:
+                var direction = action is StartupAction.Next or StartupAction.Right ? 1 : -1;
                 var choices = preview!.ChoiceCount;
                 if (choices > 0)
                     choiceIndex = (choiceIndex + choices + direction) % choices;
@@ -125,7 +150,11 @@ internal sealed class SosariaGame : Game
                 }
                 break;
             case StartupAction.Exit:
-                Exit();
+                if (!pad && preview.Surface?.Step is AkalabethSurfaceStep.Starved or AkalabethSurfaceStep.Dead
+                    or AkalabethSurfaceStep.RestartRequired)
+                    Choose(0);
+                else
+                    Exit();
                 break;
         }
     }
@@ -134,6 +163,12 @@ internal sealed class SosariaGame : Game
     {
         if (preview!.Title.Continue())
             return;
+        if (preview.Surface?.Step == AkalabethSurfaceStep.Command)
+        {
+            if (StartupTextView.SurfaceActionAt(point) is { } action)
+                preview.TakeSurfaceCommand(action);
+            return;
+        }
         if (preview.ChoiceCount > 0)
         {
             for (var index = 0; index < preview.ChoiceCount; index++)
@@ -162,8 +197,9 @@ internal sealed class SosariaGame : Game
     private void Choose(int index)
     {
         var step = preview!.Creation.Step;
+        var surfaceStep = preview.Surface?.Step;
         preview.Choose(index);
-        choiceIndex = preview.Creation.Step == step && preview.ChoiceCount > 0 ? index : 0;
+        choiceIndex = preview.Creation.Step == step && preview.Surface?.Step == surfaceStep ? index : 0;
     }
 
     private void ActivateKey(int index)

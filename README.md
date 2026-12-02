@@ -27,9 +27,9 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Startup preview.** The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
+**Akalabeth preview.** The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
-class selection and the opening shop.
+class selection, the opening shop, overworld movement and town shopping.
 Headless sessions can load startup text and start character creation and the opening shop from an imported
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
@@ -48,7 +48,9 @@ Press Space, click the preview, or press A on a gamepad to start. Type the numbe
 click the on-screen keys, or select those keys with the D-pad and A. Use a fresh import to preview
 the title from a directory created before the title plates were added.
 Use Up and Down with Enter, the D-pad with A, or the mouse to review the roll, choose a class and shop.
-Select **Leave shop** to see your final inventory and gold.
+Select **Leave shop** to reach the starting town. Move with the arrow keys, D-pad, or by clicking a
+neighboring tile. Press **X**, press **A** on the gamepad, or click the center tile to enter a location.
+You can buy supplies in towns and return to the overworld. Entering a dungeon or castle ends the preview.
 
 The [game-data format](docs/data-format.md) describes the module resources and reconstruction recipes.
 See the [bug-fix log](docs/bug-fixes.md) and [differences from the original games](docs/original-game-differences.md)

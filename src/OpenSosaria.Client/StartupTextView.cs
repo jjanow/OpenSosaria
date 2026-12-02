@@ -16,6 +16,16 @@ internal sealed class StartupTextView : IDisposable
     private const int KeyPitch = 32;
     private const int Margin = 24;
     private const int ChoiceLeft = 222;
+    private const int MapTop = 74;
+    private const int TileSize = 84;
+
+    private static readonly (AkalabethSurfaceAction Action, string Label)[] SurfaceButtons =
+    [
+        (AkalabethSurfaceAction.Enter, "Enter"),
+        (AkalabethSurfaceAction.Pass, "Pass"),
+        (AkalabethSurfaceAction.Statistics, "Statistics"),
+        (AkalabethSurfaceAction.TogglePause, "Pause")
+    ];
 
     internal static readonly string[] KeyLabels =
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "-", "+", "E", "Del", "Enter"];
@@ -50,11 +60,35 @@ internal sealed class StartupTextView : IDisposable
     internal static Rectangle ChoiceBounds(int index) =>
         new(ChoiceLeft, 63 + index * 43, Width - ChoiceLeft - Margin, 39);
 
+    private static Rectangle TileBounds(int column, int row) =>
+        new(Margin + column * TileSize, MapTop + row * TileSize, TileSize - 3, TileSize - 3);
+
+    private static Rectangle SurfaceButtonBounds(int index) =>
+        new(302, MapTop + index * 43, Width - 302 - Margin, 39);
+
+    internal static AkalabethSurfaceAction? SurfaceActionAt(Point point)
+    {
+        for (var i = 0; i < SurfaceButtons.Length; i++)
+        {
+            if (SurfaceButtonBounds(i).Contains(point))
+                return SurfaceButtons[i].Action;
+        }
+
+        if (TileBounds(1, 0).Contains(point)) return AkalabethSurfaceAction.North;
+        if (TileBounds(1, 2).Contains(point)) return AkalabethSurfaceAction.South;
+        if (TileBounds(0, 1).Contains(point)) return AkalabethSurfaceAction.West;
+        if (TileBounds(2, 1).Contains(point)) return AkalabethSurfaceAction.East;
+        if (TileBounds(1, 1).Contains(point)) return AkalabethSurfaceAction.Enter;
+        return null;
+    }
+
     internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex, string padConfirm)
     {
         canvas.Clear(SKColors.Black);
 
-        if (preview.Title.Stage == TitleStage.Startup)
+        if (preview.Surface is { } surface)
+            DrawSurface(preview, surface, choiceIndex, padConfirm);
+        else if (preview.Title.Stage == TitleStage.Startup)
         {
             if (preview.Creation.Roll is { } roll)
                 DrawCharacter(preview, roll, choiceIndex, padConfirm);
@@ -111,20 +145,10 @@ internal sealed class StartupTextView : IDisposable
         {
             AkalabethCreationStep.ReviewRoll => "Review attributes",
             AkalabethCreationStep.SelectClass => "Choose a class",
-            _ => shop!.IsOpen ? "Opening shop" : "Shop closed"
+            _ => "Opening shop"
         };
         Label(heading, Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
-        Fill(new(Margin, 63, ChoiceLeft - 16, 251), new(30, 40, 52));
-        var attributes = shop?.Attributes ?? roll;
-        double[] values = [attributes.HitPoints, attributes.Strength, attributes.Dexterity,
-            attributes.Stamina, attributes.Wisdom, attributes.Gold];
-        for (var i = 0; i < values.Length; i++)
-        {
-            var label = StartupPreview.PlainText(preview.AttributeLabels[i]).Trim().TrimEnd('.');
-            var baseline = 88 + i * 29;
-            Label(label, Margin + 12, baseline, new(179, 199, 214), SKTextAlign.Left);
-            Label($"{values[i]}", ChoiceLeft - 28, baseline, SKColors.White, SKTextAlign.Right);
-        }
+        DrawAttributes(preview, shop?.Attributes ?? roll);
 
         if (shop is null)
         {
@@ -135,30 +159,44 @@ internal sealed class StartupTextView : IDisposable
         else
         {
             Label(shop.Class.ToString(), Margin + 12, 277, SKColors.White, SKTextAlign.Left);
-            DrawShop(preview, shop, selected);
+            DrawShop(preview, shop.Offers, shop.Inventory, selected);
         }
 
-        if (preview.ChoiceCount > 0)
+        DrawChoiceHelp(padConfirm);
+    }
+
+    private void DrawAttributes(StartupPreview preview, AkalabethRoll attributes)
+    {
+        Fill(new(Margin, 63, ChoiceLeft - 16, 251), new(30, 40, 52));
+        double[] values = [attributes.HitPoints, attributes.Strength, attributes.Dexterity,
+            attributes.Stamina, attributes.Wisdom, attributes.Gold];
+        for (var i = 0; i < values.Length; i++)
         {
-            Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
-            Label($"Click an option  /  Arrows + Enter  /  D-pad + {padConfirm}",
-                Width / 2, ScreenHeight + 29, SKColors.White);
+            var label = StartupPreview.PlainText(preview.AttributeLabels[i]).Trim().TrimEnd('.');
+            var baseline = 88 + i * 29;
+            Label(label, Margin + 12, baseline, new(179, 199, 214), SKTextAlign.Left);
+            Label($"{values[i]}", ChoiceLeft - 28, baseline, SKColors.White, SKTextAlign.Right);
         }
     }
 
-    private void DrawShop(StartupPreview preview, AkalabethOpeningShop shop, int selected)
+    private void DrawChoiceHelp(string padConfirm)
     {
-        for (var i = 0; i < shop.Offers.Count; i++)
-        {
-            var offer = shop.Offers[i];
-            var owned = shop.Inventory[offer.ItemKey];
-            var detail = shop.IsOpen ? $"{offer.Price} gold for {offer.Quantity}  /  {owned} owned" : $"{owned} owned";
-            DrawChoice(i, preview.ItemName(offer.ItemKey), shop.IsOpen ? selected : -1, detail);
-        }
-        if (!shop.IsOpen)
-            return;
+        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+        Label($"Click an option  /  Arrows + Enter  /  D-pad + {padConfirm}",
+            Width / 2, ScreenHeight + 29, SKColors.White);
+    }
 
-        DrawChoice(shop.Offers.Count, "Leave shop", selected);
+    private void DrawShop(StartupPreview preview, IReadOnlyList<AkalabethShopOffer> offers,
+        IReadOnlyDictionary<string, double> inventory, int selected)
+    {
+        for (var i = 0; i < offers.Count; i++)
+        {
+            var offer = offers[i];
+            var owned = inventory[offer.ItemKey];
+            DrawChoice(i, preview.ItemName(offer.ItemKey), selected, $"{offer.Price} gold for {offer.Quantity}  /  {owned} owned");
+        }
+
+        DrawChoice(offers.Count, "Leave shop", selected);
         var status = preview.PurchaseResult switch
         {
             ShopPurchaseResult.Purchased => "Purchase complete.",
@@ -168,6 +206,110 @@ internal sealed class StartupTextView : IDisposable
             _ => ""
         };
         Label(status, Margin, 376, new(179, 199, 214), SKTextAlign.Left);
+    }
+
+    private void DrawSurface(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm)
+    {
+        canvas.Clear(new(17, 23, 31));
+        var heading = surface.Step switch
+        {
+            AkalabethSurfaceStep.Command => "Overworld",
+            AkalabethSurfaceStep.TownShop => "Town shop",
+            AkalabethSurfaceStep.Statistics => "Statistics",
+            AkalabethSurfaceStep.Starved => "Out of food",
+            AkalabethSurfaceStep.Dead => "Your character has died",
+            AkalabethSurfaceStep.RestartRequired => "The world could not be drawn",
+            _ => surface.Dungeon is null ? "Castle reached" : "Dungeon reached"
+        };
+        Label(heading, Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
+
+        switch (surface.Step)
+        {
+            case AkalabethSurfaceStep.Command:
+                DrawMap(surface, preview.SurfaceOutcome, padConfirm);
+                break;
+            case AkalabethSurfaceStep.TownShop:
+                DrawAttributes(preview, surface.Attributes);
+                DrawShop(preview, surface.Offers, surface.Inventory, selected);
+                DrawChoiceHelp(padConfirm);
+                break;
+            case AkalabethSurfaceStep.Statistics:
+                DrawAttributes(preview, surface.Attributes);
+                DrawChoice(0, "Return", selected);
+                for (var i = 0; i < surface.Offers.Count; i++)
+                {
+                    var key = surface.Offers[i].ItemKey;
+                    var baseline = 128 + i * 29;
+                    Label(preview.ItemName(key), ChoiceLeft + 12, baseline, SKColors.White, SKTextAlign.Left);
+                    Label($"{surface.Inventory[key]}", Width - Margin - 12, baseline, SKColors.White, SKTextAlign.Right);
+                }
+                DrawChoiceHelp(padConfirm);
+                break;
+            case AkalabethSurfaceStep.Starved:
+            case AkalabethSurfaceStep.Dead:
+            case AkalabethSurfaceStep.RestartRequired:
+                DrawChoice(0, "Create a new character", selected);
+                DrawChoiceHelp(padConfirm);
+                break;
+            default:
+                Label("The preview ends here.", Margin, 86, SKColors.White, SKTextAlign.Left);
+                break;
+        }
+    }
+
+    private void DrawMap(AkalabethSurface surface, AkalabethSurfaceOutcome? outcome, string padConfirm)
+    {
+        var (x, y) = surface.Position;
+        for (var row = 0; row < 3; row++)
+        {
+            for (var column = 0; column < 3; column++)
+            {
+                var tile = surface.World[x + column - 1, y + row - 1];
+                var bounds = TileBounds(column, row);
+                var current = row == 1 && column == 1;
+                var background = current ? new SKColor(49, 93, 127) : tile switch
+                {
+                    AkalabethOverworldTile.Mountain => new(70, 65, 62),
+                    AkalabethOverworldTile.OpenGround => new(30, 50, 40),
+                    _ => new(52, 44, 69)
+                };
+                Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom), background);
+                var name = tile == AkalabethOverworldTile.OpenGround ? "Ground" : tile.ToString();
+                Label(name, bounds.Center.X, bounds.Center.Y + (current ? 0 : 5), SKColors.White);
+                if (current)
+                    Label("You", bounds.Center.X, bounds.Center.Y + 21, new(195, 214, 228));
+            }
+        }
+
+        for (var i = 0; i < SurfaceButtons.Length; i++)
+        {
+            var bounds = SurfaceButtonBounds(i);
+            Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom), new(30, 40, 52));
+            var label = SurfaceButtons[i].Action == AkalabethSurfaceAction.TogglePause
+                ? $"Pause: {(surface.PauseEnabled ? "on" : "off")}" : SurfaceButtons[i].Label;
+            Label(label, bounds.Left + 12, bounds.Top + 24, SKColors.White, SKTextAlign.Left);
+        }
+
+        if (surface.Status is { } status)
+        {
+            Label($"Food {status.Food}", 314, 270, SKColors.White, SKTextAlign.Left);
+            Label($"HP   {status.HitPoints}", 314, 294, SKColors.White, SKTextAlign.Left);
+            Label($"Gold {status.Gold}", 314, 318, SKColors.White, SKTextAlign.Left);
+        }
+
+        Label($"Position ({x}, {y})", Margin, 351, SKColors.White, SKTextAlign.Left);
+        var message = outcome switch
+        {
+            AkalabethSurfaceOutcome.BlockedByMountain => "Mountain blocks the way.",
+            AkalabethSurfaceOutcome.Passed => "You wait a turn.",
+            AkalabethSurfaceOutcome.Unavailable => "No outdoor attacks.",
+            AkalabethSurfaceOutcome.Unrecognized => "There is no entrance here.",
+            _ => ""
+        };
+        Label(message, 302, 351, new(195, 214, 228), SKTextAlign.Left);
+        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+        Label("Move with arrows, D-pad, or a neighboring tile", Width / 2, ScreenHeight + 18, SKColors.White);
+        Label($"Enter: X / pad {padConfirm} / center tile", Width / 2, ScreenHeight + 36, SKColors.White);
     }
 
     private void DrawChoice(int index, string label, int selected, string? detail = null)
