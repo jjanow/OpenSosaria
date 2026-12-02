@@ -28,16 +28,19 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 ## Status
 
 **Engine skeleton.** Headless tests verify Akalabeth character creation, the opening shop, surface turns,
-dungeon generation and combat, and the castle audience through knighthood. The Client can check module
-rules-profile selection. Game import and on-screen play are still pending.
+dungeon generation and combat, and the castle audience through knighthood. The importer supports the
+1980 California Pacific Apple II retail Akalabeth D13. On-screen play is still pending.
 
-The [game-data format](docs/data-format.md) specifies how the importer will build modules from original files.
-After building the solution in Release mode, check a module's profile and required resource keys without opening a window.
+After building the solution in Release mode, import your D13 into a new or empty directory. The verifier
+rebuilds the disk and its file payloads from the module and compares each block with your image.
 
 ```sh
-dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --check-module "<directory>"
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import disk.d13 akalabeth-module
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify disk.d13 akalabeth-module
+dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --check-module akalabeth-module
 ```
 
+The [game-data format](docs/data-format.md) describes the module resources and reconstruction recipes.
 See the [bug-fix log](docs/bug-fixes.md) and [differences from the original games](docs/original-game-differences.md)
 for changes implemented in OpenSosaria.
 

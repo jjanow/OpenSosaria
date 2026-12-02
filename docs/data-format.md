@@ -67,8 +67,9 @@ Dungeon rules use the designated food item as inventory slot 0 and the remaining
 as slots 1 through 5 for the rapier, axe, shield, bow and magic amulet. Chest rewards and theft draw from these six slots.
 
 The headless `ModuleRules.ReadOpeningShop` entry point takes the table stream and a completed character.
-The manifest-only check retains its startup resource requirements. Importing the table and resolving
-its item references against the complete module are part of the importer and resource loading work.
+The retail D13 importer generates the table and its six item resources. The importer verifies the
+item and label references during reconstruction. The manifest-only Client check still checks the
+two startup keys.
 
 ## Resource identity and gameplay data
 
