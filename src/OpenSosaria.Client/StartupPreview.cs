@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenSosaria.Core;
 using OpenSosaria.Data;
 
@@ -44,16 +45,25 @@ internal sealed class StartupPreview
     internal AkalabethSurface? Surface { get; private set; }
     internal AkalabethSurfaceOutcome? SurfaceOutcome { get; private set; }
     internal AkalabethDungeonOutcome? DungeonOutcome { get; private set; }
+    internal AkalabethWeaponResult? WeaponResult { get; private set; }
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
     internal int Revision { get; private set; }
+    internal int CombatChoiceCount => Surface?.Step switch
+    {
+        AkalabethSurfaceStep.DungeonWeapon => (int)AkalabethWeapon.Amulet + 1,
+        AkalabethSurfaceStep.DungeonAxeMode => 2,
+        AkalabethSurfaceStep.DungeonAmuletEffect => (int)AkalabethAmuletEffect.Transformation,
+        _ => 0
+    };
     internal int ChoiceCount => Creation.Step switch
     {
         AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
         _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
         _ when Surface is { Step: AkalabethSurfaceStep.TownShop } surface => surface.Offers.Count + 1,
-        _ when Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.Starved
-            or AkalabethSurfaceStep.Dead or AkalabethSurfaceStep.RestartRequired => 1,
-        _ => 0
+        _ when Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.DungeonPause
+            or AkalabethSurfaceStep.DungeonAttackPause or AkalabethSurfaceStep.Starved or AkalabethSurfaceStep.Dead
+            or AkalabethSurfaceStep.RestartRequired => 1,
+        _ => CombatChoiceCount
     };
     internal bool Editing => Title.Stage == TitleStage.Startup &&
         Creation.Step is AkalabethCreationStep.LuckyNumber or AkalabethCreationStep.Difficulty;
@@ -63,6 +73,10 @@ internal sealed class StartupPreview
 
     internal string Text(string entry) => PlainText(text[entry]);
     internal string ItemName(string key) => PlainText(session.Startup.ItemNames[key]).Trim();
+    internal string? CreatureName(int type) =>
+        session.Startup.CreatureNames.TryGetValue(type.ToString(CultureInfo.InvariantCulture), out var name)
+            ? PlainText(name).Trim()
+            : null;
     internal static string PlainText(IReadOnlyList<ModuleTextToken> tokens) =>
         string.Concat(tokens.OfType<ModuleTextToken.Text>().Select(token => token.Value));
 
@@ -145,6 +159,7 @@ internal sealed class StartupPreview
             return;
 
         SurfaceOutcome = null;
+        WeaponResult = null;
         DungeonOutcome = surface.TakeDungeonCommand(action);
         Revision++;
     }
@@ -163,6 +178,16 @@ internal sealed class StartupPreview
                 DungeonOutcome = null;
                 surface.CompleteInteraction();
                 break;
+            case AkalabethSurfaceStep.DungeonWeapon:
+                WeaponResult = surface.ChooseWeapon((AkalabethWeapon)index);
+                break;
+            case AkalabethSurfaceStep.DungeonAxeMode:
+                surface.ChooseAxeMode(throwAxe: index == 1);
+                break;
+            case AkalabethSurfaceStep.DungeonAmuletEffect:
+                surface.ChooseAmuletEffect((AkalabethAmuletEffect)(index + 1));
+                break;
+            case AkalabethSurfaceStep.DungeonAttackPause:
             case AkalabethSurfaceStep.DungeonPause:
                 surface.CompleteInteraction();
                 break;
@@ -174,6 +199,7 @@ internal sealed class StartupPreview
                 Surface = null;
                 SurfaceOutcome = null;
                 DungeonOutcome = null;
+                WeaponResult = null;
                 PurchaseResult = null;
                 Field = luckyField = difficultyField = "";
                 break;

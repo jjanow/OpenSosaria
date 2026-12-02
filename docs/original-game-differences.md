@@ -9,7 +9,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-02, Akalabeth dungeon preview.** The 1980 California Pacific Apple II program shows a
   wireframe dungeon, individual creature drawings and a keyboard command prompt. The Client preview
   uses shaded corridors, geometric markers, a status panel and clickable commands with keyboard and
-  gamepad bindings. These presentation choices apply in the title preview.
+  gamepad bindings. The retail program reads single keys for weapons, axe mode and amulet effects.
+  The Client preview adds clickable and gamepad-selectable menus and keeps attack results visible
+  when the dungeon command prompt returns. These presentation choices apply in the title preview.
 - **2026-12-02, Akalabeth character and shop preview.** The 1980 California Pacific Apple II program
   uses text prompts and single-key commands for roll review, class selection and shopping. The Client
   preview presents these actions as focusable options with keyboard, mouse and gamepad controls. It

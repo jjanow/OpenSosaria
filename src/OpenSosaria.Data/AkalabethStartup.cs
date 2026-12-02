@@ -12,6 +12,7 @@ public sealed class AkalabethStartup
     private const string CharacterTable = "rule-table/base/character-creation";
     private const string ShopTextTable = "string-table/base/shop";
     private const string ShopRuleTable = "rule-table/base/opening-shop";
+    private const string CreatureTable = "string-table/base/creatures";
     private const int SlotCount = 6;
 
     private AkalabethStartup(RulesProfile profile, ModuleResources resources, ModuleStrings strings)
@@ -38,6 +39,9 @@ public sealed class AkalabethStartup
             }));
         }
         ItemNames = new ReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>>(itemNames);
+        CreatureNames = resources.Contains(CreatureTable)
+            ? strings.ReadTable(CreatureTable)
+            : ReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>>.Empty;
     }
 
     public RulesProfile Profile { get; }
@@ -47,6 +51,7 @@ public sealed class AkalabethStartup
     public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> ShopText { get; }
     public IReadOnlyList<AkalabethShopOffer> ShopOffers { get; }
     public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> ItemNames { get; }
+    public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> CreatureNames { get; }
     public string FoodItemKey => ShopOffers[0].ItemKey;
 
     public static AkalabethStartup Load(string directory, string? locale = null)
