@@ -3,7 +3,10 @@ using Microsoft.Xna.Framework.Input;
 
 namespace OpenSosaria.Client;
 
-internal enum StartupAction { Confirm, Erase, Previous, Next, Exit }
+internal enum StartupAction
+{
+    Confirm, Erase, Previous, Next, Left, Right, South, EnterLocation, Pass, Statistics, Pause, Attack, Exit
+}
 
 internal sealed class StartupControls
 {
@@ -13,6 +16,14 @@ internal sealed class StartupControls
         [Keys.Back] = StartupAction.Erase,
         [Keys.Up] = StartupAction.Previous,
         [Keys.Down] = StartupAction.Next,
+        [Keys.Left] = StartupAction.Left,
+        [Keys.Right] = StartupAction.Right,
+        [Keys.OemQuestion] = StartupAction.South,
+        [Keys.X] = StartupAction.EnterLocation,
+        [Keys.Space] = StartupAction.Pass,
+        [Keys.S] = StartupAction.Statistics,
+        [Keys.P] = StartupAction.Pause,
+        [Keys.A] = StartupAction.Attack,
         [Keys.Escape] = StartupAction.Exit
     };
 
@@ -22,8 +33,10 @@ internal sealed class StartupControls
         [Buttons.B] = StartupAction.Erase,
         [Buttons.DPadUp] = StartupAction.Previous,
         [Buttons.DPadDown] = StartupAction.Next,
-        [Buttons.DPadLeft] = StartupAction.Previous,
-        [Buttons.DPadRight] = StartupAction.Next,
+        [Buttons.DPadLeft] = StartupAction.Left,
+        [Buttons.DPadRight] = StartupAction.Right,
+        [Buttons.X] = StartupAction.Statistics,
+        [Buttons.Y] = StartupAction.Pause,
         [Buttons.Back] = StartupAction.Exit
     };
 

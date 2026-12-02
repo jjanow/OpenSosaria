@@ -41,12 +41,17 @@ internal sealed class StartupPreview
     internal AkalabethCharacterCreation Creation => session.Creation;
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
     internal AkalabethOpeningShop? Shop { get; private set; }
+    internal AkalabethSurface? Surface { get; private set; }
+    internal AkalabethSurfaceOutcome? SurfaceOutcome { get; private set; }
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
-    internal int PurchaseAttempts { get; private set; }
+    internal int Revision { get; private set; }
     internal int ChoiceCount => Creation.Step switch
     {
         AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
         _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
+        _ when Surface is { Step: AkalabethSurfaceStep.TownShop } surface => surface.Offers.Count + 1,
+        _ when Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.Starved
+            or AkalabethSurfaceStep.Dead or AkalabethSurfaceStep.RestartRequired => 1,
         _ => 0
     };
     internal bool Editing => Title.Stage == TitleStage.Startup &&
@@ -94,6 +99,10 @@ internal sealed class StartupPreview
 
     internal void Choose(int index)
     {
+        if (index < 0 || index >= ChoiceCount)
+            return;
+
+        Revision++;
         switch (Creation.Step)
         {
             case AkalabethCreationStep.ReviewRoll:
@@ -107,10 +116,49 @@ internal sealed class StartupPreview
                 if (index == shop.Offers.Count)
                 {
                     shop.Leave();
+                    PurchaseResult = null;
+                    Surface = session.StartSurface();
                     break;
                 }
                 PurchaseResult = shop.Buy(shop.Offers[index].ItemKey);
-                PurchaseAttempts++;
+                break;
+            case AkalabethCreationStep.Complete when Surface is { } surface:
+                ChooseSurface(surface, index);
+                break;
+        }
+    }
+
+    internal void TakeSurfaceCommand(AkalabethSurfaceAction action)
+    {
+        if (Surface is not { Step: AkalabethSurfaceStep.Command } surface)
+            return;
+
+        SurfaceOutcome = surface.TakeCommand(action);
+        Revision++;
+    }
+
+    private void ChooseSurface(AkalabethSurface surface, int index)
+    {
+        switch (surface.Step)
+        {
+            case AkalabethSurfaceStep.TownShop when index < surface.Offers.Count:
+                PurchaseResult = surface.Buy(surface.Offers[index].ItemKey);
+                break;
+            case AkalabethSurfaceStep.TownShop:
+            case AkalabethSurfaceStep.Statistics:
+                PurchaseResult = null;
+                SurfaceOutcome = null;
+                surface.CompleteInteraction();
+                break;
+            case AkalabethSurfaceStep.Starved:
+            case AkalabethSurfaceStep.Dead:
+            case AkalabethSurfaceStep.RestartRequired:
+                session.Restart();
+                Shop = null;
+                Surface = null;
+                SurfaceOutcome = null;
+                PurchaseResult = null;
+                Field = luckyField = difficultyField = "";
                 break;
         }
     }
