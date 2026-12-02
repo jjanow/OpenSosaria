@@ -59,7 +59,8 @@ internal sealed class RetailModuleFiles(string directory)
     }
 
     internal sealed record ModuleManifest(int FormatVersion, string Id, string Game, string RulesProfile,
-        string DefaultLocale, ResourceIndex[] Resources, Index[] PresentationPacks, Index[] SourceSets);
+        string DefaultLocale, ResourceIndex[] Resources, Index[] PresentationPacks, Index[] SourceSets,
+        string? DefaultPresentationPack = null);
     internal sealed record ResourceIndex(string Key, string Path);
     internal sealed record Index(string Id, string Path);
 

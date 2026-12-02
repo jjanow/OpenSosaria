@@ -28,6 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 ## Status
 
 **Engine skeleton.** The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
+It extracts the three title plates into the Apple II presentation pack.
 Headless sessions can load startup text and start character creation and the opening shop from an imported
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood. On-screen play is still pending.

@@ -6,7 +6,7 @@ namespace OpenSosaria.Importer;
 internal static class RetailReconstruction
 {
     internal static Dictionary<string, byte[]> Build(RetailModuleFiles files, SourceManifest source,
-        Dictionary<string, JsonElement> resources)
+        Dictionary<string, JsonElement> resources, Dictionary<string, byte[]> titleImages)
     {
         var recipes = new Dictionary<string, Block>(StringComparer.Ordinal);
         foreach (var block in source.Blocks)
@@ -31,6 +31,11 @@ internal static class RetailReconstruction
                 throw new InvalidDataException($"Missing block '{id}' in source set 'rules'.");
             if (!active.Add(id))
                 throw new InvalidDataException($"Reconstruction dependency cycle at block '{id}' in source set 'rules'.");
+
+            var titleKey = AkalabethTitlePack.ResourceForBlock(id);
+            if (titleImages.Count > 0 && titleKey is not null &&
+                block.Parts is not [{ Kind: "encode", Scope: AkalabethTitlePack.Id, Codec: AkalabethTitlePack.Codec }])
+                throw new InvalidDataException($"Expected one Apple II title image recipe in block '{id}'.");
 
             var bytes = new byte[block.Length];
             var cursor = 0;
@@ -69,6 +74,13 @@ internal static class RetailReconstruction
                                 $"uses {encoded.Length} bytes. The original range requires {part.Length}.");
                         }
                         encoded.CopyTo(destination);
+                        break;
+                    case { Kind: "encode", Scope: AkalabethTitlePack.Id, Codec: AkalabethTitlePack.Codec,
+                        Resources: [var image], Blocks: [], Metadata: { } layout }:
+                        if (image != titleKey || !titleImages.TryGetValue(image, out var scanlines))
+                            throw new InvalidDataException($"Invalid Apple II title image '{image}' in block '{id}'.");
+                        var padding = files.ReadJson<AkalabethTitlePack.Layout>(SourceFile(layout)).Padding;
+                        AkalabethTitlePack.Encode(scanlines, padding, destination);
                         break;
                     default:
                         throw new InvalidDataException($"Invalid '{part.Kind}' recipe in block '{id}'.");
