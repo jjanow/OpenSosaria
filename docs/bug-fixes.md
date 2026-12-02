@@ -6,7 +6,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
-None recorded yet.
+- **2026-12-02, Akalabeth outdoor attack.** In the 1980 California Pacific Apple II edition, pressing A
+  or its Escape alias outdoors silently spent one food. OpenSosaria makes outdoor attack unavailable,
+  so attempting it preserves food and spends no turn. The fix is always active.
 
 ## OpenSosaria fixes
 

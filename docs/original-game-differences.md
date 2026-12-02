@@ -6,4 +6,6 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
-None recorded yet.
+- **2026-12-02, Akalabeth outdoor attack.** The 1980 California Pacific Apple II program treats outdoor
+  attack as an idle turn and consumes one food. OpenSosaria follows the playbook and makes attack
+  unavailable on the surface, including the original Escape alias. The rule is always active.
