@@ -8,7 +8,7 @@ internal sealed class ModuleResources
     private readonly string root;
     private readonly Dictionary<string, string> paths = new(StringComparer.Ordinal);
 
-    internal ModuleResources(string root, Dictionary<string, JsonElement> index)
+    internal ModuleResources(string root, Dictionary<string, JsonElement> index, string directory = "data/")
     {
         this.root = root;
         var indexedPaths = new HashSet<string>(StringComparer.Ordinal);
@@ -16,8 +16,8 @@ internal sealed class ModuleResources
         {
             var path = ReadString(resource, "path");
             ModulePaths.Validate(path);
-            if (!path.StartsWith("data/", StringComparison.Ordinal))
-                throw new InvalidDataException($"Module resource '{key}' must be under data/.");
+            if (!path.StartsWith(directory, StringComparison.Ordinal))
+                throw new InvalidDataException($"Module resource '{key}' must be under {directory}.");
             if (!indexedPaths.Add(path))
                 throw new InvalidDataException($"Duplicate module index path '{path}'.");
             ValidateFields(resource, "resource index", "key", "path");

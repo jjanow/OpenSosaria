@@ -9,3 +9,8 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-02, Akalabeth outdoor attack.** The 1980 California Pacific Apple II program treats outdoor
   attack as an idle turn and consumes one food. OpenSosaria follows the playbook and makes attack
   unavailable on the surface, including the original Escape alias. The rule is always active.
+- **2026-12-02, Akalabeth title preview.** The 1980 California Pacific Apple II title and startup prompts use
+  the machine's character generator and keyboard. The Client preview uses a system monospace font in
+  the same text grid and adds mouse and gamepad controls, including a numeric keypad. Wipe timing uses
+  the reference boot's column timing with evenly spaced writes within each column. These choices apply in
+  the title preview.

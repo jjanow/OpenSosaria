@@ -30,7 +30,25 @@ internal static class Program
             }
         }
 
-        Console.Error.WriteLine("Usage: OpenSosaria.Client [--check-module <directory>]");
+        if (args is ["--preview-title", var module] && !string.IsNullOrWhiteSpace(module))
+        {
+            StartupPreview preview;
+            try
+            {
+                preview = new(AkalabethStartup.Load(module), Apple2TitlePack.Load(module));
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Title preview failed. {exception.Message}");
+                return 1;
+            }
+
+            using var game = new SosariaGame(preview);
+            game.Run();
+            return 0;
+        }
+
+        Console.Error.WriteLine("Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory>]");
         return 2;
     }
 }

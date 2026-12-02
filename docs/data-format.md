@@ -143,6 +143,12 @@ scanline to the bottom with 40 bytes per row. Bits 0–6 hold the seven dots fro
 to right. Bit 7 carries the Apple II half-dot phase. The pack binds `title-initial`,
 `title-wipe-first` and `title-wipe-second` in playback order.
 
+`Apple2TitlePack.Load(directory)` resolves those slots through the default pack in the
+module manifest and validates the encoding and byte count. The Client's `--preview-title`
+command reads that pack and the startup text. It composites each wipe in packed scanline
+order before decoding the display, then passes the two numeric prompts to the loaded
+character creation session.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance
