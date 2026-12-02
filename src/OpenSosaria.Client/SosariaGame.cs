@@ -122,6 +122,27 @@ internal sealed class SosariaGame : Game
             return;
         }
 
+        if (preview.Surface?.Step == AkalabethSurfaceStep.DungeonCommand && action != StartupAction.Exit)
+        {
+            var command = action switch
+            {
+                StartupAction.Previous => AkalabethDungeonAction.Forward,
+                StartupAction.Next or StartupAction.South => AkalabethDungeonAction.TurnAround,
+                StartupAction.Left => AkalabethDungeonAction.TurnLeft,
+                StartupAction.Right => AkalabethDungeonAction.TurnRight,
+                StartupAction.Confirm => pad ? AkalabethDungeonAction.Climb : AkalabethDungeonAction.Forward,
+                StartupAction.EnterLocation => AkalabethDungeonAction.Climb,
+                StartupAction.Pass => AkalabethDungeonAction.Pass,
+                StartupAction.Erase when pad => AkalabethDungeonAction.Pass,
+                StartupAction.Statistics => AkalabethDungeonAction.Statistics,
+                StartupAction.Pause => AkalabethDungeonAction.TogglePause,
+                _ => (AkalabethDungeonAction?)null
+            };
+            if (command is { } dungeonAction)
+                preview.TakeDungeonCommand(dungeonAction);
+            return;
+        }
+
         switch (action)
         {
             case StartupAction.Confirm:
@@ -167,6 +188,12 @@ internal sealed class SosariaGame : Game
         {
             if (StartupTextView.SurfaceActionAt(point) is { } action)
                 preview.TakeSurfaceCommand(action);
+            return;
+        }
+        if (preview.Surface?.Step == AkalabethSurfaceStep.DungeonCommand)
+        {
+            if (StartupTextView.DungeonActionAt(point) is { } action)
+                preview.TakeDungeonCommand(action);
             return;
         }
         if (preview.ChoiceCount > 0)
