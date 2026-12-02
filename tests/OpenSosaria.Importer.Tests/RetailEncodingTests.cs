@@ -68,6 +68,44 @@ public sealed class RetailEncodingTests
         Assert.Equal("5"u8.ToArray(), RetailCodecs.Encode(RetailCodecs.ExtraFoodQuantity, table.RootElement, "/offers"));
     }
 
+    [Theory]
+    [InlineData(8184)]
+    [InlineData(8191)]
+    public void TitlePagesPreserveScanlineOrderPhaseAndUnusedBytes(int length)
+    {
+        var page = new byte[length];
+        page[0] = 0x81;
+        page[0x400] = 0x82;
+        page[0x80] = 0x83;
+        page[0x28] = 0x84;
+        page[0x1ff7] = 0x85;
+        page[0x78] = 0x86;
+        page[0x1f7f] = 0x87;
+        if (length > 8184)
+            page[^1] = 0x88;
+
+        var (scanlines, padding) = AkalabethTitlePack.Decode(page);
+
+        Assert.Equal(7680, scanlines.Length);
+        Assert.Equal(0x81, scanlines[0]);
+        Assert.Equal(0x82, scanlines[40]);
+        Assert.Equal(0x83, scanlines[8 * 40]);
+        Assert.Equal(0x84, scanlines[64 * 40]);
+        Assert.Equal(0x85, scanlines[^1]);
+        Assert.Equal(0x86, padding[0]);
+        Assert.Equal(0x87, padding[503]);
+        Assert.Equal(length - 7680, padding.Length);
+
+        var rebuilt = new byte[length];
+        AkalabethTitlePack.Encode(scanlines, padding, rebuilt);
+        Assert.Equal(page, rebuilt);
+
+        scanlines[64 * 40] ^= 0x80;
+        AkalabethTitlePack.Encode(scanlines, padding, rebuilt);
+        page[0x28] ^= 0x80;
+        Assert.Equal(page, rebuilt);
+    }
+
     private static byte[] SingleLine(ReadOnlySpan<byte> body)
     {
         // Link, line number, body, line terminator, end link and one trailing source byte.

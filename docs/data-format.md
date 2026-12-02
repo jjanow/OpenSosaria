@@ -136,6 +136,13 @@ map glyphs and supply metrics. Audio documents can reference PCM WAV samples or 
 its timing and loop metadata. Pack resources can reference other resources in the same pack. Source-specific
 encoding choices needed to rebuild an original asset live in its source set.
 
+The retail Akalabeth importer indexes `packs/apple2/pack.json` as its default presentation
+pack. Its `title-image` resources have an `encoding` of `apple2-hgr-scanlines` and a
+`data` path within the pack. The file contains 7,680 bytes, ordered from the top
+scanline to the bottom with 40 bytes per row. Bits 0–6 hold the seven dots from left
+to right. Bit 7 carries the Apple II half-dot phase. The pack binds `title-initial`,
+`title-wipe-first` and `title-wipe-second` in playback order.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance

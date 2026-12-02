@@ -25,17 +25,25 @@ public static class AkalabethRetailImporter
                 return new ResourceIndex(resource.Key, path);
             }).ToArray();
 
+        var titleRecipes = AkalabethTitlePack.Export(disk, output);
         var blocks = new List<Block>();
         var physicalSpans = new List<(string Id, AkalabethRetailDisk.PayloadSpan Span)>();
         foreach (var (id, file) in disk.Files)
         {
-            var recipe = new Recipe(output, id, file.Bytes);
-            if (resources.Fields.TryGetValue(id, out var fields))
+            if (titleRecipes.TryGetValue(id, out var titleRecipe))
             {
-                foreach (var field in fields.OrderBy(field => field.Range.Offset))
-                    recipe.Encode(field);
+                blocks.Add(new(id, file.Bytes.Length, AkalabethRetailDisk.Sha256(file.Bytes), [titleRecipe]));
             }
-            blocks.Add(recipe.Finish());
+            else
+            {
+                var recipe = new Recipe(output, id, file.Bytes);
+                if (resources.Fields.TryGetValue(id, out var fields))
+                {
+                    foreach (var field in fields.OrderBy(field => field.Range.Offset))
+                        recipe.Encode(field);
+                }
+                blocks.Add(recipe.Finish());
+            }
             physicalSpans.AddRange(file.Spans.Select(span => (id, span)));
         }
 
@@ -44,10 +52,11 @@ public static class AkalabethRetailImporter
             diskRecipe.Copy(span.DiskOffset, span.Length, id, span.PayloadOffset);
         blocks.Insert(0, diskRecipe.Finish());
 
-        output.Add(SourcePath, Json(new SourceManifest("apple2", Release, Adapter, "1.0.0",
+        output.Add(SourcePath, Json(new SourceManifest("apple2", Release, Adapter, "1.1.0",
             [new(Path.GetFileName(inputPath), DiskId)], blocks.ToArray(), DescribeSource(disk))));
         output.Add(ManifestPath, Json(new ModuleManifest(1, Profile, "akalabeth", Profile, "en",
-            resourceIndex, [], [new("rules", SourcePath)])));
+            resourceIndex, [new(AkalabethTitlePack.Id, AkalabethTitlePack.Manifest)], [new("rules", SourcePath)],
+            AkalabethTitlePack.Id)));
 
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
@@ -56,8 +65,8 @@ public static class AkalabethRetailImporter
     public static IReadOnlyDictionary<string, byte[]> Rebuild(string moduleDirectory)
     {
         var module = new RetailModuleFiles(moduleDirectory);
-        var (source, resources) = ReadModule(module);
-        return RetailReconstruction.Build(module, source, resources);
+        var (source, resources, titleImages) = ReadModule(module);
+        return RetailReconstruction.Build(module, source, resources, titleImages);
     }
 
     /// <summary>Checks every reconstructed block against the specified original image and recorded hashes.</summary>
@@ -65,7 +74,7 @@ public static class AkalabethRetailImporter
     {
         var disk = AkalabethRetailDisk.Read(inputPath);
         var module = new RetailModuleFiles(moduleDirectory);
-        var (source, resources) = ReadModule(module);
+        var (source, resources, titleImages) = ReadModule(module);
         if (source.Extensions is not JsonElement extensions || !JsonElement.DeepEquals(extensions, DescribeSource(disk)))
             throw new InvalidDataException("Source set 'rules' has incorrect DOS catalog or payload provenance.");
 
@@ -74,7 +83,7 @@ public static class AkalabethRetailImporter
         if (!originals.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(source.Blocks.Select(block => block.Id)))
             throw new InvalidDataException("Source set 'rules' has an incorrect retail block inventory.");
 
-        var rebuilt = RetailReconstruction.Build(module, source, resources);
+        var rebuilt = RetailReconstruction.Build(module, source, resources, titleImages);
         var results = new List<BlockVerification>();
         foreach (var block in source.Blocks.OrderBy(block => block.Id == DiskId))
         {
@@ -89,14 +98,15 @@ public static class AkalabethRetailImporter
             }
             if (AkalabethRetailDisk.Sha256(bytes) != block.Sha256)
                 throw new InvalidDataException($"Source set 'rules', block '{block.Id}' has an incorrect SHA-256.");
-            var opaque = block.Parts.Any(part => part.Kind == "raw") ||
+            var opaque = block.Parts.Any(part => part.Kind == "raw" || part.Codec == AkalabethTitlePack.Codec) ||
                 block.Id == DiskId && results.Any(result => result.ContainsOpaqueRanges);
             results.Add(new(block.Id, bytes.Length, opaque));
         }
         return results;
     }
 
-    private static (SourceManifest Source, Dictionary<string, JsonElement> Resources) ReadModule(RetailModuleFiles files)
+    private static (SourceManifest Source, Dictionary<string, JsonElement> Resources,
+        Dictionary<string, byte[]> TitleImages) ReadModule(RetailModuleFiles files)
     {
         using var manifest = files.Open(ManifestPath);
         var profile = ModuleRules.Read(manifest);
@@ -128,7 +138,13 @@ public static class AkalabethRetailImporter
         var resources = layout.Resources.ToDictionary(resource => resource.Key,
             resource => files.ReadJson<JsonElement>(resource.Path), StringComparer.Ordinal);
         RetailReconstruction.ValidateReferences(resources);
-        return (source, resources);
+        var packs = layout.PresentationPacks.ToDictionary(pack => pack.Id, StringComparer.Ordinal);
+        if (layout.DefaultPresentationPack is { } defaultPack && !packs.ContainsKey(defaultPack))
+            throw new InvalidDataException($"Missing default presentation pack '{defaultPack}'.");
+        var titleImages = packs.TryGetValue(AkalabethTitlePack.Id, out var apple2)
+            ? AkalabethTitlePack.Read(files, apple2.Path, paths)
+            : new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        return (source, resources, titleImages);
     }
 
     private static JsonElement DescribeSource(AkalabethRetailDisk disk) => JsonValue(new
