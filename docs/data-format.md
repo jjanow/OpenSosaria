@@ -47,15 +47,32 @@ effect on this lookup.
 
 The first profile is `akalabeth-apple2-retail` for game `akalabeth`, based on the 1980 Apple II retail
 release. The startup procedure presents the title, then character creation begins with the lucky-number
-prompt. The first startup resource contract requires `string-table/base/startup` for the prompts and
-`rule-table/base/character-creation` for the original character creation tables. Add later requirements
-as their resource contracts are specified.
+prompt. Profile selection checks for `string-table/base/startup` and `rule-table/base/character-creation`.
+The headless startup loader also checks the shop resources and the references it uses.
 
 The Client's `--check-module <directory>` command reads the manifest's version, profile, game and resource
 keys. A successful check confirms that the profile and its required keys are present. Full manifest and
-resource validation are later work. Core implements character creation, the opening shop, overworld generation,
-surface commands, dungeon generation, depth changes, combat and monster turns. The session takes the module's designated food item key.
-The Client will use the module resources to present prompts, attribute labels and shop offers.
+resource validation are later work.
+
+#### Headless startup
+
+`AkalabethStartup.Load(directory, locale)` resolves the manifest's indexed startup files and validates the
+resources it consumes. It exposes the welcome and creation text, the six attribute labels in roll order,
+the shop text, and item names keyed by offer item. Text can be a string or an ordered array of `text` and
+`control` tokens. The retail profile currently uses the `bell` control. Display spaces, explicit empty
+strings and token order are preserved. With a locale override, a matching table and entry take precedence
+over the default entry. Every required reference must also resolve in the default locale.
+
+The character creation table contains six `attributeLabels` references, `difficulty` with positive integer
+`min` and `max` in inclusive order, and `roll` with integer `scale` and `offset`. The retail profile accepts
+scale 21 and offset 4, the operands covered by its Apple II Plus ROM roll boundaries. An unsupported pair
+fails startup validation. The loaded bounds control difficulty input.
+
+`StartSession` starts character creation using a new RNG or one supplied by the caller. After the class
+is selected, `OpenShop` returns the session's shop with the imported offers and the accepted character.
+Repeated calls return the same shop, preserving purchases and the shared RNG. The startup data exposes
+the first offer's item key for the existing surface handoff. The startup loader uses gameplay resources
+from `data/` and leaves presentation packs and reconstruction to their own readers.
 
 #### Opening shop rule table
 
@@ -66,10 +83,10 @@ An offer without the field is available to both classes. Item names and shop pro
 Dungeon rules use the designated food item as inventory slot 0 and the remaining five offers in order
 as slots 1 through 5 for the rapier, axe, shield, bow and magic amulet. Chest rewards and theft draw from these six slots.
 
-The headless `ModuleRules.ReadOpeningShop` entry point takes the table stream and a completed character.
-The retail D13 importer generates the table and its six item resources. The importer verifies the
-item and label references during reconstruction. The manifest-only Client check still checks the
-two startup keys.
+The startup loader requires six ordered offers, `string-table/base/shop`, and each offer's indexed item
+resource with a `name` reference. The stream-based `ModuleRules.ReadOpeningShop` entry point also accepts
+a standalone offer table and a completed character. The retail D13 importer verifies item and label
+references during reconstruction.
 
 ## Resource identity and gameplay data
 

@@ -22,7 +22,11 @@ public sealed class RulesProfile
     public IReadOnlyList<string> RequiredResources { get; }
 
     /// <summary>Starts retail character creation with the session's current RNG.</summary>
-    public AkalabethCharacterCreation CreateCharacterCreation(ApplesoftRandom random) => new(random);
+    public AkalabethCharacterCreation CreateCharacterCreation(ApplesoftRandom random) =>
+        CreateCharacterCreation(random, AkalabethCreationRules.Retail);
+
+    public AkalabethCharacterCreation CreateCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules) =>
+        new(random, rules);
 
     public AkalabethOpeningShop CreateOpeningShop(AkalabethCharacterCreation creation, IEnumerable<AkalabethShopOffer> offers) =>
         new(creation, offers);

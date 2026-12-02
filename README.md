@@ -27,9 +27,10 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Engine skeleton.** Headless tests verify Akalabeth character creation, the opening shop, surface turns,
-dungeon generation and combat, and the castle audience through knighthood. The importer supports the
-1980 California Pacific Apple II retail Akalabeth D13. On-screen play is still pending.
+**Engine skeleton.** The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
+Headless sessions can load startup text and start character creation and the opening shop from an imported
+module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
+through knighthood. On-screen play is still pending.
 
 After building the solution in Release mode, import your D13 into a new or empty directory. The verifier
 rebuilds the disk and its file payloads from the module and compares each block with your image.
