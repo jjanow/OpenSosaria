@@ -81,7 +81,26 @@ internal sealed class AkalabethPlayer
     }
 
     internal void ChangeHitPoints(int amount) =>
-        Attributes = Attributes with { HitPoints = Attributes.HitPoints + amount };
+        Attributes = Attributes with { HitPoints = ApplesoftNumericInput.RoundForStorage(Attributes.HitPoints + amount) };
+
+    internal void HalveHitPoints() =>
+        Attributes = Attributes with { HitPoints = ApplesoftNumericInput.RoundForStorage(Attributes.HitPoints / 2) };
+
+    internal void BecomeToad() =>
+        Attributes = Attributes with { Strength = 3, Dexterity = 3, Stamina = 3, Wisdom = 3 };
+
+    internal void BecomeLizard() =>
+        Attributes = Attributes with
+        {
+            HitPoints = LizardAttribute(Attributes.HitPoints),
+            Strength = LizardAttribute(Attributes.Strength),
+            Dexterity = LizardAttribute(Attributes.Dexterity),
+            Stamina = LizardAttribute(Attributes.Stamina),
+            Wisdom = LizardAttribute(Attributes.Wisdom)
+        };
+
+    private static double LizardAttribute(double value) =>
+        Math.Floor(ApplesoftNumericInput.TruncateWorking(value * 2.5));
 
     internal void AddGold(int amount) =>
         Attributes = Attributes with { Gold = Attributes.Gold + amount };

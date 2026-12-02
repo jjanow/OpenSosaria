@@ -38,10 +38,14 @@ public enum AkalabethSurfaceStep
     RestartRequired,
     DungeonCommand,
     DungeonPause,
-    DungeonStalled
+    DungeonStalled,
+    DungeonWeapon,
+    DungeonAxeMode,
+    DungeonAmuletEffect,
+    DungeonAttackPause
 }
 
-public readonly record struct AkalabethSurfaceStatus(double Food, int HitPoints, int Gold);
+public readonly record struct AkalabethSurfaceStatus(double Food, double HitPoints, int Gold);
 
 /// <summary>Headless play on the surface and in the dungeon, with shared player and turn state.</summary>
 public sealed class AkalabethSurface
@@ -77,6 +81,7 @@ public sealed class AkalabethSurface
     public IReadOnlyDictionary<string, double> Inventory => player.Inventory;
     public AkalabethDungeon? Dungeon { get; private set; }
     public IReadOnlyList<AkalabethMonsterEvent> MonsterEvents { get; }
+    public AkalabethAttackResult? LastAttack { get; private set; }
     public AkalabethSurfaceStep Step { get; private set; }
     public bool PauseEnabled { get; private set; }
     public AkalabethSurfaceStatus? Status { get; private set; }
@@ -137,7 +142,9 @@ public sealed class AkalabethSurface
                     TogglePause();
                     return AkalabethDungeonOutcome.PauseChanged;
                 case AkalabethDungeonAction.Attack:
-                    return AkalabethDungeonOutcome.Unavailable;
+                    LastAttack = null;
+                    Step = AkalabethSurfaceStep.DungeonWeapon;
+                    return AkalabethDungeonOutcome.Attack;
                 default:
                     return AkalabethDungeonOutcome.Unrecognized;
             }
@@ -152,6 +159,93 @@ public sealed class AkalabethSurface
         return outcome;
     }
 
+    /// <summary>Submits a weapon at the attack prompt. Unbound retail keys select Hands.</summary>
+    public AkalabethWeaponResult ChooseWeapon(AkalabethWeapon weapon)
+    {
+        if (Step != AkalabethSurfaceStep.DungeonWeapon)
+        {
+            throw new InvalidOperationException("The weapon prompt is inactive.");
+        }
+        if (weapon is < AkalabethWeapon.Hands or > AkalabethWeapon.Amulet)
+        {
+            throw new ArgumentOutOfRangeException(nameof(weapon));
+        }
+        if (weapon != AkalabethWeapon.Hands && player.GetSlot((int)weapon) < 1)
+        {
+            return AkalabethWeaponResult.NotOwned;
+        }
+        if (player.Class == AkalabethClass.Mage && weapon is AkalabethWeapon.Rapier or AkalabethWeapon.Bow)
+        {
+            return AkalabethWeaponResult.ClassRestricted;
+        }
+
+        if (weapon == AkalabethWeapon.Axe)
+        {
+            Step = AkalabethSurfaceStep.DungeonAxeMode;
+        }
+        else if (weapon == AkalabethWeapon.Amulet && player.Class == AkalabethClass.Mage)
+        {
+            Step = AkalabethSurfaceStep.DungeonAmuletEffect;
+        }
+        else
+        {
+            ResolveAttack(weapon);
+        }
+        return AkalabethWeaponResult.Accepted;
+    }
+
+    public void ChooseAxeMode(bool throwAxe)
+    {
+        if (Step != AkalabethSurfaceStep.DungeonAxeMode)
+        {
+            throw new InvalidOperationException("The axe prompt is inactive.");
+        }
+
+        ResolveAttack(AkalabethWeapon.Axe, throwAxe);
+    }
+
+    /// <summary>Pass null for a key that does not select one of the Mage's four effects.</summary>
+    public bool ChooseAmuletEffect(AkalabethAmuletEffect? effect)
+    {
+        if (Step != AkalabethSurfaceStep.DungeonAmuletEffect)
+        {
+            throw new InvalidOperationException("The amulet prompt is inactive.");
+        }
+        if (effect is null or < AkalabethAmuletEffect.UpLadder or > AkalabethAmuletEffect.Transformation)
+        {
+            return false;
+        }
+
+        ResolveAttack(AkalabethWeapon.Amulet, effect: effect.Value);
+        return true;
+    }
+
+    private void ResolveAttack(AkalabethWeapon weapon, bool throwAxe = false,
+        AkalabethAmuletEffect effect = AkalabethAmuletEffect.UpLadder)
+    {
+        AkalabethAttackResult result;
+        try
+        {
+            result = weapon == AkalabethWeapon.Amulet
+                ? Dungeon!.UseAmulet(effect)
+                : Dungeon!.UseWeapon(weapon, throwAxe);
+        }
+        catch (OverflowException)
+        {
+            Step = AkalabethSurfaceStep.RestartRequired;
+            return;
+        }
+
+        LastAttack = result;
+        if (PauseEnabled && result.Outcome is AkalabethAttackOutcome.Missed or AkalabethAttackOutcome.Hit or AkalabethAttackOutcome.Killed)
+        {
+            Step = AkalabethSurfaceStep.DungeonAttackPause;
+            return;
+        }
+
+        TakeTurn();
+    }
+
     public ShopPurchaseResult Buy(string itemKey)
     {
         ArgumentNullException.ThrowIfNull(itemKey);
@@ -163,7 +257,7 @@ public sealed class AkalabethSurface
         return player.Buy(itemKey);
     }
 
-    /// <summary>Closes a display or resumes the current monster pass after a pause.</summary>
+    /// <summary>Closes a display or continues after a player attack or monster pause.</summary>
     public void CompleteInteraction()
     {
         if (Step == AkalabethSurfaceStep.DungeonPause)
@@ -171,7 +265,7 @@ public sealed class AkalabethSurface
             ContinueMonsterTurn();
             return;
         }
-        if (Step is not (AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.TownShop))
+        if (Step is not (AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.TownShop or AkalabethSurfaceStep.DungeonAttackPause))
         {
             throw new InvalidOperationException("There is no interaction to complete.");
         }
