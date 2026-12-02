@@ -42,6 +42,8 @@ internal sealed class AkalabethPlayer
 
     internal AkalabethClass Class { get; }
     internal AkalabethRoll Attributes { get; private set; }
+    internal string Name { get; set; } = "";
+    internal int QuestTask { get; set; }
     internal IReadOnlyList<AkalabethShopOffer> Offers { get; }
     internal IReadOnlyDictionary<string, double> Inventory { get; }
 
@@ -104,6 +106,15 @@ internal sealed class AkalabethPlayer
 
     internal void AddGold(int amount) =>
         Attributes = Attributes with { Gold = Attributes.Gold + amount };
+
+    internal void ApplyCastleReward() =>
+        Attributes = new(
+            ApplesoftNumericInput.RoundForStorage(Attributes.HitPoints + 1),
+            ApplesoftNumericInput.RoundForStorage(Attributes.Strength + 1),
+            ApplesoftNumericInput.RoundForStorage(Attributes.Dexterity + 1),
+            ApplesoftNumericInput.RoundForStorage(Attributes.Stamina + 1),
+            ApplesoftNumericInput.RoundForStorage(Attributes.Wisdom + 1),
+            Attributes.Gold + 1);
 
     internal ShopPurchaseResult Buy(string itemKey)
     {

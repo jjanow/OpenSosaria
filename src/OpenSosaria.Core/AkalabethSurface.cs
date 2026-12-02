@@ -42,7 +42,14 @@ public enum AkalabethSurfaceStep
     DungeonWeapon,
     DungeonAxeMode,
     DungeonAmuletEffect,
-    DungeonAttackPause
+    DungeonAttackPause,
+    CastleName,
+    CastleOffer,
+    CastleDismissal,
+    CastleFirstQuest,
+    CastleReminder,
+    CastleNextQuest,
+    CastleKnighthood
 }
 
 public readonly record struct AkalabethSurfaceStatus(double Food, double HitPoints, int Gold);
@@ -53,7 +60,6 @@ public sealed class AkalabethSurface
     private readonly AkalabethPlayer player;
     private readonly ApplesoftRandom random;
     private readonly double luckyNumber;
-    private readonly int difficulty;
     private readonly List<AkalabethMonsterEvent> monsterEvents = [];
     private AkalabethCharacterCreation? restart;
     private int nextMonster;
@@ -65,7 +71,7 @@ public sealed class AkalabethSurface
         this.player = player;
         this.random = random;
         this.luckyNumber = luckyNumber;
-        this.difficulty = difficulty;
+        Difficulty = difficulty;
         FoodItemKey = foodItemKey;
         player.SetRetailInventorySlots(foodItemKey);
         MonsterEvents = monsterEvents.AsReadOnly();
@@ -77,6 +83,11 @@ public sealed class AkalabethSurface
     public string FoodItemKey { get; }
     public (int X, int Y) Position { get; private set; }
     public AkalabethRoll Attributes => player.Attributes;
+    public string PlayerName => player.Name;
+    /// <summary>The retail monster slot. Positive is active, negative is completed, and zero has no target.</summary>
+    public int QuestTask => player.QuestTask;
+    public int Difficulty { get; }
+    public int? SuggestedDifficulty => Step == AkalabethSurfaceStep.CastleKnighthood ? Difficulty + 1 : null;
     public IReadOnlyList<AkalabethShopOffer> Offers => player.Offers;
     public IReadOnlyDictionary<string, double> Inventory => player.Inventory;
     public AkalabethDungeon? Dungeon { get; private set; }
@@ -257,17 +268,59 @@ public sealed class AkalabethSurface
         return player.Buy(itemKey);
     }
 
-    /// <summary>Closes a display or continues after a player attack or monster pause.</summary>
-    public void CompleteInteraction()
+    /// <summary>Submits the castle name field, including an empty name.</summary>
+    public void SubmitCastleName(string name)
     {
-        if (Step == AkalabethSurfaceStep.DungeonPause)
+        ArgumentNullException.ThrowIfNull(name);
+        if (Step != AkalabethSurfaceStep.CastleName)
         {
-            ContinueMonsterTurn();
+            throw new InvalidOperationException("The castle name prompt is inactive.");
+        }
+
+        player.Name = name;
+        Step = AkalabethSurfaceStep.CastleOffer;
+    }
+
+    /// <summary>Answers the adventure offer. Only the affirmative action accepts it.</summary>
+    public void AnswerCastleOffer(bool accept)
+    {
+        if (Step != AkalabethSurfaceStep.CastleOffer)
+        {
+            throw new InvalidOperationException("The castle offer is inactive.");
+        }
+        if (!accept)
+        {
+            player.Name = "";
+            Step = AkalabethSurfaceStep.CastleDismissal;
             return;
         }
-        if (Step is not (AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.TownShop or AkalabethSurfaceStep.DungeonAttackPause))
+
+        var wisdomThird = ApplesoftNumericInput.TruncateWorking(Attributes.Wisdom / 3);
+        player.QuestTask = (int)Math.Min(Math.Floor(wisdomThird), AkalabethDungeon.MonsterTypes);
+        Step = AkalabethSurfaceStep.CastleFirstQuest;
+    }
+
+    /// <summary>Closes a display or acknowledges a castle, player attack or monster prompt.</summary>
+    public void CompleteInteraction()
+    {
+        switch (Step)
         {
-            throw new InvalidOperationException("There is no interaction to complete.");
+            case AkalabethSurfaceStep.DungeonPause:
+                ContinueMonsterTurn();
+                return;
+            case AkalabethSurfaceStep.CastleFirstQuest:
+            case AkalabethSurfaceStep.CastleNextQuest:
+            case AkalabethSurfaceStep.CastleKnighthood:
+                player.ApplyCastleReward();
+                break;
+            case AkalabethSurfaceStep.Statistics:
+            case AkalabethSurfaceStep.TownShop:
+            case AkalabethSurfaceStep.DungeonAttackPause:
+            case AkalabethSurfaceStep.CastleDismissal:
+            case AkalabethSurfaceStep.CastleReminder:
+                break;
+            default:
+                throw new InvalidOperationException("There is no interaction to complete.");
         }
 
         TakeTurn();
@@ -300,13 +353,13 @@ public sealed class AkalabethSurface
     {
         AkalabethOverworldTile.Town => OpenTownShop(),
         AkalabethOverworldTile.Dungeon => OpenDungeon(),
-        AkalabethOverworldTile.Castle => AkalabethSurfaceOutcome.Castle,
+        AkalabethOverworldTile.Castle => OpenCastle(),
         _ => AkalabethSurfaceOutcome.Unrecognized
     };
 
     private AkalabethSurfaceOutcome OpenDungeon()
     {
-        Dungeon ??= new(random, player, luckyNumber, difficulty);
+        Dungeon ??= new(random, player, luckyNumber, Difficulty);
         Dungeon.Enter(Position);
         TakeTurn();
         return AkalabethSurfaceOutcome.DungeonEntrance;
@@ -316,6 +369,29 @@ public sealed class AkalabethSurface
     {
         Step = AkalabethSurfaceStep.TownShop;
         return AkalabethSurfaceOutcome.TownShop;
+    }
+
+    private AkalabethSurfaceOutcome OpenCastle()
+    {
+        if (PlayerName.Length == 0)
+        {
+            Step = AkalabethSurfaceStep.CastleName;
+        }
+        else if (QuestTask > 0)
+        {
+            Step = AkalabethSurfaceStep.CastleReminder;
+        }
+        else if (QuestTask == -AkalabethDungeon.MonsterTypes)
+        {
+            Step = AkalabethSurfaceStep.CastleKnighthood;
+        }
+        else
+        {
+            player.QuestTask = 1 - QuestTask;
+            Step = AkalabethSurfaceStep.CastleNextQuest;
+        }
+
+        return AkalabethSurfaceOutcome.Castle;
     }
 
     private AkalabethSurfaceOutcome Pass()
