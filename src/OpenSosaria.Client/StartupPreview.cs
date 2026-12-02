@@ -40,6 +40,15 @@ internal sealed class StartupPreview
     internal TitlePlayback Title { get; }
     internal AkalabethCharacterCreation Creation => session.Creation;
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
+    internal AkalabethOpeningShop? Shop { get; private set; }
+    internal ShopPurchaseResult? PurchaseResult { get; private set; }
+    internal int PurchaseAttempts { get; private set; }
+    internal int ChoiceCount => Creation.Step switch
+    {
+        AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
+        _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
+        _ => 0
+    };
     internal bool Editing => Title.Stage == TitleStage.Startup &&
         Creation.Step is AkalabethCreationStep.LuckyNumber or AkalabethCreationStep.Difficulty;
     internal string Field { get; private set; } = "";
@@ -47,6 +56,7 @@ internal sealed class StartupPreview
     internal string DifficultyField => Creation.Step == AkalabethCreationStep.Difficulty ? Field : difficultyField;
 
     internal string Text(string entry) => PlainText(text[entry]);
+    internal string ItemName(string key) => PlainText(session.Startup.ItemNames[key]).Trim();
     internal static string PlainText(IReadOnlyList<ModuleTextToken> tokens) =>
         string.Concat(tokens.OfType<ModuleTextToken.Text>().Select(token => token.Value));
 
@@ -80,5 +90,28 @@ internal sealed class StartupPreview
                 difficultyField = Field;
         }
         Field = "";
+    }
+
+    internal void Choose(int index)
+    {
+        switch (Creation.Step)
+        {
+            case AkalabethCreationStep.ReviewRoll:
+                Creation.ReviewRoll(accept: index == 0);
+                break;
+            case AkalabethCreationStep.SelectClass:
+                Creation.SelectClass(index == 0 ? AkalabethClass.Fighter : AkalabethClass.Mage);
+                Shop = session.OpenShop();
+                break;
+            case AkalabethCreationStep.Complete when Shop is { IsOpen: true } shop:
+                if (index == shop.Offers.Count)
+                {
+                    shop.Leave();
+                    break;
+                }
+                PurchaseResult = shop.Buy(shop.Offers[index].ItemKey);
+                PurchaseAttempts++;
+                break;
+        }
     }
 }

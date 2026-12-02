@@ -11,6 +11,8 @@ internal sealed class StartupControls
     {
         [Keys.Enter] = StartupAction.Confirm,
         [Keys.Back] = StartupAction.Erase,
+        [Keys.Up] = StartupAction.Previous,
+        [Keys.Down] = StartupAction.Next,
         [Keys.Escape] = StartupAction.Exit
     };
 
@@ -18,6 +20,8 @@ internal sealed class StartupControls
     {
         [Buttons.A] = StartupAction.Confirm,
         [Buttons.B] = StartupAction.Erase,
+        [Buttons.DPadUp] = StartupAction.Previous,
+        [Buttons.DPadDown] = StartupAction.Next,
         [Buttons.DPadLeft] = StartupAction.Previous,
         [Buttons.DPadRight] = StartupAction.Next,
         [Buttons.Back] = StartupAction.Exit
