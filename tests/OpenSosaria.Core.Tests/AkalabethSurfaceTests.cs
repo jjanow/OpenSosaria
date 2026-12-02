@@ -237,7 +237,7 @@ public sealed class AkalabethSurfaceTests
     }
 
     [Fact]
-    public void AVisitHandsOffToTheCastleBeforeTakingATurn()
+    public void EnteringTheCastleOpensTheNamePromptBeforeTakingATurn()
     {
         var surface = StartSurface(new ApplesoftRandom());
         surface.TakeCommand(SurfaceAction.East);
@@ -246,7 +246,11 @@ public sealed class AkalabethSurfaceTests
 
         Assert.Equal((7, 18), surface.Position);
         Assert.Equal(SurfaceOutcome.Castle, surface.TakeCommand(SurfaceAction.Enter));
+        Assert.Equal(SurfaceStep.CastleName, surface.Step);
         Assert.Equal(7, surface.Inventory[Food]);
+        Assert.Throws<InvalidOperationException>(() => surface.TakeCommand(SurfaceAction.Pass));
+        Assert.Throws<InvalidOperationException>(surface.CompleteInteraction);
+        Assert.Throws<InvalidOperationException>(() => surface.AnswerCastleOffer(accept: true));
     }
 
     [Fact]
