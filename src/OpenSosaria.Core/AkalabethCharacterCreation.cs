@@ -15,7 +15,7 @@ public enum AkalabethClass
     Mage
 }
 
-public readonly record struct AkalabethRoll(int HitPoints, int Strength, int Dexterity, int Stamina, int Wisdom, int Gold);
+public readonly record struct AkalabethRoll(double HitPoints, double Strength, double Dexterity, double Stamina, double Wisdom, int Gold);
 
 /// <summary>The retail character creation rules through class selection.</summary>
 public sealed class AkalabethCharacterCreation

@@ -29,8 +29,49 @@ public enum AkalabethDungeonOutcome
     Statistics,
     PauseChanged,
     Unavailable,
-    RestartRequired
+    RestartRequired,
+    Attack
 }
+
+public enum AkalabethWeapon
+{
+    Hands,
+    Rapier = 1,
+    Axe = 2,
+    Shield = 3,
+    Bow = 4,
+    Amulet = 5
+}
+
+public enum AkalabethWeaponResult
+{
+    Accepted,
+    NotOwned,
+    ClassRestricted
+}
+
+public enum AkalabethAmuletEffect
+{
+    UpLadder = 1,
+    DownLadder,
+    MagicAttack,
+    Transformation
+}
+
+public enum AkalabethAttackOutcome
+{
+    Missed,
+    Hit,
+    Killed,
+    UpLadder,
+    DownLadder,
+    Toad,
+    Lizard,
+    Backfire
+}
+
+public readonly record struct AkalabethAttackResult(AkalabethAttackOutcome Outcome, int? TargetType = null,
+    int? TargetHitPoints = null, int GoldAward = 0);
 
 public enum AkalabethMonsterAction
 {
@@ -90,7 +131,7 @@ public sealed class AkalabethDungeon
 
     public short this[int x, int y] => tiles[TileIndex(x, y)];
 
-    internal int PendingHitPoints { get; set; }
+    public int PendingHitPoints { get; private set; }
 
     internal void Enter((int X, int Y) entrance)
     {
@@ -161,6 +202,121 @@ public sealed class AkalabethDungeon
         };
         return AkalabethDungeonOutcome.Turned;
     }
+
+    internal AkalabethAttackResult UseWeapon(AkalabethWeapon weapon, bool throwAxe = false)
+    {
+        if (throwAxe)
+        {
+            player.AddToSlot((int)AkalabethWeapon.Axe, -1);
+        }
+
+        var scale = weapon switch
+        {
+            AkalabethWeapon.Hands => 0,
+            AkalabethWeapon.Rapier => 10,
+            AkalabethWeapon.Axe => 5,
+            AkalabethWeapon.Shield => 1,
+            AkalabethWeapon.Bow => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(weapon))
+        };
+        return ResolvePlayerAttack(scale, ranged: throwAxe || weapon == AkalabethWeapon.Bow);
+    }
+
+    internal AkalabethAttackResult UseAmulet(AkalabethAmuletEffect choice = AkalabethAmuletEffect.UpLadder)
+    {
+        if (player.Class == AkalabethClass.Fighter)
+        {
+            choice = (AkalabethAmuletEffect)DrawInteger(4, 1);
+        }
+        else if (random.Rnd() > 0.75)
+        {
+            player.AddToSlot((int)AkalabethWeapon.Amulet, -1);
+        }
+
+        switch (choice)
+        {
+            case AkalabethAmuletEffect.DownLadder:
+                SetTile(Position.X, Position.Y, DownLadder);
+                return new(AkalabethAttackOutcome.DownLadder);
+            case AkalabethAmuletEffect.MagicAttack:
+                return ResolvePlayerAttack(10 + Depth, ranged: true);
+            case AkalabethAmuletEffect.Transformation:
+                return TransformPlayer();
+            default:
+                // The retail dispatch also falls through to the up ladder on a draw of 1.
+                SetTile(Position.X, Position.Y, UpLadder);
+                return new(AkalabethAttackOutcome.UpLadder);
+        }
+    }
+
+    private AkalabethAttackResult TransformPlayer()
+    {
+        switch (DrawInteger(3, 1))
+        {
+            case 2:
+                player.BecomeLizard();
+                return new(AkalabethAttackOutcome.Lizard);
+            case 3:
+                player.HalveHitPoints();
+                return new(AkalabethAttackOutcome.Backfire);
+            default:
+                // The retail dispatch falls through to toad when the draw rounds to 1.
+                player.BecomeToad();
+                return new(AkalabethAttackOutcome.Toad);
+        }
+    }
+
+    private AkalabethAttackResult ResolvePlayerAttack(int scale, bool ranged)
+    {
+        var type = ranged ? ScanForTarget() : MonsterMarker(Position.X + Facing.X, Position.Y + Facing.Y);
+        var penalty = ApplesoftNumericInput.TruncateWorking(random.Rnd() * 25);
+        var accuracy = ApplesoftNumericInput.TruncateWorking(player.Attributes.Dexterity - penalty);
+        if (type < 1 || accuracy < type + Depth)
+        {
+            return new(AkalabethAttackOutcome.Missed, type > 0 ? type : null);
+        }
+
+        var weaponDamage = ApplesoftNumericInput.RoundForStorage(random.Rnd() * scale);
+        var strengthDamage = ApplesoftNumericInput.TruncateWorking(player.Attributes.Strength / 5);
+        var damage = ApplesoftNumericInput.RoundForStorage(weaponDamage + strengthDamage);
+        var monster = monsters[type - 1];
+        var hitPoints = checked((short)Whole(monster.HitPoints - damage));
+        var killed = hitPoints < 1;
+        var award = killed ? type + Depth : 0;
+        if (killed)
+        {
+            player.AddGold(award);
+            var (x, y) = monster.Position;
+            SetTile(x, y, checked((short)(this[x, y] - 10 * type)));
+        }
+
+        monsters[type - 1] = monster with { HitPoints = hitPoints, Active = monster.Active && !killed };
+        PendingHitPoints += type * Depth / 2;
+        return new(killed ? AkalabethAttackOutcome.Killed : AkalabethAttackOutcome.Hit, type, hitPoints, award);
+    }
+
+    private int ScanForTarget()
+    {
+        var (x, y) = Position;
+        for (var distance = 1; distance <= 5; distance++)
+        {
+            x += Facing.X;
+            y += Facing.Y;
+            if (x is < 1 or > 9 || y is < 0 or > 9)
+            {
+                break;
+            }
+
+            var type = MonsterMarker(x, y);
+            if (type > 0)
+            {
+                return type;
+            }
+        }
+        return 0;
+    }
+
+    private int MonsterMarker(int x, int y) => Whole(this[x, y] / 10d);
 
     private void Generate((int X, int Y) entrance)
     {
