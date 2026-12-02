@@ -53,8 +53,19 @@ as their resource contracts are specified.
 
 The Client's `--check-module <directory>` command reads the manifest's version, profile, game and resource
 keys. A successful check confirms that the profile and its required keys are present. Full manifest and
-resource validation are later work. Core implements the character creation rules through class selection.
-The Client will use the module resources to present the prompts and attribute labels.
+resource validation are later work. Core implements character creation and the headless opening shop.
+The Client will use the module resources to present prompts, attribute labels and shop offers.
+
+#### Opening shop rule table
+
+For `akalabeth-apple2-retail`, `rule-table/base/opening-shop` contains an `offers` array in display order.
+Each offer has a unique `item` key referring to an `item` resource, a positive integer `price` in gold
+and a positive integer `quantity` per purchase. An optional `requiredClass` is `fighter` or `mage`.
+An offer without the field is available to both classes. Item names and shop prompts use string-table resources.
+
+The headless `ModuleRules.ReadOpeningShop` entry point takes the table stream and a completed character.
+The manifest-only check retains its startup resource requirements. Importing the table and resolving
+its item references against the complete module are part of the importer and resource loading work.
 
 ## Resource identity and gameplay data
 

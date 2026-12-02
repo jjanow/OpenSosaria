@@ -27,8 +27,9 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Engine skeleton.** Core implements retail Akalabeth character creation through class selection, verified in
-headless tests. The Client can check module rules-profile selection. Game import and on-screen play are still pending.
+**Engine skeleton.** Core implements Akalabeth character creation and the opening shop's purchase and inventory
+rules, verified in headless tests. The Client can check module rules-profile selection. Game import and on-screen
+play are still pending.
 
 The [game-data format](docs/data-format.md) specifies how the importer will build modules from original files.
 After building the solution in Release mode, check a module's profile and required resource keys without opening a window.
