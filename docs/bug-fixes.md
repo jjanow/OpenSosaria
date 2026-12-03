@@ -12,6 +12,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-03, Akalabeth combat choices.** Inventory counts could spill below their weapon
+  buttons. Each button now has room for both lines. The pause controls identify the stage
+  of combat and display its available inputs.
 - **2026-12-03, Akalabeth dungeon redraw.** A killed creature could disappear from the view while
   its attack result was still awaiting acknowledgment. The scene, camera and encounter label now
   hold through the player and monster pauses and refresh when the command prompt returns.

@@ -54,7 +54,8 @@ internal sealed class SosariaGame : Game
         {
             preview.Title.Advance(gameTime.ElapsedGameTime);
             controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
-            var height = preview.InDungeonView ? StartupTextView.DungeonHeight :
+            var height = preview.Restarting ? StartupTextView.RestartHeight(preview) :
+                preview.InDungeonView ? StartupTextView.DungeonHeight :
                 preview.Surface?.Step == AkalabethSurfaceStep.Command ? StartupTextView.SurfaceHeight : StartupTextView.Height;
             if (graphics.PreferredBackBufferHeight != height)
             {
@@ -259,8 +260,7 @@ internal sealed class SosariaGame : Game
                 }
                 break;
             case StartupAction.Exit:
-                if (!pad && preview.Surface?.Step is AkalabethSurfaceStep.Starved or AkalabethSurfaceStep.Dead
-                    or AkalabethSurfaceStep.RestartRequired)
+                if (!pad && preview.Restarting)
                     Choose(0);
                 else
                     Exit();
@@ -297,7 +297,8 @@ internal sealed class SosariaGame : Game
                     _ when preview.InCastle => StartupTextView.CastleChoiceBounds(index, preview.AnsweringCastleOffer),
                     _ when preview.ChoosingCharacter => StartupTextView.CharacterChoiceBounds(index),
                     _ when preview.InShop => StartupTextView.ShopChoiceBounds(index),
-                    _ => StartupTextView.ChoiceBounds(index)
+                    _ when preview.Restarting => StartupTextView.RestartBounds(preview),
+                    _ => Rectangle.Empty
                 };
                 if (bounds.Contains(point))
                 {

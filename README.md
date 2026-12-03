@@ -53,7 +53,8 @@ the title from a directory created before the title plates were added.
 Press **Y** to keep the roll or **N** to reroll, then **F** for Fighter or **M** for Mage.
 Use the arrow keys with Enter, the D-pad with A, or the mouse to select options on both screens and in the shop.
 In either shop, use the key beside an item to buy it. The row shows its gold cost, lot size, damage
-and how many you own. Press **Q** or select **Leave shop** to return to the overworld.
+and how many you own. The latest three purchase responses appear below the offers. Press **Q** or
+select **Leave shop** to return to the overworld.
 The first shop opens onto the starting town. Move with the arrow keys, D-pad, or by clicking a
 neighboring tile. Press **X**, press **A** on the gamepad, or click the center tile to enter a location.
 The highlighted tile marks your position. Food, hit points and gold appear in the lower panel after
@@ -63,7 +64,9 @@ Use **X**, gamepad **A** or the ladder button to climb
 between floors or return to the overworld. Press **A** or **Escape** on the keyboard, press the gamepad's
 **right bumper**, or click **Attack** to choose a weapon. Use the displayed shortcut, the D-pad with
 gamepad **A**, or click an option to select a weapon, axe mode or amulet effect. Use **Enter**, gamepad
-**A**, or **Continue** to acknowledge a paused attack.
+**A**, or the on-screen continue button to acknowledge a paused attack or creature turn.
+When a character dies, the restart panel appears below the last scene. Press **Escape** or
+**Enter**, click **Create a new character**, or press gamepad **A** to restart.
 
 At the castle, type your name and press **Enter**, or use the on-screen keys with the mouse or gamepad.
 Press **Y** to accept the quest or any other keyboard key to decline. You can also select **Accept**
