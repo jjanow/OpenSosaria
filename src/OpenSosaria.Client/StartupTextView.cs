@@ -44,9 +44,13 @@ internal sealed class StartupTextView : IDisposable
         typeof(StartupTextView).Assembly);
     private static readonly ResourceManager SurfaceStrings = new("OpenSosaria.Client.SurfacePreviewText",
         typeof(StartupTextView).Assembly);
+    private static readonly ResourceManager CharacterStrings = new("OpenSosaria.Client.CharacterPreviewText",
+        typeof(StartupTextView).Assembly);
     private static readonly SKColor SurfacePanel = new(24, 34, 43);
     private static readonly SKColor SurfaceMuted = new(186, 204, 215);
     private static readonly SKRect DungeonBounds = new(Margin, 63, 351, 325);
+    private static readonly Rectangle CharacterAttributesBounds = new(110, 50, 340, 188);
+    private static readonly Rectangle SideAttributesBounds = new(Margin, 63, ChoiceLeft - 16 - Margin, 188);
 
     private static readonly string[] NumberKeys =
         ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", ".", "-", "+", "E", "Del", "Enter"];
@@ -95,6 +99,13 @@ internal sealed class StartupTextView : IDisposable
 
     internal static Rectangle ChoiceBounds(int index, bool castle = false) =>
         new(ChoiceLeft, (castle ? 301 : 63) + index * 43, Width - ChoiceLeft - Margin, 39);
+
+    internal static Rectangle CharacterChoiceBounds(int index)
+    {
+        const int gap = 8;
+        var width = (CharacterAttributesBounds.Width - gap) / 2;
+        return new(CharacterAttributesBounds.Left + index * (width + gap), 295, width, 39);
+    }
 
     private static Rectangle TileBounds(int column, int row) =>
         new(Margin + column * TileSize, MapTop + row * TileSize, TileSize - 3, TileSize - 3);
@@ -258,42 +269,42 @@ internal sealed class StartupTextView : IDisposable
     private void DrawCharacter(StartupPreview preview, AkalabethRoll roll, int selected, string padConfirm)
     {
         canvas.Clear(new(17, 23, 31));
-        var shop = preview.Shop;
-        var heading = preview.Creation.Step switch
+        if (preview.Shop is { } shop)
         {
-            AkalabethCreationStep.ReviewRoll => "Review attributes",
-            AkalabethCreationStep.SelectClass => "Choose a class",
-            _ => "Opening shop"
-        };
-        Label(heading, Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
-        DrawAttributes(preview, shop?.Attributes ?? roll);
-
-        if (shop is null)
-        {
-            var reviewing = preview.Creation.Step == AkalabethCreationStep.ReviewRoll;
-            DrawChoice(0, reviewing ? "Keep roll" : "Fighter", selected);
-            DrawChoice(1, reviewing ? "Reroll" : "Mage", selected);
-        }
-        else
-        {
-            Label(shop.Class.ToString(), Margin + 12, 277, SKColors.White, SKTextAlign.Left);
+            Label("Opening shop", Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
+            DrawAttributes(preview, shop.Attributes, SideAttributesBounds);
+            Label(CharacterText(shop.Class.ToString()), Margin + 12, 277, SKColors.White, SKTextAlign.Left);
             DrawShop(preview, shop.Offers, shop.Inventory, selected);
+            DrawChoiceHelp(padConfirm);
+            return;
         }
 
-        DrawChoiceHelp(padConfirm);
+        var reviewing = preview.Creation.Step == AkalabethCreationStep.ReviewRoll;
+        DrawAttributes(preview, roll, CharacterAttributesBounds);
+        Label(CharacterText(reviewing ? "ReviewRoll" : "ChooseClass"), Width / 2, 274, SKColors.White,
+            style: headingFont);
+        var first = CharacterText(reviewing ? "KeepRoll" : "Fighter");
+        var second = CharacterText(reviewing ? "Reroll" : "Mage");
+        DrawChoice(CharacterChoiceBounds(0), CharacterText("Shortcut", first, reviewing ? "Y" : "F"), selected == 0);
+        DrawChoice(CharacterChoiceBounds(1), CharacterText("Shortcut", second, reviewing ? "N" : "M"), selected == 1);
+        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+        Label(CharacterText("ChoiceHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
     }
 
-    private void DrawAttributes(StartupPreview preview, AkalabethRoll attributes)
+    private static string CharacterText(string entry, params object[] values) =>
+        PreviewText(CharacterStrings, entry, values);
+
+    private void DrawAttributes(StartupPreview preview, AkalabethRoll attributes, Rectangle bounds)
     {
-        Fill(new(Margin, 63, ChoiceLeft - 16, 251), new(30, 40, 52));
+        Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom), new(30, 40, 52));
         double[] values = [attributes.HitPoints, attributes.Strength, attributes.Dexterity,
             attributes.Stamina, attributes.Wisdom, attributes.Gold];
         for (var i = 0; i < values.Length; i++)
         {
             var label = StartupPreview.PlainText(preview.AttributeLabels[i]).Trim().TrimEnd('.');
-            var baseline = 88 + i * 29;
-            Label(label, Margin + 12, baseline, new(179, 199, 214), SKTextAlign.Left);
-            Label($"{values[i]}", ChoiceLeft - 28, baseline, SKColors.White, SKTextAlign.Right);
+            var baseline = bounds.Top + 25 + i * 29;
+            Label(label, bounds.Left + 12, baseline, new(179, 199, 214), SKTextAlign.Left);
+            Label($"{values[i]}", bounds.Right - 12, baseline, SKColors.White, SKTextAlign.Right);
         }
     }
 
@@ -360,12 +371,12 @@ internal sealed class StartupTextView : IDisposable
                 DrawDungeon(preview, surface, selected, padConfirm, padAttack);
                 break;
             case AkalabethSurfaceStep.TownShop:
-                DrawAttributes(preview, surface.Attributes);
+                DrawAttributes(preview, surface.Attributes, SideAttributesBounds);
                 DrawShop(preview, surface.Offers, surface.Inventory, selected);
                 DrawChoiceHelp(padConfirm);
                 break;
             case AkalabethSurfaceStep.Statistics:
-                DrawAttributes(preview, surface.Attributes);
+                DrawAttributes(preview, surface.Attributes, SideAttributesBounds);
                 DrawChoice(0, "Return", selected);
                 for (var i = 0; i < surface.Offers.Count; i++)
                 {
@@ -648,11 +659,13 @@ internal sealed class StartupTextView : IDisposable
 
     private static string SurfaceText(string entry, params object[] values) => PreviewText(SurfaceStrings, entry, values);
 
-    private void DrawChoice(int index, string label, int selected, string? detail = null, bool castle = false)
+    private void DrawChoice(int index, string label, int selected, string? detail = null, bool castle = false) =>
+        DrawChoice(ChoiceBounds(index, castle), label, index == selected, detail);
+
+    private void DrawChoice(Rectangle bounds, string label, bool selected, string? detail = null)
     {
-        var bounds = ChoiceBounds(index, castle);
         Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
-            index == selected ? new(49, 93, 127) : new(30, 40, 52));
+            selected ? new(49, 93, 127) : new(30, 40, 52));
         Label(label, bounds.Left + 12, detail is null ? bounds.Top + 24 : bounds.Top + 16,
             SKColors.White, SKTextAlign.Left);
         if (detail is not null)

@@ -48,7 +48,8 @@ dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --previ
 Press Space, click the preview, or press A on a gamepad to start. Type the numbers and press Enter,
 click the on-screen keys, or select those keys with the D-pad and A. Use a fresh import to preview
 the title from a directory created before the title plates were added.
-Use Up and Down with Enter, the D-pad with A, or the mouse to review the roll, choose a class and shop.
+Press **Y** to keep the roll or **N** to reroll, then **F** for Fighter or **M** for Mage.
+Use the arrow keys with Enter, the D-pad with A, or the mouse to select options on both screens and in the shop.
 Select **Leave shop** to reach the starting town. Move with the arrow keys, D-pad, or by clicking a
 neighboring tile. Press **X**, press **A** on the gamepad, or click the center tile to enter a location.
 The highlighted tile marks your position. Food, hit points and gold appear in the lower panel after

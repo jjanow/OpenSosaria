@@ -48,6 +48,8 @@ internal sealed class StartupPreview
     internal AkalabethWeaponResult? WeaponResult { get; private set; }
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
     internal int Revision { get; private set; }
+    internal bool ChoosingCharacter =>
+        Creation.Step is AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass;
     internal int CombatChoiceCount => Surface?.Step switch
     {
         AkalabethSurfaceStep.DungeonWeapon => (int)AkalabethWeapon.Amulet + 1,
