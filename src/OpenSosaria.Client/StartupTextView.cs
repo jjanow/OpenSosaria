@@ -400,7 +400,7 @@ internal sealed class StartupTextView : IDisposable
             AkalabethSurfaceStep.DungeonCommand or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled or
             AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect or
             AkalabethSurfaceStep.DungeonAttackPause
-                => DungeonText("Heading", surface.Dungeon!.Depth),
+                => DungeonText("Heading", preview.DungeonScene?.Depth ?? surface.Dungeon!.Depth),
             AkalabethSurfaceStep.TownShop => ShopPreviewText("Town"),
             AkalabethSurfaceStep.Statistics => SurfaceText("Statistics"),
             AkalabethSurfaceStep.Starved => "Out of food",
@@ -487,8 +487,9 @@ internal sealed class StartupTextView : IDisposable
     private void DrawDungeon(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm, string padAttack)
     {
         var dungeon = surface.Dungeon!;
-        var (x, y) = dungeon.Position;
-        var direction = DungeonText(dungeon.Facing switch
+        var scene = preview.DungeonScene;
+        var (x, y) = scene?.Position ?? dungeon.Position;
+        var direction = DungeonText((scene?.Facing ?? dungeon.Facing) switch
         {
             (0, -1) => "North",
             (1, 0) => "East",
@@ -497,7 +498,7 @@ internal sealed class StartupTextView : IDisposable
         });
 
         Label(DungeonText("Position", x, y, direction), Width - Margin, 41, SurfaceMuted, SKTextAlign.Right);
-        if (DungeonView.Draw(canvas, DungeonBounds, dungeon, paint, stroke) is { } encounter)
+        if (DungeonView.Draw(canvas, DungeonBounds, scene, paint, stroke) is { } encounter)
         {
             var name = encounter.Creature is { } creature
                 ? preview.CreatureName(creature) ?? DungeonText("Creature")

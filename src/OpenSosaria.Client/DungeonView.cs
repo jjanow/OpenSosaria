@@ -8,12 +8,30 @@ internal static class DungeonView
     internal enum Terrain { Floor, Wall, Trap, Passage, Door, Chest, DownLadder = 7, UpLadder, Hole }
     internal readonly record struct Encounter(int? Creature);
 
+    internal sealed class Scene(AkalabethDungeon dungeon)
+    {
+        private readonly short[] tiles = dungeon.Tiles.ToArray();
+
+        internal int Depth { get; } = dungeon.Depth;
+        internal (int X, int Y) Position { get; } = dungeon.Position;
+        internal (int X, int Y) Facing { get; } = dungeon.Facing;
+        internal short this[int x, int y] => tiles[y * AkalabethDungeon.Size + x];
+    }
+
     private static readonly SKColor Structure = new(115, 168, 187);
     private static readonly SKColor Opening = new(73, 112, 131);
     private static readonly SKColor Fixture = new(129, 220, 205);
     private static readonly SKColor Treasure = new(240, 188, 108);
     private static readonly SKColor Occupant = new(240, 147, 134);
+    private static readonly SKColor Background = new(18, 29, 39);
     private const int Mimic = 8;
+
+    internal static Scene? AfterInput(AkalabethSurface? surface, Scene? previous) => surface switch
+    {
+        { Step: AkalabethSurfaceStep.DungeonCommand, Dungeon: { } dungeon } => new(dungeon),
+        { Dungeon.Depth: > 0 } => previous,
+        _ => null
+    };
 
     internal static Terrain TerrainAtPlayer(AkalabethDungeon dungeon)
     {
@@ -22,16 +40,21 @@ internal static class DungeonView
         return tile < 10 ? (Terrain)tile : Terrain.Floor;
     }
 
-    internal static Encounter? Draw(SKCanvas canvas, SKRect bounds, AkalabethDungeon dungeon, SKPaint fill, SKPaint stroke)
+    internal static Encounter? Draw(SKCanvas canvas, SKRect bounds, Scene? scene, SKPaint fill, SKPaint stroke)
     {
-        var (x, y) = dungeon.Position;
-        var (dx, dy) = dungeon.Facing;
+        fill.Color = Background;
+        canvas.DrawRect(bounds, fill);
+        if (scene is null)
+            return null;
+
+        var (x, y) = scene.Position;
+        var (dx, dy) = scene.Facing;
         short Tile(int distance, int side)
         {
             var tileX = x + distance * dx - side * dy;
             var tileY = y + distance * dy + side * dx;
             return (uint)tileX < AkalabethDungeon.Size && (uint)tileY < AkalabethDungeon.Size
-                ? dungeon[tileX, tileY] : (short)Terrain.Wall;
+                ? scene[tileX, tileY] : (short)Terrain.Wall;
         }
 
         var horizon = bounds.MidY;
@@ -44,8 +67,6 @@ internal static class DungeonView
 
         canvas.Save();
         canvas.ClipRect(bounds);
-        fill.Color = new(18, 29, 39);
-        canvas.DrawRect(bounds, fill);
 
         var end = 1;
         while (!IsWall((Terrain)(Tile(end, 0) % 10)))
