@@ -11,11 +11,9 @@
   <data name="Enter" xml:space="preserve"><value>Enter location</value></data>
   <data name="Pass" xml:space="preserve"><value>Pass</value></data>
   <data name="Statistics" xml:space="preserve"><value>Statistics</value></data>
-  <data name="Inventory" xml:space="preserve"><value>Inventory</value></data>
   <data name="Price" xml:space="preserve"><value>Price</value></data>
   <data name="Damage" xml:space="preserve"><value>Damage</value></data>
   <data name="Item" xml:space="preserve"><value>Item</value></data>
-  <data name="PriceForQuantity" xml:space="preserve"><value>{0} for {1}</value></data>
   <data name="Return" xml:space="preserve"><value>Return</value></data>
   <data name="StatisticsHelp" xml:space="preserve"><value>Click Return  /  {0}  /  Pad {1}</value></data>
   <data name="StatisticsReply" xml:space="preserve"><value>Optional reply</value></data>

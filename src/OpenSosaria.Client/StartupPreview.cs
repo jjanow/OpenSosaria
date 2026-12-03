@@ -20,24 +20,27 @@ internal sealed class StartupPreview
     internal const string ContinueEntry = "welcome-4-0";
     internal const string LoadingEntry = "welcome-8020-0";
     internal const int InputLength = 239;
-    internal const int PurchaseHistoryRows = 4;
-    private static readonly TimeSpan ShopFarewellDuration = TimeSpan.FromMilliseconds(750);
+    // Durations measured from the complete message to its erasure in the Apple II Plus ROM replay.
+    private static readonly TimeSpan ShopFarewellDuration = TimeSpan.FromMilliseconds(934);
+    private static readonly TimeSpan StarvationWarningDuration = TimeSpan.FromMilliseconds(43);
 
     private readonly IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> text;
     private readonly AkalabethStartupSession session;
-    private readonly List<(string? ItemKey, ShopPurchaseResult Result)> purchaseHistory = [];
+    private readonly List<(int? Slot, char? RejectedKey, ShopPurchaseResult Result)> purchaseHistory = [];
     private string luckyField = "";
     private string difficultyField = "";
     private string dismissedCastleName = "";
     private int displayedMonsterEvents;
     private TimeSpan shopFarewellRemaining;
+    private TimeSpan starvationWarningRemaining;
 
-    internal StartupPreview(AkalabethStartup startup, Apple2TitlePack pack)
+    internal StartupPreview(AkalabethStartup startup, Apple2TitlePack pack, Apple2TextRom? characterRom = null)
     {
         session = startup.StartSession();
         Title = new(pack);
         DungeonArt = pack.Dungeon;
         OverworldArt = pack.Overworld;
+        CharacterRom = characterRom;
         Hud = new(startup.CommandText);
         text = startup.StartupText;
         foreach (var entry in WelcomeLines.Select(line => line.Entry).Append(ContinueEntry).Append(LoadingEntry))
@@ -50,6 +53,7 @@ internal sealed class StartupPreview
     internal TitlePlayback Title { get; }
     internal Apple2DungeonArt? DungeonArt { get; }
     internal Apple2OverworldArt? OverworldArt { get; }
+    internal Apple2TextRom? CharacterRom { get; }
     internal MixedModeHud Hud { get; }
     internal bool Restarting => Surface?.Step is AkalabethSurfaceStep.Starved or AkalabethSurfaceStep.Dead
         or AkalabethSurfaceStep.RestartRequired;
@@ -65,12 +69,20 @@ internal sealed class StartupPreview
     internal (int X, int Y)? SurfaceScenePosition { get; private set; }
     internal DungeonView.Scene? DungeonScene { get; private set; }
     internal byte[] DungeonRows { get; } = new byte[Apple2DungeonArt.LayerBytes];
-    internal IReadOnlyList<(string? ItemKey, ShopPurchaseResult Result)> PurchaseHistory => purchaseHistory;
-    internal int PurchaseHistoryStart { get; private set; }
-    internal int LatestPurchaseHistoryStart => Math.Max(0, purchaseHistory.Count - PurchaseHistoryRows);
+    internal IReadOnlyList<(int? Slot, char? RejectedKey, ShopPurchaseResult Result)> PurchaseHistory => purchaseHistory;
+    internal int PurchaseHistoryIndex { get; private set; }
+    internal int LivePurchaseHistoryIndex => purchaseHistory.Count;
     internal int Revision { get; private set; }
     internal bool ChoosingCharacter =>
         Creation.Step is AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass;
+    internal bool HasRetailCombat => session.Startup.CombatText.Count > 0;
+    internal bool HasRetailCastle => session.Startup.CastleText.Count > 0;
+    internal bool HasRetailMemorial => session.Startup.MemorialText.Count > 0;
+    internal bool ShowingStarvationWarning => starvationWarningRemaining > TimeSpan.Zero;
+    internal bool EditingCombatPause => HasRetailCombat &&
+        Surface?.Step is AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonAttackPause;
+    internal bool ShowsCursor => Editing || ChoosingCharacter || InShop && !LeavingShop || InCastle ||
+        HasRetailCombat && CombatChoiceCount > 0 || Title.Stage == TitleStage.Welcome;
     internal bool InShop => Shop is { IsOpen: true } || Surface?.Step == AkalabethSurfaceStep.TownShop;
     internal bool LeavingShop => shopFarewellRemaining > TimeSpan.Zero;
     internal int CombatChoiceCount => Surface?.Step switch
@@ -80,9 +92,17 @@ internal sealed class StartupPreview
         AkalabethSurfaceStep.DungeonAmuletEffect => (int)AkalabethAmuletEffect.Transformation,
         _ => 0
     };
+    internal string? RetailCombatPrompt => Surface?.Step switch
+    {
+        AkalabethSurfaceStep.DungeonWeapon when HasRetailCombat => CombatText("weapon"),
+        AkalabethSurfaceStep.DungeonAxeMode when HasRetailCombat => CombatText("axe-mode"),
+        AkalabethSurfaceStep.DungeonAmuletEffect when HasRetailCombat => CombatText("choice"),
+        _ when EditingCombatPause => CombatText("acknowledge") + "?" + Field,
+        _ => null
+    };
     internal int ChoiceCount => Creation.Step switch
     {
-        _ when LeavingShop => 0,
+        _ when LeavingShop || ShowingStarvationWarning => 0,
         AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
         _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
         _ when Surface is { Step: AkalabethSurfaceStep.TownShop } surface => surface.Offers.Count + 1,
@@ -101,15 +121,19 @@ internal sealed class StartupPreview
     internal bool InCastle => EditingCastleName || AnsweringCastleOffer || AcknowledgingCastle;
     internal string CastleDisplayName => Surface?.Step == AkalabethSurfaceStep.CastleDismissal
         ? dismissedCastleName : Surface!.PlayerName;
-    internal bool Editing => EditingCastleName || EditingStatistics || (Title.Stage == TitleStage.Startup &&
+    internal bool Editing => EditingCastleName || EditingStatistics || EditingCombatPause || (Title.Stage == TitleStage.Startup &&
         Creation.Step is AkalabethCreationStep.LuckyNumber or AkalabethCreationStep.Difficulty);
     internal string Field { get; private set; } = "";
     internal string LuckyField => Creation.Step == AkalabethCreationStep.LuckyNumber ? Field : luckyField;
     internal string DifficultyField => Creation.Step == AkalabethCreationStep.Difficulty ? Field : difficultyField;
 
     internal string Text(string entry) => PlainText(text[entry]);
-    internal string? ShopText(string entry) => session.Startup.ShopText.TryGetValue(entry, out var tokens)
-        ? PlainText(tokens).Trim() : null;
+    internal string CombatText(string entry) => PlainText(session.Startup.CombatText[entry]);
+    internal string CastleText(string entry) => PlainText(session.Startup.CastleText[entry]);
+    internal string MemorialText(string entry) => PlainText(session.Startup.MemorialText[entry]);
+    internal string? RawShopText(string entry) => session.Startup.ShopText.TryGetValue(entry, out var tokens)
+        ? PlainText(tokens) : null;
+    internal string? ShopText(string entry) => RawShopText(entry)?.Trim();
     internal string ItemName(string key) => PlainText(session.Startup.ItemNames[key]).Trim();
     internal string? CreatureName(int type) =>
         session.Startup.CreatureNames.TryGetValue(type.ToString(CultureInfo.InvariantCulture), out var name)
@@ -121,6 +145,12 @@ internal sealed class StartupPreview
     internal void Advance(TimeSpan elapsed)
     {
         Title.Advance(elapsed);
+        if (ShowingStarvationWarning)
+        {
+            starvationWarningRemaining -= elapsed;
+            if (!ShowingStarvationWarning)
+                Revision++;
+        }
         if (!LeavingShop)
             return;
 
@@ -129,7 +159,7 @@ internal sealed class StartupPreview
             return;
 
         purchaseHistory.Clear();
-        PurchaseHistoryStart = 0;
+        PurchaseHistoryIndex = 0;
         if (Shop is { IsOpen: true } shop)
         {
             shop.Leave();
@@ -161,16 +191,16 @@ internal sealed class StartupPreview
             Field = Field[..StringInfo.ParseCombiningCharacters(Field)[^1]];
     }
 
-    internal void RejectShopKey()
+    internal void RejectShopKey(char? key)
     {
-        RecordPurchase(null, ShopPurchaseResult.UnknownItem);
+        RecordPurchase(null, ShopPurchaseResult.UnknownItem, key);
         Revision++;
     }
 
-    private void RecordPurchase(string? itemKey, ShopPurchaseResult result)
+    private void RecordPurchase(int? slot, ShopPurchaseResult result, char? rejectedKey = null)
     {
-        purchaseHistory.Add((itemKey, result));
-        PurchaseHistoryStart = LatestPurchaseHistoryStart;
+        purchaseHistory.Add((slot, rejectedKey, result));
+        PurchaseHistoryIndex = LivePurchaseHistoryIndex;
     }
 
     internal void PagePurchaseHistory(int direction)
@@ -178,10 +208,10 @@ internal sealed class StartupPreview
         if (!InShop || LeavingShop)
             return;
 
-        var start = Math.Clamp(PurchaseHistoryStart + direction * PurchaseHistoryRows, 0, LatestPurchaseHistoryStart);
-        if (start != PurchaseHistoryStart)
+        var start = Math.Clamp(PurchaseHistoryIndex + direction, 0, LivePurchaseHistoryIndex);
+        if (start != PurchaseHistoryIndex)
         {
-            PurchaseHistoryStart = start;
+            PurchaseHistoryIndex = start;
             Revision++;
         }
     }
@@ -197,7 +227,7 @@ internal sealed class StartupPreview
         if (Title.Continue() || !Editing)
             return;
 
-        if (EditingStatistics)
+        if (EditingStatistics || EditingCombatPause)
         {
             Choose(0);
             return;
@@ -244,7 +274,7 @@ internal sealed class StartupPreview
                     break;
                 }
                 var itemKey = shop.Offers[index].ItemKey;
-                RecordPurchase(itemKey, shop.Buy(itemKey));
+                RecordPurchase(index, shop.Buy(itemKey));
                 break;
             case AkalabethCreationStep.Complete when Surface is { } surface:
                 ChooseSurface(surface, index);
@@ -287,6 +317,8 @@ internal sealed class StartupPreview
         }
         if (surface.Step == AkalabethSurfaceStep.Command)
             ShowSurfacePrompt(surface);
+        else if (surface.Step == AkalabethSurfaceStep.Starved && outcome != AkalabethSurfaceOutcome.DungeonEntrance)
+            RecordStarvation();
         Revision++;
     }
 
@@ -368,6 +400,11 @@ internal sealed class StartupPreview
         for (; displayedMonsterEvents < surface.MonsterEvents.Count; displayedMonsterEvents++)
         {
             var monster = surface.MonsterEvents[displayedMonsterEvents];
+            if (HasRetailCombat)
+            {
+                RecordRetailMonsterEvent(surface, monster);
+                continue;
+            }
             var name = CreatureName(monster.Type) ?? Hud.Text("creature");
             Hud.Print(monster.Action switch
             {
@@ -379,6 +416,8 @@ internal sealed class StartupPreview
             });
         }
 
+        if (surface.Step == AkalabethSurfaceStep.Starved)
+            RecordStarvation();
         if (Restarting)
             return;
 
@@ -396,6 +435,36 @@ internal sealed class StartupPreview
             Hud.Prompt();
     }
 
+    private void RecordStarvation()
+    {
+        Hud.Print("");
+        Hud.SetPending(Hud.Text("starvation"));
+        if (HasRetailMemorial)
+            starvationWarningRemaining = StarvationWarningDuration;
+    }
+
+    private void RecordRetailMonsterEvent(AkalabethSurface surface, AkalabethMonsterEvent monster)
+    {
+        switch (monster.Action)
+        {
+            case AkalabethMonsterAction.Missed:
+            case AkalabethMonsterAction.Hit:
+                Hud.Print(CombatText("being-attacked"));
+                Hud.Print(CombatText("by-creature") + CreatureName(monster.Type));
+                Hud.Print(CombatText(monster.Action == AkalabethMonsterAction.Hit ? "monster-hit" : "monster-miss"));
+                break;
+            case AkalabethMonsterAction.StoleFood:
+                Hud.Print(CombatText("food-stolen"));
+                break;
+            case AkalabethMonsterAction.StoleItem:
+                Hud.Print(CombatText("item-stolen") + ItemName(surface.Offers[monster.Slot!.Value].ItemKey));
+                break;
+            case AkalabethMonsterAction.TheftStalled:
+                Hud.Print(Hud.Text("stalled"));
+                break;
+        }
+    }
+
     private string AttackMessage(AkalabethAttackResult attack)
     {
         var target = attack.TargetType is { } type ? CreatureName(type) : null;
@@ -407,12 +476,100 @@ internal sealed class StartupPreview
         };
     }
 
-    private void FinishAttack(AkalabethSurface surface)
+    private void FinishAttack(AkalabethSurface surface, bool magic = false)
     {
         if (surface.LastAttack is { } attack)
-            Hud.Print(AttackMessage(attack));
+        {
+            if (HasRetailCombat)
+            {
+                if (surface.LastAmuletChargeSpent)
+                    Hud.Print(CombatText("last-charge"));
+                RecordRetailAttack(attack, magic);
+            }
+            else
+                Hud.Print(AttackMessage(attack));
+        }
         if (surface.Step != AkalabethSurfaceStep.DungeonAttackPause)
             FinishDungeonInput(surface);
+    }
+
+    private void RecordRetailAttack(AkalabethAttackResult attack, bool magic)
+    {
+        if (magic && attack.Outcome is AkalabethAttackOutcome.Missed or AkalabethAttackOutcome.Hit or AkalabethAttackOutcome.Killed)
+            Hud.Print(CombatText("magic-attack"));
+        switch (attack.Outcome)
+        {
+            case AkalabethAttackOutcome.Missed:
+                Hud.Print(CombatText("missed"));
+                break;
+            case AkalabethAttackOutcome.Hit:
+            case AkalabethAttackOutcome.Killed:
+                var target = CreatureName(attack.TargetType!.Value);
+                Hud.Print(CombatText("hit"));
+                Hud.Print(target + CombatText("target-hp") + attack.TargetHitPoints!.Value.ToString(CultureInfo.InvariantCulture));
+                if (attack.Outcome == AkalabethAttackOutcome.Killed)
+                {
+                    Hud.Print(CombatText("killed") + target);
+                    Hud.Print(CombatText("reward"));
+                    Hud.Print(attack.GoldAward.ToString(CultureInfo.InvariantCulture) + CombatText("gold-award"));
+                }
+                break;
+            case AkalabethAttackOutcome.UpLadder:
+                Hud.Print(CombatText("up-ladder"));
+                break;
+            case AkalabethAttackOutcome.DownLadder:
+                Hud.Print(CombatText("down-ladder"));
+                break;
+            case AkalabethAttackOutcome.Toad:
+            case AkalabethAttackOutcome.Lizard:
+                Hud.Print(CombatText("transformed"));
+                Hud.Print(CombatText(attack.Outcome == AkalabethAttackOutcome.Toad ? "toad" : "lizard"));
+                break;
+            case AkalabethAttackOutcome.Backfire:
+                Hud.Print(CombatText("backfire"));
+                break;
+        }
+    }
+
+    internal void RetryAmuletChoice(int number)
+    {
+        if (!HasRetailCombat || Surface?.Step != AkalabethSurfaceStep.DungeonAmuletEffect)
+            return;
+        Hud.Print(CombatText("choice") + number.ToString(CultureInfo.InvariantCulture));
+        PrintAmuletOptions();
+        Revision++;
+    }
+
+    private void PrintAmuletOptions()
+    {
+        Hud.Print(CombatText("option-up").PadRight(16) + CombatText("option-down"));
+        Hud.Print(CombatText("option-kill").PadRight(16) + CombatText("option-transform"));
+    }
+
+    private void ChooseWeapon(AkalabethSurface surface, AkalabethWeapon weapon)
+    {
+        var result = surface.ChooseWeapon(weapon);
+        if (HasRetailCombat)
+        {
+            Hud.Print(CombatText("weapon") + CombatText(weapon.ToString().ToLowerInvariant()));
+            if (result == AkalabethWeaponResult.NotOwned)
+                Hud.Print(CombatText(weapon == AkalabethWeapon.Amulet ? "no-amulet" : "not-owned"));
+            else if (result == AkalabethWeaponResult.ClassRestricted)
+                Hud.Print(CombatText(weapon == AkalabethWeapon.Bow ? "mage-bow" : "mage-rapier"));
+            else if (surface.Step == AkalabethSurfaceStep.DungeonAmuletEffect)
+                PrintAmuletOptions();
+
+            if (result != AkalabethWeaponResult.Accepted)
+                Hud.Print(Hud.Text("attack"));
+        }
+        else if (result != AkalabethWeaponResult.Accepted)
+        {
+            Hud.Print(Hud.Text(result.ToString()));
+        }
+
+        if (result == AkalabethWeaponResult.Accepted &&
+            surface.Step is not (AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect))
+            FinishAttack(surface, magic: weapon == AkalabethWeapon.Amulet);
     }
 
     private void ChooseSurface(AkalabethSurface surface, int index)
@@ -426,7 +583,7 @@ internal sealed class StartupPreview
                 break;
             case AkalabethSurfaceStep.TownShop when index < surface.Offers.Count:
                 var itemKey = surface.Offers[index].ItemKey;
-                RecordPurchase(itemKey, surface.Buy(itemKey));
+                RecordPurchase(index, surface.Buy(itemKey));
                 break;
             case AkalabethSurfaceStep.TownShop:
                 shopFarewellRemaining = ShopFarewellDuration;
@@ -444,22 +601,25 @@ internal sealed class StartupPreview
                 FinishSurfaceInteraction(surface);
                 break;
             case AkalabethSurfaceStep.DungeonWeapon:
-                var result = surface.ChooseWeapon((AkalabethWeapon)index);
-                if (result != AkalabethWeaponResult.Accepted)
-                    Hud.Print(Hud.Text(result.ToString()));
-                else if (surface.Step is not (AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect))
-                    FinishAttack(surface);
+                ChooseWeapon(surface, (AkalabethWeapon)index);
                 break;
             case AkalabethSurfaceStep.DungeonAxeMode:
                 surface.ChooseAxeMode(throwAxe: index == 1);
+                if (HasRetailCombat)
+                    Hud.Print(CombatText("axe-mode") + CombatText(index == 1 ? "throw" : "swing"));
                 FinishAttack(surface);
                 break;
             case AkalabethSurfaceStep.DungeonAmuletEffect:
                 surface.ChooseAmuletEffect((AkalabethAmuletEffect)(index + 1));
-                FinishAttack(surface);
+                if (HasRetailCombat)
+                    Hud.Print(CombatText("choice") + (index + 1).ToString(CultureInfo.InvariantCulture));
+                FinishAttack(surface, magic: true);
                 break;
             case AkalabethSurfaceStep.DungeonAttackPause:
             case AkalabethSurfaceStep.DungeonPause:
+                if (EditingCombatPause)
+                    Hud.Print(RetailCombatPrompt!);
+                Field = "";
                 surface.CompleteInteraction();
                 FinishDungeonInput(surface);
                 break;
@@ -473,7 +633,7 @@ internal sealed class StartupPreview
                 DungeonScene = null;
                 Hud.Clear();
                 purchaseHistory.Clear();
-                PurchaseHistoryStart = 0;
+                PurchaseHistoryIndex = 0;
                 Field = luckyField = difficultyField = "";
                 break;
         }

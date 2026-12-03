@@ -229,8 +229,11 @@ public sealed class AkalabethDungeon
         return ResolvePlayerAttack(scale, ranged: throwAxe || weapon == AkalabethWeapon.Bow);
     }
 
+    internal bool LastAmuletChargeSpent { get; private set; }
+
     internal AkalabethAttackResult UseAmulet(AkalabethAmuletEffect choice = AkalabethAmuletEffect.UpLadder)
     {
+        LastAmuletChargeSpent = false;
         if (player.Class == AkalabethClass.Fighter)
         {
             choice = (AkalabethAmuletEffect)DrawInteger(4, 1);
@@ -238,6 +241,7 @@ public sealed class AkalabethDungeon
         else if (random.Rnd() > 0.75)
         {
             player.AddToSlot((int)AkalabethWeapon.Amulet, -1);
+            LastAmuletChargeSpent = true;
         }
 
         switch (choice)

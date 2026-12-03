@@ -30,12 +30,16 @@ internal static class Program
             }
         }
 
-        if (args is ["--preview-title", var module] && !string.IsNullOrWhiteSpace(module))
+        if (args is ["--preview-title", _, ..] &&
+            (args.Length == 2 || args is [_, _, "--character-rom", var romPath] && !string.IsNullOrWhiteSpace(romPath)) &&
+            !string.IsNullOrWhiteSpace(args[1]))
         {
+            var module = args[1];
             StartupPreview preview;
             try
             {
-                preview = new(AkalabethStartup.Load(module), Apple2TitlePack.Load(module));
+                var characterRom = args.Length == 4 ? Apple2TextRom.Load(args[3]) : null;
+                preview = new(AkalabethStartup.Load(module), Apple2TitlePack.Load(module), characterRom);
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -48,7 +52,8 @@ internal static class Program
             return 0;
         }
 
-        Console.Error.WriteLine("Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory>]");
+        Console.Error.WriteLine(
+            "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>]]");
         return 2;
     }
 }

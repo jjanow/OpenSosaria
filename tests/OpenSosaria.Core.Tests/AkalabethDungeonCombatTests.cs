@@ -225,6 +225,7 @@ public sealed class AkalabethDungeonCombatTests
 
         var expected = new AkalabethAttackResult(hp == oldHp ? Outcome.Missed : Outcome.Hit, 3, hp == oldHp ? null : hp);
         Assert.Equal(expected, surface.LastAttack);
+        Assert.Equal(amulets == 0, surface.LastAmuletChargeSpent);
         Assert.Equal(hp, dungeon.Monsters[2].HitPoints);
         Assert.Equal(bank, dungeon.PendingHitPoints);
         Assert.Equal(amulets, Count(surface, Weapon.Amulet));
@@ -250,6 +251,7 @@ public sealed class AkalabethDungeonCombatTests
         }
 
         Assert.Equal(new AkalabethAttackResult(outcome), surface.LastAttack);
+        Assert.Equal(amulets == 0, surface.LastAmuletChargeSpent);
         Assert.Equal(new AkalabethRoll(hp, strength, dexterity, stamina, wisdom, 10), surface.Attributes);
         Assert.Equal(hp, surface.Status?.HitPoints);
         Assert.Equal(amulets, Count(surface, Weapon.Amulet));

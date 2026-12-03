@@ -47,13 +47,16 @@ dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --check
 dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-title akalabeth-module
 ```
 
+Add `--character-rom <file>` to the preview command to use a 2,048-byte Apple II Plus character ROM
+from your own files. Reimport the D13 for the retail castle, combat and memorial text.
+
 Press Space, click the preview, or press A on a gamepad to start. Type the numbers and press Enter,
 click the on-screen keys, or select those keys with the D-pad and A. Use a fresh import to preview
 the title from a directory created before the title plates were added.
 Press **Y** to keep the roll or **N** to reroll, then **F** for Fighter or **M** for Mage.
 Use the arrow keys with Enter, the D-pad with A, or the mouse to select options on both screens and in the shop.
-In either shop, use the key beside an item to buy it. The row shows its gold cost, lot size, damage
-and how many you own. Review previous purchases with **Page Up** and **Page Down**, the gamepad shoulder
+In either shop, use the key beside an item to buy it. The shop page shows the live inventory
+and the price, lot size and damage reference. Review previous purchases with **Page Up** and **Page Down**, the gamepad shoulder
 buttons or the on-screen history buttons. Press **Q** or select **Leave shop** to return to the overworld
 after a brief farewell.
 The first shop opens onto the starting town. Move with the arrow keys, D-pad, or by clicking a

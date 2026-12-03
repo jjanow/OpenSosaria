@@ -95,6 +95,7 @@ public sealed class AkalabethSurface
     public AkalabethDungeon? Dungeon { get; private set; }
     public IReadOnlyList<AkalabethMonsterEvent> MonsterEvents { get; }
     public AkalabethAttackResult? LastAttack { get; private set; }
+    public bool LastAmuletChargeSpent { get; private set; }
     public AkalabethSurfaceStep Step { get; private set; }
     public bool PauseEnabled { get; private set; }
     public AkalabethSurfaceStatus? Status { get; private set; }
@@ -156,6 +157,7 @@ public sealed class AkalabethSurface
                     return AkalabethDungeonOutcome.PauseChanged;
                 case AkalabethDungeonAction.Attack:
                     LastAttack = null;
+                    LastAmuletChargeSpent = false;
                     Step = AkalabethSurfaceStep.DungeonWeapon;
                     return AkalabethDungeonOutcome.Attack;
                 default:
@@ -250,6 +252,7 @@ public sealed class AkalabethSurface
         }
 
         LastAttack = result;
+        LastAmuletChargeSpent = weapon == AkalabethWeapon.Amulet && Dungeon!.LastAmuletChargeSpent;
         if (PauseEnabled && result.Outcome is AkalabethAttackOutcome.Missed or AkalabethAttackOutcome.Hit or AkalabethAttackOutcome.Killed)
         {
             Step = AkalabethSurfaceStep.DungeonAttackPause;
