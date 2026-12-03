@@ -80,4 +80,28 @@ public sealed class MixedModeHudTests
         Assert.True(display[1].Inverse);
         Assert.Equal(history, hud.Lines);
     }
+
+    [Fact]
+    public void OnlyPrintingImportedEntriesQueuesEachCueOnce()
+    {
+        IReadOnlyList<ModuleTextToken> first =
+            [new ModuleTextToken.Text("Blocked"), new ModuleTextToken.Control("bell")];
+        IReadOnlyList<ModuleTextToken> second =
+            [new ModuleTextToken.Text("Hit"), new ModuleTextToken.Control("bell"), new ModuleTextToken.Control("bell")];
+        var hud = new MixedModeHud(new Dictionary<string, IReadOnlyList<ModuleTextToken>>
+        {
+            ["blocked"] = first
+        });
+
+        _ = hud.WithPrompt(hud.Text("blocked")).ToArray();
+        Assert.Null(hud.TakeSpeakerCue());
+
+        hud.PrintEntry("blocked");
+        hud.Print("Pause");
+        hud.Print(second);
+        Assert.Equal(["Blocked", "Pause", "Hit", ""], hud.Lines.Select(line => line.Text));
+        Assert.Equal(Apple2Bell.Synthesize(first), hud.TakeSpeakerCue());
+        Assert.Equal(Apple2Bell.Synthesize(second), hud.TakeSpeakerCue());
+        Assert.Null(hud.TakeSpeakerCue());
+    }
 }

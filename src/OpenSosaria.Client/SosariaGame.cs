@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using OpenSosaria.Core;
@@ -15,6 +16,8 @@ internal sealed class SosariaGame : Game
     private SpriteBatch? sprites;
     private Texture2D? plateTexture;
     private StartupTextView? textView;
+    private DynamicSoundEffectInstance? speaker;
+    private bool speakerUnavailable;
     private (int Plate, int BytesWritten)? displayedImage;
     private (TitleStage Stage, Core.AkalabethCreationStep Step, Core.AkalabethRoll? Roll, string Field,
         int Key, int Choice, int Revision, bool Cursor)? displayedText;
@@ -54,6 +57,7 @@ internal sealed class SosariaGame : Game
         {
             preview.Advance(gameTime.ElapsedGameTime);
             controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
+            PlaySpeakerCues(preview.Hud);
             var height = preview.Restarting ? StartupTextView.RestartHeight(preview) :
                 preview.InCastle && preview.HasRetailCastle ? StartupTextView.RetailCastleHeight(preview) :
                 preview.InShop ? StartupTextView.ShopHeight :
@@ -68,6 +72,27 @@ internal sealed class SosariaGame : Game
             }
         }
         base.Update(gameTime);
+    }
+
+    private void PlaySpeakerCues(MixedModeHud hud)
+    {
+        while (hud.TakeSpeakerCue() is { } cue)
+        {
+            if (speakerUnavailable)
+                continue;
+
+            try
+            {
+                speaker ??= new(Apple2Bell.SampleRate, AudioChannels.Mono);
+                speaker.SubmitBuffer(cue);
+                if (speaker.State == SoundState.Stopped)
+                    speaker.Play();
+            }
+            catch (NoAudioHardwareException)
+            {
+                speakerUnavailable = true;
+            }
+        }
     }
 
     protected override void Draw(GameTime gameTime)
@@ -394,6 +419,7 @@ internal sealed class SosariaGame : Game
 
     protected override void UnloadContent()
     {
+        speaker?.Dispose();
         textView?.Dispose();
         plateTexture?.Dispose();
         sprites?.Dispose();

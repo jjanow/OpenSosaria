@@ -36,3 +36,6 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   by default. The `--character-rom` option draws the text grid with the player's Apple II Plus
   character ROM. A numeric keypad below the grid supports mouse and gamepad input. Wipe timing
   uses the reference boot's column timing with evenly spaced writes within each column.
+- **2026-12-03, Akalabeth speaker playback.** The 1980 California Pacific Apple II program waits
+  for each bell before continuing its output. The Client plays the imported bell sequences in
+  order while the text and scene update at their usual pace.

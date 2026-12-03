@@ -294,7 +294,7 @@ internal sealed class StartupPreview
             case AkalabethSurfaceOutcome.BlockedByMountain:
                 Hud.Print(Hud.Text(action.ToString().ToLowerInvariant()));
                 if (outcome == AkalabethSurfaceOutcome.BlockedByMountain)
-                    Hud.Print(Hud.Text("mountain"));
+                    Hud.PrintEntry("mountain");
                 break;
             case AkalabethSurfaceOutcome.DungeonEntrance:
                 Hud.Print(Hud.Text("enter-dungeon"));
@@ -370,13 +370,13 @@ internal sealed class StartupPreview
                 Hud.Print(Hud.Text(surface.PauseEnabled ? "pause-on" : "pause-off"));
                 break;
             case AkalabethDungeonOutcome.OpenedChest when dungeon.LastChestReward is { } reward:
-                Hud.Print(Hud.Text("treasure"));
+                Hud.PrintEntry("treasure");
                 Hud.Print(reward.Gold.ToString(CultureInfo.InvariantCulture) + Hud.Text("treasure-amount"));
                 if (reward.ItemKey is { } key)
                     Hud.Print(Hud.Text("treasure-item") + ItemName(key));
                 break;
             case AkalabethDungeonOutcome.Fell:
-                Hud.Print(Hud.Text("trap"));
+                Hud.PrintEntry("trap");
                 Hud.Print(Hud.Text("falling") + dungeon.Depth.ToString(CultureInfo.InvariantCulture));
                 break;
             case AkalabethDungeonOutcome.Descended:
@@ -451,7 +451,7 @@ internal sealed class StartupPreview
             case AkalabethMonsterAction.Hit:
                 Hud.Print(CombatText("being-attacked"));
                 Hud.Print(CombatText("by-creature") + CreatureName(monster.Type));
-                Hud.Print(CombatText(monster.Action == AkalabethMonsterAction.Hit ? "monster-hit" : "monster-miss"));
+                PrintCombat(monster.Action == AkalabethMonsterAction.Hit ? "monster-hit" : "monster-miss");
                 break;
             case AkalabethMonsterAction.StoleFood:
                 Hud.Print(CombatText("food-stolen"));
@@ -483,7 +483,7 @@ internal sealed class StartupPreview
             if (HasRetailCombat)
             {
                 if (surface.LastAmuletChargeSpent)
-                    Hud.Print(CombatText("last-charge"));
+                    PrintCombat("last-charge");
                 RecordRetailAttack(attack, magic);
             }
             else
@@ -505,7 +505,7 @@ internal sealed class StartupPreview
             case AkalabethAttackOutcome.Hit:
             case AkalabethAttackOutcome.Killed:
                 var target = CreatureName(attack.TargetType!.Value);
-                Hud.Print(CombatText("hit"));
+                PrintCombat("hit");
                 Hud.Print(target + CombatText("target-hp") + attack.TargetHitPoints!.Value.ToString(CultureInfo.InvariantCulture));
                 if (attack.Outcome == AkalabethAttackOutcome.Killed)
                 {
@@ -526,10 +526,12 @@ internal sealed class StartupPreview
                 Hud.Print(CombatText(attack.Outcome == AkalabethAttackOutcome.Toad ? "toad" : "lizard"));
                 break;
             case AkalabethAttackOutcome.Backfire:
-                Hud.Print(CombatText("backfire"));
+                PrintCombat("backfire");
                 break;
         }
     }
+
+    private void PrintCombat(string entry) => Hud.Print(session.Startup.CombatText[entry]);
 
     internal void RetryAmuletChoice(int number)
     {
