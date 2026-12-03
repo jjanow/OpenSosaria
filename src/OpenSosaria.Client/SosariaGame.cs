@@ -103,7 +103,7 @@ internal sealed class SosariaGame : Game
     {
         var unknownSurfaceKey = preview!.Surface?.Step == AkalabethSurfaceStep.Command &&
             !controls.KeyboardBindings.ContainsKey(key);
-        if (!unknownSurfaceKey && !preview.ChoosingCharacter && !preview.AnsweringCastleOffer &&
+        if (!unknownSurfaceKey && !preview.ChoosingCharacter && !preview.InShop && !preview.AnsweringCastleOffer &&
             !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
             return false;
 
@@ -112,14 +112,22 @@ internal sealed class SosariaGame : Game
             or Keys.LeftAlt or Keys.RightAlt or Keys.LeftWindows or Keys.RightWindows)
             return true;
 
-        if (preview.ChoosingCharacter)
+        if (preview.ChoosingCharacter || preview.InShop)
         {
             if (controls.KeyboardBindings.TryGetValue(key, out var action) &&
                 action is StartupAction.Confirm or StartupAction.Previous or StartupAction.Next
                     or StartupAction.Left or StartupAction.Right or StartupAction.Exit)
                 return false;
 
-            if (preview.Creation.Step == AkalabethCreationStep.ReviewRoll)
+            if (preview.InShop)
+            {
+                var shopChoice = Array.IndexOf(StartupControls.ShopKeys, key);
+                if (shopChoice >= 0)
+                    Choose(shopChoice);
+                else
+                    preview.RejectShopKey();
+            }
+            else if (preview.Creation.Step == AkalabethCreationStep.ReviewRoll)
                 Choose(key == Keys.Y ? 0 : 1);
             else if (key is Keys.F or Keys.M)
                 Choose(key == Keys.F ? 0 : 1);
@@ -273,6 +281,7 @@ internal sealed class SosariaGame : Game
                 {
                     AkalabethSurfaceStep.Statistics => StartupTextView.StatisticsReturnBounds,
                     _ when preview.ChoosingCharacter => StartupTextView.CharacterChoiceBounds(index),
+                    _ when preview.InShop => StartupTextView.ShopChoiceBounds(index),
                     _ => StartupTextView.ChoiceBounds(index, preview.InCastle)
                 };
                 if (bounds.Contains(point))

@@ -46,6 +46,8 @@ internal sealed class StartupTextView : IDisposable
         typeof(StartupTextView).Assembly);
     private static readonly ResourceManager CharacterStrings = new("OpenSosaria.Client.CharacterPreviewText",
         typeof(StartupTextView).Assembly);
+    private static readonly ResourceManager ShopStrings = new("OpenSosaria.Client.ShopPreviewText",
+        typeof(StartupTextView).Assembly);
     private static readonly SKColor SurfacePanel = new(24, 34, 43);
     private static readonly SKColor SurfaceMuted = new(186, 204, 215);
     private static readonly SKRect DungeonBounds = new(Margin, 63, 351, 325);
@@ -101,6 +103,9 @@ internal sealed class StartupTextView : IDisposable
         new(ChoiceLeft, (castle ? 301 : 63) + index * 43, Width - ChoiceLeft - Margin, 39);
 
     internal static Rectangle StatisticsReturnBounds => new(ChoiceLeft, 343, Width - ChoiceLeft - Margin, 36);
+
+    internal static Rectangle ShopChoiceBounds(int index) =>
+        new(ChoiceLeft, 72 + index * 35, Width - ChoiceLeft - Margin, 32);
 
     internal static Rectangle CharacterChoiceBounds(int index)
     {
@@ -273,11 +278,10 @@ internal sealed class StartupTextView : IDisposable
         canvas.Clear(new(17, 23, 31));
         if (preview.Shop is { } shop)
         {
-            Label("Opening shop", Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
+            Label(ShopPreviewText("Opening"), Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
             DrawAttributes(preview, shop.Attributes, SideAttributesBounds);
             Label(CharacterText(shop.Class.ToString()), Margin + 12, 277, SKColors.White, SKTextAlign.Left);
-            DrawShop(preview, shop.Offers, shop.Inventory, selected);
-            DrawChoiceHelp(padConfirm);
+            DrawShop(preview, shop.Offers, shop.Inventory, selected, padConfirm);
             return;
         }
 
@@ -318,26 +322,45 @@ internal sealed class StartupTextView : IDisposable
     }
 
     private void DrawShop(StartupPreview preview, IReadOnlyList<AkalabethShopOffer> offers,
-        IReadOnlyDictionary<string, double> inventory, int selected)
+        IReadOnlyDictionary<string, double> inventory, int selected, string padConfirm)
     {
+        const int keyX = ChoiceLeft + 12;
+        const int itemX = keyX + 20;
+        const int goldX = 394;
+        const int lotX = 427;
+        const int damageX = 483;
+        const int ownedX = Width - Margin - 7;
+        Label(ShopPreviewText("Item"), itemX, 58, SurfaceMuted, SKTextAlign.Left);
+        Label(ShopPreviewText("Gold"), goldX, 58, SurfaceMuted, SKTextAlign.Right);
+        Label(ShopPreviewText("Lot"), lotX, 58, SurfaceMuted, SKTextAlign.Right);
+        Label(ShopPreviewText("Damage"), damageX, 58, SurfaceMuted, SKTextAlign.Right);
+        Label(ShopPreviewText("Owned"), ownedX, 58, SurfaceMuted, SKTextAlign.Right);
+
         for (var i = 0; i < offers.Count; i++)
         {
             var offer = offers[i];
-            var owned = inventory[offer.ItemKey];
-            DrawChoice(i, preview.ItemName(offer.ItemKey), selected, $"{offer.Price} gold for {offer.Quantity}  /  {owned} owned");
+            var bounds = ShopChoiceBounds(i);
+            var slot = i.ToString(CultureInfo.InvariantCulture);
+            var baseline = bounds.Center.Y + 5;
+            DrawChoiceBackground(bounds, selected == i);
+            Label(StartupControls.ShopKeys[i].ToString(), keyX, baseline, SurfaceMuted, SKTextAlign.Left);
+            Label(preview.ItemName(offer.ItemKey), itemX, baseline, SKColors.White, SKTextAlign.Left);
+            Label(offer.Price.ToString(CultureInfo.CurrentCulture), goldX, baseline, SKColors.White, SKTextAlign.Right);
+            Label(offer.Quantity.ToString(CultureInfo.CurrentCulture), lotX, baseline, SKColors.White, SKTextAlign.Right);
+            Label(preview.ShopText($"damage-{slot}") ?? "", damageX, baseline, SKColors.White, SKTextAlign.Right);
+            Label(inventory[offer.ItemKey].ToString("0.#", CultureInfo.CurrentCulture), ownedX,
+                baseline, SKColors.White, SKTextAlign.Right);
         }
 
-        DrawChoice(offers.Count, "Leave shop", selected);
-        var status = preview.PurchaseResult switch
-        {
-            ShopPurchaseResult.Purchased => "Purchase complete.",
-            ShopPurchaseResult.InsufficientGold => "You need more gold for that item.",
-            ShopPurchaseResult.ClassRestricted => "Your class cannot buy that item.",
-            ShopPurchaseResult.UnknownItem => "That item is unavailable.",
-            _ => ""
-        };
-        Label(status, Margin, 376, new(179, 199, 214), SKTextAlign.Left);
+        DrawChoice(ShopChoiceBounds(offers.Count),
+            CharacterText("Shortcut", ShopPreviewText("Leave"), StartupControls.ShopKeys[offers.Count]),
+            selected == offers.Count);
+        if (preview.PurchaseResult is { } result)
+            Label(ShopPreviewText(result.ToString()), ChoiceLeft, 348, SurfaceMuted, SKTextAlign.Left);
+        DrawChoiceHelp(padConfirm);
     }
+
+    private static string ShopPreviewText(string entry) => PreviewText(ShopStrings, entry, []);
 
     private void DrawSurface(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm, string padAttack)
     {
@@ -349,7 +372,7 @@ internal sealed class StartupTextView : IDisposable
             AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect or
             AkalabethSurfaceStep.DungeonAttackPause
                 => DungeonText("Heading", surface.Dungeon!.Depth),
-            AkalabethSurfaceStep.TownShop => "Town shop",
+            AkalabethSurfaceStep.TownShop => ShopPreviewText("Town"),
             AkalabethSurfaceStep.Statistics => SurfaceText("Statistics"),
             AkalabethSurfaceStep.Starved => "Out of food",
             AkalabethSurfaceStep.Dead => "Your character has died",
@@ -374,8 +397,7 @@ internal sealed class StartupTextView : IDisposable
                 break;
             case AkalabethSurfaceStep.TownShop:
                 DrawAttributes(preview, surface.Attributes, SideAttributesBounds);
-                DrawShop(preview, surface.Offers, surface.Inventory, selected);
-                DrawChoiceHelp(padConfirm);
+                DrawShop(preview, surface.Offers, surface.Inventory, selected, padConfirm);
                 break;
             case AkalabethSurfaceStep.Statistics:
                 DrawStatistics(preview, surface, selected, padConfirm);
@@ -700,13 +722,16 @@ internal sealed class StartupTextView : IDisposable
 
     private void DrawChoice(Rectangle bounds, string label, bool selected, string? detail = null)
     {
-        Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
-            selected ? new(49, 93, 127) : new(30, 40, 52));
+        DrawChoiceBackground(bounds, selected);
         Label(label, bounds.Left + 12, detail is null ? bounds.Top + 24 : bounds.Top + 16,
             SKColors.White, SKTextAlign.Left);
         if (detail is not null)
             Label(detail, bounds.Left + 12, bounds.Top + 32, new(195, 214, 228), SKTextAlign.Left);
     }
+
+    private void DrawChoiceBackground(Rectangle bounds, bool selected) =>
+        Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom),
+            selected ? new(49, 93, 127) : new(30, 40, 52));
 
     private int Write(int row, int column, string text, bool inverse = false, bool cursor = false,
         int marginColumns = 0)
