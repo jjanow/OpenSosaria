@@ -148,7 +148,13 @@ to right. Bit 7 carries the Apple II half-dot phase. The pack binds `title-initi
 module manifest and validates the encoding and byte count. The Client's `--preview-title`
 command reads that pack and the startup text. It composites each wipe in packed scanline
 order before decoding the display, then passes the two numeric prompts to the loaded
-character creation session.
+character creation session. An optional `--character-rom <file>` supplies the Client with a
+2,048-byte Apple II Plus character-generator ROM. The ROM is read at launch and stays outside
+the D13 module and its reconstruction metadata.
+
+Fresh Akalabeth imports also expose castle, combat and memorial string tables, the statistics
+prompt in the shop table, and the starvation warning in the command table. Display routines
+supply live values and place the text. Older modules can use Client fallback dialogue.
 
 New Akalabeth imports also bind `dungeon-geometry` to a resource with the
 `apple2-hgr-dungeon-masks-v1` encoding. Its Brotli-compressed file contains 10 distances,

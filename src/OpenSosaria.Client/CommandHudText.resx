@@ -16,6 +16,7 @@
   <data name="pause-on" xml:space="preserve"><value>Pause on</value></data>
   <data name="unknown" xml:space="preserve"><value>Unknown command.</value></data>
   <data name="unavailable" xml:space="preserve"><value>No outdoor attacks.</value></data>
+  <data name="starvation" xml:space="preserve"><value>You have run out of food.</value></data>
   <data name="forward" xml:space="preserve"><value>Forward</value></data>
   <data name="left" xml:space="preserve"><value>Turn left</value></data>
   <data name="right" xml:space="preserve"><value>Turn right</value></data>

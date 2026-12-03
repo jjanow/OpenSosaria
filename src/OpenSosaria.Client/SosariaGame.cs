@@ -18,8 +18,6 @@ internal sealed class SosariaGame : Game
     private (int Plate, int BytesWritten)? displayedImage;
     private (TitleStage Stage, Core.AkalabethCreationStep Step, Core.AkalabethRoll? Roll, string Field,
         int Key, int Choice, int Revision, bool Cursor)? displayedText;
-    private (TitleStage Stage, AkalabethCreationStep Creation, AkalabethSurfaceStep? Surface, string Field)? cursorTarget;
-    private TimeSpan cursorStarted;
     private int padKey = -1;
     private int choiceIndex;
 
@@ -47,7 +45,7 @@ internal sealed class SosariaGame : Game
             return;
         sprites = new(GraphicsDevice);
         plateTexture = new(GraphicsDevice, Apple2HighResolution.Width, Apple2HighResolution.Height);
-        textView = new(GraphicsDevice);
+        textView = new(GraphicsDevice, preview.CharacterRom);
     }
 
     protected override void Update(GameTime gameTime)
@@ -57,9 +55,11 @@ internal sealed class SosariaGame : Game
             preview.Advance(gameTime.ElapsedGameTime);
             controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
             var height = preview.Restarting ? StartupTextView.RestartHeight(preview) :
+                preview.InCastle && preview.HasRetailCastle ? StartupTextView.RetailCastleHeight(preview) :
                 preview.InShop ? StartupTextView.ShopHeight :
                 preview.EditingStatistics ? StartupTextView.StatisticsHeight :
                 preview.InDungeonView ? StartupTextView.DungeonHeight :
+                preview.ChoosingCharacter ? StartupTextView.CharacterHeight :
                 preview.Surface?.Step == AkalabethSurfaceStep.Command ? StartupTextView.SurfaceHeight : StartupTextView.Height;
             if (graphics.PreferredBackBufferHeight != height)
             {
@@ -99,8 +99,8 @@ internal sealed class SosariaGame : Game
 
     private void DrawText(TimeSpan elapsed)
     {
-        var cursor = ShowCursor(elapsed);
         var preview = this.preview!;
+        var cursor = preview.ShowsCursor && Apple2TextRom.FlashInverse(elapsed);
         var state = (preview.Title.Stage, preview.Creation.Step, preview.Creation.Roll, preview.Field,
             padKey, choiceIndex, preview.Revision, cursor);
         if (displayedText != state)
@@ -109,24 +109,6 @@ internal sealed class SosariaGame : Game
             displayedText = state;
         }
         textView!.Draw(sprites!);
-    }
-
-    private bool ShowCursor(TimeSpan elapsed)
-    {
-        var preview = this.preview!;
-        if (preview.Title.Stage != TitleStage.Welcome && !preview.Editing)
-        {
-            cursorTarget = null;
-            return false;
-        }
-
-        var target = (preview.Title.Stage, preview.Creation.Step, preview.Surface?.Step, preview.Field);
-        if (cursorTarget != target)
-        {
-            cursorTarget = target;
-            cursorStarted = elapsed;
-        }
-        return (elapsed - cursorStarted).TotalMilliseconds % 1000 < 500;
     }
 
     private bool HandlePromptKey(Keys key)
@@ -165,7 +147,7 @@ internal sealed class SosariaGame : Game
                 if (shopChoice >= 0)
                     Choose(shopChoice);
                 else
-                    preview.RejectShopKey();
+                    preview.RejectShopKey(key is >= Keys.A and <= Keys.Z ? (char)key : null);
             }
             else if (preview.Creation.Step == AkalabethCreationStep.ReviewRoll)
                 Choose(key == Keys.Y ? 0 : 1);
@@ -206,6 +188,13 @@ internal sealed class SosariaGame : Game
         };
         if (index >= 0)
             Choose(index);
+        else
+            preview.RetryAmuletChoice(key switch
+            {
+                >= Keys.D0 and <= Keys.D9 => key - Keys.D0,
+                >= Keys.NumPad0 and <= Keys.NumPad9 => key - Keys.NumPad0,
+                _ => 0
+            });
         return true;
     }
 
@@ -355,7 +344,7 @@ internal sealed class SosariaGame : Game
                     AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonAttackPause
                         => StartupTextView.DungeonChoiceBounds(index),
                     _ when preview.CombatChoiceCount > 0 => StartupTextView.DungeonChoiceBounds(index),
-                    _ when preview.InCastle => StartupTextView.CastleChoiceBounds(index, preview.AnsweringCastleOffer),
+                    _ when preview.InCastle => StartupTextView.CastleChoiceBounds(index, preview),
                     _ when preview.ChoosingCharacter => StartupTextView.CharacterChoiceBounds(index),
                     _ when preview.InShop => StartupTextView.ShopChoiceBounds(index),
                     _ when preview.Restarting => StartupTextView.RestartBounds(preview),
@@ -374,7 +363,7 @@ internal sealed class SosariaGame : Game
         var name = preview.EditingCastleName;
         for (var index = 0; index < StartupTextView.KeysFor(name).Length; index++)
         {
-            if (StartupTextView.KeyBounds(index, name).Contains(point))
+            if (StartupTextView.KeyBounds(index, name, StartupTextView.NameKeyboardTop(preview)).Contains(point))
             {
                 padKey = -1;
                 ActivateKey(index);

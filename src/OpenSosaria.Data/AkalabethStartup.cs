@@ -46,6 +46,16 @@ public sealed class AkalabethStartup
         CommandText = resources.Contains(CommandTable)
             ? strings.ReadTable(CommandTable)
             : ReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>>.Empty;
+        CombatText = ReadOptionalTable("combat");
+        CastleText = ReadOptionalTable("castle");
+        MemorialText = ReadOptionalTable("memorial");
+
+        IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> ReadOptionalTable(string id)
+        {
+            var key = $"string-table/base/{id}";
+            return resources.Contains(key) ? strings.ReadTable(key) :
+                ReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>>.Empty;
+        }
     }
 
     public RulesProfile Profile { get; }
@@ -57,6 +67,9 @@ public sealed class AkalabethStartup
     public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> ItemNames { get; }
     public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> CreatureNames { get; }
     public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> CommandText { get; }
+    public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> CombatText { get; }
+    public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> CastleText { get; }
+    public IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> MemorialText { get; }
     public string FoodItemKey => ShopOffers[0].ItemKey;
 
     public static AkalabethStartup Load(string directory, string? locale = null)

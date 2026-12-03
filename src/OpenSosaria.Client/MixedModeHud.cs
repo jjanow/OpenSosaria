@@ -32,7 +32,9 @@ internal sealed class MixedModeHud(IReadOnlyDictionary<string, IReadOnlyList<Mod
 
     internal void Clear() => Array.Fill(lines, ("", false));
 
-    internal void Prompt() => lines[^1] = (Text("prompt"), false);
+    internal void Prompt() => SetPending(Text("prompt"));
+
+    internal void SetPending(string text) => lines[^1] = (text, false);
 
     internal void Print(string text, bool inverse = false)
     {
@@ -47,7 +49,7 @@ internal sealed class MixedModeHud(IReadOnlyDictionary<string, IReadOnlyList<Mod
         (Text("food") + Format(status.Food, "0.#"), Text("hit-points") + Format(status.HitPoints, "G9"),
             Text("gold") + status.Gold.ToString(CultureInfo.InvariantCulture));
 
-    private static string Format(double value, string format)
+    internal static string Format(double value, string format)
     {
         var text = value.ToString(format, CultureInfo.InvariantCulture);
         return text.StartsWith("0.", StringComparison.Ordinal) ? text[1..] : text;

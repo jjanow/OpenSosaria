@@ -56,7 +56,61 @@ internal sealed class AkalabethRetailResources
         AddLiterals(commands, 1584, (0, "ascend"));
         AddLiterals(commands, 1586, (0, "gain"), (1, "gain-hp"));
         AddLiterals(commands, 1650, (0, "attack"));
+        AddLiterals(commands, 1090, (0, "starvation"));
         AddLiterals(commands, 249, (0, "chest"));
+
+        var combat = Table("combat");
+        AddLiterals(combat, 1650, (1, "weapon"));
+        AddLiterals(combat, 1651, (1, "rapier"), (2, "not-owned"));
+        AddLiterals(combat, 1652, (1, "axe"));
+        AddLiterals(combat, 1653, (1, "shield"));
+        AddLiterals(combat, 1654, (1, "bow"));
+        AddLiterals(combat, 1655, (1, "amulet"));
+        AddLiterals(combat, 1656, (2, "mage-bow"));
+        AddLiterals(combat, 1657, (2, "mage-rapier"));
+        AddLiterals(combat, 1659, (0, "hands"));
+        AddLiterals(combat, 1662, (0, "missed"));
+        AddLiterals(combat, 1663, (0, "hit"));
+        AddLiterals(combat, 1664, (0, "target-hp"));
+        AddLiterals(combat, 1665, (0, "killed"), (1, "reward"), (2, "gold-award"));
+        AddLiterals(combat, 1668, (0, "acknowledge"));
+        AddLiterals(combat, 1670, (0, "axe-mode"), (2, "swing"));
+        AddLiterals(combat, 1671, (0, "throw"));
+        AddLiterals(combat, 1680, (0, "no-amulet"));
+        AddLiterals(combat, 1682, (0, "option-up"), (1, "option-down"), (2, "option-kill"), (3, "option-transform"), (4, "choice"));
+        AddLiterals(combat, 1683, (0, "last-charge"));
+        AddLiterals(combat, 1686, (0, "up-ladder"));
+        AddLiterals(combat, 1690, (0, "down-ladder"));
+        AddLiterals(combat, 1691, (0, "magic-attack"));
+        AddLiterals(combat, 1693, (0, "transformed"), (1, "toad"));
+        AddLiterals(combat, 1695, (1, "lizard"));
+        AddLiterals(combat, 1697, (0, "backfire"));
+        AddLiterals(combat, 4509, (0, "being-attacked"), (1, "by-creature"));
+        AddLiterals(combat, 4510, (0, "monster-miss"));
+        AddLiterals(combat, 4520, (0, "monster-hit"));
+        AddLiterals(combat, 4610, (0, "food-stolen"));
+        AddLiterals(combat, 4630, (0, "item-stolen"));
+
+        var castle = Table("castle");
+        AddLiterals(castle, 7020, (0, "welcome"), (1, "halls"), (2, "creatures"), (3, "reward"));
+        AddLiterals(castle, 7030, (0, "name"));
+        AddLiterals(castle, 7040, (0, "offer"), (2, "dismissal"));
+        AddLiterals(castle, 7050, (0, "good"), (1, "knight"), (2, "first-task"), (3, "return-after"), (4, "first-target"));
+        AddLiterals(castle, 7060, (0, "go-now"), (1, "luck"), (2, "increase"), (3, "attributes"));
+        AddLiterals(castle, 7070, (0, "acknowledge"));
+        AddLiterals(castle, 7500, (0, "why-return"), (1, "must-kill"), (2, "complete"));
+        AddLiterals(castle, 7510, (0, "greeting"), (1, "accomplished"));
+        AddLiterals(castle, 7520, (0, "not-enough"), (1, "become-knight"), (2, "next-target"));
+        AddLiterals(castle, 7900, (0, "lord"), (1, "comma"));
+        AddLiterals(castle, 7910, (0, "worthy"), (1, "knighthood"), (2, "continue-play"), (3, "objective"));
+        AddLiterals(castle, 7930, (0, "next-level"), (1, "difficulty"));
+
+        var memorial = Table("memorial");
+        AddLiterals(memorial, 6000, (0, "heading"));
+        AddLiterals(memorial, 6010, (1, "fallback-name"));
+        AddLiterals(memorial, 6020, (0, "name-suffix"));
+        AddLiterals(memorial, 6035, (0, "resurrection"));
+        AddLiterals(memorial, 6040, (0, "escape"));
 
         var attributes = AddSlots(Table("attributes"), 60020, 0, 6);
         var items = AddSlots(Table("items"), 60070, 0, 6);
@@ -81,6 +135,7 @@ internal sealed class AkalabethRetailResources
         AddLiterals(shopText, 60080, (0, "heading"), (1, "inventory-prefix"));
         AddLiterals(shopText, 60081, (0, "quit-label"));
         AddLiterals(shopText, 60090, (0, "price-column"), (1, "damage-column"), (2, "item-column"));
+        AddLiterals(shopText, 1700, (0, "statistics-prompt"));
         for (var slot = 0; slot < items.Length; slot++)
         {
             var displayLine = slot < 3 ? 60110 : 60120;

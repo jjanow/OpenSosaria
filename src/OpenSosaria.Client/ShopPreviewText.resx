@@ -2,20 +2,9 @@
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
-  <data name="Opening" xml:space="preserve"><value>Opening shop</value></data>
-  <data name="Town" xml:space="preserve"><value>Town shop</value></data>
   <data name="Item" xml:space="preserve"><value>Item</value></data>
-  <data name="Gold" xml:space="preserve"><value>Gold</value></data>
-  <data name="Lot" xml:space="preserve"><value>Lot</value></data>
-  <data name="Damage" xml:space="preserve"><value>Damage</value></data>
-  <data name="Owned" xml:space="preserve"><value>Owned</value></data>
   <data name="Leave" xml:space="preserve"><value>Leave shop</value></data>
   <data name="Farewell" xml:space="preserve"><value>Safe travels.</value></data>
   <data name="Older" xml:space="preserve"><value>Older [{0} / {1}]</value></data>
   <data name="Newer" xml:space="preserve"><value>Newer [{0} / {1}]</value></data>
-  <data name="Purchased" xml:space="preserve"><value>Purchase complete.</value></data>
-  <data name="ItemResult" xml:space="preserve"><value>{0} · {1}</value></data>
-  <data name="InsufficientGold" xml:space="preserve"><value>You need more gold for that item.</value></data>
-  <data name="ClassRestricted" xml:space="preserve"><value>Your class cannot buy that item.</value></data>
-  <data name="UnknownItem" xml:space="preserve"><value>That item is unavailable.</value></data>
 </root>
