@@ -25,6 +25,7 @@ internal sealed class StartupPreview
     private readonly AkalabethStartupSession session;
     private string luckyField = "";
     private string difficultyField = "";
+    private string dismissedCastleName = "";
 
     internal StartupPreview(AkalabethStartup startup, Apple2TitlePack pack)
     {
@@ -76,6 +77,8 @@ internal sealed class StartupPreview
         or AkalabethSurfaceStep.CastleFirstQuest or AkalabethSurfaceStep.CastleReminder
         or AkalabethSurfaceStep.CastleNextQuest or AkalabethSurfaceStep.CastleKnighthood;
     internal bool InCastle => EditingCastleName || AnsweringCastleOffer || AcknowledgingCastle;
+    internal string CastleDisplayName => Surface?.Step == AkalabethSurfaceStep.CastleDismissal
+        ? dismissedCastleName : Surface!.PlayerName;
     internal bool Editing => EditingCastleName || (Title.Stage == TitleStage.Startup &&
         Creation.Step is AkalabethCreationStep.LuckyNumber or AkalabethCreationStep.Difficulty);
     internal string Field { get; private set; } = "";
@@ -197,6 +200,8 @@ internal sealed class StartupPreview
         switch (surface.Step)
         {
             case AkalabethSurfaceStep.CastleOffer:
+                if (index == 1)
+                    dismissedCastleName = surface.PlayerName;
                 surface.AnswerCastleOffer(accept: index == 0);
                 break;
             case AkalabethSurfaceStep.TownShop when index < surface.Offers.Count:
@@ -209,6 +214,7 @@ internal sealed class StartupPreview
             case AkalabethSurfaceStep.CastleReminder:
             case AkalabethSurfaceStep.CastleNextQuest:
             case AkalabethSurfaceStep.CastleKnighthood:
+                dismissedCastleName = "";
                 PurchaseResult = null;
                 SurfaceCommand = null;
                 DungeonCommand = null;

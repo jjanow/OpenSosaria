@@ -283,9 +283,10 @@ internal sealed class SosariaGame : Game
                     AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonAttackPause
                         => StartupTextView.DungeonChoiceBounds(index),
                     _ when preview.CombatChoiceCount > 0 => StartupTextView.DungeonChoiceBounds(index),
+                    _ when preview.InCastle => StartupTextView.CastleChoiceBounds(index, preview.AnsweringCastleOffer),
                     _ when preview.ChoosingCharacter => StartupTextView.CharacterChoiceBounds(index),
                     _ when preview.InShop => StartupTextView.ShopChoiceBounds(index),
-                    _ => StartupTextView.ChoiceBounds(index, preview.InCastle)
+                    _ => StartupTextView.ChoiceBounds(index)
                 };
                 if (bounds.Contains(point))
                 {
