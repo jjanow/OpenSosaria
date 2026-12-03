@@ -17,10 +17,11 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   The Client preview adds clickable and gamepad-selectable menus and keeps attack results visible
   when the dungeon command prompt returns. These presentation choices apply in the title preview.
 - **2026-12-02, Akalabeth character and shop preview.** The 1980 California Pacific Apple II program
-  uses text prompts and single-key commands for roll review, class selection and shopping. The Client
-  preview presents these actions as focusable options with keyboard, mouse and gamepad controls. It
-  uses its own layout and shows the final inventory and gold after leaving the shop. These choices
-  apply in the title preview.
+  adds the class prompt below the roll prompt. The Client keeps the attributes together in a panel,
+  with labeled options for the current prompt beneath it. Y keeps the roll, N rerolls, and
+  F or M selects the class. Arrow keys and Enter operate the focused option, Escape closes the
+  preview, and the options support mouse and gamepad. The opening shop uses focusable options and
+  shows the final inventory and gold after leaving. These choices apply in the title preview.
 - **2026-12-02, Akalabeth outdoor attack.** The 1980 California Pacific Apple II program treats outdoor
   attack as an idle turn and consumes one food. OpenSosaria follows the playbook and makes attack
   unavailable on the surface, including the original Escape alias. The rule is always active.

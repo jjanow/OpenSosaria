@@ -103,13 +103,28 @@ internal sealed class SosariaGame : Game
     {
         var unknownSurfaceKey = preview!.Surface?.Step == AkalabethSurfaceStep.Command &&
             !controls.KeyboardBindings.ContainsKey(key);
-        if (!unknownSurfaceKey && !preview.AnsweringCastleOffer && !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
+        if (!unknownSurfaceKey && !preview.ChoosingCharacter && !preview.AnsweringCastleOffer &&
+            !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
             return false;
 
         // Modifier keys alone do not produce a key at the retail prompt.
         if (key is Keys.LeftShift or Keys.RightShift or Keys.LeftControl or Keys.RightControl
             or Keys.LeftAlt or Keys.RightAlt or Keys.LeftWindows or Keys.RightWindows)
             return true;
+
+        if (preview.ChoosingCharacter)
+        {
+            if (controls.KeyboardBindings.TryGetValue(key, out var action) &&
+                action is StartupAction.Confirm or StartupAction.Previous or StartupAction.Next
+                    or StartupAction.Left or StartupAction.Right or StartupAction.Exit)
+                return false;
+
+            if (preview.Creation.Step == AkalabethCreationStep.ReviewRoll)
+                Choose(key == Keys.Y ? 0 : 1);
+            else if (key is Keys.F or Keys.M)
+                Choose(key == Keys.F ? 0 : 1);
+            return true;
+        }
 
         if (unknownSurfaceKey)
         {
@@ -254,7 +269,10 @@ internal sealed class SosariaGame : Game
         {
             for (var index = 0; index < preview.ChoiceCount; index++)
             {
-                if (StartupTextView.ChoiceBounds(index, preview.InCastle).Contains(point))
+                var bounds = preview.ChoosingCharacter
+                    ? StartupTextView.CharacterChoiceBounds(index)
+                    : StartupTextView.ChoiceBounds(index, preview.InCastle);
+                if (bounds.Contains(point))
                 {
                     Choose(index);
                     return;
