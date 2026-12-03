@@ -15,7 +15,8 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-02, Akalabeth shop preview.** The 1980 California Pacific Apple II opening and town shops
   use a text screen with a scrolling purchase prompt and a brief farewell. The Client preview uses
   selectable offer rows with separate columns for gold cost, lot size, damage and quantity owned.
-  It shows the latest result beneath the offers and returns directly to the overworld on leaving.
+  It shows the three latest purchase responses beneath the offers and returns directly to the
+  overworld on leaving.
   Both shops accept item shortcuts, keyboard and gamepad focus, and mouse selection.
 - **2026-12-02, Akalabeth statistics preview.** The 1980 California Pacific Apple II program reuses
   the shop text screen and dismisses it with an input line ending in Return. The Client preview
@@ -34,9 +35,14 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   until reimported.
 - **2026-12-02, Akalabeth character preview.** The 1980 California Pacific Apple II program
   adds the class prompt below the roll prompt. The Client keeps the attributes together in a panel,
-  with labeled options for the current prompt beneath it. Y keeps the roll, N rerolls, and
-  F or M selects the class. Arrow keys and Enter operate the focused option, Escape closes the
+  with labeled options beneath it and an acceptance indicator during class selection. Y keeps the
+  roll, N rerolls, and F or M selects the class. Arrow keys and Enter operate the focused option, Escape closes the
   preview, and the options support mouse and gamepad. These choices apply in the title preview.
+- **2026-12-03, Akalabeth restart preview.** The 1980 California Pacific Apple II program uses
+  the text rows below the last scene for its memorial and Escape returns to the lucky-number
+  prompt. The Client keeps the last scene and puts the cause, the name when present, and the
+  restart control in a separate panel. Escape, Enter, mouse selection and gamepad confirm return
+  to the lucky-number prompt in the preview.
 - **2026-12-02, Akalabeth outdoor attack.** The 1980 California Pacific Apple II program treats outdoor
   attack as an idle turn and consumes one food. OpenSosaria follows the playbook and makes attack
   unavailable on the surface, including the original Escape alias. The rule is always active.

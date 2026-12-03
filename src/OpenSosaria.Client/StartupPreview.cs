@@ -19,10 +19,12 @@ internal sealed class StartupPreview
 
     internal const string ContinueEntry = "welcome-4-0";
     internal const string LoadingEntry = "welcome-8020-0";
-    private const int InputLength = 239;
+    internal const int InputLength = 239;
+    internal const int PurchaseHistoryLimit = 3;
 
     private readonly IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> text;
     private readonly AkalabethStartupSession session;
+    private readonly List<(string? ItemKey, ShopPurchaseResult Result)> purchaseHistory = [];
     private string luckyField = "";
     private string difficultyField = "";
     private string dismissedCastleName = "";
@@ -47,18 +49,21 @@ internal sealed class StartupPreview
     internal Apple2DungeonArt? DungeonArt { get; }
     internal Apple2OverworldArt? OverworldArt { get; }
     internal MixedModeHud Hud { get; }
+    internal bool Restarting => Surface?.Step is AkalabethSurfaceStep.Starved or AkalabethSurfaceStep.Dead
+        or AkalabethSurfaceStep.RestartRequired;
     internal bool InDungeonView => Surface?.Step is AkalabethSurfaceStep.DungeonCommand
         or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled
         or AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode
-        or AkalabethSurfaceStep.DungeonAmuletEffect or AkalabethSurfaceStep.DungeonAttackPause;
+        or AkalabethSurfaceStep.DungeonAmuletEffect or AkalabethSurfaceStep.DungeonAttackPause
+        || (Restarting && DungeonScene is not null);
     internal AkalabethCharacterCreation Creation => session.Creation;
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
     internal AkalabethOpeningShop? Shop { get; private set; }
     internal AkalabethSurface? Surface { get; private set; }
+    internal (int X, int Y)? SurfaceScenePosition { get; private set; }
     internal DungeonView.Scene? DungeonScene { get; private set; }
     internal byte[] DungeonRows { get; } = new byte[Apple2DungeonArt.LayerBytes];
-    internal string LastAttackMessage { get; private set; } = "";
-    internal ShopPurchaseResult? PurchaseResult { get; private set; }
+    internal IReadOnlyList<(string? ItemKey, ShopPurchaseResult Result)> PurchaseHistory => purchaseHistory;
     internal int Revision { get; private set; }
     internal bool ChoosingCharacter =>
         Creation.Step is AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass;
@@ -77,9 +82,8 @@ internal sealed class StartupPreview
         _ when Surface is { Step: AkalabethSurfaceStep.TownShop } surface => surface.Offers.Count + 1,
         _ when AnsweringCastleOffer => 2,
         _ when AcknowledgingCastle => 1,
-        _ when Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.DungeonPause
-            or AkalabethSurfaceStep.DungeonAttackPause or AkalabethSurfaceStep.Starved or AkalabethSurfaceStep.Dead
-            or AkalabethSurfaceStep.RestartRequired => 1,
+        _ when Restarting || Surface?.Step is AkalabethSurfaceStep.Statistics or AkalabethSurfaceStep.DungeonPause
+            or AkalabethSurfaceStep.DungeonAttackPause => 1,
         _ => CombatChoiceCount
     };
     internal bool EditingCastleName => Surface?.Step == AkalabethSurfaceStep.CastleName;
@@ -126,8 +130,21 @@ internal sealed class StartupPreview
 
     internal void RejectShopKey()
     {
-        PurchaseResult = ShopPurchaseResult.UnknownItem;
+        RecordPurchase(null, ShopPurchaseResult.UnknownItem);
         Revision++;
+    }
+
+    private void RecordPurchase(string? itemKey, ShopPurchaseResult result)
+    {
+        if (purchaseHistory.Count == PurchaseHistoryLimit)
+            purchaseHistory.RemoveAt(0);
+        purchaseHistory.Add((itemKey, result));
+    }
+
+    private void ShowSurfacePrompt(AkalabethSurface surface)
+    {
+        SurfaceScenePosition = surface.Position;
+        Hud.Prompt();
     }
 
     internal void Accept()
@@ -173,12 +190,14 @@ internal sealed class StartupPreview
                 if (index == shop.Offers.Count)
                 {
                     shop.Leave();
-                    PurchaseResult = null;
+                    purchaseHistory.Clear();
                     Surface = session.StartSurface();
-                    Hud.Prompt();
+                    if (Surface.Step == AkalabethSurfaceStep.Command)
+                        ShowSurfacePrompt(Surface);
                     break;
                 }
-                PurchaseResult = shop.Buy(shop.Offers[index].ItemKey);
+                var itemKey = shop.Offers[index].ItemKey;
+                RecordPurchase(itemKey, shop.Buy(itemKey));
                 break;
             case AkalabethCreationStep.Complete when Surface is { } surface:
                 ChooseSurface(surface, index);
@@ -191,7 +210,6 @@ internal sealed class StartupPreview
         if (Surface is not { Step: AkalabethSurfaceStep.Command } surface)
             return;
 
-        LastAttackMessage = "";
         var outcome = surface.TakeCommand(action);
         switch (outcome)
         {
@@ -221,7 +239,7 @@ internal sealed class StartupPreview
                 break;
         }
         if (surface.Step == AkalabethSurfaceStep.Command)
-            Hud.Prompt();
+            ShowSurfacePrompt(surface);
         Revision++;
     }
 
@@ -230,7 +248,6 @@ internal sealed class StartupPreview
         if (Surface is not { Step: AkalabethSurfaceStep.DungeonCommand } surface)
             return;
 
-        LastAttackMessage = "";
         var dungeon = surface.Dungeon!;
         var exitAward = dungeon.PendingHitPoints;
         var outcome = surface.TakeDungeonCommand(action);
@@ -315,6 +332,9 @@ internal sealed class StartupPreview
             });
         }
 
+        if (Restarting)
+            return;
+
         DungeonScene = DungeonView.AfterInput(surface, DungeonScene);
         if (surface.Step == AkalabethSurfaceStep.DungeonCommand && DungeonArt is { } art &&
             DungeonView.Compose(art, DungeonScene, DungeonRows) is { } encounter)
@@ -323,7 +343,9 @@ internal sealed class StartupPreview
             if (label is not null)
                 Hud.Print(label, inverse: true);
         }
-        if (surface.Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand)
+        if (surface.Step == AkalabethSurfaceStep.Command)
+            ShowSurfacePrompt(surface);
+        else if (surface.Step == AkalabethSurfaceStep.DungeonCommand)
             Hud.Prompt();
     }
 
@@ -341,10 +363,7 @@ internal sealed class StartupPreview
     private void FinishAttack(AkalabethSurface surface)
     {
         if (surface.LastAttack is { } attack)
-        {
-            LastAttackMessage = AttackMessage(attack);
-            Hud.Print(LastAttackMessage);
-        }
+            Hud.Print(AttackMessage(attack));
         if (surface.Step != AkalabethSurfaceStep.DungeonAttackPause)
             FinishDungeonInput(surface);
     }
@@ -359,7 +378,8 @@ internal sealed class StartupPreview
                 surface.AnswerCastleOffer(accept: index == 0);
                 break;
             case AkalabethSurfaceStep.TownShop when index < surface.Offers.Count:
-                PurchaseResult = surface.Buy(surface.Offers[index].ItemKey);
+                var itemKey = surface.Offers[index].ItemKey;
+                RecordPurchase(itemKey, surface.Buy(itemKey));
                 break;
             case AkalabethSurfaceStep.TownShop:
             case AkalabethSurfaceStep.Statistics:
@@ -369,7 +389,7 @@ internal sealed class StartupPreview
             case AkalabethSurfaceStep.CastleNextQuest:
             case AkalabethSurfaceStep.CastleKnighthood:
                 dismissedCastleName = "";
-                PurchaseResult = null;
+                purchaseHistory.Clear();
                 Hud.Clear();
                 displayedMonsterEvents = 0;
                 surface.CompleteInteraction();
@@ -401,9 +421,10 @@ internal sealed class StartupPreview
                 session.Restart();
                 Shop = null;
                 Surface = null;
+                SurfaceScenePosition = null;
                 DungeonScene = null;
                 Hud.Clear();
-                PurchaseResult = null;
+                purchaseHistory.Clear();
                 Field = luckyField = difficultyField = "";
                 break;
         }

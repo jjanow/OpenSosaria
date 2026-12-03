@@ -3,6 +3,7 @@
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
   <data name="ReviewRoll" xml:space="preserve"><value>Keep these attributes?</value></data>
+  <data name="RollAccepted" xml:space="preserve"><value>Attributes accepted</value></data>
   <data name="ChooseClass" xml:space="preserve"><value>Choose a class</value></data>
   <data name="KeepRoll" xml:space="preserve"><value>Keep roll</value></data>
   <data name="Reroll" xml:space="preserve"><value>Reroll</value></data>
