@@ -269,9 +269,12 @@ internal sealed class SosariaGame : Game
         {
             for (var index = 0; index < preview.ChoiceCount; index++)
             {
-                var bounds = preview.ChoosingCharacter
-                    ? StartupTextView.CharacterChoiceBounds(index)
-                    : StartupTextView.ChoiceBounds(index, preview.InCastle);
+                var bounds = preview.Surface?.Step switch
+                {
+                    AkalabethSurfaceStep.Statistics => StartupTextView.StatisticsReturnBounds,
+                    _ when preview.ChoosingCharacter => StartupTextView.CharacterChoiceBounds(index),
+                    _ => StartupTextView.ChoiceBounds(index, preview.InCastle)
+                };
                 if (bounds.Contains(point))
                 {
                     Choose(index);

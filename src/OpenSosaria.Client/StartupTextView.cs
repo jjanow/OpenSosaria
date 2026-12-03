@@ -100,6 +100,8 @@ internal sealed class StartupTextView : IDisposable
     internal static Rectangle ChoiceBounds(int index, bool castle = false) =>
         new(ChoiceLeft, (castle ? 301 : 63) + index * 43, Width - ChoiceLeft - Margin, 39);
 
+    internal static Rectangle StatisticsReturnBounds => new(ChoiceLeft, 343, Width - ChoiceLeft - Margin, 36);
+
     internal static Rectangle CharacterChoiceBounds(int index)
     {
         const int gap = 8;
@@ -294,7 +296,7 @@ internal sealed class StartupTextView : IDisposable
     private static string CharacterText(string entry, params object[] values) =>
         PreviewText(CharacterStrings, entry, values);
 
-    private void DrawAttributes(StartupPreview preview, AkalabethRoll attributes, Rectangle bounds)
+    private void DrawAttributes(StartupPreview preview, AkalabethRoll attributes, Rectangle bounds, int rowHeight = 29)
     {
         Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom), new(30, 40, 52));
         double[] values = [attributes.HitPoints, attributes.Strength, attributes.Dexterity,
@@ -302,7 +304,7 @@ internal sealed class StartupTextView : IDisposable
         for (var i = 0; i < values.Length; i++)
         {
             var label = StartupPreview.PlainText(preview.AttributeLabels[i]).Trim().TrimEnd('.');
-            var baseline = bounds.Top + 25 + i * 29;
+            var baseline = bounds.Top + 25 + i * rowHeight;
             Label(label, bounds.Left + 12, baseline, new(179, 199, 214), SKTextAlign.Left);
             Label($"{values[i]}", bounds.Right - 12, baseline, SKColors.White, SKTextAlign.Right);
         }
@@ -348,7 +350,7 @@ internal sealed class StartupTextView : IDisposable
             AkalabethSurfaceStep.DungeonAttackPause
                 => DungeonText("Heading", surface.Dungeon!.Depth),
             AkalabethSurfaceStep.TownShop => "Town shop",
-            AkalabethSurfaceStep.Statistics => "Statistics",
+            AkalabethSurfaceStep.Statistics => SurfaceText("Statistics"),
             AkalabethSurfaceStep.Starved => "Out of food",
             AkalabethSurfaceStep.Dead => "Your character has died",
             AkalabethSurfaceStep.RestartRequired => "The world could not be drawn",
@@ -376,16 +378,7 @@ internal sealed class StartupTextView : IDisposable
                 DrawChoiceHelp(padConfirm);
                 break;
             case AkalabethSurfaceStep.Statistics:
-                DrawAttributes(preview, surface.Attributes, SideAttributesBounds);
-                DrawChoice(0, "Return", selected);
-                for (var i = 0; i < surface.Offers.Count; i++)
-                {
-                    var key = surface.Offers[i].ItemKey;
-                    var baseline = 128 + i * 29;
-                    Label(preview.ItemName(key), ChoiceLeft + 12, baseline, SKColors.White, SKTextAlign.Left);
-                    Label($"{surface.Inventory[key]:0.#}", Width - Margin - 12, baseline, SKColors.White, SKTextAlign.Right);
-                }
-                DrawChoiceHelp(padConfirm);
+                DrawStatistics(preview, surface, selected, padConfirm);
                 break;
             case AkalabethSurfaceStep.Starved:
             case AkalabethSurfaceStep.Dead:
@@ -395,6 +388,49 @@ internal sealed class StartupTextView : IDisposable
                 DrawChoiceHelp(padConfirm);
                 break;
         }
+    }
+
+    private void DrawStatistics(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm)
+    {
+        const int panelTop = 55;
+        const int panelHeight = 142;
+        const int rowHeight = 21;
+        const int priceX = Margin + 12;
+        const int damageX = 169;
+        const int itemX = 283;
+        var right = Width - Margin;
+
+        DrawAttributes(preview, surface.Attributes, new(Margin, panelTop, ChoiceLeft - Margin - 16, panelHeight),
+            rowHeight);
+        Label(SurfaceText("Inventory"), ChoiceLeft, 42, SKColors.White, SKTextAlign.Left, headingFont);
+        Fill(new(ChoiceLeft, panelTop, right, panelTop + panelHeight), new(30, 40, 52));
+        Fill(new(Margin, 208, right, 333), SurfacePanel);
+        Label(preview.ShopText("price-column") ?? SurfaceText("Price"), priceX, 227, SurfaceMuted, SKTextAlign.Left);
+        Label(preview.ShopText("damage-column") ?? SurfaceText("Damage"), damageX, 227, SurfaceMuted, SKTextAlign.Left);
+        Label(preview.ShopText("item-column") ?? SurfaceText("Item"), itemX, 227, SurfaceMuted, SKTextAlign.Left);
+
+        for (var i = 0; i < surface.Offers.Count; i++)
+        {
+            var offer = surface.Offers[i];
+            var item = preview.ItemName(offer.ItemKey);
+            var owned = surface.Inventory[offer.ItemKey].ToString("0.#", CultureInfo.CurrentCulture);
+            var inventoryBaseline = panelTop + 25 + i * rowHeight;
+            Label(item, ChoiceLeft + 12, inventoryBaseline, SurfaceMuted, SKTextAlign.Left);
+            Label(owned, right - 12, inventoryBaseline, SKColors.White, SKTextAlign.Right);
+
+            var slot = i.ToString(CultureInfo.InvariantCulture);
+            var price = preview.ShopText($"price-{slot}") ?? (offer.Quantity == 1
+                ? offer.Price.ToString(CultureInfo.CurrentCulture)
+                : SurfaceText("PriceForQuantity", offer.Price, offer.Quantity));
+            var referenceBaseline = 246 + i * 16;
+            Label(price, priceX, referenceBaseline, SKColors.White, SKTextAlign.Left);
+            Label(preview.ShopText($"damage-{slot}") ?? "", damageX, referenceBaseline, SKColors.White, SKTextAlign.Left);
+            Label(item, itemX, referenceBaseline, SKColors.White, SKTextAlign.Left);
+        }
+
+        DrawChoice(StatisticsReturnBounds, SurfaceText("Return"), selected == 0);
+        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+        Label(SurfaceText("StatisticsHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
     }
 
     private void DrawDungeon(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm, string padAttack)

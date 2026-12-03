@@ -13,6 +13,13 @@
   <data name="Enter" xml:space="preserve"><value>Enter location</value></data>
   <data name="Pass" xml:space="preserve"><value>Pass</value></data>
   <data name="Statistics" xml:space="preserve"><value>Statistics</value></data>
+  <data name="Inventory" xml:space="preserve"><value>Inventory</value></data>
+  <data name="Price" xml:space="preserve"><value>Price</value></data>
+  <data name="Damage" xml:space="preserve"><value>Damage</value></data>
+  <data name="Item" xml:space="preserve"><value>Item</value></data>
+  <data name="PriceForQuantity" xml:space="preserve"><value>{0} for {1}</value></data>
+  <data name="Return" xml:space="preserve"><value>Return</value></data>
+  <data name="StatisticsHelp" xml:space="preserve"><value>Click Return  /  Enter  /  Pad {0}</value></data>
   <data name="TogglePause" xml:space="preserve"><value>Pause off</value></data>
   <data name="PauseOn" xml:space="preserve"><value>Pause on</value></data>
   <data name="PauseEnabled" xml:space="preserve"><value>Combat pauses enabled.</value></data>
