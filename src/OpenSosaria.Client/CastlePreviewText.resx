@@ -3,19 +3,21 @@
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
   <data name="Heading" xml:space="preserve"><value>Castle audience</value></data>
-  <data name="Welcome" xml:space="preserve"><value>Lord British seeks adventurers to&#10;face the creatures below.&#10;&#10;What is your name?</value></data>
+  <data name="Welcome" xml:space="preserve"><value>Lord British seeks adventurers to&#10;face the creatures below.</value></data>
+  <data name="NamePrompt" xml:space="preserve"><value>What is your name?</value></data>
   <data name="Offer" xml:space="preserve"><value>Will you undertake a quest?</value></data>
   <data name="Accept" xml:space="preserve"><value>Accept</value></data>
   <data name="Decline" xml:space="preserve"><value>Decline</value></data>
   <data name="Dismissal" xml:space="preserve"><value>Lord British dismisses you.</value></data>
-  <data name="Assignment" xml:space="preserve"><value>Slay this creature and return&#10;{0}</value></data>
-  <data name="UnspecifiedQuest" xml:space="preserve"><value>Slay your quarry and return.</value></data>
-  <data name="FirstQuest" xml:space="preserve"><value>Your trial for knighthood begins.&#10;&#10;{0}</value></data>
-  <data name="Reminder" xml:space="preserve"><value>{0}&#10;&#10;Your quest is still open.&#10;{1}</value></data>
-  <data name="NextQuest" xml:space="preserve"><value>{0}&#10;&#10;Quest complete. A new trial awaits.&#10;{1}</value></data>
-  <data name="Reward" xml:space="preserve"><value>Reward&#10;+1 HP, strength, dexterity, stamina,&#10;wisdom and gold</value></data>
+  <data name="Assignment" xml:space="preserve"><value>Slay this creature and return.&#10;Target: {0}</value></data>
+  <data name="UnspecifiedQuest" xml:space="preserve"><value>No creature is named for this quest.</value></data>
+  <data name="FirstQuest" xml:space="preserve"><value>Your trial for knighthood begins.</value></data>
+  <data name="Reminder" xml:space="preserve"><value>Your quest is still open.</value></data>
+  <data name="NextQuest" xml:space="preserve"><value>Quest complete. A new trial awaits.</value></data>
+  <data name="Reward" xml:space="preserve"><value>Reward on acknowledgment</value></data>
+  <data name="RewardValues" xml:space="preserve"><value>+1 HP, Strength, Dexterity, Stamina, Wisdom and Gold</value></data>
   <data name="Knighthood" xml:space="preserve"><value>Knighthood</value></data>
-  <data name="Ending" xml:space="preserve"><value>{0}&#10;&#10;Lord British makes you a knight.&#10;You may continue your adventure.&#10;&#10;Suggested difficulty next time {1}</value></data>
+  <data name="Ending" xml:space="preserve"><value>Lord British makes you a knight.&#10;You may continue your adventure.&#10;&#10;Suggested next difficulty: {0}</value></data>
   <data name="Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="Space" xml:space="preserve"><value>Space</value></data>
   <data name="Del" xml:space="preserve"><value>Del</value></data>

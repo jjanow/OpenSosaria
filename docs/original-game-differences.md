@@ -6,6 +6,12 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-02, Akalabeth castle preview.** The 1980 California Pacific Apple II castle audience
+  uses a full-screen text conversation and single-key responses. The Client preview uses its own
+  wording and keeps the name and current assignment above a separate reward panel and the response
+  controls. It offers an on-screen name keyboard and clickable responses with gamepad focus,
+  alongside the retail keyboard responses. Knighthood shows the suggested difficulty and returns
+  to the overworld on acknowledgment.
 - **2026-12-02, Akalabeth shop preview.** The 1980 California Pacific Apple II opening and town shops
   use a text screen with a scrolling purchase prompt and a brief farewell. The Client preview uses
   selectable offer rows with separate columns for gold cost, lot size, damage and quantity owned.

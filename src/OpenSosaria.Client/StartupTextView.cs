@@ -99,8 +99,16 @@ internal sealed class StartupTextView : IDisposable
         };
     }
 
-    internal static Rectangle ChoiceBounds(int index, bool castle = false) =>
-        new(ChoiceLeft, (castle ? 301 : 63) + index * 43, Width - ChoiceLeft - Margin, 39);
+    internal static Rectangle ChoiceBounds(int index) =>
+        new(ChoiceLeft, 63 + index * 43, Width - ChoiceLeft - Margin, 39);
+
+    internal static Rectangle CastleChoiceBounds(int index, bool offer)
+    {
+        const int gap = 8;
+        const int panelWidth = Width - Margin * 2;
+        var width = offer ? (panelWidth - gap) / 2 : panelWidth;
+        return new(Margin + index * (width + gap), 337, width, 39);
+    }
 
     internal static Rectangle StatisticsReturnBounds => new(ChoiceLeft, 343, Width - ChoiceLeft - Margin, 36);
 
@@ -223,53 +231,71 @@ internal sealed class StartupTextView : IDisposable
     {
         var surface = preview.Surface!;
         var step = surface.Step;
-        var name = surface.PlayerName;
+        var firstVisit = step is AkalabethSurfaceStep.CastleName or AkalabethSurfaceStep.CastleOffer
+            or AkalabethSurfaceStep.CastleDismissal or AkalabethSurfaceStep.CastleFirstQuest;
         canvas.Clear(new(17, 23, 31));
         Label(CastleText(step == AkalabethSurfaceStep.CastleKnighthood ? "Knighthood" : "Heading"),
             Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
-        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
+        Fill(new(0, ScreenHeight, Width, Height), SurfacePanel);
+        var row = firstVisit ? DrawCastleLines(4, CastleText("Welcome")) : 4;
 
         if (preview.EditingCastleName)
         {
-            var row = DrawCastleLines(4, CastleText("Welcome"));
-            Write(row, 2, preview.Field, cursor: cursor, marginColumns: 1);
+            row = DrawCastleLines(row, CastleText("NamePrompt"));
+            Fill(new(Margin, (row - 1) * CellHeight, Width - Margin, 224), SurfacePanel);
+            Write(row, 3, preview.Field, cursor: cursor, marginColumns: 2);
             DrawKeys(name: true, Math.Max(padKey, 0));
             Label(CastleText("NameHelp", padConfirm, padErase), Width / 2, ScreenHeight + 29, SKColors.White);
             return;
         }
 
+        var name = preview.CastleDisplayName;
+        if (name.Length != 0)
+            row = DrawCastleLines(row, name) + 1;
+
         if (preview.AnsweringCastleOffer)
         {
-            var row = name.Length == 0 ? 5 : DrawCastleLines(5, name) + 1;
             DrawCastleLines(row, CastleText("Offer"));
-            DrawChoice(0, CastleText("Accept"), selected, castle: true);
-            DrawChoice(1, CastleText("Decline"), selected, castle: true);
+            DrawChoice(CastleChoiceBounds(0, offer: true), CastleText("Accept"), selected == 0);
+            DrawChoice(CastleChoiceBounds(1, offer: true), CastleText("Decline"), selected == 1);
             Label(CastleText("OfferHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
             return;
         }
 
-        var target = preview.CreatureName(surface.QuestTask);
-        var order = string.IsNullOrEmpty(target) ? CastleText("UnspecifiedQuest") : CastleText("Assignment", target);
-        var message = step switch
+        DrawCastleLines(row, step switch
         {
             AkalabethSurfaceStep.CastleDismissal => CastleText("Dismissal"),
-            AkalabethSurfaceStep.CastleFirstQuest => CastleText("FirstQuest", order),
-            AkalabethSurfaceStep.CastleReminder => CastleText("Reminder", name, order),
-            AkalabethSurfaceStep.CastleNextQuest => CastleText("NextQuest", name, order),
-            _ => CastleText("Ending", name, surface.SuggestedDifficulty!.Value)
-        };
-        var end = DrawCastleLines(5, message);
+            AkalabethSurfaceStep.CastleKnighthood => CastleText("Ending", surface.SuggestedDifficulty!.Value),
+            _ => CastleQuestText(step, preview.CreatureName(surface.QuestTask))
+        });
         if (step is AkalabethSurfaceStep.CastleFirstQuest or AkalabethSurfaceStep.CastleNextQuest)
-            DrawCastleLines(end + 1, CastleText("Reward"));
+        {
+            Fill(new(Margin, 282, Width - Margin, 329), SurfacePanel);
+            Label(CastleText("Reward"), Margin + 12, 301, SurfaceMuted, SKTextAlign.Left);
+            Label(CastleText("RewardValues"), Margin + 12, 319, SKColors.White, SKTextAlign.Left);
+        }
 
-        DrawChoice(0, CastleText("Continue"), selected, castle: true);
+        DrawChoice(CastleChoiceBounds(0, offer: false), CastleText("Continue"), selected == 0);
         Label(CastleText("ContinueHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
+    }
+
+    private static string CastleQuestText(AkalabethSurfaceStep step, string? target)
+    {
+        var prompt = step switch
+        {
+            AkalabethSurfaceStep.CastleFirstQuest => "FirstQuest",
+            AkalabethSurfaceStep.CastleReminder => "Reminder",
+            _ => "NextQuest"
+        };
+        var objective = string.IsNullOrEmpty(target)
+            ? CastleText("UnspecifiedQuest") : CastleText("Assignment", target);
+        return CastleText(prompt) + "\n" + objective;
     }
 
     private int DrawCastleLines(int row, string text)
     {
         foreach (var line in text.Split('\n'))
-            row = Write(row, 2, line, marginColumns: 1) + 1;
+            row = Write(row, 3, line, marginColumns: 2) + 1;
         return row;
     }
 
@@ -739,8 +765,8 @@ internal sealed class StartupTextView : IDisposable
 
     private static string SurfaceText(string entry, params object[] values) => PreviewText(SurfaceStrings, entry, values);
 
-    private void DrawChoice(int index, string label, int selected, string? detail = null, bool castle = false) =>
-        DrawChoice(ChoiceBounds(index, castle), label, index == selected, detail);
+    private void DrawChoice(int index, string label, int selected, string? detail = null) =>
+        DrawChoice(ChoiceBounds(index), label, index == selected, detail);
 
     private void DrawChoice(Rectangle bounds, string label, bool selected, string? detail = null)
     {
