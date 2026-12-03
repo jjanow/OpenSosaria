@@ -95,6 +95,7 @@ public sealed class AkalabethSurfaceTests
 
         Assert.Equal(DungeonOutcome.OpenedChest, surface.TakeDungeonCommand(DungeonAction.Forward));
         Assert.Equal(14, surface.Attributes.Gold);
+        Assert.Equal(new AkalabethChestReward(4, null), surface.Dungeon!.LastChestReward);
         Assert.Equal(0x80644e2682UL, random.State);
         Assert.Equal(DungeonOutcome.Moved, surface.TakeDungeonCommand(DungeonAction.Forward));
 

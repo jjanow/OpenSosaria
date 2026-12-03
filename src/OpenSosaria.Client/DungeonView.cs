@@ -6,6 +6,14 @@ namespace OpenSosaria.Client;
 internal static class DungeonView
 {
     internal enum Terrain { Floor, Wall, Trap, Passage, Door, Chest, DownLadder = 7, UpLadder, Hole }
+    internal readonly record struct Encounter(int? Creature);
+
+    private static readonly SKColor Structure = new(115, 168, 187);
+    private static readonly SKColor Opening = new(73, 112, 131);
+    private static readonly SKColor Fixture = new(129, 220, 205);
+    private static readonly SKColor Treasure = new(240, 188, 108);
+    private static readonly SKColor Occupant = new(240, 147, 134);
+    private const int Mimic = 8;
 
     internal static Terrain TerrainAtPlayer(AkalabethDungeon dungeon)
     {
@@ -14,7 +22,7 @@ internal static class DungeonView
         return tile < 10 ? (Terrain)tile : Terrain.Floor;
     }
 
-    internal static void Draw(SKCanvas canvas, SKRect bounds, AkalabethDungeon dungeon, SKPaint fill, SKPaint stroke)
+    internal static Encounter? Draw(SKCanvas canvas, SKRect bounds, AkalabethDungeon dungeon, SKPaint fill, SKPaint stroke)
     {
         var (x, y) = dungeon.Position;
         var (dx, dy) = dungeon.Facing;
@@ -26,113 +34,134 @@ internal static class DungeonView
                 ? dungeon[tileX, tileY] : (short)Terrain.Wall;
         }
 
-        var end = 1;
-        while (!IsWall((Terrain)(Tile(end, 0) % 10)))
-            end++;
-
-        var horizon = bounds.MidY - 13;
+        var horizon = bounds.MidY;
         SKPoint Project(float side, float height, float depth)
         {
-            var scale = 155f / depth;
-            return new(bounds.MidX + side * scale, horizon - height * scale);
+            var scale = 0.62f / depth;
+            return new(bounds.MidX + side * (bounds.Width - 12) * scale,
+                horizon - height * (bounds.Height - 12) * scale);
         }
 
         canvas.Save();
         canvas.ClipRect(bounds);
-        fill.Color = new(27, 40, 52);
+        fill.Color = new(18, 29, 39);
         canvas.DrawRect(bounds, fill);
-        fill.Color = new(38, 49, 61);
-        canvas.DrawRect(bounds.Left, horizon, bounds.Width, bounds.Bottom - horizon, fill);
 
-        for (var distance = end - 1; distance >= 0; distance--)
+        var end = 1;
+        while (!IsWall((Terrain)(Tile(end, 0) % 10)))
+            end++;
+
+        Encounter? encounter = null;
+        for (var distance = end; distance >= 0; distance--)
         {
+            var tile = Tile(distance, 0);
+            var terrain = (Terrain)(tile % 10);
+            var creature = tile / 10;
             var near = distance + 0.65f;
             var far = near + 1;
-            var nearLeft = Project(-0.5f, 0.5f, near);
-            var farLeft = Project(-0.5f, 0.5f, far);
-            var nearRight = Project(0.5f, 0.5f, near);
-            var farRight = Project(0.5f, 0.5f, far);
-            var floorNearLeft = Project(-0.5f, -0.5f, near);
-            var floorFarLeft = Project(-0.5f, -0.5f, far);
-            var floorNearRight = Project(0.5f, -0.5f, near);
-            var floorFarRight = Project(0.5f, -0.5f, far);
-
-            if (distance == end - 1)
+            stroke.Color = Structure;
+            if (distance == end)
             {
-                fill.Color = new(69, 90, 106);
-                canvas.DrawRect(new SKRect(farLeft.X, farLeft.Y, floorFarRight.X, floorFarRight.Y), fill);
-                if (Tile(end, 0) % 10 == (int)Terrain.Door)
-                {
-                    var doorTop = Project(-0.28f, 0.31f, far);
-                    var doorBottom = Project(0.28f, -0.5f, far);
-                    fill.Color = new(140, 107, 69);
-                    canvas.DrawRect(new SKRect(doorTop.X, doorTop.Y, doorBottom.X, doorBottom.Y), fill);
-                }
-            }
-
-            DrawSide(-1, nearLeft, farLeft, floorFarLeft, floorNearLeft, new(49, 71, 88));
-            DrawSide(1, nearRight, farRight, floorFarRight, floorNearRight, new(57, 80, 97));
-
-            void DrawSide(int side, SKPoint a, SKPoint b, SKPoint c, SKPoint d, SKColor color)
-            {
-                var terrain = (Terrain)(Tile(distance, side) % 10);
-                if (!IsWall(terrain))
-                    return;
-
-                DrawQuad(canvas, fill, a, b, c, d, color);
+                Outline(Project(-0.5f, 0.5f, near), Project(0.5f, 0.5f, near),
+                    Project(0.5f, -0.5f, near), Project(-0.5f, -0.5f, near));
                 if (terrain == Terrain.Door)
                 {
-                    var edge = side * 0.5f;
-                    DrawQuad(canvas, fill, Project(edge, 0.31f, near + 0.22f), Project(edge, 0.31f, far - 0.22f),
-                        Project(edge, -0.5f, far - 0.22f), Project(edge, -0.5f, near + 0.22f), new(140, 107, 69));
+                    stroke.Color = Treasure;
+                    DrawDoor(Project(-0.28f, -0.5f, near), Project(-0.28f, 0.31f, near),
+                        Project(0.28f, 0.31f, near), Project(0.28f, -0.5f, near));
                 }
             }
-
-            stroke.Color = new(105, 130, 148);
-            canvas.DrawLine(floorFarLeft, floorFarRight, stroke);
-            var tile = Tile(distance, 0);
-            var center = near + 0.38f;
-            var marker = Project(0, -0.37f, center);
-            var radius = 21 / center;
-            switch ((Terrain)(tile % 10))
+            else
             {
-                case Terrain.UpLadder:
-                case Terrain.DownLadder:
-                    stroke.Color = new(120, 211, 203);
-                    var direction = tile % 10 == (int)Terrain.UpLadder ? -1 : 1;
-                    var point = marker.Y + direction * radius * 0.55f;
-                    var baseY = marker.Y - direction * radius * 0.55f;
-                    canvas.DrawLine(marker.X - radius, baseY, marker.X, point, stroke);
-                    canvas.DrawLine(marker.X, point, marker.X + radius, baseY, stroke);
-                    break;
-                case Terrain.Hole:
-                    fill.Color = new(10, 15, 24);
-                    canvas.DrawOval(marker.X, marker.Y, radius, radius / 2, fill);
-                    break;
-                case Terrain.Chest:
-                    fill.Color = new(227, 177, 99);
-                    canvas.DrawRect(marker.X - radius, marker.Y - radius / 2, radius * 2, radius, fill);
-                    break;
+                DrawSide(-1, (Terrain)(Tile(distance, -1) % 10), near, far);
+                DrawSide(1, (Terrain)(Tile(distance, 1) % 10), near, far);
             }
 
-            if (tile >= 10)
+            var center = near + 0.38f;
+            if (terrain is Terrain.UpLadder or Terrain.DownLadder or Terrain.Hole)
             {
-                var occupant = Project(0, 0, center);
-                DrawQuad(canvas, fill, new(occupant.X, occupant.Y - radius), new(occupant.X + radius, occupant.Y),
-                    new(occupant.X, occupant.Y + radius), new(occupant.X - radius, occupant.Y), new(231, 126, 116));
+                var openingHeight = terrain == Terrain.UpLadder ? 0.5f : -0.5f;
+                stroke.Color = Fixture;
+                Outline(Project(-0.31f, openingHeight, center), Project(0.31f, openingHeight, center),
+                    Project(0.31f, openingHeight, far), Project(-0.31f, openingHeight, far));
+                if (terrain != Terrain.Hole)
+                    DrawLadder(openingHeight, center);
+            }
+            if (terrain == Terrain.Chest || creature == Mimic)
+            {
+                encounter = new(null);
+                stroke.Color = Treasure;
+                Outline(Project(-0.18f, -0.2f, center), Project(0.18f, -0.2f, center),
+                    Project(0.18f, -0.47f, center), Project(-0.18f, -0.47f, center));
+                canvas.DrawLine(Project(-0.18f, -0.31f, center), Project(0.18f, -0.31f, center), stroke);
+            }
+            if (creature > 0 && creature != Mimic)
+            {
+                encounter = new(creature);
+                stroke.Color = Occupant;
+                Outline(Project(0, 0.28f, center), Project(0.16f, 0.05f, center),
+                    Project(0, -0.18f, center), Project(-0.16f, 0.05f, center));
             }
         }
 
         canvas.Restore();
+        return encounter;
+
+        void DrawSide(int side, Terrain terrain, float near, float far)
+        {
+            var edge = side * 0.5f;
+            var topNear = Project(edge, 0.5f, near);
+            var topFar = Project(edge, 0.5f, far);
+            var bottomNear = Project(edge, -0.5f, near);
+            var bottomFar = Project(edge, -0.5f, far);
+            if (IsWall(terrain))
+            {
+                stroke.Color = Structure;
+                canvas.DrawLine(topNear, topFar, stroke);
+                canvas.DrawLine(bottomNear, bottomFar, stroke);
+                if (terrain == Terrain.Door)
+                {
+                    stroke.Color = Treasure;
+                    DrawDoor(Project(edge, -0.5f, near + 0.23f), Project(edge, 0.31f, near + 0.23f),
+                        Project(edge, 0.31f, far - 0.23f), Project(edge, -0.5f, far - 0.23f));
+                }
+                return;
+            }
+
+            stroke.Color = Opening;
+            Outline(topNear, topFar, bottomFar, bottomNear);
+            canvas.DrawLine(topFar, Project(side, 0.5f, far), stroke);
+            canvas.DrawLine(bottomFar, Project(side, -0.5f, far), stroke);
+        }
+
+        void DrawDoor(SKPoint a, SKPoint b, SKPoint c, SKPoint d)
+        {
+            canvas.DrawLine(a, b, stroke);
+            canvas.DrawLine(b, c, stroke);
+            canvas.DrawLine(c, d, stroke);
+        }
+
+        void DrawLadder(float openingHeight, float depth)
+        {
+            const float halfWidth = 0.22f;
+            var endHeight = -openingHeight * 0.72f;
+            canvas.DrawLine(Project(-halfWidth, openingHeight, depth), Project(-halfWidth, endHeight, depth), stroke);
+            canvas.DrawLine(Project(halfWidth, openingHeight, depth), Project(halfWidth, endHeight, depth), stroke);
+            for (var rung = 1; rung <= 4; rung++)
+            {
+                var height = openingHeight + (endHeight - openingHeight) * rung / 4;
+                canvas.DrawLine(Project(-halfWidth, height, depth), Project(halfWidth, height, depth), stroke);
+            }
+        }
+
+        void Outline(SKPoint a, SKPoint b, SKPoint c, SKPoint d)
+        {
+            canvas.DrawLine(a, b, stroke);
+            canvas.DrawLine(b, c, stroke);
+            canvas.DrawLine(c, d, stroke);
+            canvas.DrawLine(d, a, stroke);
+        }
     }
 
     private static bool IsWall(Terrain tile) => tile is Terrain.Wall or Terrain.Passage or Terrain.Door;
-
-    private static void DrawQuad(SKCanvas canvas, SKPaint fill, SKPoint a, SKPoint b, SKPoint c, SKPoint d, SKColor color)
-    {
-        using var path = new SKPath();
-        path.AddPoly([a, b, c, d]);
-        fill.Color = color;
-        canvas.DrawPath(path, fill);
-    }
 }

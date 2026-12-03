@@ -82,6 +82,8 @@ internal sealed class AkalabethPlayer
         }
     }
 
+    internal string? ItemKeyAtSlot(int slot) => inventorySlots[slot];
+
     internal void ChangeHitPoints(int amount) =>
         Attributes = Attributes with { HitPoints = ApplesoftNumericInput.RoundForStorage(Attributes.HitPoints + amount) };
 

@@ -73,6 +73,8 @@ public enum AkalabethAttackOutcome
 public readonly record struct AkalabethAttackResult(AkalabethAttackOutcome Outcome, int? TargetType = null,
     int? TargetHitPoints = null, int GoldAward = 0);
 
+public readonly record struct AkalabethChestReward(int Gold, string? ItemKey);
+
 public enum AkalabethMonsterAction
 {
     Missed,
@@ -132,10 +134,12 @@ public sealed class AkalabethDungeon
     public short this[int x, int y] => tiles[TileIndex(x, y)];
 
     public int PendingHitPoints { get; private set; }
+    public AkalabethChestReward? LastChestReward { get; private set; }
 
     internal void Enter((int X, int Y) entrance)
     {
         Depth = 1;
+        LastChestReward = null;
         Generate(entrance);
         Position = (1, 1);
         Facing = (1, 0);
@@ -183,8 +187,11 @@ public sealed class AkalabethDungeon
             case Chest:
                 SetTile(Position.X, Position.Y, 0);
                 var draw = ApplesoftNumericInput.RoundForStorage(random.Rnd() * 5);
-                player.AddGold(Whole(draw * Depth + Depth));
-                player.AddToSlot(DrawInteger(AkalabethPlayer.RetailSlotCount), 1);
+                var gold = Whole(draw * Depth + Depth);
+                player.AddGold(gold);
+                var slot = DrawInteger(AkalabethPlayer.RetailSlotCount);
+                player.AddToSlot(slot, 1);
+                LastChestReward = new(gold, player.ItemKeyAtSlot(slot));
                 return AkalabethDungeonOutcome.OpenedChest;
             default:
                 return blocked ? AkalabethDungeonOutcome.Blocked : AkalabethDungeonOutcome.Moved;

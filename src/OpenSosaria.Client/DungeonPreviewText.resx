@@ -13,6 +13,7 @@
   <data name="Attack" xml:space="preserve"><value>Attack</value></data>
   <data name="TogglePause" xml:space="preserve"><value>Pause</value></data>
   <data name="PauseOn" xml:space="preserve"><value>Pause on</value></data>
+  <data name="PauseOff" xml:space="preserve"><value>Pause off</value></data>
   <data name="ExitUp" xml:space="preserve"><value>Exit up</value></data>
   <data name="Ascend" xml:space="preserve"><value>Ascend</value></data>
   <data name="Descend" xml:space="preserve"><value>Descend</value></data>
@@ -22,30 +23,39 @@
   <data name="West" xml:space="preserve"><value>West</value></data>
   <data name="Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="Food" xml:space="preserve"><value>Food {0:0.#}</value></data>
-  <data name="HitPoints" xml:space="preserve"><value>HP   {0}</value></data>
+  <data name="HitPoints" xml:space="preserve"><value>HP {0:G9}</value></data>
   <data name="Gold" xml:space="preserve"><value>Gold {0}</value></data>
   <data name="Position" xml:space="preserve"><value>({0}, {1})   Facing {2}</value></data>
+  <data name="InView" xml:space="preserve"><value>In view: {0}</value></data>
+  <data name="Creature" xml:space="preserve"><value>A monster</value></data>
+  <data name="Chest" xml:space="preserve"><value>Chest</value></data>
+  <data name="Entered" xml:space="preserve"><value>You enter the dungeon.</value></data>
+  <data name="Moved" xml:space="preserve"><value>You move forward.</value></data>
+  <data name="DidTurnLeft" xml:space="preserve"><value>You turn left.</value></data>
+  <data name="DidTurnRight" xml:space="preserve"><value>You turn right.</value></data>
+  <data name="DidTurnAround" xml:space="preserve"><value>You turn around.</value></data>
   <data name="Blocked" xml:space="preserve"><value>The way is blocked.</value></data>
   <data name="Unrecognized" xml:space="preserve"><value>No way to climb here.</value></data>
   <data name="Descended" xml:space="preserve"><value>You descend to the next floor.</value></data>
   <data name="Ascended" xml:space="preserve"><value>You climb to the floor above.</value></data>
   <data name="Fell" xml:space="preserve"><value>A trap drops you to the floor below.</value></data>
-  <data name="OpenedChest" xml:space="preserve"><value>You open a chest.</value></data>
+  <data name="ChestGold" xml:space="preserve"><value>Chest opened. You find {0} gold.</value></data>
+  <data name="ChestReward" xml:space="preserve"><value>Chest opened. You find {0} gold and {1}.</value></data>
   <data name="Passed" xml:space="preserve"><value>You wait a turn.</value></data>
   <data name="Exited" xml:space="preserve"><value>Back at the entrance.</value></data>
   <data name="Stalled" xml:space="preserve"><value>The monster turn could not finish.</value></data>
-  <data name="MonsterMissed" xml:space="preserve"><value>A monster misses you.</value></data>
-  <data name="MonsterHit" xml:space="preserve"><value>A monster hits you for {0} HP.</value></data>
-  <data name="MonsterStoleFood" xml:space="preserve"><value>A monster steals some food.</value></data>
-  <data name="MonsterStoleItem" xml:space="preserve"><value>A monster steals an item.</value></data>
+  <data name="MonsterMissed" xml:space="preserve"><value>{0} misses you.</value></data>
+  <data name="MonsterHit" xml:space="preserve"><value>{0} hits you for {1} HP.</value></data>
+  <data name="MonsterStoleFood" xml:space="preserve"><value>{0} steals some food.</value></data>
+  <data name="MonsterStoleItem" xml:space="preserve"><value>{0} steals an item.</value></data>
   <data name="DungeonWeapon" xml:space="preserve"><value>Choose a weapon</value></data>
   <data name="DungeonAxeMode" xml:space="preserve"><value>Use the axe</value></data>
   <data name="DungeonAmuletEffect" xml:space="preserve"><value>Choose an effect</value></data>
   <data name="Hands" xml:space="preserve"><value>Bare hands</value></data>
   <data name="SwingAxe" xml:space="preserve"><value>Swing</value></data>
   <data name="ThrowAxe" xml:space="preserve"><value>Throw</value></data>
-  <data name="UpLadder" xml:space="preserve"><value>Create an up ladder</value></data>
-  <data name="DownLadder" xml:space="preserve"><value>Create a down ladder</value></data>
+  <data name="UpLadder" xml:space="preserve"><value>Make up ladder</value></data>
+  <data name="DownLadder" xml:space="preserve"><value>Make down ladder</value></data>
   <data name="MagicAttack" xml:space="preserve"><value>Magic attack</value></data>
   <data name="Transformation" xml:space="preserve"><value>Transform</value></data>
   <data name="Shortcut" xml:space="preserve"><value>{0}  {1}</value></data>

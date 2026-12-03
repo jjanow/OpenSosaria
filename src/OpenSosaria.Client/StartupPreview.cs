@@ -44,7 +44,7 @@ internal sealed class StartupPreview
     internal AkalabethOpeningShop? Shop { get; private set; }
     internal AkalabethSurface? Surface { get; private set; }
     internal (AkalabethSurfaceAction Action, AkalabethSurfaceOutcome Outcome)? SurfaceCommand { get; private set; }
-    internal AkalabethDungeonOutcome? DungeonOutcome { get; private set; }
+    internal (AkalabethDungeonAction Action, AkalabethDungeonOutcome Outcome)? DungeonCommand { get; private set; }
     internal AkalabethWeaponResult? WeaponResult { get; private set; }
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
     internal int Revision { get; private set; }
@@ -177,7 +177,7 @@ internal sealed class StartupPreview
             return;
 
         SurfaceCommand = (action, surface.TakeCommand(action));
-        DungeonOutcome = null;
+        DungeonCommand = null;
         Revision++;
     }
 
@@ -188,7 +188,7 @@ internal sealed class StartupPreview
 
         SurfaceCommand = null;
         WeaponResult = null;
-        DungeonOutcome = surface.TakeDungeonCommand(action);
+        DungeonCommand = (action, surface.TakeDungeonCommand(action));
         Revision++;
     }
 
@@ -211,7 +211,7 @@ internal sealed class StartupPreview
             case AkalabethSurfaceStep.CastleKnighthood:
                 PurchaseResult = null;
                 SurfaceCommand = null;
-                DungeonOutcome = null;
+                DungeonCommand = null;
                 surface.CompleteInteraction();
                 break;
             case AkalabethSurfaceStep.DungeonWeapon:
@@ -234,7 +234,7 @@ internal sealed class StartupPreview
                 Shop = null;
                 Surface = null;
                 SurfaceCommand = null;
-                DungeonOutcome = null;
+                DungeonCommand = null;
                 WeaponResult = null;
                 PurchaseResult = null;
                 Field = luckyField = difficultyField = "";
