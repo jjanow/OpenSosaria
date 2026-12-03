@@ -46,6 +46,7 @@ internal sealed class StartupPreview
     internal AkalabethSurface? Surface { get; private set; }
     internal (AkalabethSurfaceAction Action, AkalabethSurfaceOutcome Outcome)? SurfaceCommand { get; private set; }
     internal (AkalabethDungeonAction Action, AkalabethDungeonOutcome Outcome)? DungeonCommand { get; private set; }
+    internal DungeonView.Scene? DungeonScene { get; private set; }
     internal AkalabethWeaponResult? WeaponResult { get; private set; }
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
     internal int Revision { get; private set; }
@@ -170,6 +171,7 @@ internal sealed class StartupPreview
                 break;
             case AkalabethCreationStep.Complete when Surface is { } surface:
                 ChooseSurface(surface, index);
+                DungeonScene = DungeonView.AfterInput(Surface, DungeonScene);
                 break;
         }
     }
@@ -181,6 +183,7 @@ internal sealed class StartupPreview
 
         SurfaceCommand = (action, surface.TakeCommand(action));
         DungeonCommand = null;
+        DungeonScene = DungeonView.AfterInput(surface, DungeonScene);
         Revision++;
     }
 
@@ -192,6 +195,7 @@ internal sealed class StartupPreview
         SurfaceCommand = null;
         WeaponResult = null;
         DungeonCommand = (action, surface.TakeDungeonCommand(action));
+        DungeonScene = DungeonView.AfterInput(surface, DungeonScene);
         Revision++;
     }
 

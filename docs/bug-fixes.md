@@ -12,5 +12,8 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-03, Akalabeth dungeon redraw.** A killed creature could disappear from the view while
+  its attack result was still awaiting acknowledgment. The scene, camera and encounter label now
+  hold through the player and monster pauses and refresh when the command prompt returns.
 - **2026-12-02, module validation.** Checking a manifest containing invalid UTF-8 could abort with an unhandled
   exception. The module checker now reports invalid module JSON and exits with an error status.

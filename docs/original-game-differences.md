@@ -29,10 +29,10 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-02, Akalabeth dungeon preview.** The 1980 California Pacific Apple II program shows a
   wireframe dungeon with individual creature drawings and a scrolling keyboard prompt. The Client
   preview uses colored wireframe geometry, geometric creature markers with the nearest encounter
-  labeled, and a panel for the latest command and monster feedback. It shows the current scene
-  beside clickable commands, combat choices and pause acknowledgments. The original refreshes its
-  scene after the monster turn. The preview also accepts keyboard and gamepad commands and keeps
-  attack results visible at the next command prompt. These choices apply in the title preview.
+  labeled, and a panel for the latest command and monster feedback. It puts clickable commands,
+  combat choices and pause acknowledgments beside the scene. The preview also accepts keyboard
+  and gamepad commands and keeps attack results visible at the next command prompt. These choices
+  apply in the title preview.
 - **2026-12-02, Akalabeth character preview.** The 1980 California Pacific Apple II program
   adds the class prompt below the roll prompt. The Client keeps the attributes together in a panel,
   with labeled options for the current prompt beneath it. Y keeps the roll, N rerolls, and
