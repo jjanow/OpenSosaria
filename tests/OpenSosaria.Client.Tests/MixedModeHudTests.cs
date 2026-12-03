@@ -52,4 +52,32 @@ public sealed class MixedModeHudTests
 
         Assert.Equal(["", "> " + message, "bc", "> "], hud.Lines.Select(line => line.Text));
     }
+
+    [Fact]
+    public void FullWidthOutputDoesNotScrollASecondTime()
+    {
+        var hud = new MixedModeHud(new Dictionary<string, IReadOnlyList<ModuleTextToken>>());
+        var full = new string('a', MixedModeHud.CommandColumns);
+
+        hud.Print("Earlier");
+        hud.Print(full);
+
+        Assert.Equal(["", "Earlier", full, ""], hud.Lines.Select(line => line.Text));
+    }
+
+    [Fact]
+    public void LongCombatPromptKeepsRecentOutputAndDoesNotChangeHistory()
+    {
+        var hud = new MixedModeHud(new Dictionary<string, IReadOnlyList<ModuleTextToken>>());
+        var full = new string('a', MixedModeHud.CommandColumns);
+        hud.Print("Previous result");
+        hud.Print("Latest result", inverse: true);
+        var history = hud.Lines.ToArray();
+
+        var display = hud.WithPrompt(full + "Continue").ToArray();
+
+        Assert.Equal(["Previous result", "Latest result", full, "Continue"], display.Select(line => line.Text));
+        Assert.True(display[1].Inverse);
+        Assert.Equal(history, hud.Lines);
+    }
 }

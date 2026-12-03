@@ -8,20 +8,21 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 - **2026-12-02, Akalabeth castle preview.** The 1980 California Pacific Apple II castle audience
   uses a full-screen text conversation and single-key responses. The Client preview uses its own
-  wording, addresses the character by name at knighthood and places the assignment above a separate
+  wording, displays the character's name at knighthood and places the assignment above a separate
   reward panel and the response controls. It offers an on-screen name keyboard and clickable responses with gamepad focus,
-  alongside the retail keyboard responses. Knighthood shows the suggested difficulty and returns
+  alongside the retail keyboard responses. Keyboard navigation and confirmation work at the offer.
+  Knighthood shows the suggested difficulty and returns
   to the overworld on acknowledgment.
 - **2026-12-02, Akalabeth shop preview.** The 1980 California Pacific Apple II opening and town shops
   use a text screen with a scrolling purchase prompt and a brief farewell. The Client preview uses
   selectable offer rows with separate columns for gold cost, lot size, damage and quantity owned.
   It keeps the visit's responses beneath the offers, with paging controls to read earlier entries.
-  Leaving shows a brief Client farewell before the overworld returns.
+  Leaving replaces the control hints with a brief Client farewell before the overworld returns.
   Both shops accept item shortcuts, keyboard and gamepad focus, and mouse selection.
 - **2026-12-02, Akalabeth statistics preview.** The 1980 California Pacific Apple II program reuses
   the shop text screen and dismisses it with an input line ending in Return. The Client preview
   uses separate attribute and inventory panels above the same item reference and an optional reply
-  field. The Return control accepts Enter, a click or gamepad confirm. This presentation applies to statistics
+  field above the Return control. The Return control accepts Enter, a click or gamepad confirm. This presentation applies to statistics
   on the overworld and in dungeons.
 - **2026-12-03, Akalabeth overworld preview.** The Client uses the 1980 California Pacific Apple II
   terrain and player drawings from a fresh import and places the command buttons below its mixed-mode
@@ -30,7 +31,8 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-03, Akalabeth dungeon preview.** The 1980 California Pacific Apple II program shows a
   wireframe dungeon with individual creature drawings and a scrolling keyboard prompt. The Client
   adds a header with the floor, coordinates and facing, uses a system font for the HUD, and summarizes
-  combat results in the command history alongside the current choice prompt. Clickable command, combat and acknowledgment controls sit
+  combat results in the command history beside the status strip. Choice prompts wrap in the command history.
+  Clickable command, combat and acknowledgment controls sit
   beneath it alongside keyboard and gamepad support. Earlier imports use the preview wireframe
   until reimported.
 - **2026-12-02, Akalabeth character preview.** The 1980 California Pacific Apple II program
@@ -49,6 +51,7 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   unavailable on the surface, including the original Escape alias. The rule is always active.
 - **2026-12-02, Akalabeth title preview.** The 1980 California Pacific Apple II title and startup prompts use
   the machine's character generator and keyboard. The Client preview uses a system monospace font and a flashing
-  block cursor in the text grid and adds mouse and gamepad controls, including a numeric keypad. Wipe timing uses
+  block cursor that becomes visible on field entry, typing and erasing. It adds mouse and gamepad controls,
+  including a numeric keypad. Wipe timing uses
   the reference boot's column timing with evenly spaced writes within each column. These choices apply in
   the title preview.

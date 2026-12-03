@@ -15,6 +15,13 @@ internal sealed class MixedModeHud(IReadOnlyDictionary<string, IReadOnlyList<Mod
 
     internal IReadOnlyList<(string Text, bool Inverse)> Lines => lines;
 
+    internal IEnumerable<(string Text, bool Inverse)> WithPrompt(string prompt)
+    {
+        var history = lines[^1].Text.Length == 0 ? lines.SkipLast(1) : lines;
+        return history.Concat(PreviewTextGrid.Wrap(prompt, CommandColumns).Select(text => (text, false)))
+            .TakeLast(Rows);
+    }
+
     internal string Text(string entry, params object[] values)
     {
         if (strings.TryGetValue(entry, out var tokens))
@@ -29,18 +36,11 @@ internal sealed class MixedModeHud(IReadOnlyDictionary<string, IReadOnlyList<Mod
 
     internal void Print(string text, bool inverse = false)
     {
-        var line = lines[^1].Text + text;
-        var glyphs = StringInfo.ParseCombiningCharacters(line);
-        var offset = 0;
-        for (; offset + CommandColumns <= glyphs.Length; offset += CommandColumns)
+        foreach (var line in PreviewTextGrid.Wrap(lines[^1].Text + text, CommandColumns))
         {
-            var end = offset + CommandColumns == glyphs.Length ? line.Length : glyphs[offset + CommandColumns];
-            lines[^1] = (line[glyphs[offset]..end], inverse);
+            lines[^1] = (line, inverse);
             Scroll();
         }
-        if (offset < glyphs.Length)
-            lines[^1] = (line[glyphs[offset]..], inverse);
-        Scroll();
     }
 
     internal (string Food, string HitPoints, string Gold) Status(AkalabethSurfaceStatus status) =>
