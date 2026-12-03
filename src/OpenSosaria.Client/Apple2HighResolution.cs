@@ -21,7 +21,8 @@ internal static class Apple2HighResolution
     {
         Span<byte> signal = stackalloc byte[Width + 6];
         signal.Clear();
-        for (var y = 0; y < Height; y++)
+        var rows = scanlines.Length / Apple2TitlePack.BytesPerRow;
+        for (var y = 0; y < rows; y++)
         {
             var output = signal.Slice(3, Width);
             var last = (byte)0;

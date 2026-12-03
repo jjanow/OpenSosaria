@@ -30,7 +30,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 **Akalabeth preview.** The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
 class selection, the opening shop, overworld movement, town shopping, first-person dungeon exploration
-and combat, and the castle audience through knighthood.
+and combat, and the castle audience through knighthood. A fresh import supplies the Apple II
+dungeon graphics, including doors, ladders, chests and all ten creature drawings.
 Headless sessions can load startup text and start character creation and the opening shop from an imported
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.

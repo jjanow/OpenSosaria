@@ -8,6 +8,7 @@ namespace OpenSosaria.Client;
 internal sealed class SosariaGame : Game
 {
     private readonly StartupPreview? preview;
+    private readonly GraphicsDeviceManager graphics;
     private readonly StartupControls controls = new();
     private readonly byte[] scanlines = new byte[Data.Apple2TitlePack.PlateBytes];
     private readonly Color[] pixels = new Color[Apple2HighResolution.Width * Apple2HighResolution.Height];
@@ -23,7 +24,7 @@ internal sealed class SosariaGame : Game
     public SosariaGame(StartupPreview? preview = null)
     {
         this.preview = preview;
-        var graphics = new GraphicsDeviceManager(this);
+        graphics = new(this);
         if (preview is not null)
         {
             graphics.PreferredBackBufferWidth = Apple2HighResolution.Width;
@@ -53,6 +54,12 @@ internal sealed class SosariaGame : Game
         {
             preview.Title.Advance(gameTime.ElapsedGameTime);
             controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
+            var height = preview.InDungeonView ? StartupTextView.DungeonHeight : StartupTextView.Height;
+            if (graphics.PreferredBackBufferHeight != height)
+            {
+                graphics.PreferredBackBufferHeight = height;
+                graphics.ApplyChanges();
+            }
         }
         base.Update(gameTime);
     }
