@@ -2,8 +2,6 @@
 <root>
   <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
   <resheader name="version"><value>2.0</value></resheader>
-  <data name="Heading" xml:space="preserve"><value>Overworld</value></data>
-  <data name="Position" xml:space="preserve"><value>Position ({0}, {1})</value></data>
   <data name="OpenGround" xml:space="preserve"><value>Ground</value></data>
   <data name="Mountain" xml:space="preserve"><value>Mountain</value></data>
   <data name="Square" xml:space="preserve"><value>Marker</value></data>
@@ -22,22 +20,6 @@
   <data name="StatisticsHelp" xml:space="preserve"><value>Click Return  /  Enter  /  Pad {0}</value></data>
   <data name="TogglePause" xml:space="preserve"><value>Pause off</value></data>
   <data name="PauseOn" xml:space="preserve"><value>Pause on</value></data>
-  <data name="PauseEnabled" xml:space="preserve"><value>Combat pauses enabled.</value></data>
-  <data name="PauseDisabled" xml:space="preserve"><value>Combat pauses disabled.</value></data>
-  <data name="Food" xml:space="preserve"><value>Food</value></data>
-  <data name="HitPoints" xml:space="preserve"><value>HP</value></data>
-  <data name="Gold" xml:space="preserve"><value>Gold</value></data>
-  <data name="North" xml:space="preserve"><value>north</value></data>
-  <data name="East" xml:space="preserve"><value>east</value></data>
-  <data name="South" xml:space="preserve"><value>south</value></data>
-  <data name="West" xml:space="preserve"><value>west</value></data>
-  <data name="Moved" xml:space="preserve"><value>You move {0}.</value></data>
-  <data name="Attempted" xml:space="preserve"><value>You try to move {0}.</value></data>
-  <data name="BlockedByMountain" xml:space="preserve"><value>Mountain blocks the way.</value></data>
-  <data name="Passed" xml:space="preserve"><value>You wait a turn.</value></data>
-  <data name="NoEntrance" xml:space="preserve"><value>There is no entrance here.</value></data>
-  <data name="Unrecognized" xml:space="preserve"><value>Unknown command.</value></data>
-  <data name="Unavailable" xml:space="preserve"><value>No outdoor attacks.</value></data>
   <data name="MovementHelp" xml:space="preserve"><value>Move with arrows, D-pad, or a neighboring tile</value></data>
   <data name="EnterHelp" xml:space="preserve"><value>Enter with X, pad {0}, or the center tile</value></data>
 </root>

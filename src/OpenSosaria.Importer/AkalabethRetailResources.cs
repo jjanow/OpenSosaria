@@ -32,6 +32,32 @@ internal sealed class AkalabethRetailResources
         AddLiterals(startup, 60060, (0, "accept-roll"));
         AddLiterals(startup, 60061, (0, "choose-class"));
 
+        var commands = Table("commands");
+        AddLiterals(commands, 630, (0, "food"), (1, "hit-points"), (2, "gold"));
+        AddLiterals(commands, 1000, (0, "prompt"));
+        AddLiterals(commands, 1081, (0, "pass"));
+        AddLiterals(commands, 1086, (0, "pause-off"));
+        AddLiterals(commands, 1087, (0, "pause-on"));
+        AddLiterals(commands, 1089, (0, "unknown"));
+        AddLiterals(commands, 1100, (0, "north"), (1, "mountain"));
+        AddLiterals(commands, 1200, (0, "east"));
+        AddLiterals(commands, 1300, (0, "west"));
+        AddLiterals(commands, 1400, (0, "south"));
+        AddLiterals(commands, 1155, (0, "forward"));
+        AddLiterals(commands, 1160, (0, "trap"), (1, "falling"));
+        AddLiterals(commands, 1170, (0, "treasure"), (1, "treasure-amount"));
+        AddLiterals(commands, 1175, (0, "treasure-item"));
+        AddLiterals(commands, 1250, (0, "right"));
+        AddLiterals(commands, 1350, (0, "left"));
+        AddLiterals(commands, 1450, (0, "around"));
+        AddLiterals(commands, 1510, (0, "enter-dungeon"), (1, "wait"));
+        AddLiterals(commands, 1555, (0, "descend"));
+        AddLiterals(commands, 1581, (0, "leave-dungeon"));
+        AddLiterals(commands, 1584, (0, "ascend"));
+        AddLiterals(commands, 1586, (0, "gain"), (1, "gain-hp"));
+        AddLiterals(commands, 1650, (0, "attack"));
+        AddLiterals(commands, 249, (0, "chest"));
+
         var attributes = AddSlots(Table("attributes"), 60020, 0, 6);
         var items = AddSlots(Table("items"), 60070, 0, 6);
         var creatures = AddSlots(Table("creatures"), 60042, 1, 10);

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="prompt" xml:space="preserve"><value>Command? </value></data>
+  <data name="food" xml:space="preserve"><value>Food </value></data>
+  <data name="hit-points" xml:space="preserve"><value>HP </value></data>
+  <data name="gold" xml:space="preserve"><value>Gold </value></data>
+  <data name="north" xml:space="preserve"><value>North</value></data>
+  <data name="east" xml:space="preserve"><value>East</value></data>
+  <data name="west" xml:space="preserve"><value>West</value></data>
+  <data name="south" xml:space="preserve"><value>South</value></data>
+  <data name="mountain" xml:space="preserve"><value>Mountain blocks the way.</value></data>
+  <data name="pass" xml:space="preserve"><value>Pass</value></data>
+  <data name="pause-off" xml:space="preserve"><value>Pause off</value></data>
+  <data name="pause-on" xml:space="preserve"><value>Pause on</value></data>
+  <data name="unknown" xml:space="preserve"><value>Unknown command.</value></data>
+  <data name="unavailable" xml:space="preserve"><value>No outdoor attacks.</value></data>
+  <data name="forward" xml:space="preserve"><value>Forward</value></data>
+  <data name="left" xml:space="preserve"><value>Turn left</value></data>
+  <data name="right" xml:space="preserve"><value>Turn right</value></data>
+  <data name="around" xml:space="preserve"><value>Turn around</value></data>
+  <data name="trap" xml:space="preserve"><value>A trap!</value></data>
+  <data name="falling" xml:space="preserve"><value>Falling to floor </value></data>
+  <data name="treasure" xml:space="preserve"><value>Treasure!</value></data>
+  <data name="treasure-amount" xml:space="preserve"><value> gold</value></data>
+  <data name="treasure-item" xml:space="preserve"><value>Found </value></data>
+  <data name="enter-dungeon" xml:space="preserve"><value>Enter the dungeon</value></data>
+  <data name="wait" xml:space="preserve"><value>Please wait</value></data>
+  <data name="descend" xml:space="preserve"><value>Descend to floor </value></data>
+  <data name="ascend" xml:space="preserve"><value>Climb to floor </value></data>
+  <data name="leave-dungeon" xml:space="preserve"><value>Leave the dungeon</value></data>
+  <data name="gain" xml:space="preserve"><value>Hit points gained</value></data>
+  <data name="gain-hp" xml:space="preserve"><value> hit points</value></data>
+  <data name="attack" xml:space="preserve"><value>Attack</value></data>
+  <data name="chest" xml:space="preserve"><value>Chest!</value></data>
+  <data name="stalled" xml:space="preserve"><value>The monster turn stalled.</value></data>
+  <data name="monster-missed" xml:space="preserve"><value>{0} misses you.</value></data>
+  <data name="monster-hit" xml:space="preserve"><value>{0} hits you for {1} HP.</value></data>
+  <data name="monster-food" xml:space="preserve"><value>{0} steals some food.</value></data>
+  <data name="monster-item" xml:space="preserve"><value>{0} steals an item.</value></data>
+  <data name="creature" xml:space="preserve"><value>A monster</value></data>
+  <data name="target" xml:space="preserve"><value>the monster</value></data>
+  <data name="NotOwned" xml:space="preserve"><value>You don't own that weapon.</value></data>
+  <data name="ClassRestricted" xml:space="preserve"><value>Your class can't use that weapon.</value></data>
+  <data name="Missed" xml:space="preserve"><value>You miss.</value></data>
+  <data name="Hit" xml:space="preserve"><value>You hit {0}. HP left: {1}.</value></data>
+  <data name="Killed" xml:space="preserve"><value>You kill {0} and gain {1} gold.</value></data>
+  <data name="UpLadder" xml:space="preserve"><value>An up ladder appears beneath you.</value></data>
+  <data name="DownLadder" xml:space="preserve"><value>A down ladder appears beneath you.</value></data>
+  <data name="Toad" xml:space="preserve"><value>You turn into a toad.</value></data>
+  <data name="Lizard" xml:space="preserve"><value>You turn into a lizard.</value></data>
+  <data name="Backfire" xml:space="preserve"><value>The amulet backfires. You lose half your HP.</value></data>
+</root>

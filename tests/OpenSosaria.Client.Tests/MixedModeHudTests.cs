@@ -1,0 +1,55 @@
+using OpenSosaria.Core;
+using OpenSosaria.Data;
+
+namespace OpenSosaria.Client.Tests;
+
+public sealed class MixedModeHudTests
+{
+    [Fact]
+    public void CommandLinesScrollAndClearIndependentlyOfTheStatus()
+    {
+        var hud = new MixedModeHud(new Dictionary<string, IReadOnlyList<ModuleTextToken>>
+        {
+            ["prompt"] = [new ModuleTextToken.Text("> ")],
+            ["food"] = [new ModuleTextToken.Text("F=")],
+            ["hit-points"] = [new ModuleTextToken.Text("H=")],
+            ["gold"] = [new ModuleTextToken.Text("G=")]
+        });
+        var status = new AkalabethSurfaceStatus(0.6, 0.5, 10);
+
+        hud.Prompt();
+        hud.Print("North");
+        hud.Print("Blocked");
+        hud.Prompt();
+        Assert.Equal(["", "> North", "Blocked", "> "], hud.Lines.Select(line => line.Text));
+
+        hud.Print("Pass");
+        hud.Print("Chest", inverse: true);
+        hud.Prompt();
+        Assert.Equal(["Blocked", "> Pass", "Chest", "> "], hud.Lines.Select(line => line.Text));
+        Assert.True(hud.Lines[2].Inverse);
+        Assert.Equal(("F=.6", "H=.5", "G=10"), hud.Status(status));
+
+        hud.Clear();
+        hud.Prompt();
+        Assert.Equal(["", "", "", "> "], hud.Lines.Select(line => line.Text));
+        Assert.DoesNotContain(hud.Lines, line => line.Inverse);
+        Assert.Equal(("F=.6", "H=.5", "G=10"), hud.Status(status));
+    }
+
+    [Fact]
+    public void CommandColumnsWrapWithoutLosingText()
+    {
+        var hud = new MixedModeHud(new Dictionary<string, IReadOnlyList<ModuleTextToken>>
+        {
+            ["prompt"] = [new ModuleTextToken.Text("> ")]
+        });
+        var message = new string('a', MixedModeHud.CommandColumns - 2);
+
+        hud.Prompt();
+        hud.Print(message + "bc");
+        hud.Prompt();
+
+        Assert.Equal(["", "> " + message, "bc", "> "], hud.Lines.Select(line => line.Text));
+    }
+}

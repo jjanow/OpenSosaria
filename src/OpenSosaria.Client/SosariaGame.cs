@@ -54,7 +54,8 @@ internal sealed class SosariaGame : Game
         {
             preview.Title.Advance(gameTime.ElapsedGameTime);
             controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
-            var height = preview.InDungeonView ? StartupTextView.DungeonHeight : StartupTextView.Height;
+            var height = preview.InDungeonView ? StartupTextView.DungeonHeight :
+                preview.Surface?.Step == AkalabethSurfaceStep.Command ? StartupTextView.SurfaceHeight : StartupTextView.Height;
             if (graphics.PreferredBackBufferHeight != height)
             {
                 graphics.PreferredBackBufferHeight = height;
@@ -108,9 +109,9 @@ internal sealed class SosariaGame : Game
 
     private bool HandlePromptKey(Keys key)
     {
-        var unknownSurfaceKey = preview!.Surface?.Step == AkalabethSurfaceStep.Command &&
+        var unknownCommandKey = preview!.Surface?.Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand &&
             !controls.KeyboardBindings.ContainsKey(key);
-        if (!unknownSurfaceKey && !preview.ChoosingCharacter && !preview.InShop && !preview.AnsweringCastleOffer &&
+        if (!unknownCommandKey && !preview.ChoosingCharacter && !preview.InShop && !preview.AnsweringCastleOffer &&
             !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
             return false;
 
@@ -141,9 +142,12 @@ internal sealed class SosariaGame : Game
             return true;
         }
 
-        if (unknownSurfaceKey)
+        if (unknownCommandKey)
         {
-            preview.TakeSurfaceCommand(AkalabethSurfaceAction.Unknown);
+            if (preview.Surface!.Step == AkalabethSurfaceStep.Command)
+                preview.TakeSurfaceCommand(AkalabethSurfaceAction.Unknown);
+            else
+                preview.TakeDungeonCommand(AkalabethDungeonAction.Unknown);
             return true;
         }
         if (preview.AnsweringCastleOffer)

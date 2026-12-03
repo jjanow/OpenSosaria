@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using OpenSosaria.Data;
 using static OpenSosaria.Importer.RetailModuleFiles;
 
@@ -43,23 +44,36 @@ internal static class AkalabethTitlePack
                 Resources: [plate.Key], Blocks: [], Metadata: metadata));
         }
 
-        const string dungeonResource = DirectoryPath + "dungeon-geometry.json";
-        const string dungeonData = DirectoryPath + "dungeon-geometry.br";
-        output.Add(dungeonResource, Json(new Image(Apple2DungeonArt.Encoding, dungeonData)));
-        output.Add(dungeonData, AkalabethDungeonMasks.Compress(AkalabethDungeonMasks.Extract(disk)));
-        index.Add(new(AkalabethDungeonMasks.Key, dungeonResource));
-        bindings.Add(AkalabethDungeonMasks.Slot, AkalabethDungeonMasks.Key);
+        AddGeometry(AkalabethDungeonMasks.Slot, AkalabethDungeonMasks.Key,
+            Apple2DungeonArt.Encoding, AkalabethDungeonMasks.Extract(disk));
+        AddGeometry(Apple2OverworldArt.Slot, AkalabethOverworldMasks.Key,
+            Apple2OverworldArt.Encoding, AkalabethOverworldMasks.Extract(disk));
         output.Add(Manifest, Json(new PackManifest("rules", index.ToArray(), bindings)));
         return recipes;
+
+        void AddGeometry(string slot, string key, string encoding, byte[] masks)
+        {
+            var resource = DirectoryPath + slot + ".json";
+            var data = DirectoryPath + slot + ".br";
+            using var encoded = new MemoryStream();
+            using (var compressor = new BrotliStream(encoded, CompressionLevel.Optimal, leaveOpen: true))
+                compressor.Write(masks);
+            output.Add(resource, Json(new Image(encoding, data)));
+            output.Add(data, encoded.ToArray());
+            index.Add(new(key, resource));
+            bindings.Add(slot, key);
+        }
     }
 
-    internal static (Dictionary<string, byte[]> Images, Apple2DungeonArt? Dungeon) Read(
+    internal static (Dictionary<string, byte[]> Images, Apple2DungeonArt? Dungeon, Apple2OverworldArt? Overworld) Read(
         RetailModuleFiles files, string manifest, HashSet<string> paths)
     {
         CheckPackPath(manifest);
         var pack = files.ReadJson<PackManifest>(manifest);
-        var hasDungeon = pack.Bindings.ContainsKey(AkalabethDungeonMasks.Slot);
-        var expectedCount = Plates.Length + (hasDungeon ? 1 : 0);
+        var expectedCount = Plates.Length;
+        foreach (var slot in new[] { AkalabethDungeonMasks.Slot, Apple2OverworldArt.Slot })
+            if (pack.Bindings.ContainsKey(slot))
+                expectedCount++;
         if (pack.SourceSet != "rules" || pack.Resources.Length != expectedCount || pack.Bindings.Count != expectedCount)
             throw new InvalidDataException("The Akalabeth Apple II pack must bind all three title plates to the rules source set.");
 
@@ -82,20 +96,27 @@ internal static class AkalabethTitlePack
             data.ReadExactly(scanlines);
             images.Add(key, scanlines);
         }
-        if (hasDungeon)
+        return (images,
+            ReadGeometry(AkalabethDungeonMasks.Slot, AkalabethDungeonMasks.Key,
+                Apple2DungeonArt.Encoding, data => new Apple2DungeonArt(data)),
+            ReadGeometry(Apple2OverworldArt.Slot, AkalabethOverworldMasks.Key,
+                Apple2OverworldArt.Encoding, data => new Apple2OverworldArt(data)));
+
+        T? ReadGeometry<T>(string slot, string key, string encoding, Func<Stream, T> read) where T : class
         {
-            var entries = pack.Resources.Where(resource => resource.Key == AkalabethDungeonMasks.Key).ToArray();
-            if (entries is not [{ Path: var path }] || pack.Bindings[AkalabethDungeonMasks.Slot] != AkalabethDungeonMasks.Key)
-                throw new InvalidDataException("Invalid Apple II dungeon graphics binding.");
+            if (!pack.Bindings.TryGetValue(slot, out var binding))
+                return null;
+            var entries = pack.Resources.Where(resource => resource.Key == key).ToArray();
+            if (entries is not [{ Path: var path }] || binding != key)
+                throw new InvalidDataException($"Invalid Apple II '{slot}' binding.");
             AddPath(path);
             var image = files.ReadJson<Image>(path);
-            if (image.Encoding != Apple2DungeonArt.Encoding)
-                throw new InvalidDataException("Unsupported Apple II dungeon geometry encoding.");
+            if (image.Encoding != encoding)
+                throw new InvalidDataException($"Unsupported Apple II '{slot}' encoding.");
             AddPath(image.Data);
             using var data = files.Open(image.Data);
-            return (images, new Apple2DungeonArt(data));
+            return read(data);
         }
-        return (images, null);
 
         void AddPath(string path)
         {
