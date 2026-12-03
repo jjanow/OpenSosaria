@@ -10,6 +10,7 @@ internal enum StartupAction
 
 internal sealed class StartupControls
 {
+    internal static readonly Keys[] ShopKeys = [Keys.F, Keys.R, Keys.A, Keys.S, Keys.B, Keys.M, Keys.Q];
     internal static readonly Keys[] WeaponKeys = [Keys.H, Keys.R, Keys.A, Keys.S, Keys.B, Keys.M];
     internal static readonly Keys[] AxeModeKeys = [Keys.S, Keys.T];
 

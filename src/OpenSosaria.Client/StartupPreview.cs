@@ -50,6 +50,7 @@ internal sealed class StartupPreview
     internal int Revision { get; private set; }
     internal bool ChoosingCharacter =>
         Creation.Step is AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass;
+    internal bool InShop => Shop is { IsOpen: true } || Surface?.Step == AkalabethSurfaceStep.TownShop;
     internal int CombatChoiceCount => Surface?.Step switch
     {
         AkalabethSurfaceStep.DungeonWeapon => (int)AkalabethWeapon.Amulet + 1,
@@ -107,6 +108,12 @@ internal sealed class StartupPreview
     {
         if (Editing && Field.Length > 0)
             Field = Field[..StringInfo.ParseCombiningCharacters(Field)[^1]];
+    }
+
+    internal void RejectShopKey()
+    {
+        PurchaseResult = ShopPurchaseResult.UnknownItem;
+        Revision++;
     }
 
     internal void Accept()
