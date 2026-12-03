@@ -32,7 +32,8 @@ The Client plays the imported title plates and both wipes, then continues throug
 class selection, the opening shop, overworld movement, town shopping, first-person dungeon exploration
 and combat, and the castle audience through knighthood. A fresh import supplies the Apple II
 overworld symbols, dungeon graphics and command text. The overworld and dungeon views keep
-recent commands beside the food, hit points and gold display.
+recent commands beside the food, hit points and gold display. The Client plays the Apple II
+speaker cues for blocked movement, traps, treasure, hits and amulets from the imported text.
 Headless sessions can load startup text and start character creation and the opening shop from an imported
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.

@@ -12,6 +12,7 @@ internal sealed class MixedModeHud(IReadOnlyDictionary<string, IReadOnlyList<Mod
     private static readonly ResourceManager Fallback = new("OpenSosaria.Client.CommandHudText",
         typeof(MixedModeHud).Assembly);
     private readonly (string Text, bool Inverse)[] lines = Enumerable.Repeat((Text: "", Inverse: false), Rows).ToArray();
+    private readonly Queue<byte[]> speakerCues = new();
 
     internal IReadOnlyList<(string Text, bool Inverse)> Lines => lines;
 
@@ -35,6 +36,23 @@ internal sealed class MixedModeHud(IReadOnlyDictionary<string, IReadOnlyList<Mod
     internal void Prompt() => SetPending(Text("prompt"));
 
     internal void SetPending(string text) => lines[^1] = (text, false);
+
+    internal void PrintEntry(string entry)
+    {
+        if (strings.TryGetValue(entry, out var tokens))
+            Print(tokens);
+        else
+            Print(Text(entry));
+    }
+
+    internal void Print(IReadOnlyList<ModuleTextToken> tokens)
+    {
+        Print(StartupPreview.PlainText(tokens));
+        if (Apple2Bell.Synthesize(tokens) is { } cue)
+            speakerCues.Enqueue(cue);
+    }
+
+    internal byte[]? TakeSpeakerCue() => speakerCues.TryDequeue(out var cue) ? cue : null;
 
     internal void Print(string text, bool inverse = false)
     {
