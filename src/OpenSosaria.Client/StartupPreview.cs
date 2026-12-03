@@ -82,6 +82,8 @@ internal sealed class StartupPreview
     internal string DifficultyField => Creation.Step == AkalabethCreationStep.Difficulty ? Field : difficultyField;
 
     internal string Text(string entry) => PlainText(text[entry]);
+    internal string? ShopText(string entry) => session.Startup.ShopText.TryGetValue(entry, out var tokens)
+        ? PlainText(tokens).Trim() : null;
     internal string ItemName(string key) => PlainText(session.Startup.ItemNames[key]).Trim();
     internal string? CreatureName(int type) =>
         session.Startup.CreatureNames.TryGetValue(type.ToString(CultureInfo.InvariantCulture), out var name)

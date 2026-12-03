@@ -6,6 +6,11 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-02, Akalabeth statistics preview.** The 1980 California Pacific Apple II program reuses
+  the shop text screen and dismisses it with an input line ending in Return. The Client preview
+  uses separate attribute and inventory panels above the same item reference. A single Return
+  control accepts Enter, a click or gamepad confirm. This presentation applies to statistics
+  on the overworld and in dungeons.
 - **2026-12-02, Akalabeth overworld preview.** The 1980 California Pacific Apple II program draws sparse
   line symbols and keeps recent command text beside the status strip. The Client preview uses labeled
   terrain tiles, a highlighted player tile, clickable commands and a panel for the latest command result.
