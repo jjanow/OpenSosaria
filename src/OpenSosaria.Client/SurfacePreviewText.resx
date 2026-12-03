@@ -18,12 +18,14 @@
   <data name="PriceForQuantity" xml:space="preserve"><value>{0} for {1}</value></data>
   <data name="Return" xml:space="preserve"><value>Return</value></data>
   <data name="StatisticsHelp" xml:space="preserve"><value>Click Return  /  Enter  /  Pad {0}</value></data>
+  <data name="StatisticsReply" xml:space="preserve"><value>Optional reply</value></data>
   <data name="TogglePause" xml:space="preserve"><value>Pause off</value></data>
   <data name="PauseOn" xml:space="preserve"><value>Pause on</value></data>
   <data name="MovementHelp" xml:space="preserve"><value>Move with arrows, D-pad, or a neighboring tile</value></data>
   <data name="EnterHelp" xml:space="preserve"><value>Enter with X, pad {0}, or the center tile</value></data>
   <data name="Starved" xml:space="preserve"><value>Out of food</value></data>
-  <data name="Dead" xml:space="preserve"><value>Your character has died</value></data>
+  <data name="Dead" xml:space="preserve"><value>Fell in battle</value></data>
+  <data name="UnnamedAdventurer" xml:space="preserve"><value>Unnamed adventurer</value></data>
   <data name="RestartRequired" xml:space="preserve"><value>The world could not be drawn</value></data>
   <data name="Restart" xml:space="preserve"><value>Create a new character</value></data>
   <data name="RestartHelp" xml:space="preserve"><value>Press Esc or Enter, click, or press pad {0}</value></data>

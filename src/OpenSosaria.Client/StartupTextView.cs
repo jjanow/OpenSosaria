@@ -13,6 +13,8 @@ internal sealed class StartupTextView : IDisposable
     internal const int CellHeight = 16;
     internal const int ScreenHeight = Apple2HighResolution.Height * 2;
     internal const int Height = ScreenHeight + 48;
+    internal const int ShopHeight = 456;
+    internal const int StatisticsHeight = 548;
     internal const int SurfaceHeight = ScreenHeight + 72;
     internal const int DungeonHeight = 624;
     private const int Width = Apple2HighResolution.Width;
@@ -55,11 +57,8 @@ internal sealed class StartupTextView : IDisposable
     private const int DungeonImageHeight = Apple2DungeonArt.Rows * 2;
     private const int DungeonControlsTop = DungeonImageTop + ScreenHeight + 8;
     private const int DungeonHelpTop = 572;
-    private const int RestartNameColumns = Columns - 4;
     private const int RestartFooterHeight = 68;
-    private const int MaximumHeight = DungeonControlsTop + 30
-        + ((StartupPreview.InputLength + RestartNameColumns - 1) / RestartNameColumns) * CellHeight
-        + RestartFooterHeight;
+    private const int MaximumHeight = DungeonHeight;
     private static readonly SKRect DungeonBounds = new(0, DungeonImageTop, Width, DungeonImageTop + DungeonImageHeight);
     private static readonly Rectangle CharacterAttributesBounds = new(110, 50, 340, 188);
     private static readonly Rectangle SideAttributesBounds = new(Margin, 63, ChoiceLeft - 16 - Margin, 188);
@@ -125,6 +124,9 @@ internal sealed class StartupTextView : IDisposable
     internal static Rectangle ShopChoiceBounds(int index) =>
         new(ChoiceLeft, 72 + index * 35, Width - ChoiceLeft - Margin, 32);
 
+    internal static Rectangle ShopHistoryButtonBounds(bool older) =>
+        new(older ? Margin : Width / 2 + 4, 388, (Width - Margin * 2 - 8) / 2, 29);
+
     internal static Rectangle CharacterChoiceBounds(int index)
     {
         const int gap = 8;
@@ -156,10 +158,7 @@ internal sealed class StartupTextView : IDisposable
     internal static Rectangle RestartBounds(StartupPreview preview)
     {
         var top = preview.InDungeonView ? DungeonControlsTop : ScreenHeight;
-        var name = preview.Surface!.PlayerName;
-        var nameRows = string.IsNullOrWhiteSpace(name) ? 0 :
-            (new StringInfo(name).LengthInTextElements + RestartNameColumns - 1) / RestartNameColumns;
-        return new(Margin, top + 30 + nameRows * CellHeight, Width - Margin * 2, 34);
+        return new(Margin, top + 4, Width - Margin * 2, 34);
     }
 
     internal static int RestartHeight(StartupPreview preview) => RestartBounds(preview).Top + RestartFooterHeight;
@@ -190,20 +189,22 @@ internal sealed class StartupTextView : IDisposable
         return null;
     }
 
-    internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex,
-        string padConfirm, string padAttack, string padErase)
+    internal void Update(StartupPreview preview, bool cursor, int padKey, int choiceIndex, StartupControls controls)
     {
         canvas.Clear(SKColors.Black);
+        var padConfirm = controls.PadLabel(StartupAction.Confirm);
 
         if (preview.InCastle)
-            DrawCastle(preview, cursor, padKey, choiceIndex, padConfirm, padErase);
+            DrawCastle(preview, cursor, padKey, choiceIndex, padConfirm, controls.PadLabel(StartupAction.Erase));
         else if (preview.Restarting)
             DrawRestart(preview, padConfirm);
+        else if (preview.InShop)
+            DrawShopScreen(preview, choiceIndex, controls, padConfirm);
         else if (preview.Surface is { } surface)
-            DrawSurface(preview, surface, choiceIndex, padConfirm, padAttack);
+            DrawSurface(preview, surface, choiceIndex, cursor, padConfirm, controls.PadLabel(StartupAction.Attack));
         else if (preview.Title.Stage == TitleStage.Startup)
         {
-            if (preview.Creation.Roll is { } roll)
+            if (preview.ChoosingCharacter && preview.Creation.Roll is { } roll)
                 DrawCharacter(preview, roll, choiceIndex, padConfirm);
             else
                 DrawStartup(preview, cursor, padKey);
@@ -282,6 +283,14 @@ internal sealed class StartupTextView : IDisposable
         }
 
         var name = preview.CastleDisplayName;
+        if (step == AkalabethSurfaceStep.CastleKnighthood)
+        {
+            row = DrawCastleLines(row, string.IsNullOrWhiteSpace(name)
+                ? CastleText("KnightUnnamed") : CastleText("KnightNamed", name));
+            DrawCastleLines(row, CastleText("Ending", surface.SuggestedDifficulty!.Value));
+            DrawCastleContinue(selected, padConfirm);
+            return;
+        }
         if (name.Length != 0)
             row = DrawCastleLines(row, name) + 1;
 
@@ -297,7 +306,6 @@ internal sealed class StartupTextView : IDisposable
         DrawCastleLines(row, step switch
         {
             AkalabethSurfaceStep.CastleDismissal => CastleText("Dismissal"),
-            AkalabethSurfaceStep.CastleKnighthood => CastleText("Ending", surface.SuggestedDifficulty!.Value),
             _ => CastleQuestText(step, preview.CreatureName(surface.QuestTask))
         });
         if (step is AkalabethSurfaceStep.CastleFirstQuest or AkalabethSurfaceStep.CastleNextQuest)
@@ -307,6 +315,11 @@ internal sealed class StartupTextView : IDisposable
             Label(CastleText("RewardValues"), Margin + 12, 319, SKColors.White, SKTextAlign.Left);
         }
 
+        DrawCastleContinue(selected, padConfirm);
+    }
+
+    private void DrawCastleContinue(int selected, string padConfirm)
+    {
         DrawChoice(CastleChoiceBounds(0, offer: false), CastleText("Continue"), selected == 0);
         Label(CastleText("ContinueHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
     }
@@ -337,19 +350,10 @@ internal sealed class StartupTextView : IDisposable
     private void DrawCharacter(StartupPreview preview, AkalabethRoll roll, int selected, string padConfirm)
     {
         canvas.Clear(new(17, 23, 31));
-        if (preview.Shop is { } shop)
-        {
-            Label(ShopPreviewText("Opening"), Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
-            DrawAttributes(preview, shop.Attributes, SideAttributesBounds);
-            Label(CharacterText(shop.Class.ToString()), Margin + 12, 277, SKColors.White, SKTextAlign.Left);
-            DrawShop(preview, shop.Offers, shop.Inventory, selected, padConfirm);
-            return;
-        }
-
         var reviewing = preview.Creation.Step == AkalabethCreationStep.ReviewRoll;
         DrawAttributes(preview, roll, CharacterAttributesBounds);
         if (!reviewing)
-            Label(CharacterText("RollAccepted"), Width / 2, 251, SurfaceMuted);
+            Label(CharacterText("AcceptedAnswer", CharacterText("ReviewRoll")), Width / 2, 251, SurfaceMuted);
         Label(CharacterText(reviewing ? "ReviewRoll" : "ChooseClass"), Width / 2, 274, SKColors.White,
             style: headingFont);
         var first = CharacterText(reviewing ? "KeepRoll" : "Fighter");
@@ -377,15 +381,33 @@ internal sealed class StartupTextView : IDisposable
         }
     }
 
-    private void DrawChoiceHelp(string padConfirm)
+    private void DrawShopScreen(StartupPreview preview, int selected, StartupControls controls, string padConfirm)
     {
-        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
-        Label($"Click an option  /  Arrows + Enter  /  D-pad + {padConfirm}",
-            Width / 2, ScreenHeight + 29, SKColors.White);
+        canvas.Clear(new(17, 23, 31));
+        if (preview.LeavingShop)
+        {
+            Label(ShopPreviewText("Farewell"), Width / 2, ShopHeight / 2, SKColors.White, style: headingFont);
+            return;
+        }
+
+        if (preview.Shop is { IsOpen: true } shop)
+        {
+            Label(ShopPreviewText("Opening"), Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
+            DrawAttributes(preview, shop.Attributes, SideAttributesBounds);
+            Label(CharacterText(shop.Class.ToString()), Margin + 12, 277, SKColors.White, SKTextAlign.Left);
+            DrawShop(preview, shop.Offers, shop.Inventory, selected, controls, padConfirm);
+        }
+        else
+        {
+            var surface = preview.Surface!;
+            Label(ShopPreviewText("Town"), Margin, 42, SKColors.White, SKTextAlign.Left, headingFont);
+            DrawAttributes(preview, surface.Attributes, SideAttributesBounds);
+            DrawShop(preview, surface.Offers, surface.Inventory, selected, controls, padConfirm);
+        }
     }
 
     private void DrawShop(StartupPreview preview, IReadOnlyList<AkalabethShopOffer> offers,
-        IReadOnlyDictionary<string, double> inventory, int selected, string padConfirm)
+        IReadOnlyDictionary<string, double> inventory, int selected, StartupControls controls, string padConfirm)
     {
         const int keyX = ChoiceLeft + 12;
         const int itemX = keyX + 20;
@@ -418,20 +440,39 @@ internal sealed class StartupTextView : IDisposable
         DrawChoice(ShopChoiceBounds(offers.Count),
             CharacterText("Shortcut", ShopPreviewText("Leave"), StartupControls.ShopKeys[offers.Count]),
             selected == offers.Count);
-        for (var i = 0; i < preview.PurchaseHistory.Count; i++)
+        var start = preview.PurchaseHistoryStart;
+        var end = Math.Min(start + StartupPreview.PurchaseHistoryRows, preview.PurchaseHistory.Count);
+        for (var i = start; i < end; i++)
         {
             var (item, result) = preview.PurchaseHistory[i];
             var message = ShopPreviewText(result.ToString());
             if (item is not null)
                 message = ShopPreviewText("ItemResult", preview.ItemName(item), message);
-            Label(message, Margin, 334 + i * CellHeight, SurfaceMuted, SKTextAlign.Left);
+            Label(message, Margin, 334 + (i - start) * CellHeight, SurfaceMuted, SKTextAlign.Left);
         }
-        DrawChoiceHelp(padConfirm);
+        if (preview.LatestPurchaseHistoryStart > 0)
+        {
+            DrawShopHistoryButton(older: true, start > 0, controls);
+            DrawShopHistoryButton(older: false, start < preview.LatestPurchaseHistoryStart, controls);
+        }
+        Fill(new(0, 424, Width, ShopHeight), SurfacePanel);
+        Label(CharacterText("ChoiceHelp", padConfirm), Width / 2, 445, SKColors.White);
+    }
+
+    private void DrawShopHistoryButton(bool older, bool available, StartupControls controls)
+    {
+        var bounds = ShopHistoryButtonBounds(older);
+        DrawChoiceBackground(bounds, selected: false);
+        var keyboardAction = older ? StartupAction.ShopHistoryOlder : StartupAction.ShopHistoryNewer;
+        var padAction = older ? StartupAction.ShopHistoryOlder : StartupAction.Attack;
+        var label = ShopPreviewText(older ? "Older" : "Newer", controls.KeyboardLabel(keyboardAction), controls.PadLabel(padAction));
+        Label(label, bounds.Center.X, bounds.Center.Y + 5, available ? SKColors.White : SurfaceMuted);
     }
 
     private static string ShopPreviewText(string entry, params object[] values) => PreviewText(ShopStrings, entry, values);
 
-    private void DrawSurface(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm, string padAttack)
+    private void DrawSurface(StartupPreview preview, AkalabethSurface surface, int selected, bool cursor,
+        string padConfirm, string padAttack)
     {
         canvas.Clear(new(17, 23, 31));
         var heading = surface.Step switch
@@ -441,7 +482,6 @@ internal sealed class StartupTextView : IDisposable
             AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect or
             AkalabethSurfaceStep.DungeonAttackPause
                 => DungeonText("Heading", preview.DungeonScene?.Depth ?? surface.Dungeon!.Depth),
-            AkalabethSurfaceStep.TownShop => ShopPreviewText("Town"),
             AkalabethSurfaceStep.Statistics => SurfaceText("Statistics"),
             _ => ""
         };
@@ -462,12 +502,8 @@ internal sealed class StartupTextView : IDisposable
             case AkalabethSurfaceStep.DungeonAttackPause:
                 DrawDungeon(preview, surface, selected, padConfirm, padAttack);
                 break;
-            case AkalabethSurfaceStep.TownShop:
-                DrawAttributes(preview, surface.Attributes, SideAttributesBounds);
-                DrawShop(preview, surface.Offers, surface.Inventory, selected, padConfirm);
-                break;
             case AkalabethSurfaceStep.Statistics:
-                DrawStatistics(preview, surface, selected, padConfirm);
+                DrawStatistics(preview, surface, selected, cursor, padConfirm);
                 break;
         }
     }
@@ -480,19 +516,31 @@ internal sealed class StartupTextView : IDisposable
             DrawDungeonImage(preview);
         else if (preview.SurfaceScenePosition is { } position)
             DrawMapImage(preview, surface.World, position);
-        DrawHud(preview.Hud, surface.Status, dungeon ? DungeonImageTop : 0);
+
+        var sceneTop = dungeon ? DungeonImageTop : 0;
+        var memorialTop = sceneTop + Apple2OverworldArt.Rows * 2;
+        Fill(new(0, memorialTop, Width, sceneTop + ScreenHeight), SKColors.Black);
+        var cause = SurfaceText(surface.Step.ToString());
+        if (surface.Step == AkalabethSurfaceStep.RestartRequired)
+            Label(cause, Width / 2, memorialTop + 30, SKColors.White);
+        else
+        {
+            var name = surface.PlayerName;
+            if (string.IsNullOrWhiteSpace(name) || new StringInfo(name).LengthInTextElements > 22)
+                name = SurfaceText("UnnamedAdventurer");
+            Label(name, Width / 2, memorialTop + 26, SKColors.White, style: headingFont);
+            Label(cause, Width / 2, memorialTop + 48, SurfaceMuted);
+        }
 
         var top = dungeon ? DungeonControlsTop : ScreenHeight;
         var bounds = RestartBounds(preview);
         Fill(new(0, top, Width, RestartHeight(preview)), SurfacePanel);
-        Label(SurfaceText(surface.Step.ToString()), Margin, top + 21, SKColors.White, SKTextAlign.Left);
-        if (!string.IsNullOrWhiteSpace(surface.PlayerName))
-            Write(1, 3, surface.PlayerName, marginColumns: 2, topOffset: top + 25);
         DrawChoice(bounds, SurfaceText("Restart"), selected: true);
         Label(SurfaceText("RestartHelp", padConfirm), Width / 2, bounds.Bottom + 22, SurfaceMuted);
     }
 
-    private void DrawStatistics(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm)
+    private void DrawStatistics(StartupPreview preview, AkalabethSurface surface, int selected, bool cursor,
+        string padConfirm)
     {
         const int panelTop = 55;
         const int panelHeight = 142;
@@ -531,8 +579,10 @@ internal sealed class StartupTextView : IDisposable
         }
 
         DrawChoice(StatisticsReturnBounds, SurfaceText("Return"), selected == 0);
-        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
-        Label(SurfaceText("StatisticsHelp", padConfirm), Width / 2, ScreenHeight + 29, SKColors.White);
+        Label(SurfaceText("StatisticsReply"), Margin, 395, SurfaceMuted, SKTextAlign.Left);
+        Fill(new(Margin, 402, right, 517), SurfacePanel);
+        Write(1, 3, preview.Field, cursor: cursor, marginColumns: 2, topOffset: 402);
+        Label(SurfaceText("StatisticsHelp", padConfirm), Width / 2, 536, SKColors.White);
     }
 
     private void DrawDungeon(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm, string padAttack)
@@ -556,7 +606,8 @@ internal sealed class StartupTextView : IDisposable
                 : DungeonText("Chest");
             Label(DungeonText("InView", name), Margin, 64, SurfaceMuted, SKTextAlign.Left);
         }
-        DrawHud(preview.Hud, surface.Status, DungeonImageTop);
+        var prompt = preview.CombatChoiceCount > 0 ? DungeonText(surface.Step.ToString()) : null;
+        DrawHud(preview.Hud, surface.Status, DungeonImageTop, prompt);
 
         Fill(new(0, DungeonHelpTop, Width, DungeonHeight), new(24, 32, 43));
         if (surface.Step == AkalabethSurfaceStep.DungeonCommand)
@@ -623,7 +674,6 @@ internal sealed class StartupTextView : IDisposable
 
     private void DrawCombatChoices(StartupPreview preview, AkalabethSurface surface, int selected, string padConfirm)
     {
-        Label(DungeonText(surface.Step.ToString()), Width - Margin, 64, SKColors.White, SKTextAlign.Right);
         for (var index = 0; index < preview.CombatChoiceCount; index++)
         {
             var bounds = DungeonChoiceBounds(index);
@@ -736,14 +786,15 @@ internal sealed class StartupTextView : IDisposable
         Label(SurfaceText(tile.ToString()), bounds.Center.X, bounds.Bottom - 14, SKColors.White);
     }
 
-    private void DrawHud(MixedModeHud hud, AkalabethSurfaceStatus? status, int top)
+    private void DrawHud(MixedModeHud hud, AkalabethSurfaceStatus? status, int top, string? prompt = null)
     {
         Fill(new(0, top + Apple2OverworldArt.Rows * 2, Width, top + ScreenHeight), SKColors.Black);
         const int firstRow = Apple2OverworldArt.Rows * 2 / CellHeight + 1;
         for (var index = 0; index < hud.Lines.Count; index++)
         {
             var line = hud.Lines[index];
-            Write(firstRow + index, 1, line.Text, line.Inverse, topOffset: top);
+            var text = index == hud.Lines.Count - 1 && prompt is not null ? prompt : line.Text;
+            Write(firstRow + index, 1, text, line.Inverse, topOffset: top);
         }
         if (status is not { } snapshot)
             return;
@@ -799,8 +850,8 @@ internal sealed class StartupTextView : IDisposable
         if (cursor)
         {
             var x = (column - 1) * CellWidth;
-            var y = row * CellHeight + topOffset;
-            Fill(new(x + 2, y - 3, x + CellWidth - 2, y - 1), SKColors.White);
+            var y = (row - 1) * CellHeight + topOffset;
+            Fill(new(x, y, x + CellWidth, y + CellHeight), SKColors.White);
         }
         return row;
     }

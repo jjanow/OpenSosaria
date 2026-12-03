@@ -53,12 +53,15 @@ the title from a directory created before the title plates were added.
 Press **Y** to keep the roll or **N** to reroll, then **F** for Fighter or **M** for Mage.
 Use the arrow keys with Enter, the D-pad with A, or the mouse to select options on both screens and in the shop.
 In either shop, use the key beside an item to buy it. The row shows its gold cost, lot size, damage
-and how many you own. The latest three purchase responses appear below the offers. Press **Q** or
-select **Leave shop** to return to the overworld.
+and how many you own. Review previous purchases with **Page Up** and **Page Down**, the gamepad shoulder
+buttons or the on-screen history buttons. Press **Q** or select **Leave shop** to return to the overworld
+after a brief farewell.
 The first shop opens onto the starting town. Move with the arrow keys, D-pad, or by clicking a
 neighboring tile. Press **X**, press **A** on the gamepad, or click the center tile to enter a location.
 The highlighted tile marks your position. Food, hit points and gold appear in the lower panel after
 your first turn.
+Open statistics on the surface or underground with **S**, gamepad **X**, or the statistics button.
+You can type a reply or return immediately with **Enter**, gamepad **A**, or **Return** on screen.
 In dungeons, use the arrows, D-pad or on-screen buttons to step forward and turn.
 Use **X**, gamepad **A** or the ladder button to climb
 between floors or return to the overworld. Press **A** or **Escape** on the keyboard, press the gamepad's

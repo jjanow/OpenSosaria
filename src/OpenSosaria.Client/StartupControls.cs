@@ -5,7 +5,8 @@ namespace OpenSosaria.Client;
 
 internal enum StartupAction
 {
-    Confirm, Erase, Previous, Next, Left, Right, South, EnterLocation, Pass, Statistics, Pause, Attack, Exit
+    Confirm, Erase, Previous, Next, Left, Right, South, EnterLocation, Pass, Statistics, Pause, Attack,
+    ShopHistoryOlder, ShopHistoryNewer, Exit
 }
 
 internal sealed class StartupControls
@@ -28,6 +29,8 @@ internal sealed class StartupControls
         [Keys.S] = StartupAction.Statistics,
         [Keys.P] = StartupAction.Pause,
         [Keys.A] = StartupAction.Attack,
+        [Keys.PageUp] = StartupAction.ShopHistoryOlder,
+        [Keys.PageDown] = StartupAction.ShopHistoryNewer,
         [Keys.Escape] = StartupAction.Exit
     };
 
@@ -42,12 +45,20 @@ internal sealed class StartupControls
         [Buttons.X] = StartupAction.Statistics,
         [Buttons.Y] = StartupAction.Pause,
         [Buttons.RightShoulder] = StartupAction.Attack,
+        [Buttons.LeftShoulder] = StartupAction.ShopHistoryOlder,
         [Buttons.Back] = StartupAction.Exit
     };
 
     private KeyboardState keyboard;
     private GamePadState pad;
     private MouseState mouse;
+
+    internal string KeyboardLabel(StartupAction action) => KeyboardBindings.First(binding => binding.Value == action).Key switch
+    {
+        Keys.PageUp => "PgUp",
+        Keys.PageDown => "PgDn",
+        var key => key.ToString()
+    };
 
     internal string PadLabel(StartupAction action) => PadBindings.First(binding => binding.Value == action).Key switch
     {

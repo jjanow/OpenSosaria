@@ -52,9 +52,11 @@ internal sealed class SosariaGame : Game
     {
         if (preview is not null)
         {
-            preview.Title.Advance(gameTime.ElapsedGameTime);
+            preview.Advance(gameTime.ElapsedGameTime);
             controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
             var height = preview.Restarting ? StartupTextView.RestartHeight(preview) :
+                preview.InShop ? StartupTextView.ShopHeight :
+                preview.EditingStatistics ? StartupTextView.StatisticsHeight :
                 preview.InDungeonView ? StartupTextView.DungeonHeight :
                 preview.Surface?.Step == AkalabethSurfaceStep.Command ? StartupTextView.SurfaceHeight : StartupTextView.Height;
             if (graphics.PreferredBackBufferHeight != height)
@@ -101,8 +103,7 @@ internal sealed class SosariaGame : Game
             padKey, choiceIndex, preview.Revision, cursor);
         if (displayedText != state)
         {
-            textView!.Update(preview, cursor, padKey, choiceIndex, controls.PadLabel(StartupAction.Confirm),
-                controls.PadLabel(StartupAction.Attack), controls.PadLabel(StartupAction.Erase));
+            textView!.Update(preview, cursor, padKey, choiceIndex, controls);
             displayedText = state;
         }
         textView!.Draw(sprites!);
@@ -110,8 +111,12 @@ internal sealed class SosariaGame : Game
 
     private bool HandlePromptKey(Keys key)
     {
-        var unknownCommandKey = preview!.Surface?.Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand &&
-            !controls.KeyboardBindings.ContainsKey(key);
+        if (preview!.LeavingShop)
+            return true;
+
+        var unknownCommandKey = preview.Surface?.Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand &&
+            (!controls.KeyboardBindings.TryGetValue(key, out var binding) ||
+                binding is StartupAction.ShopHistoryOlder or StartupAction.ShopHistoryNewer);
         if (!unknownCommandKey && !preview.ChoosingCharacter && !preview.InShop && !preview.AnsweringCastleOffer &&
             !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
             return false;
@@ -124,8 +129,9 @@ internal sealed class SosariaGame : Game
         if (preview.ChoosingCharacter || preview.InShop)
         {
             if (controls.KeyboardBindings.TryGetValue(key, out var action) &&
-                action is StartupAction.Confirm or StartupAction.Previous or StartupAction.Next
-                    or StartupAction.Left or StartupAction.Right or StartupAction.Exit)
+                (action is StartupAction.Confirm or StartupAction.Previous or StartupAction.Next
+                    or StartupAction.Left or StartupAction.Right or StartupAction.Exit ||
+                    preview.InShop && action is StartupAction.ShopHistoryOlder or StartupAction.ShopHistoryNewer))
                 return false;
 
             if (preview.InShop)
@@ -180,7 +186,24 @@ internal sealed class SosariaGame : Game
 
     private void HandleAction(StartupAction action, bool pad)
     {
-        if (preview!.Surface?.Step == AkalabethSurfaceStep.Command && action != StartupAction.Exit)
+        if (preview!.LeavingShop)
+            return;
+
+        if (preview.InShop)
+        {
+            if (action == StartupAction.ShopHistoryOlder)
+            {
+                preview.PagePurchaseHistory(-1);
+                return;
+            }
+            if (action == StartupAction.ShopHistoryNewer || (pad && action == StartupAction.Attack))
+            {
+                preview.PagePurchaseHistory(1);
+                return;
+            }
+        }
+
+        if (preview.Surface?.Step == AkalabethSurfaceStep.Command && action != StartupAction.Exit)
         {
             var command = action switch
             {
@@ -270,8 +293,21 @@ internal sealed class SosariaGame : Game
 
     private void HandleClick(Point point)
     {
-        if (preview!.Title.Continue())
+        if (preview!.LeavingShop || preview.Title.Continue())
             return;
+        if (preview.InShop)
+        {
+            if (StartupTextView.ShopHistoryButtonBounds(older: true).Contains(point))
+            {
+                preview.PagePurchaseHistory(-1);
+                return;
+            }
+            if (StartupTextView.ShopHistoryButtonBounds(older: false).Contains(point))
+            {
+                preview.PagePurchaseHistory(1);
+                return;
+            }
+        }
         if (preview.Surface?.Step == AkalabethSurfaceStep.Command)
         {
             if (StartupTextView.SurfaceActionAt(point) is { } action)
@@ -307,7 +343,7 @@ internal sealed class SosariaGame : Game
                 }
             }
         }
-        if (!preview.Editing)
+        if (!preview.Editing || preview.EditingStatistics)
             return;
 
         var name = preview.EditingCastleName;
@@ -327,7 +363,7 @@ internal sealed class SosariaGame : Game
         var step = preview!.Creation.Step;
         var surfaceStep = preview.Surface?.Step;
         preview.Choose(index);
-        choiceIndex = preview.Creation.Step == step && preview.Surface?.Step == surfaceStep ? index : 0;
+        choiceIndex = !preview.LeavingShop && preview.Creation.Step == step && preview.Surface?.Step == surfaceStep ? index : 0;
     }
 
     private void ActivateKey(int index)
