@@ -20,7 +20,8 @@ internal sealed class StartupPreview
     internal const string ContinueEntry = "welcome-4-0";
     internal const string LoadingEntry = "welcome-8020-0";
     internal const int InputLength = 239;
-    internal const int PurchaseHistoryLimit = 3;
+    internal const int PurchaseHistoryRows = 4;
+    private static readonly TimeSpan ShopFarewellDuration = TimeSpan.FromMilliseconds(750);
 
     private readonly IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> text;
     private readonly AkalabethStartupSession session;
@@ -29,6 +30,7 @@ internal sealed class StartupPreview
     private string difficultyField = "";
     private string dismissedCastleName = "";
     private int displayedMonsterEvents;
+    private TimeSpan shopFarewellRemaining;
 
     internal StartupPreview(AkalabethStartup startup, Apple2TitlePack pack)
     {
@@ -64,10 +66,13 @@ internal sealed class StartupPreview
     internal DungeonView.Scene? DungeonScene { get; private set; }
     internal byte[] DungeonRows { get; } = new byte[Apple2DungeonArt.LayerBytes];
     internal IReadOnlyList<(string? ItemKey, ShopPurchaseResult Result)> PurchaseHistory => purchaseHistory;
+    internal int PurchaseHistoryStart { get; private set; }
+    internal int LatestPurchaseHistoryStart => Math.Max(0, purchaseHistory.Count - PurchaseHistoryRows);
     internal int Revision { get; private set; }
     internal bool ChoosingCharacter =>
         Creation.Step is AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass;
     internal bool InShop => Shop is { IsOpen: true } || Surface?.Step == AkalabethSurfaceStep.TownShop;
+    internal bool LeavingShop => shopFarewellRemaining > TimeSpan.Zero;
     internal int CombatChoiceCount => Surface?.Step switch
     {
         AkalabethSurfaceStep.DungeonWeapon => (int)AkalabethWeapon.Amulet + 1,
@@ -77,6 +82,7 @@ internal sealed class StartupPreview
     };
     internal int ChoiceCount => Creation.Step switch
     {
+        _ when LeavingShop => 0,
         AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
         _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
         _ when Surface is { Step: AkalabethSurfaceStep.TownShop } surface => surface.Offers.Count + 1,
@@ -87,6 +93,7 @@ internal sealed class StartupPreview
         _ => CombatChoiceCount
     };
     internal bool EditingCastleName => Surface?.Step == AkalabethSurfaceStep.CastleName;
+    internal bool EditingStatistics => Surface?.Step == AkalabethSurfaceStep.Statistics;
     internal bool AnsweringCastleOffer => Surface?.Step == AkalabethSurfaceStep.CastleOffer;
     internal bool AcknowledgingCastle => Surface?.Step is AkalabethSurfaceStep.CastleDismissal
         or AkalabethSurfaceStep.CastleFirstQuest or AkalabethSurfaceStep.CastleReminder
@@ -94,7 +101,7 @@ internal sealed class StartupPreview
     internal bool InCastle => EditingCastleName || AnsweringCastleOffer || AcknowledgingCastle;
     internal string CastleDisplayName => Surface?.Step == AkalabethSurfaceStep.CastleDismissal
         ? dismissedCastleName : Surface!.PlayerName;
-    internal bool Editing => EditingCastleName || (Title.Stage == TitleStage.Startup &&
+    internal bool Editing => EditingCastleName || EditingStatistics || (Title.Stage == TitleStage.Startup &&
         Creation.Step is AkalabethCreationStep.LuckyNumber or AkalabethCreationStep.Difficulty);
     internal string Field { get; private set; } = "";
     internal string LuckyField => Creation.Step == AkalabethCreationStep.LuckyNumber ? Field : luckyField;
@@ -110,6 +117,32 @@ internal sealed class StartupPreview
             : null;
     internal static string PlainText(IReadOnlyList<ModuleTextToken> tokens) =>
         string.Concat(tokens.OfType<ModuleTextToken.Text>().Select(token => token.Value));
+
+    internal void Advance(TimeSpan elapsed)
+    {
+        Title.Advance(elapsed);
+        if (!LeavingShop)
+            return;
+
+        shopFarewellRemaining -= elapsed;
+        if (LeavingShop)
+            return;
+
+        purchaseHistory.Clear();
+        PurchaseHistoryStart = 0;
+        if (Shop is { IsOpen: true } shop)
+        {
+            shop.Leave();
+            Surface = session.StartSurface();
+            if (Surface.Step == AkalabethSurfaceStep.Command)
+                ShowSurfacePrompt(Surface);
+        }
+        else
+        {
+            FinishSurfaceInteraction(Surface!);
+        }
+        Revision++;
+    }
 
     internal void Type(char character)
     {
@@ -136,9 +169,21 @@ internal sealed class StartupPreview
 
     private void RecordPurchase(string? itemKey, ShopPurchaseResult result)
     {
-        if (purchaseHistory.Count == PurchaseHistoryLimit)
-            purchaseHistory.RemoveAt(0);
         purchaseHistory.Add((itemKey, result));
+        PurchaseHistoryStart = LatestPurchaseHistoryStart;
+    }
+
+    internal void PagePurchaseHistory(int direction)
+    {
+        if (!InShop || LeavingShop)
+            return;
+
+        var start = Math.Clamp(PurchaseHistoryStart + direction * PurchaseHistoryRows, 0, LatestPurchaseHistoryStart);
+        if (start != PurchaseHistoryStart)
+        {
+            PurchaseHistoryStart = start;
+            Revision++;
+        }
     }
 
     private void ShowSurfacePrompt(AkalabethSurface surface)
@@ -151,6 +196,12 @@ internal sealed class StartupPreview
     {
         if (Title.Continue() || !Editing)
             return;
+
+        if (EditingStatistics)
+        {
+            Choose(0);
+            return;
+        }
 
         if (EditingCastleName)
         {
@@ -189,11 +240,7 @@ internal sealed class StartupPreview
             case AkalabethCreationStep.Complete when Shop is { IsOpen: true } shop:
                 if (index == shop.Offers.Count)
                 {
-                    shop.Leave();
-                    purchaseHistory.Clear();
-                    Surface = session.StartSurface();
-                    if (Surface.Step == AkalabethSurfaceStep.Command)
-                        ShowSurfacePrompt(Surface);
+                    shopFarewellRemaining = ShopFarewellDuration;
                     break;
                 }
                 var itemKey = shop.Offers[index].ItemKey;
@@ -382,18 +429,19 @@ internal sealed class StartupPreview
                 RecordPurchase(itemKey, surface.Buy(itemKey));
                 break;
             case AkalabethSurfaceStep.TownShop:
+                shopFarewellRemaining = ShopFarewellDuration;
+                break;
             case AkalabethSurfaceStep.Statistics:
+                Field = "";
+                FinishSurfaceInteraction(surface);
+                break;
             case AkalabethSurfaceStep.CastleDismissal:
             case AkalabethSurfaceStep.CastleFirstQuest:
             case AkalabethSurfaceStep.CastleReminder:
             case AkalabethSurfaceStep.CastleNextQuest:
             case AkalabethSurfaceStep.CastleKnighthood:
                 dismissedCastleName = "";
-                purchaseHistory.Clear();
-                Hud.Clear();
-                displayedMonsterEvents = 0;
-                surface.CompleteInteraction();
-                FinishDungeonInput(surface);
+                FinishSurfaceInteraction(surface);
                 break;
             case AkalabethSurfaceStep.DungeonWeapon:
                 var result = surface.ChooseWeapon((AkalabethWeapon)index);
@@ -425,8 +473,17 @@ internal sealed class StartupPreview
                 DungeonScene = null;
                 Hud.Clear();
                 purchaseHistory.Clear();
+                PurchaseHistoryStart = 0;
                 Field = luckyField = difficultyField = "";
                 break;
         }
+    }
+
+    private void FinishSurfaceInteraction(AkalabethSurface surface)
+    {
+        Hud.Clear();
+        displayedMonsterEvents = 0;
+        surface.CompleteInteraction();
+        FinishDungeonInput(surface);
     }
 }
