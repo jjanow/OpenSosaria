@@ -22,7 +22,7 @@
   <data name="West" xml:space="preserve"><value>West</value></data>
   <data name="ContinueAfterAttack" xml:space="preserve"><value>Continue after attack</value></data>
   <data name="ContinueAfterCreature" xml:space="preserve"><value>Continue after creature</value></data>
-  <data name="AcknowledgeHelp" xml:space="preserve"><value>Press Enter, click, or press pad {0}</value></data>
+  <data name="AcknowledgeHelp" xml:space="preserve"><value>Press {0}, click, or press pad {1}</value></data>
   <data name="Position" xml:space="preserve"><value>({0}, {1})   Facing {2}</value></data>
   <data name="InView" xml:space="preserve"><value>In view: {0}</value></data>
   <data name="Creature" xml:space="preserve"><value>A monster</value></data>
@@ -39,7 +39,7 @@
   <data name="Transformation" xml:space="preserve"><value>Transform</value></data>
   <data name="Shortcut" xml:space="preserve"><value>{0}  {1}</value></data>
   <data name="Owned" xml:space="preserve"><value>{0} owned</value></data>
-  <data name="CombatChoiceHelp" xml:space="preserve"><value>Press a letter or number, click, or use D-pad + {0}</value></data>
+  <data name="CombatChoiceHelp" xml:space="preserve"><value>Shortcut   ·   Arrows + {0}   ·   D-pad + {1}   ·   Click</value></data>
   <data name="MovementHelp" xml:space="preserve"><value>Move: arrows or D-pad  /  Attack: A, Esc or pad {0}</value></data>
   <data name="ActionHelp" xml:space="preserve"><value>Climb: X or pad {0}   /   Pass: Space or B   /   Stats: S or X</value></data>
 </root>

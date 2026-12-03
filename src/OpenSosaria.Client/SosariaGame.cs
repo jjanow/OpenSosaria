@@ -18,6 +18,8 @@ internal sealed class SosariaGame : Game
     private (int Plate, int BytesWritten)? displayedImage;
     private (TitleStage Stage, Core.AkalabethCreationStep Step, Core.AkalabethRoll? Roll, string Field,
         int Key, int Choice, int Revision, bool Cursor)? displayedText;
+    private (TitleStage Stage, AkalabethCreationStep Creation, AkalabethSurfaceStep? Surface, string Field)? cursorTarget;
+    private TimeSpan cursorStarted;
     private int padKey = -1;
     private int choiceIndex;
 
@@ -97,8 +99,8 @@ internal sealed class SosariaGame : Game
 
     private void DrawText(TimeSpan elapsed)
     {
-        var cursor = (preview!.Title.Stage == TitleStage.Welcome || preview.Editing) &&
-            elapsed.TotalMilliseconds % 1000 < 500;
+        var cursor = ShowCursor(elapsed);
+        var preview = this.preview!;
         var state = (preview.Title.Stage, preview.Creation.Step, preview.Creation.Roll, preview.Field,
             padKey, choiceIndex, preview.Revision, cursor);
         if (displayedText != state)
@@ -107,6 +109,24 @@ internal sealed class SosariaGame : Game
             displayedText = state;
         }
         textView!.Draw(sprites!);
+    }
+
+    private bool ShowCursor(TimeSpan elapsed)
+    {
+        var preview = this.preview!;
+        if (preview.Title.Stage != TitleStage.Welcome && !preview.Editing)
+        {
+            cursorTarget = null;
+            return false;
+        }
+
+        var target = (preview.Title.Stage, preview.Creation.Step, preview.Surface?.Step, preview.Field);
+        if (cursorTarget != target)
+        {
+            cursorTarget = target;
+            cursorStarted = elapsed;
+        }
+        return (elapsed - cursorStarted).TotalMilliseconds % 1000 < 500;
     }
 
     private bool HandlePromptKey(Keys key)
@@ -126,11 +146,16 @@ internal sealed class SosariaGame : Game
             or Keys.LeftAlt or Keys.RightAlt or Keys.LeftWindows or Keys.RightWindows)
             return true;
 
+        if (!unknownCommandKey && !preview.AcknowledgingCastle &&
+            controls.KeyboardBindings.TryGetValue(key, out var choiceAction) &&
+            choiceAction is StartupAction.Confirm or StartupAction.Previous or StartupAction.Next
+                or StartupAction.Left or StartupAction.Right)
+            return false;
+
         if (preview.ChoosingCharacter || preview.InShop)
         {
             if (controls.KeyboardBindings.TryGetValue(key, out var action) &&
-                (action is StartupAction.Confirm or StartupAction.Previous or StartupAction.Next
-                    or StartupAction.Left or StartupAction.Right or StartupAction.Exit ||
+                (action == StartupAction.Exit ||
                     preview.InShop && action is StartupAction.ShopHistoryOlder or StartupAction.ShopHistoryNewer))
                 return false;
 

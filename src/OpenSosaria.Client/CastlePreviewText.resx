@@ -17,14 +17,13 @@
   <data name="Reward" xml:space="preserve"><value>Reward on acknowledgment</value></data>
   <data name="RewardValues" xml:space="preserve"><value>+1 HP, Strength, Dexterity, Stamina, Wisdom and Gold</value></data>
   <data name="Knighthood" xml:space="preserve"><value>Knighthood</value></data>
-  <data name="KnightNamed" xml:space="preserve"><value>{0}, you have earned your knighthood.</value></data>
-  <data name="KnightUnnamed" xml:space="preserve"><value>You have earned your knighthood.</value></data>
+  <data name="Knight" xml:space="preserve"><value>You have earned your knighthood.</value></data>
   <data name="Ending" xml:space="preserve"><value>You may continue your adventure.&#10;&#10;Suggested next difficulty: {0}</value></data>
   <data name="Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="Space" xml:space="preserve"><value>Space</value></data>
   <data name="Del" xml:space="preserve"><value>Del</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
   <data name="NameHelp" xml:space="preserve"><value>Type or click  /  D-pad + {0}  /  Erase with Backspace or {1}</value></data>
-  <data name="OfferHelp" xml:space="preserve"><value>Y accepts, any other key declines  /  Click or D-pad + {0}</value></data>
+  <data name="OfferHelp" xml:space="preserve"><value>Y / N   ·   Arrows + {0}   ·   D-pad + {1}   ·   Click</value></data>
   <data name="ContinueHelp" xml:space="preserve"><value>Press any key, click Continue, or press pad {0}</value></data>
 </root>

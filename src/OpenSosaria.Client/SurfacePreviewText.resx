@@ -17,7 +17,7 @@
   <data name="Item" xml:space="preserve"><value>Item</value></data>
   <data name="PriceForQuantity" xml:space="preserve"><value>{0} for {1}</value></data>
   <data name="Return" xml:space="preserve"><value>Return</value></data>
-  <data name="StatisticsHelp" xml:space="preserve"><value>Click Return  /  Enter  /  Pad {0}</value></data>
+  <data name="StatisticsHelp" xml:space="preserve"><value>Click Return  /  {0}  /  Pad {1}</value></data>
   <data name="StatisticsReply" xml:space="preserve"><value>Optional reply</value></data>
   <data name="TogglePause" xml:space="preserve"><value>Pause off</value></data>
   <data name="PauseOn" xml:space="preserve"><value>Pause on</value></data>
