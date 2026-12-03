@@ -280,6 +280,9 @@ internal sealed class SosariaGame : Game
                 var bounds = preview.Surface?.Step switch
                 {
                     AkalabethSurfaceStep.Statistics => StartupTextView.StatisticsReturnBounds,
+                    AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonAttackPause
+                        => StartupTextView.DungeonChoiceBounds(index),
+                    _ when preview.CombatChoiceCount > 0 => StartupTextView.DungeonChoiceBounds(index),
                     _ when preview.ChoosingCharacter => StartupTextView.CharacterChoiceBounds(index),
                     _ when preview.InShop => StartupTextView.ShopChoiceBounds(index),
                     _ => StartupTextView.ChoiceBounds(index, preview.InCastle)
