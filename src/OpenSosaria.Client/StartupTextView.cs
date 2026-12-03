@@ -18,15 +18,15 @@ internal sealed class StartupTextView : IDisposable
     private const int KeyPitch = 32;
     private const int Margin = 24;
     private const int ChoiceLeft = 222;
-    private const int MapTop = 74;
-    private const int TileSize = 84;
+    private const int MapTop = 63;
+    private const int TileSize = 80;
+    private const int SurfaceControlsLeft = 286;
+    private const int SurfaceStatusLeft = 342;
 
-    private static readonly (AkalabethSurfaceAction Action, string Label)[] SurfaceButtons =
+    private static readonly AkalabethSurfaceAction[] SurfaceButtons =
     [
-        (AkalabethSurfaceAction.Enter, "Enter"),
-        (AkalabethSurfaceAction.Pass, "Pass"),
-        (AkalabethSurfaceAction.Statistics, "Statistics"),
-        (AkalabethSurfaceAction.TogglePause, "Pause")
+        AkalabethSurfaceAction.Enter, AkalabethSurfaceAction.Pass,
+        AkalabethSurfaceAction.Statistics, AkalabethSurfaceAction.TogglePause
     ];
 
     private static readonly AkalabethDungeonAction[] DungeonButtons =
@@ -42,6 +42,10 @@ internal sealed class StartupTextView : IDisposable
         typeof(StartupTextView).Assembly);
     private static readonly ResourceManager CastleStrings = new("OpenSosaria.Client.CastlePreviewText",
         typeof(StartupTextView).Assembly);
+    private static readonly ResourceManager SurfaceStrings = new("OpenSosaria.Client.SurfacePreviewText",
+        typeof(StartupTextView).Assembly);
+    private static readonly SKColor SurfacePanel = new(24, 34, 43);
+    private static readonly SKColor SurfaceMuted = new(186, 204, 215);
     private static readonly SKRect DungeonBounds = new(Margin, 63, 351, 325);
 
     private static readonly string[] NumberKeys =
@@ -96,7 +100,7 @@ internal sealed class StartupTextView : IDisposable
         new(Margin + column * TileSize, MapTop + row * TileSize, TileSize - 3, TileSize - 3);
 
     private static Rectangle SurfaceButtonBounds(int index) =>
-        new(302, MapTop + index * 43, Width - 302 - Margin, 39);
+        new(SurfaceControlsLeft, MapTop + index * 48, Width - SurfaceControlsLeft - Margin, 40);
 
     private static Rectangle DungeonButtonBounds(int index) =>
         new(363 + index % 2 * 88, 63 + index / 2 * 42, 84, 36);
@@ -106,7 +110,7 @@ internal sealed class StartupTextView : IDisposable
         for (var i = 0; i < SurfaceButtons.Length; i++)
         {
             if (SurfaceButtonBounds(i).Contains(point))
-                return SurfaceButtons[i].Action;
+                return SurfaceButtons[i];
         }
 
         if (TileBounds(1, 0).Contains(point)) return AkalabethSurfaceAction.North;
@@ -327,7 +331,7 @@ internal sealed class StartupTextView : IDisposable
         canvas.Clear(new(17, 23, 31));
         var heading = surface.Step switch
         {
-            AkalabethSurfaceStep.Command => "Overworld",
+            AkalabethSurfaceStep.Command => SurfaceText("Heading"),
             AkalabethSurfaceStep.DungeonCommand or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled or
             AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect or
             AkalabethSurfaceStep.DungeonAttackPause
@@ -344,7 +348,7 @@ internal sealed class StartupTextView : IDisposable
         switch (surface.Step)
         {
             case AkalabethSurfaceStep.Command:
-                DrawMap(surface, preview.SurfaceOutcome, preview.DungeonOutcome, padConfirm);
+                DrawMap(preview, surface, padConfirm);
                 break;
             case AkalabethSurfaceStep.DungeonCommand:
             case AkalabethSurfaceStep.DungeonPause:
@@ -538,28 +542,16 @@ internal sealed class StartupTextView : IDisposable
         _ => ""
     };
 
-    private void DrawMap(AkalabethSurface surface, AkalabethSurfaceOutcome? outcome,
-        AkalabethDungeonOutcome? dungeonOutcome, string padConfirm)
+    private void DrawMap(StartupPreview preview, AkalabethSurface surface, string padConfirm)
     {
         var (x, y) = surface.Position;
+        Label(SurfaceText("Position", x, y), Width - Margin, 41, SurfaceMuted, SKTextAlign.Right);
         for (var row = 0; row < 3; row++)
         {
             for (var column = 0; column < 3; column++)
             {
                 var tile = surface.World[x + column - 1, y + row - 1];
-                var bounds = TileBounds(column, row);
-                var current = row == 1 && column == 1;
-                var background = current ? new SKColor(49, 93, 127) : tile switch
-                {
-                    AkalabethOverworldTile.Mountain => new(70, 65, 62),
-                    AkalabethOverworldTile.OpenGround => new(30, 50, 40),
-                    _ => new(52, 44, 69)
-                };
-                Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom), background);
-                var name = tile == AkalabethOverworldTile.OpenGround ? "Ground" : tile.ToString();
-                Label(name, bounds.Center.X, bounds.Center.Y + (current ? 0 : 5), SKColors.White);
-                if (current)
-                    Label("You", bounds.Center.X, bounds.Center.Y + 21, new(195, 214, 228));
+                DrawMapTile(tile, TileBounds(column, row), column == 1 && row == 1);
             }
         }
 
@@ -567,32 +559,94 @@ internal sealed class StartupTextView : IDisposable
         {
             var bounds = SurfaceButtonBounds(i);
             Fill(new(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom), new(30, 40, 52));
-            var label = SurfaceButtons[i].Action == AkalabethSurfaceAction.TogglePause
-                ? $"Pause: {(surface.PauseEnabled ? "on" : "off")}" : SurfaceButtons[i].Label;
-            Label(label, bounds.Left + 12, bounds.Top + 24, SKColors.White, SKTextAlign.Left);
+            var action = SurfaceButtons[i];
+            var label = action == AkalabethSurfaceAction.TogglePause && surface.PauseEnabled
+                ? "PauseOn" : action.ToString();
+            Label(SurfaceText(label), bounds.Left + 12, bounds.Top + 25, SKColors.White, SKTextAlign.Left);
         }
 
+        Fill(new(Margin, 314, Width - Margin, ScreenHeight), SurfacePanel);
+        Fill(new(SurfaceStatusLeft, 324, SurfaceStatusLeft + 1, 374), new(59, 77, 91));
+        DrawSurfaceFeedback(preview, surface);
         if (surface.Status is { } status)
+            DrawSurfaceStatus(status);
+
+        Label(SurfaceText("MovementHelp"), Width / 2, ScreenHeight + 18, SurfaceMuted);
+        Label(SurfaceText("EnterHelp", padConfirm), Width / 2, ScreenHeight + 36, SurfaceMuted);
+    }
+
+    private void DrawMapTile(AkalabethOverworldTile tile, Rectangle bounds, bool current)
+    {
+        var background = tile switch
         {
-            Label($"Food {status.Food:0.#}", 314, 270, SKColors.White, SKTextAlign.Left);
-            Label($"HP   {status.HitPoints}", 314, 294, SKColors.White, SKTextAlign.Left);
-            Label($"Gold {status.Gold}", 314, 318, SKColors.White, SKTextAlign.Left);
+            AkalabethOverworldTile.OpenGround => new SKColor(32, 54, 49),
+            AkalabethOverworldTile.Mountain => new(59, 52, 49),
+            AkalabethOverworldTile.Dungeon => new(46, 43, 63),
+            _ => new(35, 54, 66)
+        };
+        var rect = new SKRect(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom);
+        Fill(rect, current ? new(224, 193, 119) : background);
+        if (current)
+        {
+            rect.Inflate(-2, -2);
+            Fill(rect, background);
+            paint.Color = new(224, 193, 119);
+            canvas.DrawCircle(bounds.Right - 10, bounds.Top + 10, 3, paint);
         }
 
-        Label($"Position ({x}, {y})", Margin, 351, SKColors.White, SKTextAlign.Left);
-        var message = dungeonOutcome == AkalabethDungeonOutcome.Exited ? DungeonText("Exited") : outcome switch
+        var (symbol, color) = tile switch
         {
-            AkalabethSurfaceOutcome.BlockedByMountain => "Mountain blocks the way.",
-            AkalabethSurfaceOutcome.Passed => "You wait a turn.",
-            AkalabethSurfaceOutcome.Unavailable => "No outdoor attacks.",
-            AkalabethSurfaceOutcome.Unrecognized => "There is no entrance here.",
+            AkalabethOverworldTile.OpenGround => ("~", new SKColor(148, 190, 167)),
+            AkalabethOverworldTile.Mountain => ("▲", new(219, 177, 147)),
+            AkalabethOverworldTile.Square => ("●", new(163, 206, 217)),
+            AkalabethOverworldTile.Town => ("⌂", new(163, 206, 217)),
+            AkalabethOverworldTile.Dungeon => ("▼", new(196, 177, 222)),
+            AkalabethOverworldTile.Castle => ("⚑", new(163, 206, 217)),
+            _ => ("?", SKColors.White)
+        };
+        Label(symbol, bounds.Center.X, bounds.Top + 37, color, style: headingFont);
+        Label(SurfaceText(tile.ToString()), bounds.Center.X, bounds.Bottom - 14, SKColors.White);
+    }
+
+    private void DrawSurfaceFeedback(StartupPreview preview, AkalabethSurface surface)
+    {
+        if (preview.DungeonOutcome == AkalabethDungeonOutcome.Exited)
+        {
+            Label(DungeonText("Exited"), Margin + 12, 342, SKColors.White, SKTextAlign.Left);
+            return;
+        }
+        if (preview.SurfaceCommand is not { } command)
+            return;
+
+        var message = command.Outcome switch
+        {
+            AkalabethSurfaceOutcome.Moved => SurfaceText("Moved", SurfaceText(command.Action.ToString())),
+            AkalabethSurfaceOutcome.BlockedByMountain => SurfaceText("Attempted", SurfaceText(command.Action.ToString())),
+            AkalabethSurfaceOutcome.PauseChanged => SurfaceText(surface.PauseEnabled ? "PauseEnabled" : "PauseDisabled"),
+            AkalabethSurfaceOutcome.Unrecognized when command.Action == AkalabethSurfaceAction.Enter => SurfaceText("NoEntrance"),
+            AkalabethSurfaceOutcome.Unrecognized or AkalabethSurfaceOutcome.Passed or AkalabethSurfaceOutcome.Unavailable
+                => SurfaceText(command.Outcome.ToString()),
             _ => ""
         };
-        Label(message, 302, 351, new(195, 214, 228), SKTextAlign.Left);
-        Fill(new(0, ScreenHeight, Width, Height), new(24, 32, 43));
-        Label("Move with arrows, D-pad, or a neighboring tile", Width / 2, ScreenHeight + 18, SKColors.White);
-        Label($"Enter: X / pad {padConfirm} / center tile", Width / 2, ScreenHeight + 36, SKColors.White);
+        Label(message, Margin + 12, 342, SKColors.White, SKTextAlign.Left);
+        if (command.Outcome == AkalabethSurfaceOutcome.BlockedByMountain)
+            Label(SurfaceText("BlockedByMountain"), Margin + 12, 364, new(244, 204, 152), SKTextAlign.Left);
     }
+
+    private void DrawSurfaceStatus(AkalabethSurfaceStatus status)
+    {
+        DrawStatusValue("Food", status.Food.ToString("0.#", CultureInfo.CurrentCulture), 334);
+        DrawStatusValue("HitPoints", status.HitPoints.ToString("G9", CultureInfo.CurrentCulture), 353);
+        DrawStatusValue("Gold", status.Gold.ToString(CultureInfo.CurrentCulture), 372);
+    }
+
+    private void DrawStatusValue(string entry, string value, int baseline)
+    {
+        Label(SurfaceText(entry), SurfaceStatusLeft + 12, baseline, SurfaceMuted, SKTextAlign.Left);
+        Label(value, Width - Margin - 12, baseline, SKColors.White, SKTextAlign.Right);
+    }
+
+    private static string SurfaceText(string entry, params object[] values) => PreviewText(SurfaceStrings, entry, values);
 
     private void DrawChoice(int index, string label, int selected, string? detail = null, bool castle = false)
     {

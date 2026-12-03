@@ -6,6 +6,10 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-02, Akalabeth overworld preview.** The 1980 California Pacific Apple II program draws sparse
+  line symbols and keeps recent command text beside the status strip. The Client preview uses labeled
+  terrain tiles, a highlighted player tile, clickable commands and a panel for the latest command result.
+  The strip stays blank until the first status update and shows food, hit points and gold in order.
 - **2026-12-02, Akalabeth dungeon preview.** The 1980 California Pacific Apple II program shows a
   wireframe dungeon, individual creature drawings and a keyboard command prompt. The Client preview
   uses shaded corridors, geometric markers, a status panel and clickable commands with keyboard and
