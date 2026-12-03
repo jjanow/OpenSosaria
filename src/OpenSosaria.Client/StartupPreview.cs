@@ -43,7 +43,7 @@ internal sealed class StartupPreview
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
     internal AkalabethOpeningShop? Shop { get; private set; }
     internal AkalabethSurface? Surface { get; private set; }
-    internal AkalabethSurfaceOutcome? SurfaceOutcome { get; private set; }
+    internal (AkalabethSurfaceAction Action, AkalabethSurfaceOutcome Outcome)? SurfaceCommand { get; private set; }
     internal AkalabethDungeonOutcome? DungeonOutcome { get; private set; }
     internal AkalabethWeaponResult? WeaponResult { get; private set; }
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
@@ -165,7 +165,7 @@ internal sealed class StartupPreview
         if (Surface is not { Step: AkalabethSurfaceStep.Command } surface)
             return;
 
-        SurfaceOutcome = surface.TakeCommand(action);
+        SurfaceCommand = (action, surface.TakeCommand(action));
         DungeonOutcome = null;
         Revision++;
     }
@@ -175,7 +175,7 @@ internal sealed class StartupPreview
         if (Surface is not { Step: AkalabethSurfaceStep.DungeonCommand } surface)
             return;
 
-        SurfaceOutcome = null;
+        SurfaceCommand = null;
         WeaponResult = null;
         DungeonOutcome = surface.TakeDungeonCommand(action);
         Revision++;
@@ -199,7 +199,7 @@ internal sealed class StartupPreview
             case AkalabethSurfaceStep.CastleNextQuest:
             case AkalabethSurfaceStep.CastleKnighthood:
                 PurchaseResult = null;
-                SurfaceOutcome = null;
+                SurfaceCommand = null;
                 DungeonOutcome = null;
                 surface.CompleteInteraction();
                 break;
@@ -222,7 +222,7 @@ internal sealed class StartupPreview
                 session.Restart();
                 Shop = null;
                 Surface = null;
-                SurfaceOutcome = null;
+                SurfaceCommand = null;
                 DungeonOutcome = null;
                 WeaponResult = null;
                 PurchaseResult = null;

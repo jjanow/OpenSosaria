@@ -51,6 +51,8 @@ the title from a directory created before the title plates were added.
 Use Up and Down with Enter, the D-pad with A, or the mouse to review the roll, choose a class and shop.
 Select **Leave shop** to reach the starting town. Move with the arrow keys, D-pad, or by clicking a
 neighboring tile. Press **X**, press **A** on the gamepad, or click the center tile to enter a location.
+The highlighted tile marks your position. Food, hit points and gold appear in the lower panel after
+your first turn.
 You can buy supplies in towns and return to the overworld. In dungeons, use the arrows, D-pad or
 on-screen buttons to step forward and turn. Use **X**, gamepad **A** or the ladder button to climb
 between floors or return to the overworld. Press **A** or **Escape** on the keyboard, press the gamepad's

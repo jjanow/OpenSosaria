@@ -101,7 +101,9 @@ internal sealed class SosariaGame : Game
 
     private bool HandlePromptKey(Keys key)
     {
-        if (!preview!.AnsweringCastleOffer && !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
+        var unknownSurfaceKey = preview!.Surface?.Step == AkalabethSurfaceStep.Command &&
+            !controls.KeyboardBindings.ContainsKey(key);
+        if (!unknownSurfaceKey && !preview.AnsweringCastleOffer && !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
             return false;
 
         // Modifier keys alone do not produce a key at the retail prompt.
@@ -109,6 +111,11 @@ internal sealed class SosariaGame : Game
             or Keys.LeftAlt or Keys.RightAlt or Keys.LeftWindows or Keys.RightWindows)
             return true;
 
+        if (unknownSurfaceKey)
+        {
+            preview.TakeSurfaceCommand(AkalabethSurfaceAction.Unknown);
+            return true;
+        }
         if (preview.AnsweringCastleOffer)
         {
             Choose(key == Keys.Y ? 0 : 1);
