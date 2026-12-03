@@ -242,7 +242,7 @@ internal sealed class SosariaGame : Game
             }
         }
 
-        if (preview.Surface?.Step == AkalabethSurfaceStep.Command && action != StartupAction.Exit)
+        if (preview.Surface?.Step == AkalabethSurfaceStep.Command && !(pad && action == StartupAction.Exit))
         {
             var command = action switch
             {
@@ -256,7 +256,7 @@ internal sealed class SosariaGame : Game
                 StartupAction.Erase when pad => AkalabethSurfaceAction.Pass,
                 StartupAction.Statistics => AkalabethSurfaceAction.Statistics,
                 StartupAction.Pause => AkalabethSurfaceAction.TogglePause,
-                StartupAction.Attack => AkalabethSurfaceAction.Attack,
+                StartupAction.Attack or StartupAction.Exit => AkalabethSurfaceAction.Attack,
                 _ => (AkalabethSurfaceAction?)null
             };
             if (command is { } surfaceAction)

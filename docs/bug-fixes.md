@@ -12,6 +12,8 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-03, Akalabeth surface Escape.** Escape at the overworld prompt closed the Client. It now
+  follows the same unavailable-attack rule as A and leaves food and turn state intact.
 - **2026-12-03, Akalabeth preview prompts.** Full-width messages could scroll the command history
   twice. Each occupied row now scrolls once, and wrapped combat prompts stay inside the command window.
   The keyboard arrows and confirm binding now operate the castle offer and combat choices.
