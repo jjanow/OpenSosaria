@@ -28,6 +28,24 @@ public sealed class RetailEncodingTests
     }
 
     [Fact]
+    public void PlottingUsesIntegerOperandsAndContinuesFromTheLastDot()
+    {
+        const byte plot = 0x93;
+        const byte to = 0xc1;
+        var program = new ApplesoftProgram(SingleLine(
+            [.. "ABC%(1)"u8, ApplesoftProgram.Equal, .. "1.9:"u8,
+             plot, .. "AB%(1),1"u8, to, .. "3,3:"u8, plot, to, .. "3,4"u8]));
+        var plotter = new Apple2WhitePlotter();
+
+        new ApplesoftDrawingOperands(program).Read(42, plotter);
+
+        Assert.Equal(0b00110, plotter.Mask[40]);
+        Assert.Equal(0b01100, plotter.Mask[80]);
+        Assert.Equal(0b01000, plotter.Mask[120]);
+        Assert.Equal(0b01000, plotter.Mask[160]);
+    }
+
+    [Fact]
     public void EncodesEqualWidthEditsToTextAndPrice()
     {
         using var original = JsonDocument.Parse("""{"entries":{"0":" First "},"offers":[{"price":12}]}""");

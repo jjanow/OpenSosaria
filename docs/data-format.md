@@ -150,6 +150,12 @@ command reads that pack and the startup text. It composites each wipe in packed 
 order before decoding the display, then passes the two numeric prompts to the loaded
 character creation session.
 
+New Akalabeth imports also bind `dungeon-geometry` to a resource with the
+`apple2-hgr-dungeon-masks-v1` encoding. Its Brotli-compressed file contains 10 distances,
+each with 22 layers in `Apple2DungeonArt.Layer` order. Each layer has 160 rows of 40 packed
+bytes. Bits 0–6 carry the white dots. The Client combines the visible layers before applying
+the composite color decoder. Older packs may omit the slot and use the preview wireframe.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance

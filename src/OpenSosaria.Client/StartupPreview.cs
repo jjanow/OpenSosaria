@@ -31,6 +31,7 @@ internal sealed class StartupPreview
     {
         session = startup.StartSession();
         Title = new(pack);
+        DungeonArt = pack.Dungeon;
         text = startup.StartupText;
         foreach (var entry in WelcomeLines.Select(line => line.Entry).Append(ContinueEntry).Append(LoadingEntry))
         {
@@ -40,6 +41,11 @@ internal sealed class StartupPreview
     }
 
     internal TitlePlayback Title { get; }
+    internal Apple2DungeonArt? DungeonArt { get; }
+    internal bool InDungeonView => Surface?.Step is AkalabethSurfaceStep.DungeonCommand
+        or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled
+        or AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode
+        or AkalabethSurfaceStep.DungeonAmuletEffect or AkalabethSurfaceStep.DungeonAttackPause;
     internal AkalabethCharacterCreation Creation => session.Creation;
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
     internal AkalabethOpeningShop? Shop { get; private set; }

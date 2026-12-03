@@ -106,7 +106,9 @@ internal sealed class ApplesoftProgram
         throw new InvalidDataException($"Expected an Applesoft integer operand at line {number}.");
     }
 
-    private ByteRange Line(int number) => lines.TryGetValue(number, out var line)
+    internal IEnumerable<int> LineNumbers => lines.Keys;
+
+    internal ByteRange Line(int number) => lines.TryGetValue(number, out var line)
         ? line
         : throw new InvalidDataException($"Missing Applesoft line {number}.");
 
