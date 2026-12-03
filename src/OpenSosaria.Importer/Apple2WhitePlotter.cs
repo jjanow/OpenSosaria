@@ -13,7 +13,7 @@ internal sealed class Apple2WhitePlotter
     {
         const int rowBytes = Apple2TitlePack.BytesPerRow;
         if ((uint)x >= rowBytes * 7 || (uint)y >= Apple2DungeonArt.Rows)
-            throw new InvalidDataException($"Apple II dungeon drawing point ({x},{y}) is off screen.");
+            throw new InvalidDataException($"Apple II drawing point ({x},{y}) is off screen.");
 
         this.x = x;
         this.y = y;

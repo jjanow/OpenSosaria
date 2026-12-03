@@ -22,17 +22,16 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   uses separate attribute and inventory panels above the same item reference. A single Return
   control accepts Enter, a click or gamepad confirm. This presentation applies to statistics
   on the overworld and in dungeons.
-- **2026-12-02, Akalabeth overworld preview.** The 1980 California Pacific Apple II program draws sparse
-  line symbols and keeps recent command text beside the status strip. The Client preview uses labeled
-  terrain tiles, a highlighted player tile, clickable commands and a panel for the latest command result.
-  The strip stays blank until the first status update and shows food, hit points and gold in order.
+- **2026-12-03, Akalabeth overworld preview.** The Client uses the 1980 California Pacific Apple II
+  terrain and player drawings from a fresh import and places the command buttons below its mixed-mode
+  display. It uses a system monospace font in the four command rows and the status strip. Earlier
+  imports display labeled terrain tiles and Client HUD text until reimported.
 - **2026-12-03, Akalabeth dungeon preview.** The 1980 California Pacific Apple II program shows a
   wireframe dungeon with individual creature drawings and a scrolling keyboard prompt. The Client
-  preview displays the imported wireframe graphics and labels the nearest encounter. It puts clickable
-  commands, combat choices and pause acknowledgments beneath the scene, with a panel for the latest
-  command and monster feedback. The preview also accepts keyboard and gamepad commands and keeps
-  attack results visible at the next command prompt. Imports created before the dungeon art was
-  added use the earlier preview graphics until reimported.
+  adds a header with the floor, coordinates and facing, uses a system font for the HUD, and summarizes
+  combat results in the command history. Clickable command, combat and acknowledgment controls sit
+  beneath it alongside keyboard and gamepad support. Earlier imports use the preview wireframe
+  until reimported.
 - **2026-12-02, Akalabeth character preview.** The 1980 California Pacific Apple II program
   adds the class prompt below the roll prompt. The Client keeps the attributes together in a panel,
   with labeled options for the current prompt beneath it. Y keeps the roll, N rerolls, and

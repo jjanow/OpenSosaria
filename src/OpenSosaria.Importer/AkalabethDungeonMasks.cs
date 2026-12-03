@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using OpenSosaria.Data;
 using static OpenSosaria.Data.Apple2DungeonArt;
 
@@ -8,14 +7,6 @@ internal static class AkalabethDungeonMasks
 {
     internal const string Slot = "dungeon-geometry";
     internal const string Key = "dungeon-geometry/base/wireframe";
-
-    internal static byte[] Compress(byte[] masks)
-    {
-        using var encoded = new MemoryStream();
-        using (var compressor = new BrotliStream(encoded, CompressionLevel.Optimal, leaveOpen: true))
-            compressor.Write(masks);
-        return encoded.ToArray();
-    }
 
     internal static byte[] Extract(AkalabethRetailDisk disk)
     {

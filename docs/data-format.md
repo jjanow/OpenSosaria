@@ -156,6 +156,17 @@ each with 22 layers in `Apple2DungeonArt.Layer` order. Each layer has 160 rows o
 bytes. Bits 0–6 carry the white dots. The Client combines the visible layers before applying
 the composite color decoder. Older packs may omit the slot and use the preview wireframe.
 
+The `overworld-geometry` slot uses the `apple2-hgr-overworld-masks-v1` encoding.
+Its Brotli-compressed file uses the same 160×40-byte layers. The player cross comes first,
+followed by five layers for each of the nine map positions in row-major order. Within each
+position the layers follow terrain IDs 1–5. Terrain 0 needs no layer. The Client combines
+the player and terrain masks before composite decoding. Packs without the slot show labeled
+terrain tiles until reimported.
+
+The optional module resource `string-table/base/commands` contains the command prompt,
+status labels, and surface and dungeon traversal messages. These strings use the same text
+tokens and locale resolution as the startup table. Older modules use Client text for their HUD.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance

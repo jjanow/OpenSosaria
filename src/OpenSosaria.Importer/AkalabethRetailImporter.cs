@@ -52,7 +52,7 @@ public static class AkalabethRetailImporter
             diskRecipe.Copy(span.DiskOffset, span.Length, id, span.PayloadOffset);
         blocks.Insert(0, diskRecipe.Finish());
 
-        output.Add(SourcePath, Json(new SourceManifest("apple2", Release, Adapter, "1.2.0",
+        output.Add(SourcePath, Json(new SourceManifest("apple2", Release, Adapter, "1.3.0",
             [new(Path.GetFileName(inputPath), DiskId)], blocks.ToArray(), DescribeSource(disk))));
         output.Add(ManifestPath, Json(new ModuleManifest(1, Profile, "akalabeth", Profile, "en",
             resourceIndex, [new(AkalabethTitlePack.Id, AkalabethTitlePack.Manifest)], [new("rules", SourcePath)],
@@ -65,7 +65,7 @@ public static class AkalabethRetailImporter
     public static IReadOnlyDictionary<string, byte[]> Rebuild(string moduleDirectory)
     {
         var module = new RetailModuleFiles(moduleDirectory);
-        var (source, resources, titleImages, _) = ReadModule(module);
+        var (source, resources, titleImages, _, _) = ReadModule(module);
         return RetailReconstruction.Build(module, source, resources, titleImages);
     }
 
@@ -74,7 +74,7 @@ public static class AkalabethRetailImporter
     {
         var disk = AkalabethRetailDisk.Read(inputPath);
         var module = new RetailModuleFiles(moduleDirectory);
-        var (source, resources, titleImages, dungeon) = ReadModule(module);
+        var (source, resources, titleImages, dungeon, overworld) = ReadModule(module);
         if (source.Extensions is not JsonElement extensions || !JsonElement.DeepEquals(extensions, DescribeSource(disk)))
             throw new InvalidDataException("Source set 'rules' has incorrect DOS catalog or payload provenance.");
 
@@ -85,6 +85,8 @@ public static class AkalabethRetailImporter
 
         if (dungeon is not null)
             AkalabethDungeonMasks.Verify(disk, dungeon);
+        if (overworld is not null && !overworld.Matches(AkalabethOverworldMasks.Extract(disk)))
+            throw new InvalidDataException("Apple II overworld masks differ from the source image.");
 
         var rebuilt = RetailReconstruction.Build(module, source, resources, titleImages);
         var results = new List<BlockVerification>();
@@ -109,7 +111,8 @@ public static class AkalabethRetailImporter
     }
 
     private static (SourceManifest Source, Dictionary<string, JsonElement> Resources,
-        Dictionary<string, byte[]> TitleImages, Apple2DungeonArt? Dungeon) ReadModule(RetailModuleFiles files)
+        Dictionary<string, byte[]> TitleImages, Apple2DungeonArt? Dungeon, Apple2OverworldArt? Overworld)
+        ReadModule(RetailModuleFiles files)
     {
         using var manifest = files.Open(ManifestPath);
         var profile = ModuleRules.Read(manifest);
@@ -144,10 +147,10 @@ public static class AkalabethRetailImporter
         var packs = layout.PresentationPacks.ToDictionary(pack => pack.Id, StringComparer.Ordinal);
         if (layout.DefaultPresentationPack is { } defaultPack && !packs.ContainsKey(defaultPack))
             throw new InvalidDataException($"Missing default presentation pack '{defaultPack}'.");
-        var (titleImages, dungeon) = packs.TryGetValue(AkalabethTitlePack.Id, out var apple2)
+        var (titleImages, dungeon, overworld) = packs.TryGetValue(AkalabethTitlePack.Id, out var apple2)
             ? AkalabethTitlePack.Read(files, apple2.Path, paths)
-            : (new Dictionary<string, byte[]>(StringComparer.Ordinal), null);
-        return (source, resources, titleImages, dungeon);
+            : (new Dictionary<string, byte[]>(StringComparer.Ordinal), null, null);
+        return (source, resources, titleImages, dungeon, overworld);
     }
 
     private static JsonElement DescribeSource(AkalabethRetailDisk disk) => JsonValue(new

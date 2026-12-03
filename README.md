@@ -31,7 +31,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 The Client plays the imported title plates and both wipes, then continues through roll review,
 class selection, the opening shop, overworld movement, town shopping, first-person dungeon exploration
 and combat, and the castle audience through knighthood. A fresh import supplies the Apple II
-dungeon graphics, including doors, ladders, chests and all ten creature drawings.
+overworld symbols, dungeon graphics and command text. The overworld and dungeon views keep
+recent commands beside the food, hit points and gold display.
 Headless sessions can load startup text and start character creation and the opening shop from an imported
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.

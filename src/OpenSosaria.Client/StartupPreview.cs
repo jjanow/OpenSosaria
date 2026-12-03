@@ -26,12 +26,15 @@ internal sealed class StartupPreview
     private string luckyField = "";
     private string difficultyField = "";
     private string dismissedCastleName = "";
+    private int displayedMonsterEvents;
 
     internal StartupPreview(AkalabethStartup startup, Apple2TitlePack pack)
     {
         session = startup.StartSession();
         Title = new(pack);
         DungeonArt = pack.Dungeon;
+        OverworldArt = pack.Overworld;
+        Hud = new(startup.CommandText);
         text = startup.StartupText;
         foreach (var entry in WelcomeLines.Select(line => line.Entry).Append(ContinueEntry).Append(LoadingEntry))
         {
@@ -42,6 +45,8 @@ internal sealed class StartupPreview
 
     internal TitlePlayback Title { get; }
     internal Apple2DungeonArt? DungeonArt { get; }
+    internal Apple2OverworldArt? OverworldArt { get; }
+    internal MixedModeHud Hud { get; }
     internal bool InDungeonView => Surface?.Step is AkalabethSurfaceStep.DungeonCommand
         or AkalabethSurfaceStep.DungeonPause or AkalabethSurfaceStep.DungeonStalled
         or AkalabethSurfaceStep.DungeonWeapon or AkalabethSurfaceStep.DungeonAxeMode
@@ -50,10 +55,9 @@ internal sealed class StartupPreview
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
     internal AkalabethOpeningShop? Shop { get; private set; }
     internal AkalabethSurface? Surface { get; private set; }
-    internal (AkalabethSurfaceAction Action, AkalabethSurfaceOutcome Outcome)? SurfaceCommand { get; private set; }
-    internal (AkalabethDungeonAction Action, AkalabethDungeonOutcome Outcome)? DungeonCommand { get; private set; }
     internal DungeonView.Scene? DungeonScene { get; private set; }
-    internal AkalabethWeaponResult? WeaponResult { get; private set; }
+    internal byte[] DungeonRows { get; } = new byte[Apple2DungeonArt.LayerBytes];
+    internal string LastAttackMessage { get; private set; } = "";
     internal ShopPurchaseResult? PurchaseResult { get; private set; }
     internal int Revision { get; private set; }
     internal bool ChoosingCharacter =>
@@ -171,13 +175,13 @@ internal sealed class StartupPreview
                     shop.Leave();
                     PurchaseResult = null;
                     Surface = session.StartSurface();
+                    Hud.Prompt();
                     break;
                 }
                 PurchaseResult = shop.Buy(shop.Offers[index].ItemKey);
                 break;
             case AkalabethCreationStep.Complete when Surface is { } surface:
                 ChooseSurface(surface, index);
-                DungeonScene = DungeonView.AfterInput(Surface, DungeonScene);
                 break;
         }
     }
@@ -187,9 +191,37 @@ internal sealed class StartupPreview
         if (Surface is not { Step: AkalabethSurfaceStep.Command } surface)
             return;
 
-        SurfaceCommand = (action, surface.TakeCommand(action));
-        DungeonCommand = null;
-        DungeonScene = DungeonView.AfterInput(surface, DungeonScene);
+        LastAttackMessage = "";
+        var outcome = surface.TakeCommand(action);
+        switch (outcome)
+        {
+            case AkalabethSurfaceOutcome.Moved:
+            case AkalabethSurfaceOutcome.BlockedByMountain:
+                Hud.Print(Hud.Text(action.ToString().ToLowerInvariant()));
+                if (outcome == AkalabethSurfaceOutcome.BlockedByMountain)
+                    Hud.Print(Hud.Text("mountain"));
+                break;
+            case AkalabethSurfaceOutcome.DungeonEntrance:
+                Hud.Print(Hud.Text("enter-dungeon"));
+                Hud.Print(Hud.Text("wait"));
+                displayedMonsterEvents = 0;
+                FinishDungeonInput(surface);
+                break;
+            case AkalabethSurfaceOutcome.Passed:
+                Hud.Print(Hud.Text("pass"));
+                break;
+            case AkalabethSurfaceOutcome.PauseChanged:
+                Hud.Print(Hud.Text(surface.PauseEnabled ? "pause-on" : "pause-off"));
+                break;
+            case AkalabethSurfaceOutcome.Unrecognized:
+                Hud.Print(Hud.Text("unknown"));
+                break;
+            case AkalabethSurfaceOutcome.Unavailable:
+                Hud.Print(Hud.Text("unavailable"));
+                break;
+        }
+        if (surface.Step == AkalabethSurfaceStep.Command)
+            Hud.Prompt();
         Revision++;
     }
 
@@ -198,11 +230,123 @@ internal sealed class StartupPreview
         if (Surface is not { Step: AkalabethSurfaceStep.DungeonCommand } surface)
             return;
 
-        SurfaceCommand = null;
-        WeaponResult = null;
-        DungeonCommand = (action, surface.TakeDungeonCommand(action));
-        DungeonScene = DungeonView.AfterInput(surface, DungeonScene);
+        LastAttackMessage = "";
+        var dungeon = surface.Dungeon!;
+        var exitAward = dungeon.PendingHitPoints;
+        var outcome = surface.TakeDungeonCommand(action);
+        displayedMonsterEvents = 0;
+        RecordDungeonCommand(action, outcome, surface, exitAward);
+        if (outcome == AkalabethDungeonOutcome.PauseChanged ||
+            (action == AkalabethDungeonAction.Unknown && outcome == AkalabethDungeonOutcome.Unrecognized))
+        {
+            Hud.Prompt();
+        }
+        else if (outcome is not (AkalabethDungeonOutcome.Attack or AkalabethDungeonOutcome.Statistics))
+        {
+            FinishDungeonInput(surface);
+        }
         Revision++;
+    }
+
+    private void RecordDungeonCommand(AkalabethDungeonAction action, AkalabethDungeonOutcome outcome,
+        AkalabethSurface surface, int exitAward)
+    {
+        var dungeon = surface.Dungeon!;
+        if (action == AkalabethDungeonAction.Forward)
+            Hud.Print(Hud.Text("forward"));
+        switch (outcome)
+        {
+            case AkalabethDungeonOutcome.Turned:
+                Hud.Print(Hud.Text(action switch
+                {
+                    AkalabethDungeonAction.TurnLeft => "left",
+                    AkalabethDungeonAction.TurnRight => "right",
+                    _ => "around"
+                }));
+                break;
+            case AkalabethDungeonOutcome.Unrecognized:
+                Hud.Print(Hud.Text("unknown"));
+                break;
+            case AkalabethDungeonOutcome.Passed:
+                Hud.Print(Hud.Text("pass"));
+                break;
+            case AkalabethDungeonOutcome.PauseChanged:
+                Hud.Print(Hud.Text(surface.PauseEnabled ? "pause-on" : "pause-off"));
+                break;
+            case AkalabethDungeonOutcome.OpenedChest when dungeon.LastChestReward is { } reward:
+                Hud.Print(Hud.Text("treasure"));
+                Hud.Print(reward.Gold.ToString(CultureInfo.InvariantCulture) + Hud.Text("treasure-amount"));
+                if (reward.ItemKey is { } key)
+                    Hud.Print(Hud.Text("treasure-item") + ItemName(key));
+                break;
+            case AkalabethDungeonOutcome.Fell:
+                Hud.Print(Hud.Text("trap"));
+                Hud.Print(Hud.Text("falling") + dungeon.Depth.ToString(CultureInfo.InvariantCulture));
+                break;
+            case AkalabethDungeonOutcome.Descended:
+            case AkalabethDungeonOutcome.Ascended:
+                var entry = outcome == AkalabethDungeonOutcome.Descended ? "descend" : "ascend";
+                Hud.Print(Hud.Text(entry) + dungeon.Depth.ToString(CultureInfo.InvariantCulture));
+                break;
+            case AkalabethDungeonOutcome.Exited:
+                Hud.Print(Hud.Text("leave-dungeon"));
+                Hud.Print(Hud.Text("gain"));
+                Hud.Print(exitAward.ToString(CultureInfo.InvariantCulture) + Hud.Text("gain-hp"));
+                break;
+            case AkalabethDungeonOutcome.Attack:
+                Hud.Print(Hud.Text("attack"));
+                break;
+        }
+    }
+
+    private void FinishDungeonInput(AkalabethSurface surface)
+    {
+        for (; displayedMonsterEvents < surface.MonsterEvents.Count; displayedMonsterEvents++)
+        {
+            var monster = surface.MonsterEvents[displayedMonsterEvents];
+            var name = CreatureName(monster.Type) ?? Hud.Text("creature");
+            Hud.Print(monster.Action switch
+            {
+                AkalabethMonsterAction.Missed => Hud.Text("monster-missed", name),
+                AkalabethMonsterAction.Hit => Hud.Text("monster-hit", name, monster.Amount),
+                AkalabethMonsterAction.StoleFood => Hud.Text("monster-food", name),
+                AkalabethMonsterAction.StoleItem => Hud.Text("monster-item", name),
+                _ => Hud.Text("stalled")
+            });
+        }
+
+        DungeonScene = DungeonView.AfterInput(surface, DungeonScene);
+        if (surface.Step == AkalabethSurfaceStep.DungeonCommand && DungeonArt is { } art &&
+            DungeonView.Compose(art, DungeonScene, DungeonRows) is { } encounter)
+        {
+            var label = encounter.Creature is { } creature ? CreatureName(creature) : Hud.Text("chest");
+            if (label is not null)
+                Hud.Print(label, inverse: true);
+        }
+        if (surface.Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand)
+            Hud.Prompt();
+    }
+
+    private string AttackMessage(AkalabethAttackResult attack)
+    {
+        var target = attack.TargetType is { } type ? CreatureName(type) : null;
+        return attack.Outcome switch
+        {
+            AkalabethAttackOutcome.Hit => Hud.Text("Hit", target ?? Hud.Text("target"), attack.TargetHitPoints!.Value),
+            AkalabethAttackOutcome.Killed => Hud.Text("Killed", target ?? Hud.Text("target"), attack.GoldAward),
+            _ => Hud.Text(attack.Outcome.ToString())
+        };
+    }
+
+    private void FinishAttack(AkalabethSurface surface)
+    {
+        if (surface.LastAttack is { } attack)
+        {
+            LastAttackMessage = AttackMessage(attack);
+            Hud.Print(LastAttackMessage);
+        }
+        if (surface.Step != AkalabethSurfaceStep.DungeonAttackPause)
+            FinishDungeonInput(surface);
     }
 
     private void ChooseSurface(AkalabethSurface surface, int index)
@@ -226,22 +370,30 @@ internal sealed class StartupPreview
             case AkalabethSurfaceStep.CastleKnighthood:
                 dismissedCastleName = "";
                 PurchaseResult = null;
-                SurfaceCommand = null;
-                DungeonCommand = null;
+                Hud.Clear();
+                displayedMonsterEvents = 0;
                 surface.CompleteInteraction();
+                FinishDungeonInput(surface);
                 break;
             case AkalabethSurfaceStep.DungeonWeapon:
-                WeaponResult = surface.ChooseWeapon((AkalabethWeapon)index);
+                var result = surface.ChooseWeapon((AkalabethWeapon)index);
+                if (result != AkalabethWeaponResult.Accepted)
+                    Hud.Print(Hud.Text(result.ToString()));
+                else if (surface.Step is not (AkalabethSurfaceStep.DungeonAxeMode or AkalabethSurfaceStep.DungeonAmuletEffect))
+                    FinishAttack(surface);
                 break;
             case AkalabethSurfaceStep.DungeonAxeMode:
                 surface.ChooseAxeMode(throwAxe: index == 1);
+                FinishAttack(surface);
                 break;
             case AkalabethSurfaceStep.DungeonAmuletEffect:
                 surface.ChooseAmuletEffect((AkalabethAmuletEffect)(index + 1));
+                FinishAttack(surface);
                 break;
             case AkalabethSurfaceStep.DungeonAttackPause:
             case AkalabethSurfaceStep.DungeonPause:
                 surface.CompleteInteraction();
+                FinishDungeonInput(surface);
                 break;
             case AkalabethSurfaceStep.Starved:
             case AkalabethSurfaceStep.Dead:
@@ -249,9 +401,8 @@ internal sealed class StartupPreview
                 session.Restart();
                 Shop = null;
                 Surface = null;
-                SurfaceCommand = null;
-                DungeonCommand = null;
-                WeaponResult = null;
+                DungeonScene = null;
+                Hud.Clear();
                 PurchaseResult = null;
                 Field = luckyField = difficultyField = "";
                 break;

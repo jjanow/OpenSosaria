@@ -10,18 +10,21 @@ public sealed class Apple2TitlePack
     public const int Rows = 192;
     public const int PlateBytes = BytesPerRow * Rows;
 
-    private Apple2TitlePack(byte[] initial, byte[] firstWipe, byte[] secondWipe, Apple2DungeonArt? dungeon)
+    private Apple2TitlePack(byte[] initial, byte[] firstWipe, byte[] secondWipe,
+        Apple2DungeonArt? dungeon, Apple2OverworldArt? overworld)
     {
         Initial = initial;
         FirstWipe = firstWipe;
         SecondWipe = secondWipe;
         Dungeon = dungeon;
+        Overworld = overworld;
     }
 
     public ReadOnlyMemory<byte> Initial { get; }
     public ReadOnlyMemory<byte> FirstWipe { get; }
     public ReadOnlyMemory<byte> SecondWipe { get; }
     public Apple2DungeonArt? Dungeon { get; }
+    public Apple2OverworldArt? Overworld { get; }
 
     public static Apple2TitlePack Load(string directory)
     {
@@ -49,22 +52,25 @@ public sealed class Apple2TitlePack
         var resources = new ModuleResources(root, ReadResourceIndex(pack), prefix);
         var bindings = RequiredProperty(pack, "bindings", JsonValueKind.Object);
         return new(ReadPlate("title-initial"), ReadPlate("title-wipe-first"), ReadPlate("title-wipe-second"),
-            bindings.TryGetProperty("dungeon-geometry", out _) ? ReadDungeon() : null);
+            ReadGeometry("dungeon-geometry", Apple2DungeonArt.Encoding, data => new Apple2DungeonArt(data)),
+            ReadGeometry(Apple2OverworldArt.Slot, Apple2OverworldArt.Encoding, data => new Apple2OverworldArt(data)));
 
-        Apple2DungeonArt ReadDungeon()
+        T? ReadGeometry<T>(string slot, string encoding, Func<Stream, T> read) where T : class
         {
-            var key = ReadString(bindings, "dungeon-geometry");
-            if (!key.StartsWith("dungeon-geometry/", StringComparison.Ordinal))
-                throw new InvalidDataException("The dungeon-geometry slot must bind dungeon geometry.");
+            if (!bindings.TryGetProperty(slot, out _))
+                return null;
+            var key = ReadString(bindings, slot);
+            if (!key.StartsWith(slot + "/", StringComparison.Ordinal))
+                throw new InvalidDataException($"The '{slot}' slot must bind the matching geometry.");
             return resources.Read(key, image =>
             {
-                ValidateFields(image, "dungeon geometry", "encoding", "data");
-                if (ReadString(image, "encoding") != Apple2DungeonArt.Encoding)
-                    throw new InvalidDataException("Unsupported Apple II dungeon geometry encoding.");
+                ValidateFields(image, slot, "encoding", "data");
+                if (ReadString(image, "encoding") != encoding)
+                    throw new InvalidDataException($"Unsupported Apple II '{slot}' encoding.");
                 var path = ReadString(image, "data");
                 RequirePackPath(path, prefix);
                 using var data = ModulePaths.Open(root, path);
-                return new Apple2DungeonArt(data);
+                return read(data);
             });
         }
 

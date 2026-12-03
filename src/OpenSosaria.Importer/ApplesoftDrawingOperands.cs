@@ -16,7 +16,7 @@ internal sealed class ApplesoftDrawingOperands(ApplesoftProgram program)
     private const byte To = 0xc1;
     private readonly Dictionary<(string Name, int Row, int Column), double> values = [];
 
-    internal void Set(string name, double value) => values[(name, 0, 0)] = value;
+    internal void Set(string name, double value, int row = 0, int column = 0) => values[(name, row, column)] = value;
 
     internal void Read(int number, Apple2WhitePlotter? plotter = null, bool testEquality = false)
     {
