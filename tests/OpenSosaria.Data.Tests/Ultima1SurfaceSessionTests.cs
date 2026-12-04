@@ -26,6 +26,33 @@ public sealed class Ultima1SurfaceSessionTests
     }
 
     [Fact]
+    public void SurfaceFrameUsesFirstSavedObjectThenGroundAndFollowsThePlayerMarker()
+    {
+        var slot = MakeSlot();
+        BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xaa), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xb4), 10);
+        BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xc4), 6);
+        BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xc8), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xd4), 27);
+        BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xd8), 2);
+        var surface = new Ultima1SurfaceSession(new(3, 1, [0, 1, 5]), ReadSlot(slot), _ => { });
+
+        Assert.False(surface.TryGetSurfaceFrame((-1, 0), out _));
+        Assert.True(surface.TryGetSurfaceFrame((0, 0), out var water));
+        Assert.Equal(0, water);
+        Assert.True(surface.TryGetSurfaceFrame((1, 0), out var player));
+        Assert.Equal(10, player);
+        Assert.True(surface.TryGetSurfaceFrame((2, 0), out var firstObject));
+        Assert.Equal(6, firstObject);
+
+        Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.East));
+        Assert.True(surface.TryGetSurfaceFrame((1, 0), out var revealedGround));
+        Assert.Equal(1, revealedGround);
+        Assert.True(surface.TryGetSurfaceFrame((2, 0), out var overlappingPlayer));
+        Assert.Equal(10, overlappingPlayer);
+    }
+
+    [Fact]
     public void QuitRetriesTheSameSnapshotAndReloadRestartsTheFoodInterval()
     {
         var original = MakeSlot();

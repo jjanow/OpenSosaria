@@ -7,6 +7,7 @@ public sealed class Ultima1SurfaceSession
 {
     private readonly OverworldSession<byte, FootTravel> session;
     private readonly Action<Ultima1DosSave> writeSlot;
+    private IReadOnlyList<Ultima1DosSurfaceObject>? savedObjects;
     private bool moved;
 
     internal Ultima1SurfaceSession(OverworldMap<byte> map, Ultima1DosSave character, Action<Ultima1DosSave> writeSlot)
@@ -46,6 +47,31 @@ public sealed class Ultima1SurfaceSession
             <= 6 => ground + 1,
             _ => ground + 2
         });
+        return true;
+    }
+
+    /// <summary>Looks up the first object frame at a map cell, falling back to its ground frame.</summary>
+    public bool TryGetSurfaceFrame((int X, int Y) position, out ushort frame)
+    {
+        if (!TryGetGroundFrame(position, out var ground))
+        {
+            frame = 0;
+            return false;
+        }
+
+        var objects = savedObjects ??= Character.ReadSurfaceObjects();
+        for (var index = 0; index < objects.Count; index++)
+        {
+            var item = objects[index];
+            var objectPosition = index == 0 && moved ? Position : (item.X, item.Y);
+            if (objectPosition == position)
+            {
+                frame = item.Frame;
+                return true;
+            }
+        }
+
+        frame = ground;
         return true;
     }
 
