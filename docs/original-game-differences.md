@@ -6,6 +6,13 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-04, Akalabeth optional rules.** The 1980 California Pacific Apple II program adds a
+  difficulty term to initial monster HP, banks dungeon-exit HP on every successful hit and continues the
+  current random sequence when the player enters lucky number zero. Three independent options are off
+  by default. **Playbook difficulty scaling** multiplies the difficulty-1 starting HP by the selected
+  difficulty. **Dungeon-exit HP for kills only** banks the same award on the killing blow. **Repeatable
+  lucky number zero** restores the cold-start random state before the first roll and again before overworld
+  generation. Open **Options** on the welcome screen to choose rules for the current session.
 - **2026-12-04, Ultima I outdoor save.** In the 1987 DOS retail remake, Q saves the roster character
   and returns to play. The headless outdoor session saves the current turn and ends after a successful
   write, following the IBM reference card. This behavior is always active.

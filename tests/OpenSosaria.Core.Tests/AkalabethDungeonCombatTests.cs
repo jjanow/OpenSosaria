@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using Action = OpenSosaria.Core.AkalabethDungeonAction;
 using Effect = OpenSosaria.Core.AkalabethAmuletEffect;
@@ -11,6 +12,7 @@ namespace OpenSosaria.Core.Tests;
 public sealed class AkalabethDungeonCombatTests
 {
     private static readonly RulesProfile Retail = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
+    private static readonly AkalabethCreationRules CreationRules = new(1, 10, 21, 4);
     private static readonly string[] ItemKeys = Enumerable.Range(0, 6).Select(slot => $"item/base/slot-{slot}").ToArray();
     private static readonly AkalabethRoll ArchivedAttributes = new(21, 23, 15, 4, 12, 10);
     private const ulong ArchivedRandom = 0x7e4c3c8656;
@@ -91,6 +93,55 @@ public sealed class AkalabethDungeonCombatTests
         Assert.Equal(bank, dungeon.PendingHitPoints);
         Assert.Equal(AfterHit, random.State);
         Assert.Equal(2.9, Food(surface), 8);
+    }
+
+    [Theory]
+    [InlineData(true, 1, 4, 8)]
+    [InlineData(true, 5, 20, 40)]
+    [InlineData(true, 10, 40, 80)]
+    [InlineData(false, 10, 22, 26)]
+    public void PlaybookScalingChangesOnlyTheStartingHpOfPlacedMonsters(bool enabled, int difficulty,
+        int skeletonHp, int ratHp)
+    {
+        var options = new AkalabethOptions { PlaybookDifficultyScaling = enabled };
+        var (_, dungeon, random) = EnterDungeon(options: options, difficulty: difficulty);
+
+        Assert.Equal(new AkalabethDungeonMonster(1, (9, 1), skeletonHp, true), dungeon.Monsters[0]);
+        Assert.Equal(new AkalabethDungeonMonster(3, (6, 1), ratHp, true), dungeon.Monsters[2]);
+        Assert.Equal(new AkalabethDungeonMonster(2, (0, 0), 6, false), dungeon.Monsters[1]);
+        Assert.Equal(ArchivedRandom, random.State);
+    }
+
+    [Theory]
+    [InlineData(false, 1, 2)]
+    [InlineData(true, 0, 1)]
+    public void ExitHpOptionPaysTheSelectedAwardOnceOnClimbingOut(bool killsOnly, int afterHit, int afterKill)
+    {
+        var options = new AkalabethOptions { KillOnlyExitHitPoints = killsOnly };
+        var (surface, dungeon, random) = EnterDungeon(options: options);
+        PrepareReplay(surface, dungeon, random, HitSeed);
+        SetMonster(dungeon, 3, 2, 1, 8);
+
+        StartAttack(surface, pause: true);
+        surface.ChooseWeapon(Weapon.Hands);
+        Assert.Equal(Outcome.Hit, surface.LastAttack!.Value.Outcome);
+        Assert.Equal(afterHit, dungeon.PendingHitPoints);
+        surface.CompleteInteraction();
+        if (surface.Step == Step.DungeonPause)
+            surface.CompleteInteraction();
+
+        SetProperty(random, nameof(random.State), HitSeed);
+        StartAttack(surface);
+        surface.ChooseWeapon(Weapon.Hands);
+        Assert.Equal(Outcome.Killed, surface.LastAttack!.Value.Outcome);
+        Assert.Equal(afterKill, dungeon.PendingHitPoints);
+        Assert.Equal(14, surface.Attributes.Gold);
+        surface.CompleteInteraction();
+
+        var beforeExit = surface.Attributes.HitPoints;
+        Assert.Equal(AkalabethDungeonOutcome.Exited, surface.TakeDungeonCommand(Action.Climb));
+        Assert.Equal(beforeExit + afterKill, surface.Attributes.HitPoints);
+        Assert.Equal(0, dungeon.PendingHitPoints);
     }
 
     [Theory]
@@ -365,12 +416,13 @@ public sealed class AkalabethDungeonCombatTests
     }
 
     private static (AkalabethSurface Surface, AkalabethDungeon Dungeon, ApplesoftRandom Random) EnterDungeon(
-        AkalabethClass playerClass = AkalabethClass.Fighter, Weapon weapon = Weapon.Hands)
+        AkalabethClass playerClass = AkalabethClass.Fighter, Weapon weapon = Weapon.Hands,
+        AkalabethOptions options = default, int difficulty = 1)
     {
         var random = new ApplesoftRandom();
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = Retail.CreateCharacterCreation(random, CreationRules, options);
         creation.SubmitNumber("42");
-        creation.SubmitNumber("1");
+        creation.SubmitNumber(difficulty.ToString(CultureInfo.InvariantCulture));
         creation.ReviewRoll(accept: true);
         creation.SelectClass(playerClass);
         var offers = ItemKeys.Select((key, slot) => new AkalabethShopOffer(key, 1, slot == 0 ? 10 : 1));

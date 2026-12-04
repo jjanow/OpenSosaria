@@ -14,6 +14,7 @@ public sealed class AkalabethOpeningShop
 {
     private readonly ApplesoftRandom random;
     private readonly AkalabethCreationRules creationRules;
+    private readonly AkalabethOptions options;
     private readonly double luckyNumber;
     private readonly int difficulty;
     private readonly AkalabethPlayer player;
@@ -31,6 +32,7 @@ public sealed class AkalabethOpeningShop
 
         random = creation.Random;
         creationRules = creation.Rules;
+        options = creation.Options;
         luckyNumber = creation.LuckyNumber!.Value;
         difficulty = creation.Difficulty!.Value;
         player = new(creation.Class!.Value, creation.Roll!.Value, offers);
@@ -63,7 +65,7 @@ public sealed class AkalabethOpeningShop
             throw new InvalidOperationException("Leave the opening shop before entering the overworld.");
         }
 
-        return overworld ??= AkalabethOverworld.Generate(random, luckyNumber);
+        return overworld ??= AkalabethOverworld.Generate(random, luckyNumber, options);
     }
 
     /// <summary>Starts or resumes surface play with the module's designated food item.</summary>
@@ -79,6 +81,6 @@ public sealed class AkalabethOpeningShop
             throw new InvalidOperationException("The surface session already has a designated food item.");
         }
 
-        return surface ??= new(EnterOverworld(), player, random, creationRules, foodItemKey, luckyNumber, difficulty);
+        return surface ??= new(EnterOverworld(), player, random, creationRules, options, foodItemKey, luckyNumber, difficulty);
     }
 }

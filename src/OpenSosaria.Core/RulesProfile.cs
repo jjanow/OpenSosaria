@@ -33,7 +33,10 @@ public sealed class RulesProfile
         CreateCharacterCreation(random, AkalabethCreationRules.Retail);
 
     public AkalabethCharacterCreation CreateCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules) =>
-        new(random, rules);
+        CreateCharacterCreation(random, rules, default);
+
+    public AkalabethCharacterCreation CreateCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules,
+        AkalabethOptions options) => new(random, rules, options);
 
     public AkalabethOpeningShop CreateOpeningShop(AkalabethCharacterCreation creation, IEnumerable<AkalabethShopOffer> offers) =>
         new(creation, offers);

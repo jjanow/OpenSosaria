@@ -20,12 +20,13 @@ internal sealed class StartupPreview
     internal const string ContinueEntry = "welcome-4-0";
     internal const string LoadingEntry = "welcome-8020-0";
     internal const int InputLength = 239;
+    internal const int OptionsMenuChoices = 4;
     // Durations measured from the complete message to its erasure in the Apple II Plus ROM replay.
     private static readonly TimeSpan ShopFarewellDuration = TimeSpan.FromMilliseconds(934);
     private static readonly TimeSpan StarvationWarningDuration = TimeSpan.FromMilliseconds(43);
 
     private readonly IReadOnlyDictionary<string, IReadOnlyList<ModuleTextToken>> text;
-    private readonly AkalabethStartupSession session;
+    private AkalabethStartupSession session;
     private readonly List<(int? Slot, char? RejectedKey, ShopPurchaseResult Result)> purchaseHistory = [];
     private string luckyField = "";
     private string difficultyField = "";
@@ -63,6 +64,7 @@ internal sealed class StartupPreview
         or AkalabethSurfaceStep.DungeonAmuletEffect or AkalabethSurfaceStep.DungeonAttackPause
         || (Restarting && DungeonScene is not null);
     internal AkalabethCharacterCreation Creation => session.Creation;
+    internal bool ShowingOptions { get; private set; }
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
     internal AkalabethOpeningShop? Shop { get; private set; }
     internal AkalabethSurface? Surface { get; private set; }
@@ -102,6 +104,7 @@ internal sealed class StartupPreview
     };
     internal int ChoiceCount => Creation.Step switch
     {
+        _ when ShowingOptions => OptionsMenuChoices,
         _ when LeavingShop || ShowingStarvationWarning => 0,
         AkalabethCreationStep.ReviewRoll or AkalabethCreationStep.SelectClass => 2,
         _ when Shop is { IsOpen: true } => Shop.Offers.Count + 1,
@@ -176,7 +179,7 @@ internal sealed class StartupPreview
 
     internal void Type(char character)
     {
-        if (char.IsControl(character))
+        if (ShowingOptions || char.IsControl(character))
             return;
         if (Title.Continue())
             return;
@@ -224,7 +227,7 @@ internal sealed class StartupPreview
 
     internal void Accept()
     {
-        if (Title.Continue() || !Editing)
+        if (ShowingOptions || Title.Continue() || !Editing)
             return;
 
         if (EditingStatistics || EditingCombatPause)
@@ -257,6 +260,12 @@ internal sealed class StartupPreview
         if (index < 0 || index >= ChoiceCount)
             return;
 
+        if (ShowingOptions)
+        {
+            ChooseOption(index);
+            return;
+        }
+
         Revision++;
         switch (Creation.Step)
         {
@@ -280,6 +289,35 @@ internal sealed class StartupPreview
                 ChooseSurface(surface, index);
                 break;
         }
+    }
+
+    internal void ToggleOptions()
+    {
+        if (Title.Stage != TitleStage.Welcome)
+            return;
+
+        ShowingOptions = !ShowingOptions;
+        Revision++;
+    }
+
+    private void ChooseOption(int index)
+    {
+        if (index == OptionsMenuChoices - 1)
+        {
+            ToggleOptions();
+            return;
+        }
+
+        var options = Creation.Options;
+        options = index switch
+        {
+            0 => options with { PlaybookDifficultyScaling = !options.PlaybookDifficultyScaling },
+            1 => options with { KillOnlyExitHitPoints = !options.KillOnlyExitHitPoints },
+            2 => options with { RepeatableLuckyNumberZero = !options.RepeatableLuckyNumberZero },
+            _ => throw new ArgumentOutOfRangeException(nameof(index))
+        };
+        session = session.Startup.StartSession(options: options);
+        Revision++;
     }
 
     internal void TakeSurfaceCommand(AkalabethSurfaceAction action)

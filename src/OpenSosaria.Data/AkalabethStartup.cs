@@ -88,7 +88,8 @@ public sealed class AkalabethStartup
         });
     }
 
-    public AkalabethStartupSession StartSession(ApplesoftRandom? random = null) => new(this, random ?? new ApplesoftRandom());
+    public AkalabethStartupSession StartSession(ApplesoftRandom? random = null, AkalabethOptions options = default) =>
+        new(this, random ?? new ApplesoftRandom(), options);
 
     private static (AkalabethCreationRules, IReadOnlyList<IReadOnlyList<ModuleTextToken>>) ReadCreation(
         JsonElement table, ModuleStrings strings)
@@ -140,10 +141,10 @@ public sealed class AkalabethStartupSession
     private AkalabethOpeningShop? shop;
     private AkalabethSurface? surface;
 
-    internal AkalabethStartupSession(AkalabethStartup startup, ApplesoftRandom random)
+    internal AkalabethStartupSession(AkalabethStartup startup, ApplesoftRandom random, AkalabethOptions options)
     {
         Startup = startup;
-        Creation = startup.Profile.CreateCharacterCreation(random, startup.CreationRules);
+        Creation = startup.Profile.CreateCharacterCreation(random, startup.CreationRules, options);
     }
 
     public AkalabethStartup Startup { get; }

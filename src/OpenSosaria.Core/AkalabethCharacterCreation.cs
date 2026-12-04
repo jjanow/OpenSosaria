@@ -51,17 +51,19 @@ public sealed class AkalabethCharacterCreation
         0x80518f6217, 0x8068331579, 0x8100000000
     ];
 
-    internal AkalabethCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules)
+    internal AkalabethCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules, AkalabethOptions options)
     {
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(rules);
         Random = random;
         Rules = rules;
+        Options = options;
     }
 
     internal ApplesoftRandom Random { get; }
     internal AkalabethCreationRules Rules { get; }
 
+    public AkalabethOptions Options { get; }
     public AkalabethCreationStep Step { get; private set; }
     public double? LuckyNumber { get; private set; }
     public int? Difficulty { get; private set; }
@@ -108,7 +110,7 @@ public sealed class AkalabethCharacterCreation
         }
 
         Difficulty = (int)difficulty;
-        Random.Rnd(-Math.Abs(LuckyNumber!.Value));
+        Options.SeedStartup(Random, LuckyNumber!.Value);
         Roll = RollAttributes();
         Step = AkalabethCreationStep.ReviewRoll;
         return true;
