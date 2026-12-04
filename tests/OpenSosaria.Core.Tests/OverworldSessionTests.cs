@@ -4,6 +4,7 @@ public sealed class OverworldSessionTests
 {
     private enum Terrain { Workshop, Gate, ChargingPad, Fence, Track }
     private readonly record struct Rover(int Charge, bool HasAccess);
+    private readonly record struct YardTravel(bool Riding, char PlayerMarker, (int X, int Y)? ParkedCart);
 
     [Fact]
     public void TerrainUsesRectangularRowsAndOwnsItsTileBuffer()
@@ -97,6 +98,42 @@ public sealed class OverworldSessionTests
 
         Assert.Throws<InvalidOperationException>(() => session.TakeStationaryTurn(replacement));
         Assert.Equal(checkpoint, session.State);
+    }
+
+    [Fact]
+    public void BoardingAndParkingCommitTravelMarkerAndCartTogether()
+    {
+        var pedestrian = new YardTravel(false, 'P', (0, 0));
+        var rider = new YardTravel(true, 'R', null);
+        var parked = pedestrian with { ParkedCart = (1, 0) };
+        var seenOnTurn = new List<OverworldState<YardTravel>>();
+        var failParking = true;
+        var session = new OverworldSession<Terrain, YardTravel>(Yard(), new((0, 0), 0, pedestrian),
+            (terrain, travel) => terrain != Terrain.Gate || travel.Riding,
+            (next, _, action) =>
+            {
+                seenOnTurn.Add(next);
+                if (action == OverworldAction.Wait && next.Player == parked && failParking)
+                {
+                    failParking = false;
+                    throw new InvalidOperationException();
+                }
+                return next.Player;
+            });
+
+        Assert.Equal(OverworldOutcome.ImpassableTerrain, session.TakeAction(OverworldAction.East));
+        session.TakeStationaryTurn(rider);
+        Assert.Equal(new OverworldState<YardTravel>((0, 0), 1, rider), session.State);
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.East));
+        Assert.Throws<InvalidOperationException>(() => session.TakeStationaryTurn(parked));
+        Assert.Equal(new OverworldState<YardTravel>((1, 0), 2, rider), session.State);
+
+        session.TakeStationaryTurn(parked);
+
+        Assert.Equal(new OverworldState<YardTravel>((1, 0), 3, parked), session.State);
+        Assert.Equal(
+            [new((0, 0), 1, rider), new((1, 0), 2, rider), new((1, 0), 3, parked), new((1, 0), 3, parked)],
+            seenOnTurn);
     }
 
     [Fact]
