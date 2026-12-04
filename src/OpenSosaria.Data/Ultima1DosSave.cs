@@ -58,7 +58,7 @@ public sealed class Ultima1DosSave
         new(record.AsSpan(SurfaceObjectTableOffset), ReadWord(0xaa) + 1);
 
     internal Ultima1DosSave WithSurfaceProgress((int X, int Y) position, uint turns, ushort food,
-        ushort coin, ushort experience, Ultima1SurfaceObjects objects)
+        ushort coin, ushort experience, ushort transportIndex, Ultima1SurfaceObjects objects)
     {
         var updated = (byte[])record.Clone();
         var x = checked((ushort)position.X);
@@ -66,6 +66,7 @@ public sealed class Ultima1DosSave
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x24), coin);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x26), experience);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x28), food);
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x30), transportIndex);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x34), x);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x36), y);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0xaa), (ushort)(objects.Count - 1));
