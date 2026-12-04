@@ -69,6 +69,47 @@ public sealed class OverworldSessionTests
     }
 
     [Fact]
+    public void OccupancyChecksOnlyPassableDestinationsAndKeepsTheSnapshotByDefault()
+    {
+        var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
+        var checkedCells = new List<(int X, int Y)>();
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, CanEnter, AdvanceTurn,
+            (destination, rover) =>
+            {
+                Assert.Equal(checkpoint.Player, rover);
+                checkedCells.Add(destination);
+                return destination == (1, 0);
+            });
+
+        Assert.Equal(OverworldOutcome.MapBoundary, session.TakeAction(OverworldAction.North));
+        Assert.Equal(OverworldOutcome.ImpassableTerrain, session.TakeAction(OverworldAction.South));
+        Assert.Equal(OverworldOutcome.Occupied, session.TakeAction(OverworldAction.East));
+        Assert.Equal(checkpoint, session.State);
+        Assert.Equal(OverworldOutcome.Waited, session.TakeAction(OverworldAction.Wait));
+        Assert.Equal([(1, 0)], checkedCells);
+    }
+
+    [Fact]
+    public void ABlockedTurnCanClearTheDestinationForTheNextMove()
+    {
+        var checkpoint = new OverworldState<bool>((0, 0), 0, true);
+        var session = new OverworldSession<Terrain, bool>(Yard(), checkpoint, (_, _) => true,
+            (next, terrain, action) =>
+            {
+                Assert.Equal(OverworldAction.East, action);
+                Assert.Equal(next.Player ? Terrain.Workshop : Terrain.Gate, terrain);
+                return false;
+            },
+            (destination, gateOccupied) => destination == (1, 0) && gateOccupied,
+            blockedMovementAdvancesTurn: true);
+
+        Assert.Equal(OverworldOutcome.Occupied, session.TakeAction(OverworldAction.East));
+        Assert.Equal(new OverworldState<bool>((0, 0), 1, false), session.State);
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.East));
+        Assert.Equal(new OverworldState<bool>((1, 0), 2, false), session.State);
+    }
+
+    [Fact]
     public void FailedTurnCanRetryFromTheSameSnapshot()
     {
         var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
