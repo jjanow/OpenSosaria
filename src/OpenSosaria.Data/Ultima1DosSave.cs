@@ -13,6 +13,11 @@ public sealed class Ultima1DosSave
     public const int RecordLength = 0x334;
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
     private const int WeaponQuantityOffset = 0x60;
+    internal const int WeaponCount = 16;
+    internal const int ArmourCount = 6;
+    internal const int SpellCount = 11;
+    internal const int TransportCount = 8;
+    internal const int GemCount = 4;
     private const int LastSignpostOffset = 0xa8;
     private const int SurfaceObjectTableOffset = 0xb4;
     private readonly byte[] record;
@@ -38,23 +43,49 @@ public sealed class Ultima1DosSave
     public ushort Experience => ReadWord(0x26);
     public ushort Food => ReadWord(0x28);
     public ushort WeaponIndex => ReadWord(0x2a);
+    public ushort SpellIndex => ReadWord(0x2c);
     public ushort ArmourIndex => ReadWord(0x2e);
     public ushort TransportIndex => ReadWord(0x30);
     public ushort Seed => ReadWord(0x32);
     public ushort SurfaceX => ReadWord(0x34);
     public ushort SurfaceY => ReadWord(0x36);
+    public ushort EnemyVesselsDestroyed => ReadWord(0xa6);
     public uint SurfaceTurns => BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(0xac));
 
     /// <summary>Reads the saved quantity of a weapon by its DOS inventory index.</summary>
-    public ushort GetWeaponQuantity(int index)
+    public ushort GetWeaponQuantity(int index) => ReadQuantity(index, WeaponCount, WeaponQuantityOffset);
+
+    public ushort GetArmourQuantity(int index) => ReadQuantity(index, ArmourCount, 0x54);
+    public ushort GetSpellQuantity(int index) => ReadQuantity(index, SpellCount, 0x80);
+    public ushort GetTransportQuantity(int index) => ReadQuantity(index, TransportCount, 0x96);
+    public ushort GetGemQuantity(int index) => ReadQuantity(index, GemCount, 0x4c);
+
+    private ushort ReadQuantity(int index, int count, int offset)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, 15);
-        return ReadWord(WeaponQuantityOffset + index * 2);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, count);
+        return ReadWord(offset + index * sizeof(ushort));
     }
 
     internal bool HasTimeMachineGems =>
-        ReadWord(0x4c) != 0 && ReadWord(0x4e) != 0 && ReadWord(0x50) != 0 && ReadWord(0x52) != 0;
+        GetGemQuantity(0) != 0 && GetGemQuantity(1) != 0 && GetGemQuantity(2) != 0 && GetGemQuantity(3) != 0;
+
+    internal Ultima1DosSave WithEquipment(Ultima1EquipmentKind kind, int index)
+    {
+        var offset = kind switch
+        {
+            Ultima1EquipmentKind.Weapon => 0x2a,
+            Ultima1EquipmentKind.Armour => 0x2e,
+            Ultima1EquipmentKind.Spell => 0x2c,
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        if (ReadWord(offset) == index)
+            return this;
+
+        var updated = (byte[])record.Clone();
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(offset), checked((ushort)index));
+        return new Ultima1DosSave(updated, Name.Length);
+    }
 
     /// <summary>Reads the active surface objects in slot order, starting with the player marker.</summary>
     public IReadOnlyList<Ultima1DosSurfaceObject> ReadSurfaceObjects()
@@ -90,7 +121,7 @@ public sealed class Ultima1DosSave
             WriteWord(LastSignpostOffset, signpost);
             if (signpost == 2)
             {
-                for (var weapon = 1; weapon <= 15; weapon++)
+                for (var weapon = 1; weapon < WeaponCount; weapon++)
                 {
                     if (GetWeaponQuantity(weapon) != 0)
                         continue;

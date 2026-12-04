@@ -58,6 +58,7 @@ public sealed record Ultima1DungeonEntry(Ultima1Landmark Landmark, (int X, int Y
 
 internal sealed class Ultima1OutdoorLocations(byte[] data)
 {
+    private readonly Ultima1DosText text = new(data);
     internal const int SettlementWidth = 38;
     internal const int SettlementHeight = 18;
     internal const int SettlementCount = 10;
@@ -81,7 +82,7 @@ internal sealed class Ultima1OutdoorLocations(byte[] data)
         for (var i = 0; i < LocationCount; i++)
         {
             if (position == (data[0x18c8 + i], data[0x191c + i]))
-                return new(i + 1, position, ReadName(0x307c, i + 1));
+                return new(i + 1, position, text.ReadName(0x307c, i + 1));
         }
         return null;
     }
@@ -89,18 +90,18 @@ internal sealed class Ultima1OutdoorLocations(byte[] data)
     internal string Describe(Ultima1Landmark? landmark, byte groundFrame, int continent)
     {
         if (landmark is not null)
-            return landmark.Kind == Ultima1LandmarkKind.Town ? ReadText(0xc6b) + landmark.Name : landmark.Name;
+            return landmark.Kind == Ultima1LandmarkKind.Town ? text.Read(0xc6b) + landmark.Name : landmark.Name;
 
         return groundFrame switch
         {
-            0 => ReadText(0xc78),
-            2 => ReadText(0xc87),
-            _ => ReadText(0xc9c) + ReadName(0x3174, continent)
+            0 => text.Read(0xc78),
+            2 => text.Read(0xc87),
+            _ => text.Read(0xc9c) + text.ReadName(0x3174, continent)
         };
     }
 
     internal IReadOnlyList<string> ReadInscription(int index) =>
-        Array.AsReadOnly(Array.ConvertAll(InscriptionOffsets[index], ReadText));
+        Array.AsReadOnly(Array.ConvertAll(InscriptionOffsets[index], text.Read));
 
     internal int ReadRewardAttribute(int index)
     {
@@ -111,7 +112,7 @@ internal sealed class Ultima1OutdoorLocations(byte[] data)
     }
 
     internal string ReadRewardName(Ultima1SignpostEffect effect, int index) =>
-        ReadName(effect == Ultima1SignpostEffect.Attribute ? 0x28aa : 0x277e, index);
+        text.ReadName(effect == Ultima1SignpostEffect.Attribute ? 0x28aa : 0x277e, index);
 
     internal IReadOnlyList<Ultima1SettlementActor> ReadActors(int layout)
     {
@@ -125,18 +126,4 @@ internal sealed class Ultima1OutdoorLocations(byte[] data)
     }
 
     private ushort ReadWord(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
-
-    private string ReadName(int table, int index) => ReadText(ReadWord(table + index * 2));
-
-    private string ReadText(int offset)
-    {
-        if (offset >= data.Length)
-            throw new InvalidDataException("The DOS outdoor text pointer is outside the data segment.");
-
-        var text = data.AsSpan(offset);
-        var length = text.IndexOf((byte)0);
-        if (length < 0)
-            throw new InvalidDataException("The DOS outdoor text has no terminator.");
-        return Ultima1CharacterCreation.NameEncoding.GetString(text[..length]);
-    }
 }

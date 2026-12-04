@@ -9,20 +9,20 @@ internal sealed record Ultima1SurfaceRules(
     // The importer retains this load image for byte-for-byte reconstruction in existing modules.
     internal const string LoadImagePath = "sources/rules/out-exe-load-image.bin";
     private const int DataSegment = 0xd480;
-    private const int TransportCount = 8;
-
     internal Ultima1OutdoorLocations? Locations { get; init; }
+    internal Ultima1InventoryRules? Inventory { get; init; }
 
     internal static Ultima1SurfaceRules Read(Stream loadImage)
     {
-        var data = new byte[0x3718];
+        var data = new byte[0x39d5];
         loadImage.Position = DataSegment;
         loadImage.ReadExactly(data);
         return new(ReadTable(data, 0x16cc, 10), ReadTable(data, 0x3698, 15),
-            ReadTable(data, 0x368c, 15), ReadTable(data, 0x26de, 16),
-            ReadTable(data, 0x36e8, TransportCount), ReadTable(data, 0x36f8, TransportCount))
+            ReadTable(data, 0x368c, 15), ReadTable(data, 0x26de, Ultima1DosSave.WeaponCount),
+            ReadTable(data, 0x36e8, Ultima1DosSave.TransportCount), ReadTable(data, 0x36f8, Ultima1DosSave.TransportCount))
         {
-            Locations = new(data)
+            Locations = new(data),
+            Inventory = new(new Ultima1DosText(data))
         };
     }
 
