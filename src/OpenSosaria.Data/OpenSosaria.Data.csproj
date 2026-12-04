@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../OpenSosaria.Core/OpenSosaria.Core.csproj" />
     <InternalsVisibleTo Include="OpenSosaria.Importer" />
+    <InternalsVisibleTo Include="OpenSosaria.Data.Tests" />
   </ItemGroup>
 </Project>

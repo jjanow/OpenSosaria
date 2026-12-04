@@ -40,8 +40,9 @@ through knighthood.
 
 **Ultima I DOS startup and format verification.** The importer reads the 25 files from the extracted 1987
 retail DOS edition of the remake. It decodes the overworld, settlement layouts and DOS graphics,
-and verifies that it can reconstruct every input file. Headless startup supports character creation,
-the four-slot DOS roster and loading a saved character for the overworld. Ultima I gameplay is in development.
+and verifies that it can reconstruct every input file. Headless startup supports character creation
+and the four-slot DOS roster. The selected character can start a headless overworld session on the imported
+map at the saved position with caller-supplied rules. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 
