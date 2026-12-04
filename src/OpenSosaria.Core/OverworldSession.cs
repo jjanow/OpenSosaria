@@ -138,19 +138,24 @@ public sealed class OverworldSession<TTerrain, TPlayer>
     }
 
     /// <summary>Spends a turn at the current position using the supplied player state and the Wait action.</summary>
-    public void TakeStationaryTurn(TPlayer player) => AdvanceStationaryTurn(State with { Player = player });
-
-    /// <summary>Processes arrival at this session's current position using the completed turn count from the departing area.</summary>
-    public void TakeArrivalTurn(long departureTurns, TPlayer player)
+    public void TakeStationaryTurn(TPlayer player)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(departureTurns, State.Turns);
-        AdvanceStationaryTurn(State with { Turns = departureTurns, Player = player });
+        Map.TryGetTerrain(State.Position, out var terrain);
+        AdvanceTurn(State with { Player = player }, terrain!, OverworldAction.Wait);
     }
 
-    private void AdvanceStationaryTurn(OverworldState<TPlayer> next)
+    /// <summary>Processes arrival at this session's current position using the completed turn count from the departing area.</summary>
+    public void TakeArrivalTurn(long departureTurns, TPlayer player) =>
+        TakeArrivalTurn(departureTurns, player, State.Position);
+
+    /// <summary>Processes arrival at a caller-selected position on this map.</summary>
+    public void TakeArrivalTurn(long departureTurns, TPlayer player, (int X, int Y) arrivalPosition)
     {
-        Map.TryGetTerrain(next.Position, out var terrain);
-        AdvanceTurn(next, terrain!, OverworldAction.Wait);
+        ArgumentOutOfRangeException.ThrowIfLessThan(departureTurns, State.Turns);
+        if (!Map.TryGetTerrain(arrivalPosition, out var terrain))
+            throw new ArgumentOutOfRangeException(nameof(arrivalPosition), "The arrival position must be on the map.");
+
+        AdvanceTurn(new(arrivalPosition, departureTurns, player), terrain, OverworldAction.Wait);
     }
 
     private OverworldOutcome BlockMovement(OverworldAction action, OverworldOutcome outcome)
