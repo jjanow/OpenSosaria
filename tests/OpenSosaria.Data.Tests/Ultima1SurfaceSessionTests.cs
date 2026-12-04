@@ -5,7 +5,8 @@ namespace OpenSosaria.Data.Tests;
 
 public sealed class Ultima1SurfaceSessionTests
 {
-    private static readonly Ultima1SurfaceRules NoSpawns = new([0], new ushort[15], new ushort[15], [0, 1]);
+    private static readonly Ultima1SurfaceRules NoSpawns = new([0], new ushort[15], new ushort[15], [0, 1],
+        [100, 0, 0, 0, 0, 0, 0, 0], [2, 1, 2, 3, 4, 3, 1, 0]);
 
     [Fact]
     public void BlockedMovementSpendsTimeAndGroundFramesSkipSpriteSlots()
@@ -52,6 +53,133 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(1, revealedGround);
         Assert.True(surface.TryGetSurfaceFrame((2, 0), out var overlappingPlayer));
         Assert.Equal(10, overlappingPlayer);
+    }
+
+    [Fact]
+    public void ViewportWrapsBothAxesAndKeepsTheFirstVisibleObject()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 0, 0);
+        PutObject(slot, 1, 6, x: 21, y: 0, hits: 0);
+        PutObject(slot, 2, 27, x: 21, y: 0, hits: 10);
+        var tiles = Enumerable.Repeat((byte)1, 22 * 11).ToArray();
+        tiles[7 * 22 + 13] = 2;
+        var surface = Start(new(22, 11, tiles), slot);
+
+        var view = surface.CaptureViewport();
+
+        Assert.Equal((19, 9), (view.Width, view.Height));
+        Assert.True(view.TryGetTerrain((0, 0), out var northwest));
+        Assert.True(view.TryGetTerrain((8, 4), out var west));
+        Assert.True(view.TryGetTerrain((9, 4), out var center));
+        Assert.Equal((2, 6, 10), ((int)northwest, (int)west, (int)center));
+        Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.West));
+
+        var moved = surface.CaptureViewport();
+        Assert.True(moved.TryGetTerrain((9, 4), out var movedCenter));
+        Assert.True(moved.TryGetTerrain((10, 4), out var oldPosition));
+        Assert.Equal((10, 1), ((int)movedCenter, (int)oldPosition));
+        Assert.True(view.TryGetTerrain((8, 4), out var previousWest));
+        Assert.Equal(6, previousWest);
+    }
+
+    [Fact]
+    public void IdleDeadlineUsesTheCommonTurnAndRestartsAfterAnExplicitCommand()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x28, 1);
+        SetPosition(slot, 10, 7);
+        PutObject(slot, 1, 27, x: 12, y: 7, hits: 10);
+        var surface = Start(new(15, 10, Enumerable.Repeat((byte)1, 150).ToArray()), slot);
+
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.Equal(((10, 7), 0u), (surface.Position, surface.Turns));
+
+        surface.TakeAction(OverworldAction.Wait);
+        Assert.Empty(surface.LastHostileAttacks);
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.Equal(1u, surface.Turns);
+
+        Assert.True(surface.PollIdle());
+        Assert.True(Assert.Single(surface.LastHostileAttacks).ReachedPlayer);
+        Assert.Equal(((10, 7), 2u, 0), (surface.Position, surface.Turns, (int)surface.Food));
+        Assert.False(surface.IsAlive);
+        Assert.False(surface.PollIdle());
+    }
+
+    [Theory]
+    [InlineData(1, 0, false)]
+    [InlineData(2, 2, true)]
+    [InlineData(3, 0, true)]
+    [InlineData(3, 1, false)]
+    [InlineData(4, 0, true)]
+    [InlineData(4, 3, false)]
+    [InlineData(5, 0, true)]
+    [InlineData(5, 2, false)]
+    [InlineData(5, 3, false)]
+    [InlineData(6, 1, false)]
+    [InlineData(7, 1, false)]
+    public void MountedMovementUsesSavedTransportAndSpendsBlockedTurns(int transport, int tile, bool moves)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, (ushort)transport);
+        var surface = Start(new(3, 1, [1, 1, (byte)tile]), slot);
+
+        Assert.Equal(moves ? OverworldOutcome.Moved : OverworldOutcome.ImpassableTerrain,
+            surface.TakeAction(OverworldAction.East));
+        Assert.Equal(((moves ? 2 : 1, 0), 1u), (surface.Position, surface.Turns));
+    }
+
+    [Fact]
+    public void MountedSaveKeepsTheTransportThroughAWorldSeam()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, 3);
+        SetPosition(slot, 167, 70);
+        PutObject(slot, 0, 13, x: 167, y: 70, hits: 0);
+        PutObject(slot, 1, 27, x: 164, y: 70, hits: 10);
+        var tiles = new byte[168 * 156];
+        tiles[147 * 168] = 2;
+        Ultima1DosSave? saved = null;
+        var surface = new Ultima1SurfaceSession(new(168, 156, tiles), ReadSlot(slot), save => saved = save,
+            NoSpawns, default);
+
+        Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.East));
+        Assert.Equal(((0, 147), 1u, 8), (surface.Position, surface.Turns, (int)surface.Food));
+        surface.TakeAction(OverworldAction.Wait);
+        Assert.Equal(8, surface.Food);
+        surface.TakeAction(OverworldAction.Wait);
+        Assert.Equal(7, surface.Food);
+        Assert.True(surface.TrySaveAndQuit());
+        Assert.False(surface.PollIdle());
+
+        Assert.NotNull(saved);
+        Assert.Equal(3, saved.TransportIndex);
+        var marker = Assert.Single(saved.ReadSurfaceObjects());
+        Assert.Equal((13, 0, 147), ((int)marker.Frame, (int)marker.X, (int)marker.Y));
+        Assert.Equal(((0, 147), 3u, 7), (((int)saved.SurfaceX, (int)saved.SurfaceY), saved.SurfaceTurns, (int)saved.Food));
+    }
+
+    [Fact]
+    public void MountedPursuitUsesTheTransportThreshold()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 10, 7);
+        PutObject(slot, 1, 27, x: 12, y: 7, hits: 10);
+        var map = new OverworldMap<byte>(15, 10, Enumerable.Repeat((byte)1, 150).ToArray());
+        var foot = Start(map, slot);
+        SetWord(slot, 0x30, 1);
+        var horse = Start(map, slot);
+
+        foot.TakeAction(OverworldAction.Wait);
+        horse.TakeAction(OverworldAction.Wait);
+
+        Assert.True(foot.TryGetSurfaceFrame((11, 7), out var moved));
+        Assert.True(horse.TryGetSurfaceFrame((12, 7), out var stationary));
+        Assert.Equal(27, moved);
+        Assert.Equal(27, stationary);
     }
 
     [Fact]

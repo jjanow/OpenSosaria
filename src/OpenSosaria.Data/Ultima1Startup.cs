@@ -77,7 +77,7 @@ public sealed class Ultima1Startup
         });
     }
 
-    /// <summary>Opens the on-foot surface session for the selected DOS roster slot.</summary>
+    /// <summary>Opens the outdoor surface session for the selected DOS roster slot.</summary>
     public Ultima1SurfaceSession StartSurface()
     {
         if (Surface is not null)

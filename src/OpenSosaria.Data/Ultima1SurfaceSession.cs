@@ -16,22 +16,28 @@ public readonly record struct Ultima1AttackResult(Ultima1AttackOutcome Outcome, 
 
 public readonly record struct Ultima1HostileAttack(Ultima1DosSurfaceObject Attacker, bool ReachedPlayer);
 
-/// <summary>Headless on-foot turns and slot saving over the imported DOS ground grid.</summary>
+/// <summary>Headless outdoor turns and slot saving over the imported DOS ground grid.</summary>
 public sealed class Ultima1SurfaceSession
 {
-    private readonly OverworldSession<byte, FootTravel> session;
+    private const int ViewportWidth = 19;
+    private const int ViewportHeight = 9;
+    private const int IdlePollLimit = 1500;
+
+    private readonly OverworldSession<byte, SurfaceTravel> session;
     private readonly Action<Ultima1DosSave> writeSlot;
     private readonly Ultima1SurfaceObjects objects;
     private readonly Ultima1SurfaceRules rules;
     private readonly Ultima1SurfaceRandom random;
     private readonly List<Ultima1HostileAttack> hostileAttacks = [];
     private int hostileCount;
+    private int idlePolls;
 
     internal Ultima1SurfaceSession(OverworldMap<byte> map, Ultima1DosSave character, Action<Ultima1DosSave> writeSlot,
         Ultima1SurfaceRules rules, DateTimeOffset localTime)
     {
-        if (character.TransportIndex != 0)
-            throw new NotSupportedException("Headless surface movement currently supports travel on foot.");
+        if (character.TransportIndex >= rules.FoodIntervals.Length ||
+            character.TransportIndex >= rules.PursuitThresholds.Length)
+            throw new InvalidDataException("The surface transport index has no outdoor rules.");
 
         Character = character;
         this.writeSlot = writeSlot;
@@ -48,9 +54,9 @@ public sealed class Ultima1SurfaceSession
         Experience = character.Experience;
         LastHostileAttacks = hostileAttacks.AsReadOnly();
         session = new(map,
-            new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns, new(character.Food, false)),
+            new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns, new(character.Food, 1)),
             (state, _, _) => AdvanceTurn(state),
-            (destination, _) => ResolveFootMove(destination),
+            (destination, _) => ResolveMove(destination),
             blockedMovementAdvancesTurn: true);
     }
 
@@ -96,17 +102,43 @@ public sealed class Ultima1SurfaceSession
         return true;
     }
 
+    /// <summary>Copies the visible frames into a northwest-origin grid centered on the player.</summary>
+    public OverworldMap<ushort> CaptureViewport()
+    {
+        Span<ushort> frames = stackalloc ushort[ViewportWidth * ViewportHeight];
+        var (x, y) = Position;
+        for (var row = 0; row < ViewportHeight; row++)
+        {
+            for (var column = 0; column < ViewportWidth; column++)
+            {
+                var cell = Wrap((x + column - ViewportWidth / 2, y + row - ViewportHeight / 2));
+                frames[row * ViewportWidth + column] = SurfaceFrame(cell, firstSlot: 0);
+            }
+        }
+        return new(ViewportWidth, ViewportHeight, frames);
+    }
+
     public OverworldOutcome TakeAction(OverworldAction action)
     {
-        RequireActive();
+        BeginCommand();
         return session.TakeAction(action);
+    }
+
+    /// <summary>Records an empty prompt poll. Returns true when the deadline spends a turn as Pass.</summary>
+    public bool PollIdle()
+    {
+        if (HasQuit || !IsAlive || ++idlePolls < IdlePollLimit)
+            return false;
+
+        TakeAction(OverworldAction.Wait);
+        return true;
     }
 
     /// <summary>Attacks with the equipped weapon and spends a turn. Wait represents an expired direction
     /// prompt, and null represents an invalid direction key.</summary>
     public Ultima1AttackResult Attack(OverworldAction? direction)
     {
-        RequireActive();
+        BeginCommand();
         var outcome = AttackWithWeapon(direction);
         session.TakeAction(OverworldAction.Wait);
         return outcome;
@@ -115,7 +147,7 @@ public sealed class Ultima1SurfaceSession
     /// <summary>Writes the current turn's state and quits when the write succeeds.</summary>
     public bool TrySaveAndQuit()
     {
-        RequireActive();
+        BeginCommand();
         try
         {
             writeSlot(Character.WithSurfaceProgress(Position, Turns, Food, Coin, Experience, objects));
@@ -131,13 +163,20 @@ public sealed class Ultima1SurfaceSession
         return true;
     }
 
-    private ((int X, int Y) Position, OverworldOutcome? Blocked) ResolveFootMove((int X, int Y) destination)
+    private ((int X, int Y) Position, OverworldOutcome? Blocked) ResolveMove((int X, int Y) destination)
     {
         var probe = Wrap(destination);
         var frame = SurfaceFrame(probe, firstSlot: 1);
         if (IsHostile(frame))
             return (Position, OverworldOutcome.Occupied);
-        if (frame is 0 or 3)
+        var canEnter = Character.TransportIndex switch
+        {
+            <= 2 => frame is not (0 or 3),
+            3 or 4 => frame == 0,
+            5 => frame is not (2 or 3),
+            _ => false
+        };
+        if (!canEnter)
             return (Position, OverworldOutcome.ImpassableTerrain);
 
         if (destination.X != probe.X && Map.Width == 168 && Map.Height == 156)
@@ -145,7 +184,7 @@ public sealed class Ultima1SurfaceSession
         return (probe, null);
     }
 
-    private FootTravel AdvanceTurn(OverworldState<FootTravel> state)
+    private SurfaceTravel AdvanceTurn(OverworldState<SurfaceTravel> state)
     {
         var position = state.Position;
         if (position != Position)
@@ -178,7 +217,7 @@ public sealed class Ultima1SurfaceSession
         while (count > 0)
             AttackPlayer(objects[attackers[--count]], position);
 
-        return state.Player.SpendTurn();
+        return state.Player.SpendTurn(rules.FoodIntervals[Character.TransportIndex]);
     }
 
     private void TrySpawn((int X, int Y) player)
@@ -230,7 +269,8 @@ public sealed class Ultima1SurfaceSession
             if (step == (0, 0))
                 return false;
 
-            random.Roll(1, 100); // On foot every movement threshold roll allows the probe.
+            if (random.Roll(1, 100) > rules.PursuitThresholds[Character.TransportIndex])
+                return false;
             var probe = Wrap((monster.X + step.X, monster.Y + step.Y));
             var frame = SurfaceFrame(probe, firstSlot: 0);
             var canEnter = monster.Frame switch
@@ -365,14 +405,17 @@ public sealed class Ultima1SurfaceSession
 
     private static int AttackRange(ushort frame) => frame is 23 or 25 or 31 or 47 ? 3 : 1;
 
-    private void RequireActive()
+    private void BeginCommand()
     {
         if (HasQuit || !IsAlive)
             throw new InvalidOperationException("The surface session has ended.");
+
+        idlePolls = 0;
     }
 
-    private readonly record struct FootTravel(ushort Food, bool FoodDue)
+    private readonly record struct SurfaceTravel(ushort Food, int FoodCounter)
     {
-        internal FootTravel SpendTurn() => new(FoodDue ? (ushort)(Food - 1) : Food, !FoodDue);
+        internal SurfaceTravel SpendTurn(int foodInterval) =>
+            FoodCounter >= foodInterval ? new((ushort)(Food - 1), 1) : this with { FoodCounter = FoodCounter + 1 };
     }
 }
