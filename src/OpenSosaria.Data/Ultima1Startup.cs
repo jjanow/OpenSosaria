@@ -55,6 +55,7 @@ public sealed class Ultima1Startup
     public IReadOnlyList<string?> RosterNames { get; }
     public Ultima1CharacterCreation? Creation { get; private set; }
     public Ultima1OverworldStart? Overworld { get; private set; }
+    public Ultima1SurfaceSession? Surface { get; private set; }
     public Exception? FileError { get; private set; }
     public bool AllocationCue { get; private set; }
 
@@ -73,6 +74,18 @@ public sealed class Ultima1Startup
         });
     }
 
+    /// <summary>Opens the on-foot surface session for the selected DOS roster slot.</summary>
+    public Ultima1SurfaceSession StartSurface()
+    {
+        if (Surface is not null)
+            return Surface;
+
+        var start = RequireOverworldStart(out var map, out _);
+        var path = slotPaths[start.Slot - 1]!;
+        Surface = new Ultima1SurfaceSession(map, start.Character, save => WriteSlot(save, path, replace: true));
+        return Surface;
+    }
+
     /// <summary>Starts a headless session from the loaded roster record with caller-supplied surface rules.</summary>
     public OverworldSession<byte, TPlayer> StartOverworld<TPlayer>(
         Func<Ultima1DosSave, TPlayer> loadPlayer,
@@ -82,13 +95,18 @@ public sealed class Ultima1Startup
         ArgumentNullException.ThrowIfNull(loadPlayer);
         ArgumentNullException.ThrowIfNull(canEnter);
         ArgumentNullException.ThrowIfNull(advanceTurn);
+        var start = RequireOverworldStart(out var map, out var position);
+        return new OverworldSession<byte, TPlayer>(map, new(position, 0, loadPlayer(start.Character)), canEnter, advanceTurn);
+    }
+
+    private Ultima1OverworldStart RequireOverworldStart(out OverworldMap<byte> map, out (int X, int Y) position)
+    {
         var start = Overworld ?? throw new InvalidOperationException("Load a roster character before starting the overworld.");
-        var map = resources.Read(OverworldMapKey, ReadOverworldMap);
-        var position = ((int)start.Character.SurfaceX, (int)start.Character.SurfaceY);
+        map = resources.Read(OverworldMapKey, ReadOverworldMap);
+        position = (start.Character.SurfaceX, start.Character.SurfaceY);
         if (!map.TryGetTerrain(position, out _))
             throw new InvalidDataException($"Roster slot {start.Slot} has a surface position outside the overworld map.");
-
-        return new OverworldSession<byte, TPlayer>(map, new(position, 0, loadPlayer(start.Character)), canEnter, advanceTurn);
+        return start;
     }
 
     internal static OverworldMap<byte> ReadOverworldMap(JsonElement table)
