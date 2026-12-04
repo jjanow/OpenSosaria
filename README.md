@@ -27,7 +27,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Akalabeth preview.** The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
+**Akalabeth is the playable game in [OpenSosaria v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).**
+The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
 class selection, the opening shop, overworld movement, town shopping, first-person dungeon exploration
 and combat, and the castle audience through knighthood. A fresh import supplies the Apple II
@@ -52,10 +53,11 @@ dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify ultima1-dos ultima1-module
 ```
 
-### Run the Akalabeth preview
+### Run Akalabeth
 
-After building the solution in Release mode, import your D13 into a new or empty directory. The verifier
-rebuilds the disk and its file payloads from the module and compares each block with your image.
+Download the v1.0.0 source archive and [build with the .NET 10 SDK](#build-and-test). Import your D13 into
+a new or empty directory. The verifier rebuilds the disk and its file payloads from the module and compares
+each block with your image.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import disk.d13 akalabeth-module
@@ -64,7 +66,7 @@ dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --check
 dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-title akalabeth-module
 ```
 
-Add `--character-rom <file>` to the preview command to use a 2,048-byte Apple II Plus character ROM
+Add `--character-rom <file>` to the launch command to use a 2,048-byte Apple II Plus character ROM
 from your own files. Reimport the D13 for the retail castle, combat and memorial text.
 The retail Mage shop restrictions apply to both shops. Castle quest credit requires defeating the assigned creature.
 
@@ -76,9 +78,9 @@ Choices apply for the current launch and carry over when you create a new charac
 - **Repeatable lucky number zero** gives the same first roll and overworld whenever you enter zero, even
   if you reroll before leaving the shop.
 
-Press Space, click the preview, or press A on a gamepad to start. Type the numbers and press Enter,
-click the on-screen keys, or select those keys with the D-pad and A. Use a fresh import to preview
-the title from a directory created before the title plates were added.
+Press Space, click the welcome screen, or press A on a gamepad to start. The title takes about 47 seconds
+to reach the lucky-number prompt. Type the numbers and press Enter, click the on-screen keys, or select
+those keys with the D-pad and A.
 Press **Y** to keep the roll or **N** to reroll, then **F** for Fighter or **M** for Mage.
 Use the arrow keys with Enter, the D-pad with A, or the mouse to select options on both screens and in the shop.
 In either shop, use the key beside an item to buy it. The shop page shows the live inventory
