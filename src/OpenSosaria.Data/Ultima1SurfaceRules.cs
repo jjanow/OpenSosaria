@@ -11,19 +11,26 @@ internal sealed record Ultima1SurfaceRules(
     private const int DataSegment = 0xd480;
     private const int TransportCount = 8;
 
-    internal static Ultima1SurfaceRules Read(Stream loadImage) => new(
-        ReadTable(loadImage, 0x16cc, 10), ReadTable(loadImage, 0x3698, 15),
-        ReadTable(loadImage, 0x368c, 15), ReadTable(loadImage, 0x26de, 16),
-        ReadTable(loadImage, 0x36e8, TransportCount), ReadTable(loadImage, 0x36f8, TransportCount));
+    internal Ultima1OutdoorLocations? Locations { get; init; }
 
-    private static ushort[] ReadTable(Stream loadImage, int offset, int count)
+    internal static Ultima1SurfaceRules Read(Stream loadImage)
     {
-        Span<byte> bytes = stackalloc byte[count * sizeof(ushort)];
-        loadImage.Position = DataSegment + offset;
-        loadImage.ReadExactly(bytes);
+        var data = new byte[0x3718];
+        loadImage.Position = DataSegment;
+        loadImage.ReadExactly(data);
+        return new(ReadTable(data, 0x16cc, 10), ReadTable(data, 0x3698, 15),
+            ReadTable(data, 0x368c, 15), ReadTable(data, 0x26de, 16),
+            ReadTable(data, 0x36e8, TransportCount), ReadTable(data, 0x36f8, TransportCount))
+        {
+            Locations = new(data)
+        };
+    }
+
+    private static ushort[] ReadTable(ReadOnlySpan<byte> data, int offset, int count)
+    {
         var values = new ushort[count];
         for (var index = 0; index < count; index++)
-            values[index] = BinaryPrimitives.ReadUInt16LittleEndian(bytes[(index * sizeof(ushort))..]);
+            values[index] = BinaryPrimitives.ReadUInt16LittleEndian(data[(offset + index * sizeof(ushort))..]);
         return values;
     }
 }

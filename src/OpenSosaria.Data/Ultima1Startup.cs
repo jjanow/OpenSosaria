@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OpenSosaria.Core;
 using static OpenSosaria.Data.ModuleRules;
+using static OpenSosaria.Data.Ultima1OutdoorLocations;
 
 namespace OpenSosaria.Data;
 
@@ -28,6 +29,7 @@ public sealed record Ultima1OverworldStart(int Slot, Ultima1DosSave Character);
 public sealed class Ultima1Startup
 {
     private const string OverworldMapKey = "rule-table/base/overworld-map";
+    private const string SettlementLayoutsKey = "rule-table/base/settlement-layouts";
     private const int SlotCount = 4;
     private const int AttractCycleTicks = 50 + 75 + 75 + 300;
     private readonly ModuleResources resources;
@@ -88,7 +90,7 @@ public sealed class Ultima1Startup
         using var loadImage = ModulePaths.Open(moduleDirectory, Ultima1SurfaceRules.LoadImagePath);
         var rules = Ultima1SurfaceRules.Read(loadImage);
         Surface = new Ultima1SurfaceSession(map, start.Character, save => WriteSlot(save, path, replace: true),
-            rules, clock.GetLocalNow());
+            rules, clock.GetLocalNow(), index => resources.Read(SettlementLayoutsKey, table => ReadSettlement(table, index)));
         return Surface;
     }
 
@@ -144,6 +146,32 @@ public sealed class Ultima1Startup
                 throw new InvalidDataException($"Overworld property '{name}' must be a positive integer.");
             return value;
         }
+    }
+
+    internal static byte[] ReadSettlement(JsonElement table, int index)
+    {
+        const int cellCount = SettlementWidth * SettlementHeight;
+        ValidateFields(table, "settlement layouts", "width", "height", "count", "tiles");
+        if (!RequiredProperty(table, "width", JsonValueKind.Number).TryGetInt32(out var width) || width != SettlementWidth ||
+            !RequiredProperty(table, "height", JsonValueKind.Number).TryGetInt32(out var height) || height != SettlementHeight ||
+            !RequiredProperty(table, "count", JsonValueKind.Number).TryGetInt32(out var count) || count != SettlementCount)
+            throw new InvalidDataException("Expected ten settlement layouts with 38 columns and 18 rows.");
+
+        var tiles = RequiredProperty(table, "tiles", JsonValueKind.Array);
+        if (tiles.GetArrayLength() != SettlementCount * cellCount)
+            throw new InvalidDataException("The settlement tile count must match the layout dimensions.");
+
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, SettlementCount);
+        var result = new byte[cellCount];
+        var cell = 0;
+        foreach (var tile in tiles.EnumerateArray().Skip(index * cellCount).Take(cellCount))
+        {
+            if (tile.ValueKind != JsonValueKind.Number || !tile.TryGetByte(out var value))
+                throw new InvalidDataException($"Settlement layout {index} tile {cell} must be a byte.");
+            result[cell++] = value;
+        }
+        return result;
     }
 
     /// <summary>Advances the attract or transition panels in original DOS timer ticks.</summary>

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 using OpenSosaria.Core;
 
 namespace OpenSosaria.Data.Tests;
@@ -489,6 +490,83 @@ public sealed class Ultima1SurfaceSessionTests
         saved.WriteTo(written);
         Assert.Equal(0xab, written.ToArray()[0xd3]);
         Assert.Equal(0xab, written.ToArray()[0xe3]);
+    }
+
+    [Fact]
+    public void InformLeavesTheQuestAndRewardForEnterAndSavingKeepsRepeatSuppression()
+    {
+        var data = new byte[0x3718];
+        PutLandmark(data, 42, 1, 0, "Obelisk");
+        PutLandmark(data, 47, 2, 0, "Ridge");
+        SetWord(data, 0x370a, 6);
+        SetWord(data, 0x28aa + 12, 0x90);
+        Encoding.ASCII.GetBytes("Intellect", data.AsSpan(0x90));
+        var rules = NoSpawns with { Locations = new(data) };
+        var slot = MakeSlot();
+        SetWord(slot, 0x22, 20);
+        SetWord(slot, 0x48, ushort.MaxValue);
+        SetWord(slot, 0xa8, ushort.MaxValue);
+        var map = new OverworldMap<byte>(4, 1, [1, 1, 1, 1]);
+        Ultima1DosSave? saved = null;
+        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), save => saved = save, rules, default);
+
+        Assert.Equal("Obelisk", surface.InformAndSearch().Description);
+        Assert.Equal(20, surface.Character.Intelligence);
+        var visit = Assert.IsType<Ultima1SignpostVisit>(surface.Enter().Signpost);
+        Assert.True(visit.QuestCompleted);
+        Assert.Equal((Ultima1SignpostEffect.Attribute, "Intellect", 2), (visit.Effect, visit.RewardName, visit.Amount));
+        Assert.True(surface.TrySaveAndQuit());
+        Assert.NotNull(saved);
+        Assert.Equal(22, saved.Intelligence);
+        Assert.Equal(2u, saved.SurfaceTurns);
+
+        var resumed = new Ultima1SurfaceSession(map, saved, _ => { }, rules, default);
+        var repeat = Assert.IsType<Ultima1SignpostVisit>(resumed.Enter().Signpost);
+        Assert.False(repeat.QuestCompleted);
+        Assert.Equal(Ultima1SignpostEffect.NoEffect, repeat.Effect);
+        resumed.TakeAction(OverworldAction.East);
+        Assert.Equal(Ultima1SignpostEffect.Silent, resumed.Enter().Signpost?.Effect);
+        resumed.TakeAction(OverworldAction.West);
+        Assert.Equal(3, resumed.Enter().Signpost?.Amount);
+        Assert.Equal(25, resumed.Character.Intelligence);
+    }
+
+    [Fact]
+    public void CastleHandoffCountsTheEntryTurnWithoutRunningOutdoorFoodOrPursuit()
+    {
+        var data = new byte[0x3718];
+        PutLandmark(data, 33, 10, 7, "Keep");
+        SetWord(data, 0x31dc, 13);
+        var map = new OverworldMap<byte>(15, 10, Enumerable.Repeat((byte)1, 150).ToArray());
+        var slot = MakeSlot();
+        SetPosition(slot, 10, 7);
+        SetWord(slot, 0x30, 1);
+        PutObject(slot, 1, 27, x: 12, y: 7, hits: 10);
+        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), _ => { },
+            NoSpawns with { Locations = new(data) }, default, _ => new byte[38 * 18]);
+
+        var castle = Assert.IsType<Ultima1SettlementEntry>(surface.Enter().Area);
+        Assert.True(castle.KingIsProtected);
+        Assert.Equal((0, 9), castle.Position);
+        Assert.Equal(new Ultima1NearbyTerrain(0, 9, 0), castle.NearbyTerrain);
+        Assert.True(castle.Layout.TryGetTerrain((31, 14), out var gate));
+        Assert.Equal(11, gate);
+        Assert.Equal(13, castle.Actors[0].Frame);
+        Assert.Equal(1u, surface.Turns);
+        Assert.Equal(8, surface.Food);
+        Assert.True(surface.TryGetSurfaceFrame((12, 7), out var monster));
+        Assert.Equal(27, monster);
+        Assert.False(surface.PollIdle());
+        Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
+    }
+
+    private static void PutLandmark(byte[] data, int id, byte x, byte y, string name)
+    {
+        var nameOffset = 0x100 + 16 * id;
+        data[0x18c8 + id - 1] = x;
+        data[0x191c + id - 1] = y;
+        SetWord(data, 0x307c + 2 * id, (ushort)nameOffset);
+        Encoding.ASCII.GetBytes(name, data.AsSpan(nameOffset));
     }
 
     private static Ultima1SurfaceSession Start(OverworldMap<byte> map, byte[] slot, Ultima1SurfaceRules? rules = null) =>
