@@ -38,6 +38,19 @@ Headless sessions can load startup text and start character creation and the ope
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
 
+**Ultima I DOS format verification.** The importer reads the 25 files from the extracted 1987
+retail DOS edition of the remake. It decodes the overworld, settlement layouts and DOS graphics,
+and verifies that it can reconstruct every input file. Ultima I gameplay is in development.
+
+After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
+
+```sh
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import ultima1-dos ultima1-module
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify ultima1-dos ultima1-module
+```
+
+### Run the Akalabeth preview
+
 After building the solution in Release mode, import your D13 into a new or empty directory. The verifier
 rebuilds the disk and its file payloads from the module and compares each block with your image.
 
@@ -50,6 +63,7 @@ dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --previ
 
 Add `--character-rom <file>` to the preview command to use a 2,048-byte Apple II Plus character ROM
 from your own files. Reimport the D13 for the retail castle, combat and memorial text.
+The retail Mage shop restrictions apply to both shops. Castle quest credit requires defeating the assigned creature.
 
 Press Space, click the preview, or press A on a gamepad to start. Type the numbers and press Enter,
 click the on-screen keys, or select those keys with the D-pad and A. Use a fresh import to preview

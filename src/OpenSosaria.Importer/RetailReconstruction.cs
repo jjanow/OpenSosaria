@@ -5,17 +5,64 @@ namespace OpenSosaria.Importer;
 
 internal static class RetailReconstruction
 {
+    internal delegate void EncodePart(Block block, Part part, Span<byte> destination);
+
     internal static Dictionary<string, byte[]> Build(RetailModuleFiles files, SourceManifest source,
         Dictionary<string, JsonElement> resources, Dictionary<string, byte[]> titleImages)
+    {
+        if (source.Blocks.Length != 12 || !source.Blocks.Any(block => block.Id == source.Inputs[0].Block))
+            throw new InvalidDataException("Expected the D13 and eleven payloads in source set 'rules'.");
+
+        return Build(files, source, AkalabethRetailDisk.ImageLength, Encode, Validate);
+
+        void Validate(Block block)
+        {
+            var titleKey = AkalabethTitlePack.ResourceForBlock(block.Id);
+            if (titleImages.Count > 0 && titleKey is not null &&
+                block.Parts is not [{ Kind: "encode", Scope: AkalabethTitlePack.Id, Codec: AkalabethTitlePack.Codec }])
+                throw new InvalidDataException($"Expected one Apple II title image recipe in block '{block.Id}'.");
+        }
+
+        void Encode(Block block, Part part, Span<byte> destination)
+        {
+            switch (part)
+            {
+                case { Scope: "module", Codec: { } codec, Resources: [var key], Blocks: [], Metadata: { } metadata }:
+                    var location = files.ReadJson<AkalabethRetailResources.EncodingLocation>(SourceFile(metadata));
+                    if (!resources.TryGetValue(key, out var resource))
+                        throw new InvalidDataException($"Missing encoding resource '{key}' in block '{block.Id}'.");
+                    var encoded = RetailCodecs.Encode(codec, resource, location.Pointer);
+                    if (encoded.Length != part.Length)
+                    {
+                        throw new InvalidDataException(
+                            $"Encoded '{key}{location.Pointer}' at Applesoft line {location.Line} in block '{block.Id}' " +
+                            $"uses {encoded.Length} bytes. The original range requires {part.Length}.");
+                    }
+                    encoded.CopyTo(destination);
+                    break;
+                case { Scope: AkalabethTitlePack.Id, Codec: AkalabethTitlePack.Codec,
+                    Resources: [var image], Blocks: [], Metadata: { } layout }:
+                    if (image != AkalabethTitlePack.ResourceForBlock(block.Id) ||
+                        !titleImages.TryGetValue(image, out var scanlines))
+                        throw new InvalidDataException($"Invalid Apple II title image '{image}' in block '{block.Id}'.");
+                    var padding = files.ReadJson<AkalabethTitlePack.Layout>(SourceFile(layout)).Padding;
+                    AkalabethTitlePack.Encode(scanlines, padding, destination);
+                    break;
+                default:
+                    throw new InvalidDataException($"Invalid '{part.Kind}' recipe in block '{block.Id}'.");
+            }
+        }
+    }
+
+    internal static Dictionary<string, byte[]> Build(RetailModuleFiles files, SourceManifest source,
+        int maxBlockLength, EncodePart encode, Action<Block>? validate = null)
     {
         var recipes = new Dictionary<string, Block>(StringComparer.Ordinal);
         foreach (var block in source.Blocks)
         {
-            if (block.Length is < 0 or > AkalabethRetailDisk.ImageLength || !recipes.TryAdd(block.Id, block))
+            if (block.Length < 0 || block.Length > maxBlockLength || !recipes.TryAdd(block.Id, block))
                 throw new InvalidDataException($"Invalid or duplicate block '{block.Id}' in source set 'rules'.");
         }
-        if (recipes.Count != 12 || !recipes.ContainsKey(source.Inputs[0].Block))
-            throw new InvalidDataException("Expected the D13 and eleven payloads in source set 'rules'.");
 
         var active = new HashSet<string>(StringComparer.Ordinal);
         var rebuilt = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -32,11 +79,7 @@ internal static class RetailReconstruction
             if (!active.Add(id))
                 throw new InvalidDataException($"Reconstruction dependency cycle at block '{id}' in source set 'rules'.");
 
-            var titleKey = AkalabethTitlePack.ResourceForBlock(id);
-            if (titleImages.Count > 0 && titleKey is not null &&
-                block.Parts is not [{ Kind: "encode", Scope: AkalabethTitlePack.Id, Codec: AkalabethTitlePack.Codec }])
-                throw new InvalidDataException($"Expected one Apple II title image recipe in block '{id}'.");
-
+            validate?.Invoke(block);
             var bytes = new byte[block.Length];
             var cursor = 0;
             foreach (var part in block.Parts)
@@ -61,26 +104,8 @@ internal static class RetailReconstruction
                             throw new InvalidDataException($"Copy range from block '{dependency}' is out of bounds in block '{id}'.");
                         data.AsSpan(offset, part.Length).CopyTo(destination);
                         break;
-                    case { Kind: "encode", Scope: "module", Codec: { } codec,
-                        Resources: [var key], Blocks: [], Metadata: { } metadata }:
-                        var location = files.ReadJson<AkalabethRetailResources.EncodingLocation>(SourceFile(metadata));
-                        if (!resources.TryGetValue(key, out var resource))
-                            throw new InvalidDataException($"Missing encoding resource '{key}' in block '{id}'.");
-                        var encoded = RetailCodecs.Encode(codec, resource, location.Pointer);
-                        if (encoded.Length != part.Length)
-                        {
-                            throw new InvalidDataException(
-                                $"Encoded '{key}{location.Pointer}' at Applesoft line {location.Line} in block '{id}' " +
-                                $"uses {encoded.Length} bytes. The original range requires {part.Length}.");
-                        }
-                        encoded.CopyTo(destination);
-                        break;
-                    case { Kind: "encode", Scope: AkalabethTitlePack.Id, Codec: AkalabethTitlePack.Codec,
-                        Resources: [var image], Blocks: [], Metadata: { } layout }:
-                        if (image != titleKey || !titleImages.TryGetValue(image, out var scanlines))
-                            throw new InvalidDataException($"Invalid Apple II title image '{image}' in block '{id}'.");
-                        var padding = files.ReadJson<AkalabethTitlePack.Layout>(SourceFile(layout)).Padding;
-                        AkalabethTitlePack.Encode(scanlines, padding, destination);
+                    case { Kind: "encode" }:
+                        encode(block, part, destination);
                         break;
                     default:
                         throw new InvalidDataException($"Invalid '{part.Kind}' recipe in block '{id}'.");

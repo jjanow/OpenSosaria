@@ -11,6 +11,8 @@ internal static class Program
             Console.WriteLine("OpenSosaria importer");
             Console.WriteLine("  import <retail-akalabeth.d13> <empty-module-directory>");
             Console.WriteLine("  verify <retail-akalabeth.d13> <module-directory>");
+            Console.WriteLine("  import <ultima1-dos-program-directory> <empty-module-directory>");
+            Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory>");
             return 0;
         }
 
@@ -22,14 +24,26 @@ internal static class Program
 
         try
         {
+            var isDosFolder = Directory.Exists(input);
             if (args[0] == "import")
             {
-                AkalabethRetailImporter.Import(input, module);
-                Console.WriteLine($"Imported retail Akalabeth into '{module}'.");
+                if (isDosFolder)
+                {
+                    Ultima1DosImporter.Import(input, module);
+                    Console.WriteLine($"Imported retail Ultima I DOS files into '{module}'.");
+                }
+                else
+                {
+                    AkalabethRetailImporter.Import(input, module);
+                    Console.WriteLine($"Imported retail Akalabeth into '{module}'.");
+                }
             }
             else
             {
-                foreach (var block in AkalabethRetailImporter.Verify(input, module))
+                var blocks = isDosFolder
+                    ? Ultima1DosImporter.Verify(input, module).Select(block => (block.Id, block.Length, block.ContainsOpaqueRanges))
+                    : AkalabethRetailImporter.Verify(input, module).Select(block => (block.Id, block.Length, block.ContainsOpaqueRanges));
+                foreach (var block in blocks)
                 {
                     var opaque = block.ContainsOpaqueRanges ? " (contains opaque ranges)" : "";
                     Console.WriteLine($"rules/{block.Id}: verified {block.Length} bytes{opaque}");

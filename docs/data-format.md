@@ -79,7 +79,8 @@ from `data/` and leaves presentation packs and reconstruction to their own reade
 For `akalabeth-apple2-retail`, `rule-table/base/opening-shop` contains an `offers` array in retail display order.
 Each offer has a unique `item` key referring to an `item` resource, a positive integer `price` in gold
 and a positive integer `quantity` per purchase. An optional `requiredClass` is `fighter` or `mage`.
-An offer without the field is available to both classes. Item names and shop prompts use string-table resources.
+An offer without the field is available to both classes. For older retail imports, startup supplies the
+Fighter requirement for slots 1 and 4 when the field is absent. Item names and shop prompts use string-table resources.
 Dungeon rules use the designated food item as inventory slot 0 and the remaining five offers in order
 as slots 1 through 5 for the rapier, axe, shield, bow and magic amulet. Chest rewards and theft draw from these six slots.
 
@@ -172,6 +173,13 @@ terrain tiles until reimported.
 The optional module resource `string-table/base/commands` contains the command prompt,
 status labels, and surface and dungeon traversal messages. These strings use the same text
 tokens and locale resolution as the startup table. Older modules use Client text for their HUD.
+
+The Ultima I DOS retail format adapter imports an extracted 25-file program directory. Its
+`rule-table/base/overworld-map` and `rule-table/base/settlement-layouts` documents carry dimensions
+and original cell IDs in row order. The `dos-retail` pack stores one byte per pixel for indexed
+images and bit masks, including all stored alignment variants of the space sprites. The
+source recipes restore the original packing and padding. They also encode DOS MZ headers and
+preserve their load images as opaque ranges. The imported profile is available for verification.
 
 ## Byte-for-byte reconstruction
 

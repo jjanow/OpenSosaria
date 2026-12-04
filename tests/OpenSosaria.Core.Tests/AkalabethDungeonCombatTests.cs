@@ -94,6 +94,39 @@ public sealed class AkalabethDungeonCombatTests
     }
 
     [Theory]
+    [InlineData(3, 3, 12, Outcome.Hit, 3, Step.CastleReminder, 3)]
+    [InlineData(3, 1, 4, Outcome.Killed, 3, Step.CastleReminder, 3)]
+    [InlineData(3, 3, 4, Outcome.Killed, -3, Step.CastleNextQuest, 4)]
+    [InlineData(10, 10, 4, Outcome.Killed, -10, Step.CastleKnighthood, -10)]
+    public void CastleRecognizesOnlyAKillOfTheAssignedCreature(int task, int target, int hp, Outcome outcome,
+        int taskAfterAttack, Step audience, int taskAfterAudience)
+    {
+        var (surface, dungeon, random) = EnterDungeon();
+        PrepareReplay(surface, dungeon, random, HitSeed, ArchivedAttributes with { Dexterity = 50, Stamina = 50 });
+        SetMonster(dungeon, target, 2, 1, hp);
+        var player = GetField<object>(surface, "player");
+        SetProperty(player, nameof(surface.QuestTask), task);
+        SetProperty(player, "Name", "Knight");
+        StartAttack(surface, pause: true);
+
+        surface.ChooseWeapon(Weapon.Hands);
+
+        Assert.Equal(outcome, surface.LastAttack!.Value.Outcome);
+        Assert.Equal(Step.DungeonAttackPause, surface.Step);
+        Assert.Equal(taskAfterAttack, surface.QuestTask);
+        surface.CompleteInteraction();
+        if (surface.Step == Step.DungeonPause)
+            surface.CompleteInteraction();
+        Assert.Equal(AkalabethDungeonOutcome.Exited, surface.TakeDungeonCommand(Action.Climb));
+
+        // Jump to the castle as in the prepared ROM turn-in checkpoints.
+        SetProperty(surface, nameof(surface.Position), (7, 18));
+        Assert.Equal(AkalabethSurfaceOutcome.Castle, surface.TakeCommand(AkalabethSurfaceAction.Enter));
+        Assert.Equal(audience, surface.Step);
+        Assert.Equal(taskAfterAudience, surface.QuestTask);
+    }
+
+    [Theory]
     [InlineData(22.75, 7, 0x804ef35b88UL)]
     [InlineData(22.74999999254942, 12, 0x8040000000UL)]
     public void EqualityInTheAccuracyCheckHits(double dexterity, int hp, ulong expectedRandom)
