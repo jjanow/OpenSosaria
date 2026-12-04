@@ -1,0 +1,118 @@
+namespace OpenSosaria.Core.Tests;
+
+public sealed class OverworldSessionTests
+{
+    private enum Terrain { Workshop, Gate, ChargingPad, Fence, Track }
+    private readonly record struct Rover(int Charge, bool HasAccess);
+
+    [Fact]
+    public void TerrainUsesRectangularRowsAndOwnsItsTileBuffer()
+    {
+        Terrain[] tiles = [Terrain.Workshop, Terrain.Gate, Terrain.ChargingPad, Terrain.Fence, Terrain.Track, Terrain.Track];
+        var map = new OverworldMap<Terrain>(3, 2, tiles);
+        tiles[3] = Terrain.Track;
+
+        Assert.Equal((3, 2), (map.Width, map.Height));
+        Assert.True(map.TryGetTerrain((2, 0), out var chargingPad));
+        Assert.Equal(Terrain.ChargingPad, chargingPad);
+        Assert.True(map.TryGetTerrain((0, 1), out var fence));
+        Assert.Equal(Terrain.Fence, fence);
+        Assert.False(map.TryGetTerrain((3, 0), out _));
+        Assert.False(map.TryGetTerrain((-1, 1), out _));
+        Assert.False(map.TryGetTerrain((0, 2), out _));
+        Assert.False(map.TryGetTerrain((1, -1), out _));
+    }
+
+    [Fact]
+    public void StartAndResumePreserveCallerState()
+    {
+        var start = new OverworldState<Rover>((2, 1), 0, new(13, true));
+        var fresh = Start(start);
+        Assert.Equal(start, fresh.State);
+
+        var checkpoint = start with { Turns = 18 };
+        var resumed = Start(checkpoint);
+        Assert.Equal(checkpoint, resumed.State);
+        Assert.Equal(OverworldOutcome.Moved, resumed.TakeAction(OverworldAction.North));
+        Assert.Equal(new OverworldState<Rover>((2, 0), 19, new(12, true)), resumed.State);
+        Assert.Equal(start, fresh.State);
+    }
+
+    [Fact]
+    public void MovementAndWaitApplyRulesToTheResultingTile()
+    {
+        var session = Start(new((0, 0), 0, new(8, true)));
+
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.East));
+        Assert.Equal(new OverworldState<Rover>((1, 0), 1, new(7, true)), session.State);
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.East));
+        Assert.Equal(new OverworldState<Rover>((2, 0), 2, new(6, true)), session.State);
+        Assert.Equal(OverworldOutcome.Waited, session.TakeAction(OverworldAction.Wait));
+        Assert.Equal(new OverworldState<Rover>((2, 0), 3, new(10, true)), session.State);
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.South));
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.West));
+        Assert.Equal(new OverworldState<Rover>((1, 1), 5, new(8, true)), session.State);
+    }
+
+    [Fact]
+    public void RejectedActionsKeepTheWholeSnapshot()
+    {
+        var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, false));
+        var session = Start(checkpoint);
+
+        Assert.Equal(OverworldOutcome.MapBoundary, session.TakeAction(OverworldAction.North));
+        Assert.Equal(OverworldOutcome.MapBoundary, session.TakeAction(OverworldAction.West));
+        Assert.Equal(OverworldOutcome.ImpassableTerrain, session.TakeAction(OverworldAction.East));
+        Assert.Equal(OverworldOutcome.ImpassableTerrain, session.TakeAction(OverworldAction.South));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.TakeAction((OverworldAction)123));
+        Assert.Equal(checkpoint, session.State);
+    }
+
+    [Fact]
+    public void FailedTurnCanRetryFromTheSameSnapshot()
+    {
+        var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
+        var attempts = 0;
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, CanEnter, (next, terrain, action) =>
+        {
+            if (++attempts == 1)
+                throw new InvalidOperationException();
+
+            return AdvanceTurn(next, terrain, action);
+        });
+
+        Assert.Throws<InvalidOperationException>(() => session.TakeAction(OverworldAction.East));
+        Assert.Equal(checkpoint, session.State);
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.East));
+        Assert.Equal(new OverworldState<Rover>((1, 0), 5, new(7, true)), session.State);
+    }
+
+    [Fact]
+    public void InvalidDimensionsAndStartingStatesAreRejected()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OverworldMap<Terrain>(0, 1, []));
+        Assert.Throws<ArgumentException>(() => new OverworldMap<Terrain>(2, 2, [Terrain.Workshop]));
+        Assert.Throws<ArgumentException>(() => Start(new((3, 0), 0, new(8, true))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Start(new((0, 0), -1, new(8, true))));
+    }
+
+    private static OverworldMap<Terrain> Yard() =>
+        new(3, 2, [Terrain.Workshop, Terrain.Gate, Terrain.ChargingPad, Terrain.Fence, Terrain.Track, Terrain.Track]);
+
+    private static OverworldSession<Terrain, Rover> Start(OverworldState<Rover> state) =>
+        new(Yard(), state, CanEnter, AdvanceTurn);
+
+    private static bool CanEnter(Terrain terrain, Rover rover) =>
+        terrain != Terrain.Fence && (terrain != Terrain.Gate || rover.HasAccess);
+
+    private static Rover AdvanceTurn(OverworldState<Rover> next, Terrain terrain, OverworldAction action) =>
+        next.Player with
+        {
+            Charge = (action, terrain) switch
+            {
+                (OverworldAction.Wait, Terrain.ChargingPad) => next.Player.Charge + 4,
+                (OverworldAction.Wait, _) => next.Player.Charge,
+                _ => next.Player.Charge - 1
+            }
+        };
+}
