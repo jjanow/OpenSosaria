@@ -18,6 +18,8 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-04, Ultima I roster bytes after a kill.** When a killing blow removes the final outdoor
+  object, the inactive slot now retains the reduced hit-point word, matching the 1987 DOS retail save.
 - **2026-12-03, Akalabeth surface Escape.** Escape at the overworld prompt closed the Client. It now
   follows the same unavailable-attack rule as A and leaves food and turn state intact.
 - **2026-12-03, Akalabeth preview prompts.** Full-width messages could scroll the command history

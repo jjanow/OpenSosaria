@@ -10,7 +10,8 @@ public enum Ultima1AttackOutcome
     NoTarget,
     Missed,
     Hit,
-    Killed
+    Killed,
+    UnavailableVehicle
 }
 
 public readonly record struct Ultima1AttackResult(Ultima1AttackOutcome Outcome, ushort Frame = 0, int Damage = 0);
@@ -162,7 +163,24 @@ public sealed class Ultima1SurfaceSession
     public Ultima1AttackResult Attack(OverworldAction? direction)
     {
         BeginCommand();
-        var outcome = AttackWithWeapon(direction);
+        var weapon = Character.WeaponIndex;
+        Ultima1AttackResult outcome = weapon >= rules.WeaponRanges.Length || rules.WeaponRanges[weapon] == 0
+            ? new(Ultima1AttackOutcome.UnavailableWeapon)
+            : Shoot(direction, rules.WeaponRanges[weapon], (short)Character.Agility + 50,
+                2, (short)Character.Strength + 8 * weapon);
+        session.TakeAction(OverworldAction.Wait);
+        return outcome;
+    }
+
+    /// <summary>Fires the current vehicle's guns and spends a turn. Wait represents an expired direction
+    /// prompt, and null represents an invalid direction key.</summary>
+    public Ultima1AttackResult Fire(OverworldAction? direction)
+    {
+        BeginCommand();
+        Ultima1AttackResult outcome = TransportIndex is 4 or 5
+            ? Shoot(direction, range: 3, accuracy: 80, minimumDamage: 1,
+                maximumDamage: 10 * TransportIndex, bonusDamage: 30)
+            : new(Ultima1AttackOutcome.UnavailableVehicle);
         session.TakeAction(OverworldAction.Wait);
         return outcome;
     }
@@ -502,11 +520,9 @@ public sealed class Ultima1SurfaceSession
         hostileAttacks.Add(new(monster, projectile == player));
     }
 
-    private Ultima1AttackResult AttackWithWeapon(OverworldAction? direction)
+    private Ultima1AttackResult Shoot(OverworldAction? direction, int range, int accuracy,
+        int minimumDamage, int maximumDamage, int bonusDamage = 0)
     {
-        var weapon = Character.WeaponIndex;
-        if (weapon >= rules.WeaponRanges.Length || rules.WeaponRanges[weapon] == 0)
-            return new(Ultima1AttackOutcome.UnavailableWeapon);
         if (direction is null)
             return new(Ultima1AttackOutcome.InvalidDirection);
 
@@ -519,9 +535,9 @@ public sealed class Ultima1SurfaceSession
             OverworldAction.Wait => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(direction))
         };
-        var damage = random.Roll(2, (short)Character.Strength + 8 * weapon);
+        var damage = bonusDamage + random.Roll(minimumDamage, maximumDamage);
         var cell = Position;
-        for (var range = 0; range < rules.WeaponRanges[weapon]; range++)
+        for (var step = 0; step < range; step++)
         {
             cell = (cell.X + dx, cell.Y + dy);
             var frame = SurfaceFrame(cell, firstSlot: 1);
@@ -530,7 +546,7 @@ public sealed class Ultima1SurfaceSession
             if (!IsHostile(frame))
                 continue;
 
-            if (random.Roll(1, 100) > (short)Character.Agility + 50)
+            if (random.Roll(1, 100) > accuracy)
                 return new(Ultima1AttackOutcome.Missed, frame);
 
             var index = objects.Find(Wrap(cell), start: 1);
@@ -539,11 +555,9 @@ public sealed class Ultima1SurfaceSession
 
             var target = objects[index];
             var remaining = unchecked((short)(target.HitPoints - damage));
+            objects[index] = target with { HitPoints = unchecked((ushort)remaining) };
             if (remaining > 0)
-            {
-                objects[index] = target with { HitPoints = (ushort)remaining };
                 return new(Ultima1AttackOutcome.Hit, frame, damage);
-            }
 
             objects.RemoveAt(index);
             hostileCount--;
