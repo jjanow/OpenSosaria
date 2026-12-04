@@ -12,6 +12,8 @@ public sealed class Ultima1DosSave
 {
     public const int RecordLength = 0x334;
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
+    private const int WeaponQuantityOffset = 0x60;
+    private const int LastSignpostOffset = 0xa8;
     private const int SurfaceObjectTableOffset = 0xb4;
     private readonly byte[] record;
 
@@ -43,6 +45,14 @@ public sealed class Ultima1DosSave
     public ushort SurfaceY => ReadWord(0x36);
     public uint SurfaceTurns => BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(0xac));
 
+    /// <summary>Reads the saved quantity of a weapon by its DOS inventory index.</summary>
+    public ushort GetWeaponQuantity(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, 15);
+        return ReadWord(WeaponQuantityOffset + index * 2);
+    }
+
     internal bool HasTimeMachineGems =>
         ReadWord(0x4c) != 0 && ReadWord(0x4e) != 0 && ReadWord(0x50) != 0 && ReadWord(0x52) != 0;
 
@@ -59,6 +69,56 @@ public sealed class Ultima1DosSave
 
     internal Ultima1SurfaceObjects LoadSurfaceObjects() =>
         new(record.AsSpan(SurfaceObjectTableOffset), ReadWord(0xaa) + 1);
+
+    internal (Ultima1DosSave Save, bool QuestCompleted, Ultima1SignpostEffect Effect, int RewardIndex, int Amount)
+        VisitSignpost(int signpost, int attribute)
+    {
+        var questOffset = 0x3a + (8 - signpost) * 2;
+        var questCompleted = (signpost & 1) != 0 && ReadWord(questOffset) == ushort.MaxValue;
+        var repeat = ReadWord(LastSignpostOffset) == signpost;
+        var effect = signpost == 6 ? Ultima1SignpostEffect.Silent : Ultima1SignpostEffect.NoEffect;
+        if (repeat && !questCompleted)
+            return (this, false, effect, 0, 0);
+
+        var updated = (byte[])record.Clone();
+        var rewardIndex = 0;
+        var amount = 0;
+        if (questCompleted)
+            WriteWord(questOffset, 1);
+        if (!repeat)
+        {
+            WriteWord(LastSignpostOffset, signpost);
+            if (signpost == 2)
+            {
+                for (var weapon = 1; weapon <= 15; weapon++)
+                {
+                    if (GetWeaponQuantity(weapon) != 0)
+                        continue;
+
+                    WriteWord(WeaponQuantityOffset + weapon * 2, 1);
+                    (effect, rewardIndex, amount) = (Ultima1SignpostEffect.Weapon, weapon, 1);
+                    break;
+                }
+            }
+            else if (signpost != 6)
+            {
+                var offset = 0x16 + 2 * attribute;
+                var current = (short)ReadWord(offset);
+                if (current != 99)
+                {
+                    var gain = unchecked((short)(current + 8)) / 10;
+                    if (unchecked((short)(current + gain)) > 99)
+                        gain = 99 - current;
+                    WriteWord(offset, current + gain);
+                    (effect, rewardIndex, amount) = (Ultima1SignpostEffect.Attribute, attribute, gain);
+                }
+            }
+        }
+        return (new Ultima1DosSave(updated, Name.Length), questCompleted, effect, rewardIndex, amount);
+
+        void WriteWord(int offset, int value) =>
+            BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(offset), unchecked((ushort)value));
+    }
 
     internal Ultima1DosSave WithSurfaceProgress((int X, int Y) position, uint turns, ushort food,
         ushort coin, ushort experience, ushort transportIndex, Ultima1SurfaceObjects objects)

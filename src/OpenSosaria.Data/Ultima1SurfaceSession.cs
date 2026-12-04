@@ -1,4 +1,5 @@
 using OpenSosaria.Core;
+using static OpenSosaria.Data.Ultima1OutdoorLocations;
 
 namespace OpenSosaria.Data;
 
@@ -45,12 +46,13 @@ public sealed class Ultima1SurfaceSession
     private readonly Ultima1SurfaceObjects objects;
     private readonly Ultima1SurfaceRules rules;
     private readonly Ultima1SurfaceRandom random;
+    private readonly Func<int, byte[]>? readSettlement;
     private readonly List<Ultima1HostileAttack> hostileAttacks = [];
     private int hostileCount;
     private int idlePolls;
 
     internal Ultima1SurfaceSession(OverworldMap<byte> map, Ultima1DosSave character, Action<Ultima1DosSave> writeSlot,
-        Ultima1SurfaceRules rules, DateTimeOffset localTime)
+        Ultima1SurfaceRules rules, DateTimeOffset localTime, Func<int, byte[]>? readSettlement = null)
     {
         if (character.TransportIndex >= rules.FoodIntervals.Length ||
             character.TransportIndex >= rules.PursuitThresholds.Length)
@@ -59,6 +61,7 @@ public sealed class Ultima1SurfaceSession
         Character = character;
         this.writeSlot = writeSlot;
         this.rules = rules;
+        this.readSettlement = readSettlement;
         objects = character.LoadSurfaceObjects();
         for (var i = 0; i < objects.Count; i++)
         {
@@ -78,7 +81,7 @@ public sealed class Ultima1SurfaceSession
             blockedMovementAdvancesTurn: true);
     }
 
-    public Ultima1DosSave Character { get; }
+    public Ultima1DosSave Character { get; private set; }
     public OverworldMap<byte> Map => session.Map;
     public (int X, int Y) Position => session.State.Position;
     public uint Turns => unchecked((uint)session.State.Turns);
@@ -90,6 +93,7 @@ public sealed class Ultima1SurfaceSession
     public IReadOnlyList<Ultima1HostileAttack> LastHostileAttacks { get; }
     public bool HasQuit { get; private set; }
     public Exception? SaveError { get; private set; }
+    public Ultima1AreaEntry? AreaEntry { get; private set; }
 
     public bool TryGetGroundFrame((int X, int Y) position, out byte frame)
     {
@@ -146,7 +150,7 @@ public sealed class Ultima1SurfaceSession
     /// <summary>Records an empty prompt poll. Returns true when the deadline spends a turn as Pass.</summary>
     public bool PollIdle()
     {
-        if (HasQuit || !IsAlive || ++idlePolls < IdlePollLimit)
+        if (HasQuit || AreaEntry is not null || !IsAlive || ++idlePolls < IdlePollLimit)
             return false;
 
         TakeAction(OverworldAction.Wait);
@@ -162,6 +166,48 @@ public sealed class Ultima1SurfaceSession
         session.TakeAction(OverworldAction.Wait);
         return outcome;
     }
+
+    /// <summary>Reads the landmark or terrain underfoot, then spends an outdoor turn.</summary>
+    public Ultima1SurfaceInformation InformAndSearch()
+    {
+        BeginCommand();
+        var locations = RequireLocations();
+        var landmark = locations.Find(Position);
+        TryGetGroundFrame(Position, out var ground);
+        var description = locations.Describe(landmark, ground, Continent(Position));
+        session.TakeAction(OverworldAction.Wait);
+        return new(landmark, description);
+    }
+
+    /// <summary>Applies the landmark interaction or starts the handoff to an interior area.</summary>
+    public Ultima1EnterResult Enter()
+    {
+        BeginCommand();
+        var locations = RequireLocations();
+        var landmark = locations.Find(Position);
+        Ultima1SignpostVisit? visit = null;
+        if (landmark?.Kind == Ultima1LandmarkKind.Signpost)
+        {
+            var index = landmark.Id - 41;
+            var inscription = locations.ReadInscription(index);
+            var reward = Character.VisitSignpost(index, locations.ReadRewardAttribute(index));
+            var name = reward.Effect is Ultima1SignpostEffect.Attribute or Ultima1SignpostEffect.Weapon
+                ? locations.ReadRewardName(reward.Effect, reward.RewardIndex) : null;
+            Character = reward.Save;
+            visit = new(inscription, reward.QuestCompleted, reward.Effect, name, reward.Amount);
+        }
+        else if (landmark is not null)
+        {
+            AreaEntry = CreateAreaEntry(landmark, locations);
+        }
+
+        session.TakeAction(OverworldAction.Wait);
+        return new(landmark, visit, AreaEntry);
+    }
+
+    /// <summary>Captures the live player record and surface objects for a save or area handoff.</summary>
+    public Ultima1DosSave CaptureCharacter() =>
+        Character.WithSurfaceProgress(Position, Turns, Food, Coin, Experience, TransportIndex, objects);
 
     /// <summary>Boards the first transport under the player and spends a turn on overworld branches.</summary>
     public Ultima1BoardOutcome Board()
@@ -216,7 +262,7 @@ public sealed class Ultima1SurfaceSession
         BeginCommand();
         try
         {
-            writeSlot(Character.WithSurfaceProgress(Position, Turns, Food, Coin, Experience, TransportIndex, objects));
+            writeSlot(CaptureCharacter());
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -227,6 +273,47 @@ public sealed class Ultima1SurfaceSession
         SaveError = null;
         HasQuit = true;
         return true;
+    }
+
+    private Ultima1OutdoorLocations RequireLocations() =>
+        rules.Locations ?? throw new InvalidOperationException("The surface session has no location data.");
+
+    private Ultima1AreaEntry CreateAreaEntry(Ultima1Landmark landmark, Ultima1OutdoorLocations locations)
+    {
+        var (x, y) = Position;
+        var water = 0;
+        var grass = 0;
+        var woods = 0;
+        for (var dx = -1; dx <= 1; dx++)
+        {
+            for (var dy = -1; dy <= 1; dy++)
+            {
+                switch (SurfaceFrame((x + dx, y + dy), firstSlot: 1))
+                {
+                    case 0: water++; break;
+                    case 1: grass++; break;
+                    case 2: woods++; break;
+                }
+            }
+        }
+        var nearby = new Ultima1NearbyTerrain(water, grass, woods);
+        if (landmark.Kind == Ultima1LandmarkKind.Dungeon)
+            return new Ultima1DungeonEntry(landmark, (1, 1), nearby, 1, OverworldAction.South,
+                unchecked((ushort)(Character.Seed + 5 * x + 3 * y + 17)));
+
+        var castle = landmark.Kind == Ultima1LandmarkKind.Castle;
+        var index = castle ? (landmark.Id - 1) % 2 : 2 + (landmark.Id - 1) % 8;
+        var tiles = (readSettlement ?? throw new InvalidOperationException("No settlement layouts are available."))(index);
+        var actors = locations.ReadActors(index);
+        int? castleKey = null;
+        if (castle)
+        {
+            var row = index == 0 ? 14 : 4;
+            tiles[row * SettlementWidth + 31] = tiles[row * SettlementWidth + 35] = 11;
+            castleKey = 60 + (random.Roll(1, 255) & 1);
+        }
+        return new Ultima1SettlementEntry(landmark, castle ? (0, 9) : (19, 17), nearby, index,
+            new(SettlementWidth, SettlementHeight, tiles), actors, castleKey);
     }
 
     private ((int X, int Y) Position, OverworldOutcome? Blocked) ResolveMove(
@@ -253,6 +340,11 @@ public sealed class Ultima1SurfaceSession
 
     private SurfaceTravel AdvanceTurn(OverworldState<SurfaceTravel> state)
     {
+        if (AreaEntry is not null)
+        {
+            hostileAttacks.Clear();
+            return state.Player;
+        }
         var position = state.Position;
         var transportIndex = state.Player.TransportIndex;
         if (transportIndex != TransportIndex)
@@ -517,6 +609,8 @@ public sealed class Ultima1SurfaceSession
 
     private void BeginCommand()
     {
+        if (AreaEntry is not null)
+            throw new InvalidOperationException("The character has entered an interior area.");
         if (HasQuit || !IsAlive)
             throw new InvalidOperationException("The surface session has ended.");
 
