@@ -118,6 +118,14 @@ public sealed class AkalabethStartup
             if (!items.Add(offer.ItemKey))
                 throw new InvalidDataException($"Duplicate shop offer for '{offer.ItemKey}'.");
         }
+
+        // Early retail imports omitted the two class gates.
+        foreach (var weapon in new[] { AkalabethWeapon.Rapier, AkalabethWeapon.Bow })
+        {
+            var slot = (int)weapon;
+            if (offers[slot].RequiredClass is null)
+                offers[slot] = offers[slot] with { RequiredClass = AkalabethClass.Fighter };
+        }
         return offers.AsReadOnly();
     }
 

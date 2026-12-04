@@ -253,6 +253,10 @@ public sealed class AkalabethSurface
 
         LastAttack = result;
         LastAmuletChargeSpent = weapon == AkalabethWeapon.Amulet && Dungeon!.LastAmuletChargeSpent;
+        if (result is { Outcome: AkalabethAttackOutcome.Killed, TargetType: int target } && player.QuestTask == target)
+        {
+            player.QuestTask = -target;
+        }
         if (PauseEnabled && result.Outcome is AkalabethAttackOutcome.Missed or AkalabethAttackOutcome.Hit or AkalabethAttackOutcome.Killed)
         {
             Step = AkalabethSurfaceStep.DungeonAttackPause;

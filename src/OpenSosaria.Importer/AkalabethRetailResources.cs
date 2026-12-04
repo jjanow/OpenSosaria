@@ -160,7 +160,9 @@ internal sealed class AkalabethRetailResources
             if (sourceSlot != slot)
                 throw new InvalidDataException($"Unexpected shop item slot at Applesoft line {line}.");
             var price = Number(line, [(byte)':', (byte)'P', Equal], Shop, $"/offers/{Id(slot)}/price");
-            offers[slot] = new(Item(slot), price, commonQuantity + (slot == 0 ? extraFood : 0));
+            // The retail purchase gates at 60227 and 60228 exclude Mages from these slots.
+            var requiredClass = slot is 1 or 4 ? "fighter" : null;
+            offers[slot] = new(Item(slot), price, commonQuantity + (slot == 0 ? extraFood : 0), requiredClass);
         }
         Documents.Add(Shop, new { offers });
 
@@ -219,7 +221,7 @@ internal sealed class AkalabethRetailResources
     }
 
     internal sealed record Label(string Table, string Entry);
-    internal sealed record Offer(string Item, int Price, int Quantity);
+    internal sealed record Offer(string Item, int Price, int Quantity, string? RequiredClass);
     internal sealed record Field(ByteRange Range, string Resource, string Codec, EncodingLocation Location);
     internal sealed record EncodingLocation(string Pointer, int Line, string Kind, int? Index = null);
 }
