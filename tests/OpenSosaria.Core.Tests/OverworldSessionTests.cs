@@ -328,6 +328,44 @@ public sealed class OverworldSessionTests
     }
 
     [Fact]
+    public void AreaControllerCanResumeAtAnotherEntranceAndRetryFailedArrival()
+    {
+        var departure = new OverworldState<Rover>((0, 0), 9, new(12, true));
+        var outside = Start(departure);
+        var suspended = new OverworldState<Rover>((1, 1), 4, new(0, false));
+        var arrivalPosition = (X: 2, Y: 0);
+        var arrivalPlayer = suspended.Player with { Charge = departure.Player.Charge };
+        var arrivals = 0;
+        var yard = new OverworldSession<Terrain, Rover>(Yard(), suspended, CanEnter, (next, terrain, action) =>
+        {
+            Assert.Equal(new OverworldState<Rover>(arrivalPosition, 10, arrivalPlayer), next);
+            Assert.Equal(Terrain.ChargingPad, terrain);
+            Assert.Equal(OverworldAction.Wait, action);
+            if (++arrivals == 1)
+                throw new InvalidOperationException("Arrival failed.");
+
+            return AdvanceTurn(next, terrain, action);
+        });
+        var areas = new OverworldAreaSession<Terrain, Rover>(outside,
+            (_, _) => throw new InvalidOperationException("Unexpected boundary exit."));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => areas.TravelTo(yard, arrivalPlayer, (3, 0)));
+        Assert.Equal(0, arrivals);
+        Assert.Throws<InvalidOperationException>(() => areas.TravelTo(yard, arrivalPlayer, arrivalPosition));
+        Assert.Same(outside, areas.ActiveArea);
+        Assert.Equal(departure, outside.State);
+        Assert.Equal(suspended, yard.State);
+
+        areas.TravelTo(yard, arrivalPlayer, arrivalPosition);
+
+        Assert.Same(yard, areas.ActiveArea);
+        Assert.Equal(new OverworldState<Rover>(arrivalPosition, 10, new(16, false)), yard.State);
+        Assert.Equal(OverworldOutcome.ImpassableTerrain, areas.TakeAction(OverworldAction.West));
+        Assert.Equal(departure, outside.State);
+        Assert.Equal(2, arrivals);
+    }
+
+    [Fact]
     public void ExplicitMoveBlockerTakesPrecedenceOverBoundaryExit()
     {
         var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));

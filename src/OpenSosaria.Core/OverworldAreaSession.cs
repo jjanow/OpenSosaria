@@ -31,13 +31,18 @@ public sealed class OverworldAreaSession<TTerrain, TPlayer>
     }
 
     /// <summary>Applies transferred state on arrival and switches areas after that turn completes.</summary>
-    public void TravelTo(OverworldSession<TTerrain, TPlayer> destination, TPlayer player)
+    public void TravelTo(OverworldSession<TTerrain, TPlayer> destination, TPlayer player) =>
+        TravelTo(destination, player, null);
+
+    /// <summary>Travels to the given position, or resumes the destination's saved position when null.</summary>
+    public void TravelTo(OverworldSession<TTerrain, TPlayer> destination, TPlayer player,
+        (int X, int Y)? arrivalPosition)
     {
         ArgumentNullException.ThrowIfNull(destination);
         if (destination == ActiveArea)
             throw new ArgumentException("The destination must be a different area.", nameof(destination));
 
-        destination.TakeArrivalTurn(ActiveArea.State.Turns, player);
+        destination.TakeArrivalTurn(ActiveArea.State.Turns, player, arrivalPosition ?? destination.State.Position);
         ActiveArea = destination;
     }
 }
