@@ -492,6 +492,68 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(0xab, written.ToArray()[0xe3]);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void UnarmedTravelRejectsFireAndSpendsOneTurn(ushort transport)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, transport);
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot);
+
+        Assert.Equal(new(Ultima1AttackOutcome.UnavailableVehicle), surface.Fire(null));
+        Assert.Equal(1u, surface.Turns);
+    }
+
+    [Theory]
+    [InlineData(4, 2040, 0, Ultima1AttackOutcome.Hit, 52)]
+    [InlineData(5, 0, 0, Ultima1AttackOutcome.Hit, 77)]
+    [InlineData(5, 2104, 100, Ultima1AttackOutcome.Missed, 0)]
+    public void FireUsesTheVehicleDamageAndFixedAccuracy(ushort transport, ushort seed, ushort agility,
+        Ultima1AttackOutcome outcome, int damage)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, transport);
+        SetWord(slot, 0x32, unchecked((ushort)(seed - Ultima1DosSave.ClockSeed(default) % 999)));
+        SetWord(slot, 0x1a, agility);
+        PutObject(slot, 1, 27, x: 4, y: 0, hits: 100);
+        PutObject(slot, 2, 29, x: 5, y: 0, hits: 1);
+        var surface = Start(new(6, 1, [1, 1, 1, 1, 1, 1]), slot);
+
+        Assert.Equal(new(outcome, 27, damage), surface.Fire(OverworldAction.East));
+        var savedObjects = surface.CaptureCharacter().ReadSurfaceObjects();
+        Assert.Equal(100 - damage, savedObjects[1].HitPoints);
+        Assert.Equal(1, savedObjects[2].HitPoints);
+    }
+
+    [Fact]
+    public void BoardingEnablesFireAndTimeoutCanHitAnObjectUnderThePlayer()
+    {
+        var slot = MakeSlot();
+        PutObject(slot, 1, 15, x: 1, y: 0, hits: 0);
+        PutObject(slot, 2, 27, x: 1, y: 0, hits: 1);
+        var rules = NoSpawns with { MonsterDamage = [0, 0, 0, 0, 2] };
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot, rules);
+
+        Assert.Equal(Ultima1BoardOutcome.Boarded, surface.Board());
+        Assert.Equal(new(Ultima1AttackOutcome.InvalidDirection), surface.Fire(null));
+        Assert.Equal(1, surface.CaptureCharacter().ReadSurfaceObjects()[1].HitPoints);
+
+        var shot = surface.Fire(OverworldAction.Wait);
+        Assert.Equal(Ultima1AttackOutcome.Killed, shot.Outcome);
+        Assert.Equal(27, shot.Frame);
+        Assert.Equal(3u, surface.Turns);
+        var save = surface.CaptureCharacter();
+        Assert.Single(save.ReadSurfaceObjects());
+        using var written = new MemoryStream();
+        save.WriteTo(written);
+        Assert.Equal(1 - shot.Damage, BinaryPrimitives.ReadInt16LittleEndian(written.ToArray().AsSpan(0xcc)));
+    }
+
     [Fact]
     public void InformLeavesTheQuestAndRewardForEnterAndSavingKeepsRepeatSuppression()
     {
