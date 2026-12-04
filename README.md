@@ -45,7 +45,8 @@ and verifies that it can reconstruct every input file. Headless startup supports
 and the four-slot DOS roster. The selected character can start a headless overworld session at the saved
 position. The session supports walking or movement from a mounted save, explicit and idle passes,
 a tile-frame viewport, and saving to the selected slot. Ready selects a weapon, armour or spell.
-Ztats exposes the live statistics and possessions across inventory pages. Ultima I gameplay is in development.
+Outdoor Cast uses the readied spell, including Prayer, Magic Missile and Kill. Ztats exposes live
+statistics and possessions across inventory pages. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 
