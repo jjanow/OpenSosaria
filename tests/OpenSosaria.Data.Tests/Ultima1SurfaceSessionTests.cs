@@ -554,6 +554,136 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(1 - shot.Damage, BinaryPrimitives.ReadInt16LittleEndian(written.ToArray().AsSpan(0xcc)));
     }
 
+    [Theory]
+    [InlineData(Ultima1EquipmentKind.Weapon, 0x2a, 0x60, 15, "Weapon")]
+    [InlineData(Ultima1EquipmentKind.Armour, 0x2e, 0x54, 5, "Armour")]
+    [InlineData(Ultima1EquipmentKind.Spell, 0x2c, 0x80, 10, "Spell")]
+    public void ReadyKeepsSparseLettersWaitsForAnItemAndPersistsEquipment(
+        Ultima1EquipmentKind kind, int equippedOffset, int quantityOffset, int index, string name)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, equippedOffset, 1);
+        SetWord(slot, quantityOffset, ushort.MaxValue);
+        SetWord(slot, quantityOffset + 2, 1);
+        SetWord(slot, quantityOffset + index * 2, 2);
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot, InventoryRules());
+
+        surface.StartReady();
+        Assert.NotNull(surface.ReadyCategoryPrompt);
+        surface.ChooseReadyCategory(kind);
+        var menu = Assert.IsType<Ultima1ReadyMenu>(surface.ReadyMenu);
+        Assert.Equal([0, 1, index], menu.Choices.Select(choice => choice.Index));
+        Assert.Equal(new(index, (char)('a' + index), name + index), menu.Choices[^1]);
+        Assert.All(Enumerable.Range(0, 1501), _ => Assert.False(surface.PollIdle()));
+        Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
+        Assert.Equal(0u, surface.Turns);
+
+        surface.ChooseReadyItem(2);
+        Assert.Equal(name + "1", surface.LastReadyMessage);
+        surface.StartReady();
+        surface.ChooseReadyCategory(kind);
+        surface.ChooseReadyItem(index);
+        Assert.Equal(name + index, surface.LastReadyMessage);
+        Assert.Equal((2u, 7), (surface.Turns, (int)surface.Food));
+
+        using var output = new MemoryStream();
+        surface.CaptureCharacter().WriteTo(output);
+        var written = output.ToArray();
+        Assert.Equal(index, BinaryPrimitives.ReadUInt16LittleEndian(written.AsSpan(equippedOffset)));
+        Assert.Equal(slot[0x4c..0xa8], written[0x4c..0xa8]);
+    }
+
+    [Fact]
+    public void ReadyTimeoutAndInvalidCategorySpendOneTurnEach()
+    {
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), MakeSlot(), InventoryRules());
+
+        surface.StartReady();
+        Assert.All(Enumerable.Range(0, 1499), _ => Assert.False(surface.PollIdle()));
+        Assert.True(surface.PollIdle());
+        Assert.Equal("No selection", surface.LastReadyMessage);
+        Assert.Null(surface.ReadyCategoryPrompt);
+        Assert.Equal(1u, surface.Turns);
+        Assert.False(surface.PollIdle());
+
+        surface.StartReady();
+        surface.ChooseReadyCategory(null);
+        Assert.Equal("No selection", surface.LastReadyMessage);
+        Assert.Equal((2u, 7), (surface.Turns, (int)surface.Food));
+    }
+
+    [Fact]
+    public void ZtatsUsesLiveStateAndWaitsAtEachPageUntilAcknowledged()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x10, 2);
+        SetWord(slot, 0x12, 3);
+        SetWord(slot, 0x14, 1);
+        SetWord(slot, 0x24, 110);
+        SetWord(slot, 0x26, 998);
+        SetWord(slot, 0x1a, 100);
+        SetWord(slot, 0x2a, 1);
+        SetWord(slot, 0x2c, 10);
+        SetWord(slot, 0x2e, 5);
+        SetWord(slot, 0xa6, 19);
+        foreach (var (offset, count) in new[] { (0x54, 6), (0x60, 16), (0x80, 11), (0x96, 8), (0x4c, 4) })
+        {
+            for (var index = 0; index < count; index++)
+                SetWord(slot, offset + index * 2, (ushort)(index + 1));
+        }
+        PutObject(slot, 1, 27, x: 2, y: 0, hits: 1);
+        PutObject(slot, 2, 11, x: 1, y: 0, hits: 0);
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot, InventoryRules());
+        Assert.Equal(Ultima1AttackOutcome.Killed, surface.Attack(OverworldAction.East).Outcome);
+        Assert.Equal(Ultima1BoardOutcome.Boarded, surface.Board());
+
+        surface.OpenZtats();
+        var first = Assert.IsType<Ultima1ZtatsPage>(surface.ZtatsPage);
+        Assert.Equal("Player Rill", first.PlayerLine);
+        Assert.Equal("Level 2 Female Race2 Class3", first.Description);
+        Assert.Equal("More", first.MoreLabel);
+        Assert.Equal(26, first.Entries.Count);
+        Assert.Equal([new("Attribute0", 12), new("Attribute2", 100), new("Copper", 1), new("Silver", 2),
+            new("Gold", 1), new("Kills", 19)], first.Entries.Take(6));
+        Assert.Contains(new Ultima1ZtatsEntry("Armour5", 6, true), first.Entries);
+        Assert.Contains(new Ultima1ZtatsEntry("Weapon1", 2, true), first.Entries);
+        Assert.All(Enumerable.Range(0, 1501), _ => Assert.False(surface.PollIdle()));
+        Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.East));
+        Assert.Equal(2u, surface.Turns);
+
+        surface.AdvanceZtats();
+        var second = Assert.IsType<Ultima1ZtatsPage>(surface.ZtatsPage);
+        Assert.Null(second.Heading);
+        Assert.Null(second.MoreLabel);
+        Assert.Null(second.PlayerLine);
+        Assert.Contains(new Ultima1ZtatsEntry("Spell10", 11, true), second.Entries);
+        Assert.Contains(new Ultima1ZtatsEntry("Transport1", 2, true), second.Entries);
+        Assert.Equal(new("Gem3", 4), second.Entries[^1]);
+        Assert.Equal(2u, surface.Turns);
+
+        surface.AdvanceZtats();
+        Assert.Null(surface.ZtatsPage);
+        Assert.Equal((3u, 6), (surface.Turns, (int)surface.Food));
+    }
+
+    [Fact]
+    public void ZtatsWithExactlyOneFullPageReturnsAfterOneAcknowledgement()
+    {
+        var slot = MakeSlot();
+        for (var index = 1; index < 16; index++)
+            SetWord(slot, 0x60 + 2 * index, 1);
+        for (var index = 1; index < 11; index++)
+            SetWord(slot, 0x80 + 2 * index, 1);
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot, InventoryRules());
+
+        surface.OpenZtats();
+        Assert.Equal(26, surface.ZtatsPage?.Entries.Count);
+        Assert.Null(surface.ZtatsPage?.MoreLabel);
+        surface.AdvanceZtats();
+        Assert.Null(surface.ZtatsPage);
+        Assert.Equal(1u, surface.Turns);
+    }
+
     [Fact]
     public void InformLeavesTheQuestAndRewardForEnterAndSavingKeepsRepeatSuppression()
     {
@@ -629,6 +759,40 @@ public sealed class Ultima1SurfaceSessionTests
         data[0x191c + id - 1] = y;
         SetWord(data, 0x307c + 2 * id, (ushort)nameOffset);
         Encoding.ASCII.GetBytes(name, data.AsSpan(nameOffset));
+    }
+
+    private static Ultima1SurfaceRules InventoryRules()
+    {
+        var data = new byte[0x39d5];
+        var nameOffset = 0x100;
+        foreach (var (table, count, label) in new[]
+        {
+            (0x277e, 16, "Weapon"), (0x283c, 4, "Race"), (0x2860, 4, "Class"), (0x28aa, 7, "Attribute"),
+            (0x2910, 11, "Spell"), (0x2968, 6, "Armour"), (0x29ae, 8, "Transport"), (0x29e4, 4, "Gem")
+        })
+        {
+            for (var index = 0; index < count; index++)
+            {
+                SetWord(data, table + 2 * index, (ushort)nameOffset);
+                PutText(nameOffset, label + index);
+                nameOffset += 16;
+            }
+        }
+        PutText(0x26be, "No selection");
+        PutText(0x3962, "More");
+        PutText(0x397b, "Player ");
+        PutText(0x3984, "Level ");
+        PutText(0x3994, " Female ");
+        PutText(0x399d, "Copper");
+        PutText(0x39ab, "Silver");
+        PutText(0x39b9, "Gold");
+        PutText(0x39c7, "Kills");
+        var loadImage = new byte[0xd480 + data.Length];
+        data.CopyTo(loadImage.AsSpan(0xd480));
+        using var stream = new MemoryStream(loadImage);
+        return NoSpawns with { Inventory = Ultima1SurfaceRules.Read(stream).Inventory };
+
+        void PutText(int offset, string value) => Encoding.ASCII.GetBytes(value, data.AsSpan(offset));
     }
 
     private static Ultima1SurfaceSession Start(OverworldMap<byte> map, byte[] slot, Ultima1SurfaceRules? rules = null) =>

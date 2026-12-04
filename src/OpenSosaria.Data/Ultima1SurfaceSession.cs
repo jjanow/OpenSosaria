@@ -51,6 +51,7 @@ public sealed class Ultima1SurfaceSession
     private readonly List<Ultima1HostileAttack> hostileAttacks = [];
     private int hostileCount;
     private int idlePolls;
+    private Queue<Ultima1ZtatsPage>? ztatsPages;
 
     internal Ultima1SurfaceSession(OverworldMap<byte> map, Ultima1DosSave character, Action<Ultima1DosSave> writeSlot,
         Ultima1SurfaceRules rules, DateTimeOffset localTime, Func<int, byte[]>? readSettlement = null)
@@ -95,6 +96,10 @@ public sealed class Ultima1SurfaceSession
     public bool HasQuit { get; private set; }
     public Exception? SaveError { get; private set; }
     public Ultima1AreaEntry? AreaEntry { get; private set; }
+    public string? ReadyCategoryPrompt { get; private set; }
+    public Ultima1ReadyMenu? ReadyMenu { get; private set; }
+    public string? LastReadyMessage { get; private set; }
+    public Ultima1ZtatsPage? ZtatsPage => ztatsPages?.Peek();
 
     public bool TryGetGroundFrame((int X, int Y) position, out byte frame)
     {
@@ -148,14 +153,75 @@ public sealed class Ultima1SurfaceSession
         return session.TakeAction(action);
     }
 
-    /// <summary>Records an empty prompt poll. Returns true when the deadline spends a turn as Pass.</summary>
+    /// <summary>Records an empty poll. Returns true when a prompt deadline spends a turn.</summary>
     public bool PollIdle()
     {
-        if (HasQuit || AreaEntry is not null || !IsAlive || ++idlePolls < IdlePollLimit)
+        if (HasQuit || AreaEntry is not null || !IsAlive || ReadyMenu is not null || ztatsPages is not null ||
+            ++idlePolls < IdlePollLimit)
             return false;
 
-        TakeAction(OverworldAction.Wait);
+        if (ReadyCategoryPrompt is not null)
+            ChooseReadyCategory(null);
+        else
+            TakeAction(OverworldAction.Wait);
         return true;
+    }
+
+    /// <summary>Opens Ready's timed category prompt without spending a turn.</summary>
+    public void StartReady()
+    {
+        BeginCommand();
+        ReadyCategoryPrompt = RequireInventory().CategoryPrompt;
+        LastReadyMessage = null;
+    }
+
+    /// <summary>Opens the selected category. A null category ends the command as no selection.</summary>
+    public void ChooseReadyCategory(Ultima1EquipmentKind? kind)
+    {
+        if (ReadyCategoryPrompt is null)
+            throw new InvalidOperationException("The Ready category prompt is closed.");
+
+        var inventory = RequireInventory();
+        if (kind is Ultima1EquipmentKind category)
+        {
+            ReadyMenu = inventory.ReadyMenu(Character, category);
+            ReadyCategoryPrompt = null;
+            return;
+        }
+
+        LastReadyMessage = inventory.NoSelection;
+        ReadyCategoryPrompt = null;
+        idlePolls = 0;
+        session.TakeAction(OverworldAction.Wait);
+    }
+
+    /// <summary>Closes Ready and spends a turn. A null or unavailable inventory index keeps the equipment.</summary>
+    public void ChooseReadyItem(int? index)
+    {
+        var menu = ReadyMenu ?? throw new InvalidOperationException("The Ready item prompt is closed.");
+        (Character, LastReadyMessage) = RequireInventory().ReadyItem(Character, menu.Kind, index);
+        ReadyMenu = null;
+        idlePolls = 0;
+        session.TakeAction(OverworldAction.Wait);
+    }
+
+    /// <summary>Opens the inventory using the live outdoor state.</summary>
+    public void OpenZtats()
+    {
+        BeginCommand();
+        ztatsPages = RequireInventory().Ztats(Character, Coin, Experience, TransportIndex);
+    }
+
+    /// <summary>Acknowledges the current inventory page. Closing the final page spends one turn.</summary>
+    public void AdvanceZtats()
+    {
+        var pages = ztatsPages ?? throw new InvalidOperationException("The inventory is closed.");
+        pages.Dequeue();
+        if (pages.Count != 0)
+            return;
+
+        ztatsPages = null;
+        session.TakeAction(OverworldAction.Wait);
     }
 
     /// <summary>Attacks with the equipped weapon and spends a turn. Wait represents an expired direction
@@ -295,6 +361,9 @@ public sealed class Ultima1SurfaceSession
 
     private Ultima1OutdoorLocations RequireLocations() =>
         rules.Locations ?? throw new InvalidOperationException("The surface session has no location data.");
+
+    private Ultima1InventoryRules RequireInventory() =>
+        rules.Inventory ?? throw new InvalidOperationException("The surface session has no inventory data.");
 
     private Ultima1AreaEntry CreateAreaEntry(Ultima1Landmark landmark, Ultima1OutdoorLocations locations)
     {
@@ -627,6 +696,8 @@ public sealed class Ultima1SurfaceSession
             throw new InvalidOperationException("The character has entered an interior area.");
         if (HasQuit || !IsAlive)
             throw new InvalidOperationException("The surface session has ended.");
+        if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null)
+            throw new InvalidOperationException("An outdoor prompt is already open.");
 
         idlePolls = 0;
     }
