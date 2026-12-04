@@ -15,7 +15,7 @@ internal sealed record Ultima1SurfaceRules(
 
     internal static Ultima1SurfaceRules Read(Stream loadImage)
     {
-        var data = new byte[0x39d5];
+        var data = new byte[0x3a23];
         loadImage.Position = DataSegment;
         loadImage.ReadExactly(data);
         var text = new Ultima1DosText(data);
@@ -40,14 +40,14 @@ internal sealed record Ultima1SurfaceRules(
 
 internal sealed class Ultima1SurfaceRandom(ushort seed)
 {
-    private ushort encounterState = seed;
+    internal ushort EncounterState { get; private set; } = seed;
     private int pursuitState = 1;
 
     internal int Roll(int minimum, int maximum)
     {
-        var next = unchecked((ushort)(encounterState + 0x9248));
-        encounterState = (ushort)((next >> 3) | (next << 13));
-        var value = encounterState & 0x3ff;
+        var next = unchecked((ushort)(EncounterState + 0x9248));
+        EncounterState = (ushort)((next >> 3) | (next << 13));
+        var value = EncounterState & 0x3ff;
         var span = Math.Min(maximum, 255) - minimum;
         if (span <= 0)
             return minimum;

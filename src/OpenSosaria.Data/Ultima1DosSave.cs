@@ -14,6 +14,7 @@ public sealed class Ultima1DosSave
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
     private const int WeaponQuantityOffset = 0x60;
     private const int SpellQuantityOffset = 0x80;
+    private const int TransportQuantityOffset = 0x96;
     internal const int WeaponCount = 16;
     internal const int ArmourCount = 6;
     internal const int SpellCount = 11;
@@ -58,7 +59,7 @@ public sealed class Ultima1DosSave
 
     public ushort GetArmourQuantity(int index) => ReadQuantity(index, ArmourCount, 0x54);
     public ushort GetSpellQuantity(int index) => ReadQuantity(index, SpellCount, SpellQuantityOffset);
-    public ushort GetTransportQuantity(int index) => ReadQuantity(index, TransportCount, 0x96);
+    public ushort GetTransportQuantity(int index) => ReadQuantity(index, TransportCount, TransportQuantityOffset);
     public ushort GetGemQuantity(int index) => ReadQuantity(index, GemCount, 0x4c);
 
     private ushort ReadQuantity(int index, int count, int offset)
@@ -90,6 +91,19 @@ public sealed class Ultima1DosSave
 
     internal Ultima1DosSave WithSpellQuantity(int index, ushort quantity) =>
         WithWord(SpellQuantityOffset + index * sizeof(ushort), quantity);
+
+    internal Ultima1DosSave WithOutdoorDeathPenalties(ushort transportIndex)
+    {
+        var updated = (byte[])record.Clone();
+        updated.AsSpan(0x2a, 3 * sizeof(ushort)).Clear();
+        updated.AsSpan(WeaponQuantityOffset + sizeof(ushort), (WeaponCount - 1) * sizeof(ushort)).Clear();
+        if (transportIndex != 0)
+        {
+            var offset = TransportQuantityOffset + transportIndex * sizeof(ushort);
+            BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(offset), unchecked((ushort)(ReadWord(offset) - 1)));
+        }
+        return new Ultima1DosSave(updated, Name.Length);
+    }
 
     private Ultima1DosSave WithWord(int offset, ushort value)
     {
