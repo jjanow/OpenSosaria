@@ -181,6 +181,10 @@ images and bit masks, including all stored alignment variants of the space sprit
 source recipes restore the original packing and padding. They also encode DOS MZ headers and
 preserve their load images as opaque ranges. The imported profile is available for verification.
 
+Player-owned Ultima I DOS roster files are separate from the module. `OpenSosaria.Data.Ultima1DosSave`
+reads a complete `PLAYERn.U1` file, exposes the character name and the fields used at startup,
+and can write the input record back byte for byte.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance
