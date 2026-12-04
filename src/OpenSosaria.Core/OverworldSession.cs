@@ -90,6 +90,12 @@ public sealed class OverworldSession<TTerrain, TPlayer>
     /// <summary>Applies an action according to the session's movement and turn rules.</summary>
     public OverworldOutcome TakeAction(OverworldAction action)
     {
+        if (action == OverworldAction.Wait)
+        {
+            TakeStationaryTurn(State.Player);
+            return OverworldOutcome.Waited;
+        }
+
         var (x, y) = State.Position;
         var destination = action switch
         {
@@ -97,11 +103,10 @@ public sealed class OverworldSession<TTerrain, TPlayer>
             OverworldAction.East => (x + 1, y),
             OverworldAction.South => (x, y + 1),
             OverworldAction.West => (x - 1, y),
-            OverworldAction.Wait => (x, y),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
 
-        if (action != OverworldAction.Wait && resolveMove is not null)
+        if (resolveMove is not null)
         {
             var move = resolveMove(destination, State.Player);
             if (move.Blocked is { } blocked)
@@ -112,16 +117,20 @@ public sealed class OverworldSession<TTerrain, TPlayer>
         if (!Map.TryGetTerrain(destination, out var terrain))
             return BlockMovement(action, OverworldOutcome.MapBoundary);
 
-        if (action != OverworldAction.Wait)
-        {
-            if (!canEnter(terrain, State.Player))
-                return BlockMovement(action, OverworldOutcome.ImpassableTerrain);
-            if (isOccupied?.Invoke(destination, State.Player) == true)
-                return BlockMovement(action, OverworldOutcome.Occupied);
-        }
+        if (!canEnter(terrain, State.Player))
+            return BlockMovement(action, OverworldOutcome.ImpassableTerrain);
+        if (isOccupied?.Invoke(destination, State.Player) == true)
+            return BlockMovement(action, OverworldOutcome.Occupied);
 
-        AdvanceTurn(destination, terrain, action);
-        return action == OverworldAction.Wait ? OverworldOutcome.Waited : OverworldOutcome.Moved;
+        AdvanceTurn(State with { Position = destination }, terrain, action);
+        return OverworldOutcome.Moved;
+    }
+
+    /// <summary>Spends a turn at the current position using the supplied player state and the Wait action.</summary>
+    public void TakeStationaryTurn(TPlayer player)
+    {
+        Map.TryGetTerrain(State.Position, out var terrain);
+        AdvanceTurn(State with { Player = player }, terrain!, OverworldAction.Wait);
     }
 
     private OverworldOutcome BlockMovement(OverworldAction action, OverworldOutcome outcome)
@@ -129,14 +138,14 @@ public sealed class OverworldSession<TTerrain, TPlayer>
         if (blockedMovementAdvancesTurn)
         {
             Map.TryGetTerrain(State.Position, out var terrain);
-            AdvanceTurn(State.Position, terrain!, action);
+            AdvanceTurn(State, terrain!, action);
         }
         return outcome;
     }
 
-    private void AdvanceTurn((int X, int Y) destination, TTerrain terrain, OverworldAction action)
+    private void AdvanceTurn(OverworldState<TPlayer> next, TTerrain terrain, OverworldAction action)
     {
-        var next = State with { Position = destination, Turns = checked(State.Turns + 1) };
+        next = next with { Turns = checked(next.Turns + 1) };
         State = next with { Player = advanceTurn(next, terrain, action) };
     }
 }
