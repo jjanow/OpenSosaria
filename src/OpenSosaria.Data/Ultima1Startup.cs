@@ -1,4 +1,6 @@
+using System.Text.Json;
 using OpenSosaria.Core;
+using static OpenSosaria.Data.ModuleRules;
 
 namespace OpenSosaria.Data;
 
@@ -25,8 +27,10 @@ public sealed record Ultima1OverworldStart(int Slot, Ultima1DosSave Character);
 /// <summary>The DOS retail startup flow for an imported module and a player-owned roster directory.</summary>
 public sealed class Ultima1Startup
 {
+    private const string OverworldMapKey = "rule-table/base/overworld-map";
     private const int SlotCount = 4;
     private const int AttractCycleTicks = 50 + 75 + 75 + 300;
+    private readonly ModuleResources resources;
     private readonly string rosterDirectory;
     private readonly TimeProvider clock;
     private readonly string?[] slotPaths = new string?[SlotCount];
@@ -35,9 +39,10 @@ public sealed class Ultima1Startup
     private bool queuedTitleKey;
     private int selectedSlot;
 
-    private Ultima1Startup(RulesProfile profile, string rosterDirectory, TimeProvider clock)
+    private Ultima1Startup(RulesProfile profile, ModuleResources resources, string rosterDirectory, TimeProvider clock)
     {
         Profile = profile;
+        this.resources = resources;
         this.rosterDirectory = rosterDirectory;
         this.clock = clock;
         RosterNames = Array.AsReadOnly(rosterNames);
@@ -56,12 +61,65 @@ public sealed class Ultima1Startup
     public static Ultima1Startup Load(string moduleDirectory, string rosterDirectory, TimeProvider? clock = null)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(moduleDirectory));
-        using var manifest = ModulePaths.Open(root, "module.json");
-        var profile = ModuleRules.Read(manifest);
-        if (profile.Id != RulesProfile.Ultima1DosRetailId)
-            throw new InvalidDataException($"Profile '{profile.Id}' does not support Ultima I DOS startup.");
+        using var stream = ModulePaths.Open(root, "module.json");
+        return ReadJson(stream, "module", manifest =>
+        {
+            var profile = ReadProfile(manifest, out var index);
+            if (profile.Id != RulesProfile.Ultima1DosRetailId)
+                throw new InvalidDataException($"Profile '{profile.Id}' does not support Ultima I DOS startup.");
 
-        return new Ultima1Startup(profile, Path.GetFullPath(rosterDirectory), clock ?? TimeProvider.System);
+            return new Ultima1Startup(profile, new ModuleResources(root, index), Path.GetFullPath(rosterDirectory),
+                clock ?? TimeProvider.System);
+        });
+    }
+
+    /// <summary>Starts a headless session from the loaded roster record with caller-supplied surface rules.</summary>
+    public OverworldSession<byte, TPlayer> StartOverworld<TPlayer>(
+        Func<Ultima1DosSave, TPlayer> loadPlayer,
+        Func<byte, TPlayer, bool> canEnter,
+        Func<OverworldState<TPlayer>, byte, OverworldAction, TPlayer> advanceTurn)
+    {
+        ArgumentNullException.ThrowIfNull(loadPlayer);
+        ArgumentNullException.ThrowIfNull(canEnter);
+        ArgumentNullException.ThrowIfNull(advanceTurn);
+        var start = Overworld ?? throw new InvalidOperationException("Load a roster character before starting the overworld.");
+        var map = resources.Read(OverworldMapKey, ReadOverworldMap);
+        var position = ((int)start.Character.SurfaceX, (int)start.Character.SurfaceY);
+        if (!map.TryGetTerrain(position, out _))
+            throw new InvalidDataException($"Roster slot {start.Slot} has a surface position outside the overworld map.");
+
+        return new OverworldSession<byte, TPlayer>(map, new(position, 0, loadPlayer(start.Character)), canEnter, advanceTurn);
+    }
+
+    internal static OverworldMap<byte> ReadOverworldMap(JsonElement table)
+    {
+        ValidateFields(table, "overworld map", "width", "height", "count", "tiles");
+        var width = ReadPositiveInteger("width");
+        var height = ReadPositiveInteger("height");
+        if (ReadPositiveInteger("count") != 1)
+            throw new InvalidDataException("The overworld resource must contain one grid.");
+
+        var tiles = RequiredProperty(table, "tiles", JsonValueKind.Array);
+        if ((long)width * height != tiles.GetArrayLength())
+            throw new InvalidDataException("The overworld tile count must match the grid dimensions.");
+
+        var terrain = new byte[tiles.GetArrayLength()];
+        var cell = 0;
+        foreach (var tile in tiles.EnumerateArray())
+        {
+            if (tile.ValueKind != JsonValueKind.Number || !tile.TryGetByte(out var value) || value > 15)
+                throw new InvalidDataException($"Overworld tile {cell} must be an integer from 0 through 15.");
+            terrain[cell++] = value;
+        }
+
+        return new OverworldMap<byte>(width, height, terrain);
+
+        int ReadPositiveInteger(string name)
+        {
+            if (!RequiredProperty(table, name, JsonValueKind.Number).TryGetInt32(out var value) || value <= 0)
+                throw new InvalidDataException($"Overworld property '{name}' must be a positive integer.");
+            return value;
+        }
     }
 
     /// <summary>Advances the attract or transition panels in original DOS timer ticks.</summary>

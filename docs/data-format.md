@@ -188,8 +188,11 @@ and can write the input record back byte for byte.
 `Ultima1Startup.Load(moduleDirectory, rosterDirectory)` starts a headless DOS retail session.
 Call `AdvanceTitle` with elapsed DOS timer ticks and send input through `Press`. At the character
 menu, create a new slot or continue an existing one. A confirmed character is written as a complete
-820-byte DOS record. Continuing yields the slot number and decoded save in `Overworld` for the
-surface rules to consume. Existing Ultima I DOS module imports support this entry point.
+820-byte DOS record. Continuing yields the slot number and decoded save in `Overworld`.
+`StartOverworld` loads the indexed terrain grid and starts a headless session at the saved surface
+position. It passes the roster record to the caller's player-state initializer and uses the caller's
+movement and turn rules. Those rules receive the stored cell IDs. Existing Ultima I DOS module
+imports support both entry points.
 
 ## Byte-for-byte reconstruction
 
