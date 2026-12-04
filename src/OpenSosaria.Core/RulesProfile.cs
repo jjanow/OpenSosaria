@@ -3,12 +3,19 @@ namespace OpenSosaria.Core;
 public sealed class RulesProfile
 {
     private const string AkalabethApple2RetailId = "akalabeth-apple2-retail";
+    internal const string Ultima1DosRetailId = "ultima1-dos-retail";
 
     private static readonly RulesProfile AkalabethApple2Retail = new(
         AkalabethApple2RetailId,
         "akalabeth",
         "string-table/base/startup",
         "rule-table/base/character-creation");
+
+    private static readonly RulesProfile Ultima1DosRetail = new(
+        Ultima1DosRetailId,
+        "ultima1",
+        "rule-table/base/overworld-map",
+        "rule-table/base/settlement-layouts");
 
     private RulesProfile(string id, string game, params string[] requiredResources)
     {
@@ -36,6 +43,7 @@ public sealed class RulesProfile
         var profile = id switch
         {
             AkalabethApple2RetailId => AkalabethApple2Retail,
+            Ultima1DosRetailId => Ultima1DosRetail,
             _ => throw new InvalidDataException($"Unknown rules profile '{id}'.")
         };
 

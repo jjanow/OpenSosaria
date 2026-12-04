@@ -179,11 +179,17 @@ The Ultima I DOS retail format adapter imports an extracted 25-file program dire
 and original cell IDs in row order. The `dos-retail` pack stores one byte per pixel for indexed
 images and bit masks, including all stored alignment variants of the space sprites. The
 source recipes restore the original packing and padding. They also encode DOS MZ headers and
-preserve their load images as opaque ranges. The imported profile is available for verification.
+preserve their load images as opaque ranges. The `ultima1-dos-retail` rules profile requires both map keys.
 
 Player-owned Ultima I DOS roster files are separate from the module. `OpenSosaria.Data.Ultima1DosSave`
 reads a complete `PLAYERn.U1` file, exposes the character name and the fields used at startup,
 and can write the input record back byte for byte.
+
+`Ultima1Startup.Load(moduleDirectory, rosterDirectory)` starts a headless DOS retail session.
+Call `AdvanceTitle` with elapsed DOS timer ticks and send input through `Press`. At the character
+menu, create a new slot or continue an existing one. A confirmed character is written as a complete
+820-byte DOS record. Continuing yields the slot number and decoded save in `Overworld` for the
+surface rules to consume. Existing Ultima I DOS module imports support this entry point.
 
 ## Byte-for-byte reconstruction
 

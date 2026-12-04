@@ -20,6 +20,20 @@ public sealed class ModuleRulesTests
         Assert.Equal([StartupText, CharacterCreation], profile.RequiredResources);
     }
 
+    [Fact]
+    public void SelectsUltima1DosProfileFromAnExistingImportManifest()
+    {
+        const string profileId = "ultima1-dos-retail";
+        string[] maps = ["rule-table/base/overworld-map", "rule-table/base/settlement-layouts"];
+        using var manifest = Manifest(profileId, "ultima1", maps);
+
+        var profile = ModuleRules.Read(manifest);
+
+        Assert.Equal(profileId, profile.Id);
+        Assert.Equal("ultima1", profile.Game);
+        Assert.Equal(maps, profile.RequiredResources);
+    }
+
     [Theory]
     [InlineData("akalabeth-dos", "akalabeth", "Unknown rules profile 'akalabeth-dos'")]
     [InlineData("Akalabeth-apple2-retail", "akalabeth", "Unknown rules profile 'Akalabeth-apple2-retail'")]
