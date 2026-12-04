@@ -16,6 +16,24 @@ public enum Ultima1AttackOutcome
 
 public readonly record struct Ultima1AttackResult(Ultima1AttackOutcome Outcome, ushort Frame = 0, int Damage = 0);
 
+public enum Ultima1CastOutcome
+{
+    Exhausted,
+    DungeonOnly,
+    InvalidDirection,
+    Failed,
+    Projectile,
+    RestoredHitPoints,
+    RestoredFood,
+    RemovedMonster,
+    NoEffect
+}
+
+public sealed record Ultima1CastPrompt(string SpellName, string Text);
+
+public sealed record Ultima1CastResult(Ultima1CastOutcome Outcome, string SpellName, string Text,
+    Ultima1AttackResult? Projectile = null, ushort RemovedObjectFrame = 0);
+
 public readonly record struct Ultima1HostileAttack(Ultima1DosSurfaceObject Attacker, bool ReachedPlayer);
 
 public enum Ultima1BoardOutcome
@@ -41,6 +59,9 @@ public sealed class Ultima1SurfaceSession
     private const int ViewportWidth = 19;
     private const int ViewportHeight = 9;
     private const int IdlePollLimit = 1500;
+    private const int PrayerSpell = 0;
+    private const int MagicMissileSpell = 3;
+    private const int KillSpell = 10;
 
     private readonly OverworldSession<byte, SurfaceTravel> session;
     private readonly Action<Ultima1DosSave> writeSlot;
@@ -100,6 +121,8 @@ public sealed class Ultima1SurfaceSession
     public Ultima1ReadyMenu? ReadyMenu { get; private set; }
     public string? LastReadyMessage { get; private set; }
     public Ultima1ZtatsPage? ZtatsPage => ztatsPages?.Peek();
+    public Ultima1CastPrompt? CastPrompt { get; private set; }
+    public Ultima1CastResult? LastCastResult { get; private set; }
 
     public bool TryGetGroundFrame((int X, int Y) position, out byte frame)
     {
@@ -162,6 +185,8 @@ public sealed class Ultima1SurfaceSession
 
         if (ReadyCategoryPrompt is not null)
             ChooseReadyCategory(null);
+        else if (CastPrompt is not null)
+            ChooseCastDirection(OverworldAction.Wait);
         else
             TakeAction(OverworldAction.Wait);
         return true;
@@ -249,6 +274,69 @@ public sealed class Ultima1SurfaceSession
             : new(Ultima1AttackOutcome.UnavailableVehicle);
         session.TakeAction(OverworldAction.Wait);
         return outcome;
+    }
+
+    /// <summary>Casts the readied spell or opens the direction prompt for a projectile spell.</summary>
+    public void StartCast()
+    {
+        BeginCommand();
+        var text = RequireText();
+        var spell = Character.SpellIndex;
+        if (spell >= Ultima1DosSave.SpellCount)
+            throw new InvalidDataException("The readied spell index has no outdoor rules.");
+
+        LastCastResult = null;
+        var name = text.ReadName(0x2910, spell);
+        if (spell == PrayerSpell)
+        {
+            CastPrayer(name, text);
+            return;
+        }
+
+        var quantity = Character.GetSpellQuantity(spell);
+        if (quantity == 0)
+        {
+            FinishCast(new(Ultima1CastOutcome.Exhausted, name, text.Read(0x0394)));
+            return;
+        }
+
+        Character = Character.WithSpellQuantity(spell, (ushort)(quantity - 1));
+        if (spell is MagicMissileSpell or KillSpell)
+            CastPrompt = new(name, text.Read(0x038e) + name + text.Read(0x0237));
+        else
+            FinishCast(new(Ultima1CastOutcome.DungeonOnly, name, text.Read(0x03af)));
+    }
+
+    /// <summary>Completes a projectile spell. Null is an invalid key and Wait is the direction deadline.</summary>
+    public Ultima1CastResult ChooseCastDirection(OverworldAction? direction)
+    {
+        var prompt = CastPrompt ?? throw new InvalidOperationException("The Cast direction prompt is closed.");
+        var text = RequireText();
+        var spell = Character.SpellIndex;
+        if (direction is null)
+        {
+            Character = Character.WithSpellQuantity(spell, (ushort)(Character.GetSpellQuantity(spell) + 1));
+            return FinishCast(new(Ultima1CastOutcome.InvalidDirection, prompt.SpellName, text.Read(0x01e9)));
+        }
+
+        var step = DirectionStep(direction.Value);
+        var directionIndex = direction switch
+        {
+            OverworldAction.West => 1,
+            OverworldAction.East => 2,
+            OverworldAction.North => 3,
+            OverworldAction.South => 4,
+            _ => 0
+        };
+        var damage = spell == MagicMissileSpell ? RollMissileDamage() : 9999;
+        var directionName = text.ReadName(0x37d4, directionIndex);
+        var message = (directionName.Length > 0 ? directionName + "\n" : "") +
+            text.Read(spell == MagicMissileSpell ? 0x0360 : 0x0371);
+        if (Character.ClassIndex != 1 && random.Roll(1, 100) >= unchecked((short)(Character.Wisdom + 50)))
+            return FinishCast(new(Ultima1CastOutcome.Failed, prompt.SpellName, message + text.Read(0x032a)));
+
+        var projectile = TraceShot(step, range: 3, accuracy: 101, damage);
+        return FinishCast(new(Ultima1CastOutcome.Projectile, prompt.SpellName, message, projectile));
     }
 
     /// <summary>Reads the landmark or terrain underfoot, then spends an outdoor turn.</summary>
@@ -365,6 +453,69 @@ public sealed class Ultima1SurfaceSession
     private Ultima1InventoryRules RequireInventory() =>
         rules.Inventory ?? throw new InvalidOperationException("The surface session has no inventory data.");
 
+    private Ultima1DosText RequireText() =>
+        rules.Text ?? throw new InvalidOperationException("The surface session has no command text.");
+
+    private Ultima1CastResult FinishCast(Ultima1CastResult result, ushort? restoredFood = null)
+    {
+        CastPrompt = null;
+        LastCastResult = result;
+        idlePolls = 0;
+        var player = session.State.Player;
+        if (restoredFood is ushort food)
+            player = player with { Food = food };
+        session.TakeStationaryTurn(player);
+        return result;
+    }
+
+    private void CastPrayer(string name, Ultima1DosText text)
+    {
+        var prayer = text.ReadName(0x2b56, 0) + "\n";
+        if ((short)Character.HitPoints < 15)
+        {
+            Character = Character.WithHitPoints(15);
+            FinishCast(new(Ultima1CastOutcome.RestoredHitPoints, name, prayer + text.Read(0x0332)));
+            return;
+        }
+
+        if ((short)Food < 15)
+        {
+            FinishCast(new(Ultima1CastOutcome.RestoredFood, name, prayer + text.Read(0x0332)), restoredFood: 15);
+            return;
+        }
+
+        if (random.Roll(1, 100) < 25)
+        {
+            for (var index = 1; index < objects.Count; index++)
+            {
+                var monster = objects[index];
+                if (!IsHostile(monster.Frame) || !IsWithinAttackRange(monster, Position))
+                    continue;
+
+                // Prayer compacts the first object at the target's coordinates and leaves the DOS spawn count alone.
+                var removedIndex = objects.Find((monster.X, monster.Y), start: 1);
+                var frame = objects[removedIndex].Frame;
+                objects.RemoveAt(removedIndex);
+                FinishCast(new(Ultima1CastOutcome.RemovedMonster, name, prayer + text.Read(0x033b),
+                    RemovedObjectFrame: frame));
+                return;
+            }
+        }
+        FinishCast(new(Ultima1CastOutcome.NoEffect, name, prayer + text.Read(0x034c)));
+    }
+
+    private int RollMissileDamage()
+    {
+        var damage = random.Roll(1, Character.Intelligence);
+        return Character.WeaponIndex switch
+        {
+            8 => damage * 3 / 2,
+            9 => damage * 2,
+            10 or 11 => damage * 3,
+            _ => damage
+        };
+    }
+
     private Ultima1AreaEntry CreateAreaEntry(Ultima1Landmark landmark, Ultima1OutdoorLocations locations)
     {
         var (x, y) = Position;
@@ -456,8 +607,7 @@ public sealed class Ultima1SurfaceSession
             if (!IsHostile(monster.Frame))
                 continue;
 
-            var distance = Math.Max(Math.Abs(position.X - monster.X), Math.Abs(position.Y - monster.Y));
-            if (distance <= AttackRange(monster.Frame))
+            if (IsWithinAttackRange(monster, position))
                 attackers[count++] = i;
             else
                 Pursue(i, position, rules.PursuitThresholds[transportIndex]);
@@ -595,20 +745,27 @@ public sealed class Ultima1SurfaceSession
         if (direction is null)
             return new(Ultima1AttackOutcome.InvalidDirection);
 
-        var (dx, dy) = direction switch
-        {
-            OverworldAction.North => (0, -1),
-            OverworldAction.East => (1, 0),
-            OverworldAction.South => (0, 1),
-            OverworldAction.West => (-1, 0),
-            OverworldAction.Wait => (0, 0),
-            _ => throw new ArgumentOutOfRangeException(nameof(direction))
-        };
+        var step = DirectionStep(direction.Value);
         var damage = bonusDamage + random.Roll(minimumDamage, maximumDamage);
+        return TraceShot(step, range, accuracy, damage);
+    }
+
+    private static (int X, int Y) DirectionStep(OverworldAction direction) => direction switch
+    {
+        OverworldAction.North => (0, -1),
+        OverworldAction.East => (1, 0),
+        OverworldAction.South => (0, 1),
+        OverworldAction.West => (-1, 0),
+        OverworldAction.Wait => (0, 0),
+        _ => throw new ArgumentOutOfRangeException(nameof(direction))
+    };
+
+    private Ultima1AttackResult TraceShot((int X, int Y) step, int range, int accuracy, int damage)
+    {
         var cell = Position;
-        for (var step = 0; step < range; step++)
+        for (var distance = 0; distance < range; distance++)
         {
-            cell = (cell.X + dx, cell.Y + dy);
+            cell = (cell.X + step.X, cell.Y + step.Y);
             var frame = SurfaceFrame(cell, firstSlot: 1);
             if (frame == 3)
                 break;
@@ -690,13 +847,16 @@ public sealed class Ultima1SurfaceSession
 
     private static int AttackRange(ushort frame) => frame is 23 or 25 or 31 or 47 ? 3 : 1;
 
+    private static bool IsWithinAttackRange(Ultima1DosSurfaceObject monster, (int X, int Y) position) =>
+        Math.Max(Math.Abs(position.X - monster.X), Math.Abs(position.Y - monster.Y)) <= AttackRange(monster.Frame);
+
     private void BeginCommand()
     {
         if (AreaEntry is not null)
             throw new InvalidOperationException("The character has entered an interior area.");
         if (HasQuit || !IsAlive)
             throw new InvalidOperationException("The surface session has ended.");
-        if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null)
+        if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null || CastPrompt is not null)
             throw new InvalidOperationException("An outdoor prompt is already open.");
 
         idlePolls = 0;

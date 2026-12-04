@@ -761,6 +761,129 @@ public sealed class Ultima1SurfaceSessionTests
         Encoding.ASCII.GetBytes(name, data.AsSpan(nameOffset));
     }
 
+    [Theory]
+    [InlineData(3, 0, Ultima1CastOutcome.Exhausted, 0)]
+    [InlineData(5, 0, Ultima1CastOutcome.Exhausted, 0)]
+    [InlineData(5, 2, Ultima1CastOutcome.DungeonOnly, 1)]
+    public void CastChecksInventoryBeforeOutdoorAvailability(ushort spell, ushort quantity,
+        Ultima1CastOutcome outcome, ushort remaining)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x2c, spell);
+        SetWord(slot, 0x80 + 2 * spell, quantity);
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot, InventoryRules());
+
+        surface.StartCast();
+
+        Assert.Null(surface.CastPrompt);
+        Assert.Equal(outcome, surface.LastCastResult!.Outcome);
+        Assert.Equal(remaining, surface.CaptureCharacter().GetSpellQuantity(spell));
+        Assert.Equal(1u, surface.Turns);
+    }
+
+    [Fact]
+    public void CastDirectionPausesTheTurnAndRefundsOnlyAnInvalidKey()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x12, 1);
+        SetWord(slot, 0x2c, 10);
+        SetWord(slot, 0x94, 2);
+        PutObject(slot, 1, 27, x: 1, y: 0, hits: 20);
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot, InventoryRules());
+
+        surface.StartCast();
+        Assert.Equal("Spell10", surface.CastPrompt!.SpellName);
+        Assert.Equal(1, surface.Character.GetSpellQuantity(10));
+        Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.Equal(0u, surface.Turns);
+        Assert.Equal(Ultima1CastOutcome.InvalidDirection, surface.ChooseCastDirection(null).Outcome);
+        Assert.Equal(2, surface.CaptureCharacter().GetSpellQuantity(10));
+
+        surface.StartCast();
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.True(surface.PollIdle());
+        Assert.Equal(new Ultima1AttackResult(Ultima1AttackOutcome.Killed, 27, 9999),
+            surface.LastCastResult!.Projectile);
+        Assert.Single(surface.CaptureCharacter().ReadSurfaceObjects());
+        Assert.Equal(1, surface.CaptureCharacter().GetSpellQuantity(10));
+        Assert.Equal(2u, surface.Turns);
+    }
+
+    [Theory]
+    [InlineData(1, 0, 0, Ultima1CastOutcome.Projectile, 34)]
+    [InlineData(1, 0, 8, Ultima1CastOutcome.Projectile, 51)]
+    [InlineData(1, 0, 9, Ultima1CastOutcome.Projectile, 68)]
+    [InlineData(1, 0, 10, Ultima1CastOutcome.Projectile, 102)]
+    [InlineData(1, 0, 11, Ultima1CastOutcome.Projectile, 102)]
+    [InlineData(0, 7, 11, Ultima1CastOutcome.Failed, 0)]
+    [InlineData(0, 8, 11, Ultima1CastOutcome.Projectile, 102)]
+    public void MagicMissileRollsDamageBeforeTheNonClericCastingCheck(ushort characterClass, ushort wisdom,
+        ushort weapon, Ultima1CastOutcome outcome, int damage)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x12, characterClass);
+        SetWord(slot, 0x20, wisdom);
+        SetWord(slot, 0x22, 34);
+        SetWord(slot, 0x2a, weapon);
+        SetWord(slot, 0x2c, 3);
+        SetWord(slot, 0x32, 109); // The midnight clock adds 491, giving a damage roll of 34 and a cast roll of 57.
+        SetWord(slot, 0x86, 1);
+        PutObject(slot, 1, 27, x: 4, y: 0, hits: 180);
+        var surface = Start(new(6, 1, [1, 1, 1, 1, 1, 1]), slot, InventoryRules());
+
+        surface.StartCast();
+        var result = surface.ChooseCastDirection(OverworldAction.East);
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(damage, result.Projectile?.Damage ?? 0);
+        Assert.Equal(180 - damage, surface.CaptureCharacter().ReadSurfaceObjects()[1].HitPoints);
+        Assert.Equal(0, surface.CaptureCharacter().GetSpellQuantity(3));
+        Assert.Equal(1u, surface.Turns);
+    }
+
+    [Fact]
+    public void PrayerRestoresHitPointsBeforeFoodAndSpendsNoCharges()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x80, ushort.MaxValue);
+        var surface = Start(new(4, 1, [1, 1, 1, 1]), slot, InventoryRules());
+
+        surface.StartCast();
+        Assert.Equal(Ultima1CastOutcome.RestoredHitPoints, surface.LastCastResult!.Outcome);
+        Assert.Equal((15, 8), ((int)surface.Character.HitPoints, (int)surface.Food));
+
+        surface.StartCast();
+        Assert.Equal(Ultima1CastOutcome.RestoredFood, surface.LastCastResult!.Outcome);
+        Assert.Equal((2u, 14, ushort.MaxValue),
+            (surface.Turns, (int)surface.Food, surface.CaptureCharacter().GetSpellQuantity(0)));
+    }
+
+    [Fact]
+    public void PrayerRemovesTheFirstHostileInItsOwnAttackRangeWithoutRewards()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 4, 4);
+        SetWord(slot, 0x16, 30);
+        SetWord(slot, 0x28, 30);
+        SetWord(slot, 0x32, unchecked((ushort)(100 - 491)));
+        PutObject(slot, 1, 27, 6, 4, 80);
+        PutObject(slot, 2, 31, 7, 7, 80);
+        PutObject(slot, 3, 29, 4, 5, 80);
+        var tiles = Enumerable.Repeat((byte)1, 81).ToArray();
+        tiles[5 * 9 + 5] = 3;
+        var surface = Start(new(9, 9, tiles), slot, InventoryRules());
+
+        surface.StartCast();
+
+        Assert.Equal(Ultima1CastOutcome.RemovedMonster, surface.LastCastResult!.Outcome);
+        Assert.Equal(31, surface.LastCastResult.RemovedObjectFrame);
+        Assert.Equal(new ushort[] { 10, 27, 29 }, surface.CaptureCharacter().ReadSurfaceObjects().Select(item => item.Frame));
+        Assert.Equal((0, 0, 1u), ((int)surface.Coin, (int)surface.Experience, surface.Turns));
+    }
+
     private static Ultima1SurfaceRules InventoryRules()
     {
         var data = new byte[0x39d5];
@@ -790,7 +913,8 @@ public sealed class Ultima1SurfaceSessionTests
         var loadImage = new byte[0xd480 + data.Length];
         data.CopyTo(loadImage.AsSpan(0xd480));
         using var stream = new MemoryStream(loadImage);
-        return NoSpawns with { Inventory = Ultima1SurfaceRules.Read(stream).Inventory };
+        var imported = Ultima1SurfaceRules.Read(stream);
+        return NoSpawns with { Inventory = imported.Inventory, Text = imported.Text };
 
         void PutText(int offset, string value) => Encoding.ASCII.GetBytes(value, data.AsSpan(offset));
     }
