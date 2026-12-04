@@ -55,6 +55,25 @@ public enum Ultima1ExitTransportOutcome
     Exited
 }
 
+/// <summary>Commands that respond immediately and spend a turn on the surface.</summary>
+public enum Ultima1OutdoorCommand
+{
+    Drop,
+    Get,
+    HyperJump,
+    Klimb,
+    Noise,
+    Open,
+    Steal,
+    Transact,
+    Unlock,
+    ViewChange,
+    Escape,
+    Unrecognized
+}
+
+public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejectionSound);
+
 /// <summary>Headless outdoor turns and slot saving over the imported DOS ground grid.</summary>
 public sealed class Ultima1SurfaceSession
 {
@@ -184,6 +203,39 @@ public sealed class Ultima1SurfaceSession
     {
         BeginCommand();
         return session.TakeAction(action);
+    }
+
+    public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
+    {
+        const int questionMark = 0x235;
+        var soundEnabled = Character.SoundEnabled;
+        var (label, suffix) = command switch
+        {
+            Ultima1OutdoorCommand.Drop => (0x423, 0),
+            Ultima1OutdoorCommand.Get => (0xc25, questionMark),
+            Ultima1OutdoorCommand.HyperJump => (0xc2f, 0),
+            Ultima1OutdoorCommand.Klimb => (0xcdc, questionMark),
+            Ultima1OutdoorCommand.Noise => (0xd05, soundEnabled ? 0xd0f : 0xd0c),
+            Ultima1OutdoorCommand.Open => (0xd13, questionMark),
+            Ultima1OutdoorCommand.Steal => (0xda0, questionMark),
+            Ultima1OutdoorCommand.Transact => (0x162d, 0),
+            Ultima1OutdoorCommand.Unlock => (0x16a4, questionMark),
+            Ultima1OutdoorCommand.ViewChange => (0x1637, 0),
+            Ultima1OutdoorCommand.Escape or Ultima1OutdoorCommand.Unrecognized => (0x16c6, 0),
+            _ => throw new ArgumentOutOfRangeException(nameof(command))
+        };
+
+        BeginCommand();
+        var text = RequireText();
+        var response = text.Read(label);
+        if (suffix != 0)
+            response += text.Read(suffix);
+        var toggleSound = command == Ultima1OutdoorCommand.Noise;
+        if (toggleSound)
+            Character = Character.WithSoundEnabled(!soundEnabled);
+
+        session.TakeAction(OverworldAction.Wait);
+        return new(response, !toggleSound && soundEnabled);
     }
 
     /// <summary>Records an empty poll. Returns true when a prompt deadline spends a turn.</summary>

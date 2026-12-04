@@ -110,6 +110,63 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.False(surface.PollIdle());
     }
 
+    [Theory]
+    [InlineData(Ultima1OutdoorCommand.Drop, "Discard?")]
+    [InlineData(Ultima1OutdoorCommand.Get, "Take?")]
+    [InlineData(Ultima1OutdoorCommand.HyperJump, "Warp?")]
+    [InlineData(Ultima1OutdoorCommand.Klimb, "Ladder?")]
+    [InlineData(Ultima1OutdoorCommand.Open, "Unseal?")]
+    [InlineData(Ultima1OutdoorCommand.Steal, "Pilfer?")]
+    [InlineData(Ultima1OutdoorCommand.Transact, "Trade?")]
+    [InlineData(Ultima1OutdoorCommand.Unlock, "Release?")]
+    [InlineData(Ultima1OutdoorCommand.ViewChange, "Perspective?")]
+    [InlineData(Ultima1OutdoorCommand.Escape, "Pardon?")]
+    [InlineData(Ultima1OutdoorCommand.Unrecognized, "Pardon?")]
+    public void OutdoorRefusalUsesImportedTextAndSpendsOneCommonTurn(Ultima1OutdoorCommand command, string response)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x38, 1);
+        SetPosition(slot, 1, 1);
+        PutObject(slot, 1, 27, x: 2, y: 1, hits: 10);
+        var surface = Start(new(3, 3, Enumerable.Repeat((byte)1, 9).ToArray()), slot, InventoryRules());
+        surface.TakeAction(OverworldAction.Wait);
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+
+        Assert.Equal(new Ultima1OutdoorResponse(response, true), surface.TakeAction(command));
+
+        Assert.Equal(((1, 1), 2u, 7), (surface.Position, surface.Turns, (int)surface.Food));
+        Assert.True(Assert.Single(surface.LastHostileAttacks).ReachedPlayer);
+        Assert.True(surface.Character.SoundEnabled);
+        Assert.False(surface.PollIdle());
+    }
+
+    [Fact]
+    public void NoiseTogglesTheSavedSoundWordAndLeavesRefusalsSilentWhenMuted()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x38, 7);
+        var map = new OverworldMap<byte>(3, 1, [1, 1, 1]);
+        var rules = InventoryRules();
+        Ultima1DosSave? written = null;
+        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), save => written = save, rules, default);
+
+        Assert.Equal(new Ultima1OutdoorResponse("Audio out", false), surface.TakeAction(Ultima1OutdoorCommand.Noise));
+        Assert.False(surface.Character.SoundEnabled);
+        Assert.Equal(new Ultima1OutdoorResponse("Discard?", false), surface.TakeAction(Ultima1OutdoorCommand.Drop));
+        Assert.True(surface.TrySaveAndQuit());
+        Assert.False(written!.SoundEnabled);
+        Assert.Equal((2u, 7), (written.SurfaceTurns, (int)written.Food));
+
+        var resumed = new Ultima1SurfaceSession(map, written, _ => { }, rules, default);
+        Assert.Equal(new Ultima1OutdoorResponse("Audio up", false), resumed.TakeAction(Ultima1OutdoorCommand.Noise));
+        Assert.Equal(new Ultima1OutdoorResponse("Pardon?", true), resumed.TakeAction(Ultima1OutdoorCommand.Unrecognized));
+        using var stream = new MemoryStream();
+        resumed.CaptureCharacter().WriteTo(stream);
+        Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(stream.ToArray().AsSpan(0x38)));
+        Assert.Equal((4u, 6), (resumed.Turns, (int)resumed.Food));
+    }
+
     [Fact]
     public void StarvationRestoresHitsAndFoodBeforeResumingWithoutSpendingATurn()
     {
@@ -994,7 +1051,7 @@ public sealed class Ultima1SurfaceSessionTests
     private static Ultima1SurfaceRules InventoryRules()
     {
         var data = new byte[0x3a23];
-        var nameOffset = 0x100;
+        var nameOffset = 0x2a00;
         foreach (var (table, count, label) in new[]
         {
             (0x277e, 16, "Weapon"), (0x283c, 4, "Race"), (0x2860, 4, "Class"), (0x28aa, 7, "Attribute"),
@@ -1008,6 +1065,20 @@ public sealed class Ultima1SurfaceSessionTests
                 nameOffset += 16;
             }
         }
+        PutText(0x235, "?");
+        PutText(0x423, "Discard?");
+        PutText(0xc25, "Take");
+        PutText(0xc2f, "Warp?");
+        PutText(0xcdc, "Ladder");
+        PutText(0xd05, "Audio ");
+        PutText(0xd0c, "up");
+        PutText(0xd0f, "out");
+        PutText(0xd13, "Unseal");
+        PutText(0xda0, "Pilfer");
+        PutText(0x162d, "Trade?");
+        PutText(0x1637, "Perspective?");
+        PutText(0x16a4, "Release");
+        PutText(0x16c6, "Pardon?");
         PutText(0x26be, "No selection");
         PutText(0x3962, "More");
         PutText(0x397b, "Player ");

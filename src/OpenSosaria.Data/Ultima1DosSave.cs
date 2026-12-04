@@ -12,6 +12,7 @@ public sealed class Ultima1DosSave
 {
     public const int RecordLength = 0x334;
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
+    private const int SoundOffset = 0x38;
     private const int WeaponQuantityOffset = 0x60;
     private const int SpellQuantityOffset = 0x80;
     private const int TransportQuantityOffset = 0x96;
@@ -51,6 +52,7 @@ public sealed class Ultima1DosSave
     public ushort Seed => ReadWord(0x32);
     public ushort SurfaceX => ReadWord(0x34);
     public ushort SurfaceY => ReadWord(0x36);
+    public bool SoundEnabled => ReadWord(SoundOffset) != 0;
     public ushort EnemyVesselsDestroyed => ReadWord(0xa6);
     public uint SurfaceTurns => BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(0xac));
 
@@ -88,6 +90,8 @@ public sealed class Ultima1DosSave
     }
 
     internal Ultima1DosSave WithHitPoints(ushort hitPoints) => WithWord(0x16, hitPoints);
+
+    internal Ultima1DosSave WithSoundEnabled(bool enabled) => WithWord(SoundOffset, (ushort)(enabled ? 1 : 0));
 
     internal Ultima1DosSave WithSpellQuantity(int index, ushort quantity) =>
         WithWord(SpellQuantityOffset + index * sizeof(ushort), quantity);
@@ -216,7 +220,7 @@ public sealed class Ultima1DosSave
         WriteWord(0xba, startY);
 
         // Initial world and inventory fields in the two DOS record blocks.
-        foreach (var offset in new[] { 0x2a, 0x2e, 0x38, 0x56, 0xb6 })
+        foreach (var offset in new[] { 0x2a, 0x2e, SoundOffset, 0x56, 0xb6 })
             WriteWord(offset, 1);
         foreach (var offset in new[] { 0x54, 0x60, 0x80, 0x96, 0xa8 })
             WriteWord(offset, ushort.MaxValue);
