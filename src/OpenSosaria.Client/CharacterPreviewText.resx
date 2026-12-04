@@ -8,4 +8,16 @@
   <data name="Mage" xml:space="preserve"><value>Mage</value></data>
   <data name="Shortcut" xml:space="preserve"><value>{0} [{1}]</value></data>
   <data name="ChoiceHelp" xml:space="preserve"><value>Click an option  /  Arrows + Enter  /  D-pad + {0}</value></data>
+  <data name="WelcomeContinue" xml:space="preserve"><value>Continue  /  Space  /  Pad {0}</value></data>
+  <data name="WelcomeOptions" xml:space="preserve"><value>Options  /  {0}  /  Pad {1}</value></data>
+  <data name="OptionsTitle" xml:space="preserve"><value>Akalabeth options</value></data>
+  <data name="PlaybookDifficulty" xml:space="preserve"><value>Playbook difficulty scaling</value></data>
+  <data name="PlaybookDifficultyDetail" xml:space="preserve"><value>Starting HP scales from difficulty 1.</value></data>
+  <data name="KillOnlyExitHp" xml:space="preserve"><value>Dungeon-exit HP for kills only</value></data>
+  <data name="KillOnlyExitHpDetail" xml:space="preserve"><value>Only killing blows add to the exit HP award.</value></data>
+  <data name="RepeatableZero" xml:space="preserve"><value>Repeatable lucky number zero</value></data>
+  <data name="RepeatableZeroDetail" xml:space="preserve"><value>Zero gives a repeatable first roll and overworld.</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="On" xml:space="preserve"><value>On</value></data>
+  <data name="Off" xml:space="preserve"><value>Off</value></data>
 </root>

@@ -60,18 +60,20 @@ public sealed class AkalabethSurface
     private readonly AkalabethPlayer player;
     private readonly ApplesoftRandom random;
     private readonly AkalabethCreationRules creationRules;
+    private readonly AkalabethOptions options;
     private readonly double luckyNumber;
     private readonly List<AkalabethMonsterEvent> monsterEvents = [];
     private AkalabethCharacterCreation? restart;
     private int nextMonster;
 
-    internal AkalabethSurface(AkalabethOverworld world, AkalabethPlayer player, ApplesoftRandom random, AkalabethCreationRules creationRules,
-        string foodItemKey, double luckyNumber, int difficulty)
+    internal AkalabethSurface(AkalabethOverworld world, AkalabethPlayer player, ApplesoftRandom random,
+        AkalabethCreationRules creationRules, AkalabethOptions options, string foodItemKey, double luckyNumber, int difficulty)
     {
         World = world;
         this.player = player;
         this.random = random;
         this.creationRules = creationRules;
+        this.options = options;
         this.luckyNumber = luckyNumber;
         Difficulty = difficulty;
         FoodItemKey = foodItemKey;
@@ -342,7 +344,7 @@ public sealed class AkalabethSurface
             throw new InvalidOperationException("The session is still active.");
         }
 
-        return restart ??= new(random, creationRules);
+        return restart ??= new(random, creationRules, options);
     }
 
     private AkalabethSurfaceOutcome Move(int dx, int dy)
@@ -368,7 +370,7 @@ public sealed class AkalabethSurface
 
     private AkalabethSurfaceOutcome OpenDungeon()
     {
-        Dungeon ??= new(random, player, luckyNumber, Difficulty);
+        Dungeon ??= new(random, player, luckyNumber, Difficulty, options);
         Dungeon.Enter(Position);
         TakeTurn();
         return AkalabethSurfaceOutcome.DungeonEntrance;

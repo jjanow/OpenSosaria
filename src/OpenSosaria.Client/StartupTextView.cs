@@ -151,6 +151,10 @@ internal sealed class StartupTextView : IDisposable
         return new(Margin + index * (width + gap), ScreenHeight + 8, width, 34);
     }
 
+    internal static Rectangle WelcomeOptionsBounds => new(296, ScreenHeight + 6, 248, 34);
+
+    internal static Rectangle OptionBounds(int index) => new(Margin, 76 + index * 58, Width - 2 * Margin, 48);
+
     private static Rectangle TileBounds(int column, int row) =>
         new(MapLeft + column * TileSize, row * TileSize, TileSize, TileSize);
 
@@ -211,7 +215,9 @@ internal sealed class StartupTextView : IDisposable
         canvas.Clear(SKColors.Black);
         var padConfirm = controls.PadLabel(StartupAction.Confirm);
 
-        if (preview.InCastle)
+        if (preview.ShowingOptions)
+            DrawOptions(preview.Creation.Options, choiceIndex, padConfirm);
+        else if (preview.InCastle)
             {
             if (preview.HasRetailCastle)
                 DrawRetailCastle(preview, cursor, padKey, choiceIndex, controls, padConfirm);
@@ -232,7 +238,7 @@ internal sealed class StartupTextView : IDisposable
                 DrawStartup(preview, cursor, padKey);
         }
         else
-            DrawWelcome(preview, cursor, padConfirm);
+            DrawWelcome(preview, cursor, controls, padConfirm);
 
         canvas.Flush();
         texture.SetData(bitmap.GetPixelSpan().ToArray());
@@ -240,7 +246,7 @@ internal sealed class StartupTextView : IDisposable
 
     internal void Draw(SpriteBatch sprites) => sprites.Draw(texture, Vector2.Zero, Color.White);
 
-    private void DrawWelcome(StartupPreview preview, bool cursor, string padConfirm)
+    private void DrawWelcome(StartupPreview preview, bool cursor, StartupControls controls, string padConfirm)
     {
         foreach (var (row, column, entry, inverse) in StartupPreview.WelcomeLines)
             Write(row, column, preview.Text(entry), inverse);
@@ -251,8 +257,29 @@ internal sealed class StartupTextView : IDisposable
         if (stage == TitleStage.Welcome)
         {
             Fill(new(0, ScreenHeight, Width, Height), new(24, 28, 35));
-            Label($"Click to continue   /   Pad {padConfirm} to continue", Width / 2, ScreenHeight + 29, SKColors.White);
+            Label(CharacterText("WelcomeContinue", padConfirm), 161, ScreenHeight + 29, SKColors.White);
+            DrawChoice(WelcomeOptionsBounds, CharacterText("WelcomeOptions", controls.KeyboardLabel(StartupAction.Options),
+                controls.PadLabel(StartupAction.Options)), selected: false);
         }
+    }
+
+    private void DrawOptions(AkalabethOptions options, int selected, string padConfirm)
+    {
+        Label(CharacterText("OptionsTitle"), Margin, 48, SKColors.White, SKTextAlign.Left, headingFont);
+        DrawOption(0, "PlaybookDifficulty", options.PlaybookDifficultyScaling, selected);
+        DrawOption(1, "KillOnlyExitHp", options.KillOnlyExitHitPoints, selected);
+        DrawOption(2, "RepeatableZero", options.RepeatableLuckyNumberZero, selected);
+        var back = StartupPreview.OptionsMenuChoices - 1;
+        DrawChoice(OptionBounds(back), CharacterText("Back"), selected == back);
+        Label(CharacterText("ChoiceHelp", padConfirm), Width / 2, 340, SurfaceMuted);
+    }
+
+    private void DrawOption(int index, string entry, bool enabled, int selected)
+    {
+        var bounds = OptionBounds(index);
+        DrawChoice(bounds, CharacterText(entry), selected == index, CharacterText(entry + "Detail"));
+        Label(CharacterText(enabled ? "On" : "Off"), bounds.Right - 12, bounds.Top + 16,
+            SKColors.White, SKTextAlign.Right);
     }
 
     private void DrawStartup(StartupPreview preview, bool cursor, int padKey)

@@ -30,6 +30,8 @@ public sealed class ApplesoftRandom
     /// <summary>The five RNDX bytes in address order, packed as an unsigned big-endian number.</summary>
     public ulong State { get; private set; }
 
+    internal void ResetToColdStart() => State = ColdStartState;
+
     /// <summary>Advances for a positive argument, reads the state for zero, or reseeds for a negative argument.</summary>
     public double Rnd(double argument = 1)
     {

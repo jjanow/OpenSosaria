@@ -68,6 +68,14 @@ Add `--character-rom <file>` to the preview command to use a 2,048-byte Apple II
 from your own files. Reimport the D13 for the retail castle, combat and memorial text.
 The retail Mage shop restrictions apply to both shops. Castle quest credit requires defeating the assigned creature.
 
+Before starting, click **Options**, press **F1**, or press **Start** on a gamepad. Each setting starts off.
+Choices apply for the current launch and carry over when you create a new character after death.
+
+- **Playbook difficulty scaling** multiplies each monster's difficulty-1 starting HP by the selected difficulty.
+- **Dungeon-exit HP for kills only** adds HP to the exit award when a hit kills a monster.
+- **Repeatable lucky number zero** gives the same first roll and overworld whenever you enter zero, even
+  if you reroll before leaving the shop.
+
 Press Space, click the preview, or press A on a gamepad to start. Type the numbers and press Enter,
 click the on-screen keys, or select those keys with the D-pad and A. Use a fresh import to preview
 the title from a directory created before the title plates were added.

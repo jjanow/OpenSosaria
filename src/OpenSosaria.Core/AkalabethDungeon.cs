@@ -113,13 +113,16 @@ public sealed class AkalabethDungeon
     private readonly AkalabethPlayer player;
     private readonly double luckyNumber;
     private readonly int difficulty;
+    private readonly AkalabethOptions options;
 
-    internal AkalabethDungeon(ApplesoftRandom random, AkalabethPlayer player, double luckyNumber, int difficulty)
+    internal AkalabethDungeon(ApplesoftRandom random, AkalabethPlayer player, double luckyNumber, int difficulty,
+        AkalabethOptions options)
     {
         this.random = random;
         this.player = player;
         this.luckyNumber = luckyNumber;
         this.difficulty = difficulty;
+        this.options = options;
         Monsters = Array.AsReadOnly(monsters);
     }
 
@@ -291,7 +294,7 @@ public sealed class AkalabethDungeon
         var strengthDamage = ApplesoftNumericInput.TruncateWorking(player.Attributes.Strength / 5);
         var damage = ApplesoftNumericInput.RoundForStorage(weaponDamage + strengthDamage);
         var monster = monsters[type - 1];
-        var hitPoints = checked((short)Whole(monster.HitPoints - damage));
+        var hitPoints = StoreActiveMonsterHitPoints(Whole(monster.HitPoints - damage));
         var killed = hitPoints < 1;
         var award = killed ? type + Depth : 0;
         if (killed)
@@ -302,7 +305,8 @@ public sealed class AkalabethDungeon
         }
 
         monsters[type - 1] = monster with { HitPoints = hitPoints, Active = monster.Active && !killed };
-        PendingHitPoints += type * Depth / 2;
+        if (killed || !options.KillOnlyExitHitPoints)
+            PendingHitPoints += type * Depth / 2;
         return new(killed ? AkalabethAttackOutcome.Killed : AkalabethAttackOutcome.Hit, type, hitPoints, award);
     }
 
@@ -396,7 +400,7 @@ public sealed class AkalabethDungeon
         for (var type = 1; type <= MonsterTypes; type++)
         {
             var position = monsters[type - 1].Position;
-            var hitPoints = checked((short)(type + 3 + Depth));
+            var hitPoints = (int)checked((short)(type + 3 + Depth));
             var draw = random.Rnd();
             var active = type - 2 <= Depth && draw <= MonsterThreshold;
             if (active)
@@ -408,11 +412,18 @@ public sealed class AkalabethDungeon
                 while (this[position.X, position.Y] != 0 || position == Position);
 
                 SetTile(position.X, position.Y, (short)(10 * type));
-                hitPoints = checked((short)(2 * type + 2 * Depth * difficulty));
+                var startingHitPoints = options.PlaybookDifficultyScaling
+                    ? checked((2 * type + 2 * Depth) * difficulty)
+                    : 2 * type + 2 * Depth * difficulty;
+                hitPoints = StoreActiveMonsterHitPoints(startingHitPoints);
             }
             monsters[type - 1] = new(type, position, hitPoints, active);
         }
     }
+
+    // Optional scaling can exceed the retail integer range at depths the retail game still supports.
+    private int StoreActiveMonsterHitPoints(int hitPoints) =>
+        options.PlaybookDifficultyScaling ? hitPoints : checked((short)hitPoints);
 
     internal AkalabethMonsterEvent? ActMonster(int index)
     {
@@ -476,7 +487,7 @@ public sealed class AkalabethDungeon
             {
                 return Attack(monster.Type);
             }
-            monsters[index] = monster with { HitPoints = checked((short)(monster.HitPoints + monster.Type + Depth)) };
+            monsters[index] = monster with { HitPoints = StoreActiveMonsterHitPoints(monster.HitPoints + monster.Type + Depth) };
         }
         return null;
     }

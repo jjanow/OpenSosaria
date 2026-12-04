@@ -143,7 +143,7 @@ internal sealed class SosariaGame : Game
 
         var unknownCommandKey = preview.Surface?.Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand &&
             (!controls.KeyboardBindings.TryGetValue(key, out var binding) ||
-                binding is StartupAction.ShopHistoryOlder or StartupAction.ShopHistoryNewer);
+                binding is StartupAction.ShopHistoryOlder or StartupAction.ShopHistoryNewer or StartupAction.Options);
         if (!unknownCommandKey && !preview.ChoosingCharacter && !preview.InShop && !preview.AnsweringCastleOffer &&
             !preview.AcknowledgingCastle && preview.CombatChoiceCount == 0)
             return false;
@@ -227,6 +227,14 @@ internal sealed class SosariaGame : Game
     {
         if (preview!.LeavingShop)
             return;
+
+        if (preview.Title.Stage == TitleStage.Welcome && (action == StartupAction.Options ||
+            preview.ShowingOptions && (action == StartupAction.Exit || pad && action == StartupAction.Erase)))
+        {
+            preview.ToggleOptions();
+            choiceIndex = 0;
+            return;
+        }
 
         if (preview.InShop)
         {
@@ -332,7 +340,25 @@ internal sealed class SosariaGame : Game
 
     private void HandleClick(Point point)
     {
-        if (preview!.LeavingShop || preview.Title.Continue())
+        if (preview!.ShowingOptions)
+        {
+            for (var index = 0; index < preview.ChoiceCount; index++)
+            {
+                if (StartupTextView.OptionBounds(index).Contains(point))
+                {
+                    Choose(index);
+                    break;
+                }
+            }
+            return;
+        }
+        if (preview.Title.Stage == TitleStage.Welcome && StartupTextView.WelcomeOptionsBounds.Contains(point))
+        {
+            preview.ToggleOptions();
+            choiceIndex = 0;
+            return;
+        }
+        if (preview.LeavingShop || preview.Title.Continue())
             return;
         if (preview.InShop)
         {
@@ -401,8 +427,10 @@ internal sealed class SosariaGame : Game
     {
         var step = preview!.Creation.Step;
         var surfaceStep = preview.Surface?.Step;
+        var showingOptions = preview.ShowingOptions;
         preview.Choose(index);
-        choiceIndex = !preview.LeavingShop && preview.Creation.Step == step && preview.Surface?.Step == surfaceStep ? index : 0;
+        choiceIndex = !preview.LeavingShop && preview.ShowingOptions == showingOptions && preview.Creation.Step == step &&
+            preview.Surface?.Step == surfaceStep ? index : 0;
     }
 
     private void ActivateKey(int index)

@@ -55,9 +55,9 @@ public sealed class AkalabethOverworld
         }
     }
 
-    internal static AkalabethOverworld Generate(ApplesoftRandom random, double luckyNumber)
+    internal static AkalabethOverworld Generate(ApplesoftRandom random, double luckyNumber, AkalabethOptions options)
     {
-        random.Rnd(-Math.Abs(luckyNumber));
+        options.SeedStartup(random, luckyNumber);
 
         const int last = Size - 1;
         var tiles = new AkalabethOverworldTile[Size * Size];

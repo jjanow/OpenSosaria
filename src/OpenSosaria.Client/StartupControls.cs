@@ -6,7 +6,7 @@ namespace OpenSosaria.Client;
 internal enum StartupAction
 {
     Confirm, Erase, Previous, Next, Left, Right, South, EnterLocation, Pass, Statistics, Pause, Attack,
-    ShopHistoryOlder, ShopHistoryNewer, Exit
+    ShopHistoryOlder, ShopHistoryNewer, Options, Exit
 }
 
 internal sealed class StartupControls
@@ -31,6 +31,7 @@ internal sealed class StartupControls
         [Keys.A] = StartupAction.Attack,
         [Keys.PageUp] = StartupAction.ShopHistoryOlder,
         [Keys.PageDown] = StartupAction.ShopHistoryNewer,
+        [Keys.F1] = StartupAction.Options,
         [Keys.Escape] = StartupAction.Exit
     };
 
@@ -46,6 +47,7 @@ internal sealed class StartupControls
         [Buttons.Y] = StartupAction.Pause,
         [Buttons.RightShoulder] = StartupAction.Attack,
         [Buttons.LeftShoulder] = StartupAction.ShopHistoryOlder,
+        [Buttons.Start] = StartupAction.Options,
         [Buttons.Back] = StartupAction.Exit
     };
 
