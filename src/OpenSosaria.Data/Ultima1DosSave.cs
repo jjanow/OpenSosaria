@@ -30,9 +30,28 @@ public sealed class Ultima1DosSave
     public ushort Coin => ReadWord(0x24);
     public ushort Experience => ReadWord(0x26);
     public ushort Food => ReadWord(0x28);
+    public ushort TransportIndex => ReadWord(0x30);
     public ushort Seed => ReadWord(0x32);
     public ushort SurfaceX => ReadWord(0x34);
     public ushort SurfaceY => ReadWord(0x36);
+    public uint SurfaceTurns => BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(0xac));
+
+    internal Ultima1DosSave WithSurfaceProgress((int X, int Y) position, uint turns, ushort food, bool moved)
+    {
+        var updated = (byte[])record.Clone();
+        var x = checked((ushort)position.X);
+        var y = checked((ushort)position.Y);
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x28), food);
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x34), x);
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x36), y);
+        BinaryPrimitives.WriteUInt32LittleEndian(updated.AsSpan(0xac), turns);
+        if (moved)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0xb8), x);
+            BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0xba), y);
+        }
+        return new Ultima1DosSave(updated, Name.Length);
+    }
 
     internal static Ultima1DosSave Create(Ultima1CharacterCreation character, DateTimeOffset localTime)
     {

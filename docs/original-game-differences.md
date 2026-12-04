@@ -6,6 +6,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-04, Ultima I outdoor save.** In the 1987 DOS retail remake, Q saves the roster character
+  and returns to play. The headless outdoor session saves the current turn and ends after a successful
+  write, following the IBM reference card. This behavior is always active.
 - **2026-12-03, Akalabeth castle quest credit.** The 1980 California Pacific Apple II program completes
   the quest on any successful hit against the assigned creature. OpenSosaria completes it when the
   assigned creature dies, matching Lord British's instructions. The rule is always active.

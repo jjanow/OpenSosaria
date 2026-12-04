@@ -25,17 +25,20 @@ public sealed class OverworldSession<TTerrain, TPlayer>
 {
     private readonly Func<TTerrain, TPlayer, bool> canEnter;
     private readonly Func<OverworldState<TPlayer>, TTerrain, OverworldAction, TPlayer> advanceTurn;
+    private readonly bool blockedMovementAdvancesTurn;
 
     /// <param name="map">The terrain grid. Terrain values should be immutable.</param>
     /// <param name="startingState">A position on the map, turn count and immutable player state.</param>
     /// <param name="canEnter">Checks the destination terrain against the current player state.</param>
     /// <param name="advanceTurn">Returns the next player state given the next position and turn number,
     /// current player state, terrain at the next position and action.</param>
+    /// <param name="blockedMovementAdvancesTurn">Whether failed movement attempts spend a turn at the current position.</param>
     public OverworldSession(
         OverworldMap<TTerrain> map,
         OverworldState<TPlayer> startingState,
         Func<TTerrain, TPlayer, bool> canEnter,
-        Func<OverworldState<TPlayer>, TTerrain, OverworldAction, TPlayer> advanceTurn)
+        Func<OverworldState<TPlayer>, TTerrain, OverworldAction, TPlayer> advanceTurn,
+        bool blockedMovementAdvancesTurn = false)
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(canEnter);
@@ -48,12 +51,13 @@ public sealed class OverworldSession<TTerrain, TPlayer>
         State = startingState;
         this.canEnter = canEnter;
         this.advanceTurn = advanceTurn;
+        this.blockedMovementAdvancesTurn = blockedMovementAdvancesTurn;
     }
 
     public OverworldMap<TTerrain> Map { get; }
     public OverworldState<TPlayer> State { get; private set; }
 
-    /// <summary>Applies an action. A successful move or wait advances one turn.</summary>
+    /// <summary>Applies an action according to the session's movement and turn rules.</summary>
     public OverworldOutcome TakeAction(OverworldAction action)
     {
         var (x, y) = State.Position;
@@ -68,13 +72,28 @@ public sealed class OverworldSession<TTerrain, TPlayer>
         };
 
         if (!Map.TryGetTerrain(destination, out var terrain))
-            return OverworldOutcome.MapBoundary;
+            return BlockMovement(action, OverworldOutcome.MapBoundary);
 
         if (action != OverworldAction.Wait && !canEnter(terrain, State.Player))
-            return OverworldOutcome.ImpassableTerrain;
+            return BlockMovement(action, OverworldOutcome.ImpassableTerrain);
 
+        AdvanceTurn(destination, terrain, action);
+        return action == OverworldAction.Wait ? OverworldOutcome.Waited : OverworldOutcome.Moved;
+    }
+
+    private OverworldOutcome BlockMovement(OverworldAction action, OverworldOutcome outcome)
+    {
+        if (blockedMovementAdvancesTurn)
+        {
+            Map.TryGetTerrain(State.Position, out var terrain);
+            AdvanceTurn(State.Position, terrain!, action);
+        }
+        return outcome;
+    }
+
+    private void AdvanceTurn((int X, int Y) destination, TTerrain terrain, OverworldAction action)
+    {
         var next = State with { Position = destination, Turns = checked(State.Turns + 1) };
         State = next with { Player = advanceTurn(next, terrain, action) };
-        return action == OverworldAction.Wait ? OverworldOutcome.Waited : OverworldOutcome.Moved;
     }
 }
