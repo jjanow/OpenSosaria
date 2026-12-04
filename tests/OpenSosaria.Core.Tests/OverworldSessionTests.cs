@@ -69,6 +69,37 @@ public sealed class OverworldSessionTests
     }
 
     [Fact]
+    public void StationaryTurnProcessesTheUpdatedStateBeforeTheNextMove()
+    {
+        var checkpoint = new OverworldState<Rover>((2, 0), 4, new(8, false));
+        var session = Start(checkpoint);
+
+        Assert.Equal(OverworldOutcome.ImpassableTerrain, session.TakeAction(OverworldAction.West));
+        session.TakeStationaryTurn(new(15, true));
+
+        Assert.Equal(new OverworldState<Rover>((2, 0), 5, new(19, true)), session.State);
+        Assert.Equal(OverworldOutcome.Moved, session.TakeAction(OverworldAction.West));
+        Assert.Equal(new OverworldState<Rover>((1, 0), 6, new(18, true)), session.State);
+    }
+
+    [Fact]
+    public void StationaryTurnKeepsThePreviousStateWhenTurnProcessingThrows()
+    {
+        var checkpoint = new OverworldState<Rover>((2, 0), 4, new(8, false));
+        var replacement = new Rover(15, true);
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, CanEnter, (next, terrain, action) =>
+        {
+            Assert.Equal(checkpoint with { Turns = 5, Player = replacement }, next);
+            Assert.Equal(Terrain.ChargingPad, terrain);
+            Assert.Equal(OverworldAction.Wait, action);
+            throw new InvalidOperationException();
+        });
+
+        Assert.Throws<InvalidOperationException>(() => session.TakeStationaryTurn(replacement));
+        Assert.Equal(checkpoint, session.State);
+    }
+
+    [Fact]
     public void OccupancyChecksOnlyPassableDestinationsAndKeepsTheSnapshotByDefault()
     {
         var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
