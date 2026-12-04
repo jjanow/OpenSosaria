@@ -36,6 +36,8 @@ public sealed record Ultima1CastResult(Ultima1CastOutcome Outcome, string SpellN
 
 public readonly record struct Ultima1HostileAttack(Ultima1DosSurfaceObject Attacker, bool ReachedPlayer);
 
+public sealed record Ultima1Resurrection(string? DeathNotice, string? ResurrectionNotice, bool SiteUnavailable);
+
 public enum Ultima1BoardOutcome
 {
     AlreadyMounted,
@@ -59,11 +61,15 @@ public sealed class Ultima1SurfaceSession
     private const int ViewportWidth = 19;
     private const int ViewportHeight = 9;
     private const int IdlePollLimit = 1500;
+    private const int DeathNoticeTicks = 80;
+    private const int RestoredAmount = 99;
+    private const int FoodRestorationStart = DeathNoticeTicks + RestoredAmount;
+    private const int ResurrectionEnd = FoodRestorationStart + RestoredAmount;
     private const int PrayerSpell = 0;
     private const int MagicMissileSpell = 3;
     private const int KillSpell = 10;
 
-    private readonly OverworldSession<byte, SurfaceTravel> session;
+    private OverworldSession<byte, SurfaceTravel> session;
     private readonly Action<Ultima1DosSave> writeSlot;
     private readonly Ultima1SurfaceObjects objects;
     private readonly Ultima1SurfaceRules rules;
@@ -72,6 +78,7 @@ public sealed class Ultima1SurfaceSession
     private readonly List<Ultima1HostileAttack> hostileAttacks = [];
     private int hostileCount;
     private int idlePolls;
+    private int? resurrectionTicks;
     private Queue<Ultima1ZtatsPage>? ztatsPages;
 
     internal Ultima1SurfaceSession(OverworldMap<byte> map, Ultima1DosSave character, Action<Ultima1DosSave> writeSlot,
@@ -96,23 +103,26 @@ public sealed class Ultima1SurfaceSession
         Coin = character.Coin;
         Experience = character.Experience;
         LastHostileAttacks = hostileAttacks.AsReadOnly();
-        session = new(map,
-            new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns,
-                new(character.Food, 1, character.TransportIndex)),
-            (state, _, _) => AdvanceTurn(state),
-            (destination, travel) => ResolveMove(destination, travel.TransportIndex),
-            blockedMovementAdvancesTurn: true);
+        session = CreateTravelSession(map, new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns,
+            new(character.Food, 1, character.TransportIndex)));
+        CheckForDeath(character.Food);
     }
 
     public Ultima1DosSave Character { get; private set; }
     public OverworldMap<byte> Map => session.Map;
     public (int X, int Y) Position => session.State.Position;
     public uint Turns => unchecked((uint)session.State.Turns);
-    public ushort Food => session.State.Player.Food;
+    public ushort Food => resurrectionTicks is int ticks
+        ? RestoredAt(ticks, FoodRestorationStart)
+        : session.State.Player.Food;
     public ushort TransportIndex => session.State.Player.TransportIndex;
     public ushort Coin { get; private set; }
     public ushort Experience { get; private set; }
-    public bool IsAlive => unchecked((short)Character.HitPoints) > 0 && unchecked((short)Food) > 0;
+    public bool IsAlive => resurrectionTicks is null;
+    public Ultima1Resurrection? Resurrection => resurrectionTicks is int ticks
+        ? new(rules.Text is { } text ? Character.Name + text.Read(0x39fa) : null,
+            ticks >= DeathNoticeTicks ? rules.Text?.Read(0x3a0a) : null, ticks == ResurrectionEnd)
+        : null;
     public IReadOnlyList<Ultima1HostileAttack> LastHostileAttacks { get; }
     public bool HasQuit { get; private set; }
     public Exception? SaveError { get; private set; }
@@ -190,6 +200,51 @@ public sealed class Ultima1SurfaceSession
         else
             TakeAction(OverworldAction.Wait);
         return true;
+    }
+
+    /// <summary>Advances the outdoor resurrection timer. Returns true when the command prompt resumes.</summary>
+    public bool AdvanceResurrection(int ticks)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ticks);
+        if (resurrectionTicks is not int elapsed || elapsed == ResurrectionEnd || ticks == 0)
+            return false;
+
+        var next = elapsed + Math.Min(ticks, ResurrectionEnd - elapsed);
+        resurrectionTicks = next;
+        var hitPoints = RestoredAt(next, DeathNoticeTicks);
+        if (hitPoints != Character.HitPoints)
+            Character = Character.WithHitPoints(hitPoints);
+
+        if (elapsed < FoodRestorationStart && next >= FoodRestorationStart)
+        {
+            for (var continent = 0; continent < 4; continent++)
+                RemoveHostiles(continent);
+        }
+
+        if (next < ResurrectionEnd)
+            return false;
+
+        var state = session.State;
+        Character = Character.WithOutdoorDeathPenalties(state.Player.TransportIndex);
+        if (state.Player.TransportIndex != 0)
+            objects[0] = objects[0] with { Frame = 10 };
+
+        var site = FindResurrectionSite();
+        if (site is { } landing)
+        {
+            var (x, y) = landing.Position;
+            objects[0] = objects[0] with { Frame = 10, GroundFrame = landing.Frame, X = (ushort)x, Y = (ushort)y };
+            state = state with { Position = landing.Position };
+            resurrectionTicks = null;
+            idlePolls = 0;
+            hostileAttacks.Clear();
+        }
+
+        session = CreateTravelSession(Map, state with
+        {
+            Player = state.Player with { Food = RestoredAmount, TransportIndex = 0 }
+        });
+        return site is not null;
     }
 
     /// <summary>Opens Ready's timed category prompt without spending a turn.</summary>
@@ -617,7 +672,51 @@ public sealed class Ultima1SurfaceSession
         while (count > 0)
             AttackPlayer(objects[attackers[--count]], position);
 
-        return state.Player.SpendTurn(rules.FoodIntervals[transportIndex]);
+        var travel = state.Player.SpendTurn(rules.FoodIntervals[transportIndex]);
+        CheckForDeath(travel.Food);
+        return travel;
+    }
+
+    private OverworldSession<byte, SurfaceTravel> CreateTravelSession(OverworldMap<byte> map,
+        OverworldState<SurfaceTravel> state) =>
+        new(map, state, (turn, _, _) => AdvanceTurn(turn),
+            (destination, travel) => ResolveMove(destination, travel.TransportIndex),
+            blockedMovementAdvancesTurn: true);
+
+    private void CheckForDeath(ushort food)
+    {
+        if ((short)Character.HitPoints > 0 && (short)food > 0)
+            return;
+
+        resurrectionTicks = 0;
+        Coin = 0;
+        Character = Character.WithHitPoints(0);
+    }
+
+    private static ushort RestoredAt(int elapsed, int start) =>
+        (ushort)Math.Clamp(elapsed - start + 1, 0, RestoredAmount);
+
+    private ((int X, int Y) Position, ushort Frame)? FindResurrectionSite()
+    {
+        var origin = Position;
+        var continent = Continent(origin);
+        var entrySeed = random.EncounterState;
+        do
+        {
+            var x = origin.X + random.Roll(3, 23) - 13;
+            var y = origin.Y + random.Roll(3, 23) - 13;
+            var candidate = (X: x >= 2 && x <= Map.Width - 3 ? x : origin.X,
+                Y: y >= 2 && y <= Map.Height - 3 ? y : origin.Y);
+            if (Continent(candidate) != continent)
+                continue;
+
+            var frame = SurfaceFrame(candidate, firstSlot: 1);
+            if (frame is 1 or 2)
+                return (candidate, frame);
+        }
+        while (random.EncounterState != entrySeed);
+
+        return null;
     }
 
     private bool CanExitTransport()

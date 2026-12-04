@@ -110,6 +110,113 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.False(surface.PollIdle());
     }
 
+    [Fact]
+    public void StarvationRestoresHitsAndFoodBeforeResumingWithoutSpendingATurn()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 49, 40);
+        SetWord(slot, 0x24, 200);
+        SetWord(slot, 0x28, 1);
+        var map = new OverworldMap<byte>(168, 156, Enumerable.Repeat((byte)1, 168 * 156).ToArray());
+        var surface = Start(map, slot, InventoryRules());
+
+        surface.TakeAction(OverworldAction.Wait);
+        surface.TakeAction(OverworldAction.Wait);
+
+        Assert.False(surface.IsAlive);
+        Assert.Equal((0, 0, 0), ((int)surface.Character.HitPoints, (int)surface.Food, (int)surface.Coin));
+        Assert.Equal("Rill falls", surface.Resurrection!.DeathNotice);
+        Assert.Null(surface.Resurrection.ResurrectionNotice);
+        Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.Wait));
+        Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
+        Assert.False(surface.PollIdle());
+
+        Assert.False(surface.AdvanceResurrection(79));
+        Assert.Equal(0, surface.Character.HitPoints);
+        Assert.False(surface.AdvanceResurrection(1));
+        Assert.Equal("Returning", surface.Resurrection!.ResurrectionNotice);
+        Assert.Equal((1, 0), ((int)surface.Character.HitPoints, (int)surface.Food));
+        Assert.False(surface.AdvanceResurrection(98));
+        Assert.Equal((99, 0), ((int)surface.Character.HitPoints, (int)surface.Food));
+        Assert.False(surface.AdvanceResurrection(1));
+        Assert.Equal(1, surface.Food);
+        Assert.False(surface.AdvanceResurrection(98));
+        Assert.Equal(99, surface.Food);
+        Assert.False(surface.IsAlive);
+        Assert.True(surface.AdvanceResurrection(1));
+
+        Assert.True(surface.IsAlive);
+        Assert.Null(surface.Resurrection);
+        Assert.Equal(((43, 46), 2u, 99), (surface.Position, surface.Turns, (int)surface.Food));
+        surface.TakeAction(OverworldAction.Wait);
+        Assert.Equal((3u, 99), (surface.Turns, (int)surface.Food));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(65535)]
+    public void DepletedMountedSaveResurrectsWithTheDosInventoryAndObjectPenalties(ushort hits)
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 49, 40);
+        SetWord(slot, 0x16, hits);
+        SetWord(slot, 0x24, 32);
+        SetWord(slot, 0x26, 77);
+        SetWord(slot, 0x2a, 2);
+        SetWord(slot, 0x2c, 4);
+        SetWord(slot, 0x2e, 3);
+        SetWord(slot, 0x30, 2);
+        SetWord(slot, 0x50, 1);
+        SetWord(slot, 0x5a, 2);
+        SetWord(slot, 0x60, ushort.MaxValue);
+        SetWord(slot, 0x64, 3);
+        SetWord(slot, 0x7e, 5);
+        SetWord(slot, 0x88, 6);
+        SetWord(slot, 0x9a, 2);
+        PutObject(slot, 0, 12, x: 49, y: 40, hits: 7);
+        PutObject(slot, 1, 12, x: 48, y: 40, hits: 0);
+        PutObject(slot, 2, 27, x: 48, y: 40, hits: 20);
+        PutObject(slot, 3, 29, x: 110, y: 40, hits: 30);
+        PutObject(slot, 4, 15, x: 46, y: 43, hits: 0);
+        PutObject(slot, 5, 31, x: 120, y: 130, hits: 40);
+        var tiles = new byte[168 * 156];
+        tiles[43 * 168 + 45] = 2;
+        var surface = Start(new(168, 156, tiles), slot);
+
+        Assert.False(surface.IsAlive);
+        Assert.True(surface.AdvanceResurrection(int.MaxValue));
+        Assert.False(surface.AdvanceResurrection(1));
+        Assert.Equal(((45, 43), 0u, 99), (surface.Position, surface.Turns, (int)surface.Food));
+
+        var save = surface.CaptureCharacter();
+        Assert.Equal((99, 0, 77), ((int)save.HitPoints, (int)save.Coin, (int)save.Experience));
+        Assert.Equal((0, 0, 0, 0), ((int)save.WeaponIndex, (int)save.SpellIndex, (int)save.ArmourIndex,
+            (int)save.TransportIndex));
+        Assert.Equal(ushort.MaxValue, save.GetWeaponQuantity(0));
+        Assert.All(Enumerable.Range(1, 15), index => Assert.Equal(0, save.GetWeaponQuantity(index)));
+        Assert.Equal((1, 2, 6, 1), ((int)save.GetGemQuantity(2), (int)save.GetArmourQuantity(3),
+            (int)save.GetSpellQuantity(4), (int)save.GetTransportQuantity(2)));
+        Assert.Equal(new Ultima1DosSurfaceObject[] { new(10, 2, 45, 43, 7), new(27, 0, 48, 40, 20),
+            new(15, 0, 46, 43, 0) }, save.ReadSurfaceObjects());
+    }
+
+    [Fact]
+    public void ResurrectionWithoutAnEligibleSiteReturnsControlWithCommandsSuspended()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 0, 0);
+        SetWord(slot, 0x16, 0);
+        var surface = Start(new(168, 156, new byte[168 * 156]), slot);
+
+        Assert.False(surface.AdvanceResurrection(278));
+        Assert.True(surface.Resurrection!.SiteUnavailable);
+        Assert.Equal(((0, 0), 0u, 99, 99), (surface.Position, surface.Turns, (int)surface.Character.HitPoints,
+            (int)surface.Food));
+        Assert.False(surface.IsAlive);
+        Assert.False(surface.AdvanceResurrection(int.MaxValue));
+        Assert.False(surface.PollIdle());
+    }
+
     [Theory]
     [InlineData(1, 0, false)]
     [InlineData(2, 2, true)]
@@ -886,7 +993,7 @@ public sealed class Ultima1SurfaceSessionTests
 
     private static Ultima1SurfaceRules InventoryRules()
     {
-        var data = new byte[0x39d5];
+        var data = new byte[0x3a23];
         var nameOffset = 0x100;
         foreach (var (table, count, label) in new[]
         {
@@ -910,6 +1017,8 @@ public sealed class Ultima1SurfaceSessionTests
         PutText(0x39ab, "Silver");
         PutText(0x39b9, "Gold");
         PutText(0x39c7, "Kills");
+        PutText(0x39fa, " falls");
+        PutText(0x3a0a, "Returning");
         var loadImage = new byte[0xd480 + data.Length];
         data.CopyTo(loadImage.AsSpan(0xd480));
         using var stream = new MemoryStream(loadImage);

@@ -6,6 +6,10 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-04, Ultima I resurrection over open water.** The 1987 DOS retail remake continues
+  to search for a landing site even when its candidate sequence repeats. OpenSosaria ends the
+  search when the sequence repeats and reports that the character is stranded. The restored stats
+  and penalties remain in the current session. This behavior is always active.
 - **2026-12-04, Ultima I dismount at the world edge.** In the 1987 DOS retail remake, X-it can
   count bytes beyond the map buffer as nearby land. OpenSosaria keeps the linear ground scan
   within the map buffer. This behavior is always active.
