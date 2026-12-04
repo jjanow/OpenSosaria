@@ -74,7 +74,7 @@ public enum Ultima1OutdoorCommand
 
 public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejectionSound);
 
-/// <summary>Headless outdoor turns and slot saving over the imported DOS ground grid.</summary>
+/// <summary>Headless surface and settlement turns over the imported DOS maps.</summary>
 public sealed class Ultima1SurfaceSession
 {
     private const int ViewportWidth = 19;
@@ -89,6 +89,8 @@ public sealed class Ultima1SurfaceSession
     private const int KillSpell = 10;
 
     private OverworldSession<byte, SurfaceTravel> session;
+    private OverworldAreaSession<byte, SurfaceTravel> areas;
+    private Ultima1Settlement? settlement;
     private readonly Action<Ultima1DosSave> writeSlot;
     private readonly Ultima1SurfaceObjects objects;
     private readonly Ultima1SurfaceRules rules;
@@ -124,13 +126,14 @@ public sealed class Ultima1SurfaceSession
         LastHostileAttacks = hostileAttacks.AsReadOnly();
         session = CreateTravelSession(map, new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns,
             new(character.Food, 1, character.TransportIndex)));
+        areas = new(session, ReturnFromSettlement);
         CheckForDeath(character.Food);
     }
 
     public Ultima1DosSave Character { get; private set; }
     public OverworldMap<byte> Map => session.Map;
     public (int X, int Y) Position => session.State.Position;
-    public uint Turns => unchecked((uint)session.State.Turns);
+    public uint Turns => unchecked((uint)areas.ActiveArea.State.Turns);
     public ushort Food => resurrectionTicks is int ticks
         ? RestoredAt(ticks, FoodRestorationStart)
         : session.State.Player.Food;
@@ -146,6 +149,10 @@ public sealed class Ultima1SurfaceSession
     public bool HasQuit { get; private set; }
     public Exception? SaveError { get; private set; }
     public Ultima1AreaEntry? AreaEntry { get; private set; }
+    public Ultima1SettlementState? CurrentSettlement => settlement?.Capture(areas.ActiveArea.State.Position);
+    public IReadOnlyList<string> LastSettlementMessages => settlement?.Messages.ToArray() ?? [];
+    public IReadOnlyList<Ultima1SettlementActor> LastGuardAttacks => settlement?.GuardAttacks.ToArray() ?? [];
+    public Ultima1SettlementRescue? LastSettlementRescue { get; private set; }
     public string? ReadyCategoryPrompt { get; private set; }
     public Ultima1ReadyMenu? ReadyMenu { get; private set; }
     public string? LastReadyMessage { get; private set; }
@@ -201,8 +208,20 @@ public sealed class Ultima1SurfaceSession
 
     public OverworldOutcome TakeAction(OverworldAction action)
     {
-        BeginCommand();
-        return session.TakeAction(action);
+        if (settlement is null)
+        {
+            BeginCommand();
+            return areas.TakeAction(action);
+        }
+
+        BeginSettlementCommand();
+        var outcome = areas.TakeAction(action);
+        if (outcome == OverworldOutcome.Exited)
+        {
+            settlement = null;
+            AreaEntry = null;
+        }
+        return outcome;
     }
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
@@ -241,7 +260,7 @@ public sealed class Ultima1SurfaceSession
     /// <summary>Records an empty poll. Returns true when a prompt deadline spends a turn.</summary>
     public bool PollIdle()
     {
-        if (HasQuit || AreaEntry is not null || !IsAlive || ReadyMenu is not null || ztatsPages is not null ||
+        if (HasQuit || AreaEntry is Ultima1DungeonEntry || !IsAlive || ReadyMenu is not null || ztatsPages is not null ||
             ++idlePolls < IdlePollLimit)
             return false;
 
@@ -296,6 +315,7 @@ public sealed class Ultima1SurfaceSession
         {
             Player = state.Player with { Food = RestoredAmount, TransportIndex = 0 }
         });
+        areas = new(session, ReturnFromSettlement);
         return site is not null;
     }
 
@@ -360,13 +380,26 @@ public sealed class Ultima1SurfaceSession
     /// prompt, and null represents an invalid direction key.</summary>
     public Ultima1AttackResult Attack(OverworldAction? direction)
     {
-        BeginCommand();
+        if (settlement is null)
+            BeginCommand();
+        else
+            BeginSettlementCommand();
         var weapon = Character.WeaponIndex;
         Ultima1AttackResult outcome = weapon >= rules.WeaponRanges.Length || rules.WeaponRanges[weapon] == 0
             ? new(Ultima1AttackOutcome.UnavailableWeapon)
             : Shoot(direction, rules.WeaponRanges[weapon], (short)Character.Agility + 50,
                 2, (short)Character.Strength + 8 * weapon);
-        session.TakeAction(OverworldAction.Wait);
+        areas.TakeAction(OverworldAction.Wait);
+        return outcome;
+    }
+
+    /// <summary>Tries the lock underfoot and spends a settlement turn.</summary>
+    public Ultima1SettlementUnlockOutcome UnlockSettlementCell()
+    {
+        var local = settlement ?? throw new InvalidOperationException("The character is outside a settlement.");
+        BeginSettlementCommand();
+        var outcome = local.Unlock(areas.ActiveArea.State.Position);
+        areas.TakeAction(OverworldAction.Wait);
         return outcome;
     }
 
@@ -477,11 +510,77 @@ public sealed class Ultima1SurfaceSession
         }
         else if (landmark is not null)
         {
-            AreaEntry = CreateAreaEntry(landmark, locations);
+            var entry = CreateAreaEntry(landmark, locations);
+            if (entry is Ultima1SettlementEntry destination)
+            {
+                EnterSettlement(destination);
+                return new(landmark, Area: destination);
+            }
+            AreaEntry = entry;
         }
 
         session.TakeAction(OverworldAction.Wait);
         return new(landmark, visit, AreaEntry);
+    }
+
+    private void EnterSettlement(Ultima1SettlementEntry entry)
+    {
+        var local = new Ultima1Settlement(entry, random, rules.Text);
+        var outside = session.State;
+        var destination = new OverworldSession<byte, SurfaceTravel>(entry.Layout, outside with { Position = entry.Position },
+            (turn, _, _) =>
+            {
+                Character = local.Advance(turn.Position, Character);
+                return turn.Player;
+            },
+            (position, _) => (position, local.MovementBlocker(position, areas.ActiveArea.State.Position)),
+            blockedMovementAdvancesTurn: true, canExit: (_, _) => true, advanceArrival: (turn, _) => turn.Player);
+
+        areas.TravelTo(destination, outside.Player);
+        AreaEntry = entry;
+        settlement = local;
+        LastSettlementRescue = null;
+        hostileAttacks.Clear();
+    }
+
+    private (OverworldSession<byte, SurfaceTravel>, SurfaceTravel) ReturnFromSettlement(
+        OverworldSession<byte, SurfaceTravel> departing, OverworldAction _)
+    {
+        if (settlement!.CanRescue(departing.State.Position))
+        {
+            var disclose = (short)Character.EnemyVesselsDestroyed >= 20 && (short)Experience >= 7000;
+            Coin = unchecked((ushort)(Coin + 500));
+            Character = Character.WithHitPoints(unchecked((ushort)(Character.HitPoints + 500)));
+            Experience = unchecked((ushort)(Experience + 500));
+            LastSettlementRescue = new(disclose, disclose ? GrantTimeMachine() : null);
+        }
+        return (session, departing.State.Player);
+    }
+
+    private (int X, int Y)? GrantTimeMachine()
+    {
+        const int timeMachine = 7;
+        var count = (short)Character.GetTransportQuantity(timeMachine);
+        if (count >= 9)
+            return null;
+        Character = Character.WithTransportQuantity(timeMachine, unchecked((ushort)(count + 1)));
+
+        var continent = Continent(Position);
+        var originX = (continent & 1) != 0 ? 83 : 0;
+        var originY = (continent & 2) != 0 ? 77 : 0;
+        for (var attempt = 0; attempt < 500; attempt++)
+        {
+            var x = originX + random.Roll(12, 21);
+            var y = originY + random.Roll(11, 15);
+            if (SurfaceFrame((x, y), firstSlot: 1) != 2)
+                continue;
+            if (objects.Count == Ultima1SurfaceObjects.Capacity)
+                return null;
+
+            objects.Append(new(18, 2, (ushort)x, (ushort)y, 0));
+            return (x, y);
+        }
+        return null;
     }
 
     /// <summary>Captures the live player record and surface objects for a save or area handoff.</summary>
@@ -685,7 +784,7 @@ public sealed class Ultima1SurfaceSession
 
     private SurfaceTravel AdvanceTurn(OverworldState<SurfaceTravel> state)
     {
-        if (AreaEntry is not null)
+        if (AreaEntry is Ultima1DungeonEntry)
         {
             hostileAttacks.Clear();
             return state.Player;
@@ -898,6 +997,13 @@ public sealed class Ultima1SurfaceSession
 
         var step = DirectionStep(direction.Value);
         var damage = bonusDamage + random.Roll(minimumDamage, maximumDamage);
+        if (settlement is { } local)
+        {
+            var (outcome, award) = local.Attack(areas.ActiveArea.State.Position, step, range, accuracy, damage,
+                Character.SexIndex);
+            Experience = unchecked((ushort)(Experience + award));
+            return outcome;
+        }
         return TraceShot(step, range, accuracy, damage);
     }
 
@@ -1011,6 +1117,12 @@ public sealed class Ultima1SurfaceSession
             throw new InvalidOperationException("An outdoor prompt is already open.");
 
         idlePolls = 0;
+    }
+
+    private void BeginSettlementCommand()
+    {
+        idlePolls = 0;
+        settlement!.BeginCommand();
     }
 
     private readonly record struct SurfaceTravel(ushort Food, int FoodCounter, ushort TransportIndex)
