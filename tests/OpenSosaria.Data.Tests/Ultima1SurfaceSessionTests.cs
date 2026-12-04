@@ -183,6 +183,184 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(27, stationary);
     }
 
+    [Theory]
+    [InlineData(11, 1)]
+    [InlineData(12, 2)]
+    [InlineData(13, 3)]
+    [InlineData(14, 4)]
+    [InlineData(15, 4)]
+    [InlineData(16, 5)]
+    public void BoardAndExitKeepTheVehicleFrameAndCompactWholeSlots(int frame, int transport)
+    {
+        var slot = MakeSlot();
+        PutObject(slot, 0, 10, x: 1, y: 0, hits: 0);
+        PutObject(slot, 1, (ushort)frame, x: 1, y: 0, hits: 0);
+        PutObject(slot, 2, 6, x: 3, y: 0, hits: 0);
+        slot[0xe3] = 0xab;
+        var map = new OverworldMap<byte>(4, 1, [1, 1, 1, 1]);
+        Ultima1DosSave? saved = null;
+        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), save => saved = save, NoSpawns, default);
+
+        Assert.Equal(Ultima1BoardOutcome.Boarded, surface.Board());
+        Assert.Equal((transport, 1u), ((int)surface.TransportIndex, surface.Turns));
+        Assert.True(surface.TryGetSurfaceFrame(surface.Position, out var mounted));
+        Assert.Equal(frame, mounted);
+        Assert.Equal(Ultima1ExitTransportOutcome.Exited, surface.ExitTransport());
+        Assert.Equal((0, 2u), ((int)surface.TransportIndex, surface.Turns));
+
+        Assert.True(surface.TrySaveAndQuit());
+        Assert.NotNull(saved);
+        Assert.Collection(saved.ReadSurfaceObjects(),
+            marker => Assert.Equal(new Ultima1DosSurfaceObject(10, (ushort)frame, 1, 0, 0), marker),
+            other => Assert.Equal(new Ultima1DosSurfaceObject(6, 0, 3, 0, 0), other),
+            parked => Assert.Equal(new Ultima1DosSurfaceObject((ushort)frame, (ushort)frame, 1, 0, 0), parked));
+        using var written = new MemoryStream();
+        saved.WriteTo(written);
+        Assert.Equal(0xab, written.ToArray()[0xd3]);
+        Assert.Equal(0xab, written.ToArray()[0xe3]);
+        var resumed = Start(map, written.ToArray());
+        Assert.Equal(Ultima1BoardOutcome.Boarded, resumed.Board());
+        Assert.Equal((transport, 3u), ((int)resumed.TransportIndex, resumed.Turns));
+    }
+
+    [Fact]
+    public void BoardingAndParkingUseTheNewTravelModeOnTheSameTurn()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 10, 7);
+        PutObject(slot, 1, 11, x: 10, y: 7, hits: 0);
+        PutObject(slot, 2, 37, x: 13, y: 7, hits: 10);
+        var tiles = new byte[16 * 9];
+        Array.Fill<byte>(tiles, 1);
+        var surface = Start(new(16, 9, tiles), slot, NoSpawns with
+        {
+            FoodIntervals = [1, 3, 2, 3, 4, 3, 1, 0]
+        });
+
+        Assert.Equal(Ultima1BoardOutcome.Boarded, surface.Board());
+        Assert.Equal(8, surface.Food);
+        Assert.Equal(37, FrameAt((13, 7)));
+        Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.West));
+        Assert.Equal(1, FrameAt((10, 7)));
+        Assert.Equal(11, FrameAt((9, 7)));
+        Assert.Equal(Ultima1ExitTransportOutcome.Exited, surface.ExitTransport());
+        Assert.Equal(7, surface.Food);
+        Assert.Equal(37, FrameAt((12, 7)));
+        Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.West));
+        Assert.Equal(11, FrameAt((9, 7)));
+        Assert.Equal(10, FrameAt((8, 7)));
+
+        ushort FrameAt((int, int) position)
+        {
+            Assert.True(surface.TryGetSurfaceFrame(position, out var frame));
+            return frame;
+        }
+    }
+
+    [Theory]
+    [InlineData(2, 0, Ultima1ExitTransportOutcome.Exited)]
+    [InlineData(3, 0, Ultima1ExitTransportOutcome.CannotExitHere)]
+    [InlineData(2, 5, Ultima1ExitTransportOutcome.CannotExitHere)]
+    [InlineData(2, 2, Ultima1ExitTransportOutcome.Exited)]
+    public void DismountChecksTheLocalObjectAndTheNearbyGroundIndependently(
+        int landDistance, int overlappingFrame, Ultima1ExitTransportOutcome outcome)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, 3);
+        SetPosition(slot, 3, 3);
+        PutObject(slot, 0, 13, x: 3, y: 3, hits: 0);
+        if (overlappingFrame != 0)
+            PutObject(slot, 1, (ushort)overlappingFrame, x: 3, y: 3, hits: 0);
+        var tiles = new byte[7 * 7];
+        tiles[(3 + landDistance) * 7 + 3 + landDistance] = 3;
+        var surface = Start(new(7, 7, tiles), slot);
+
+        Assert.Equal(outcome, surface.ExitTransport());
+        Assert.Equal(outcome == Ultima1ExitTransportOutcome.Exited ? 0 : 3, surface.TransportIndex);
+        Assert.Equal(1u, surface.Turns);
+    }
+
+    [Fact]
+    public void ExitStillDismountsAtCapacity()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, 3);
+        PutObject(slot, 0, 13, x: 1, y: 0, hits: 0);
+        for (ushort index = 1; index < 40; index++)
+            PutObject(slot, index, 5, x: 2, y: 0, hits: 0);
+        Ultima1DosSave? saved = null;
+        var surface = new Ultima1SurfaceSession(new(3, 1, [1, 1, 1]), ReadSlot(slot), save => saved = save,
+            NoSpawns, default);
+
+        Assert.Equal(Ultima1ExitTransportOutcome.Exited, surface.ExitTransport());
+        Assert.True(surface.TrySaveAndQuit());
+        Assert.NotNull(saved);
+        Assert.Equal(0, saved.TransportIndex);
+        var objects = saved.ReadSurfaceObjects();
+        Assert.Equal(40, objects.Count);
+        Assert.Equal(new Ultima1DosSurfaceObject(10, 13, 1, 0, 0), objects[0]);
+        Assert.DoesNotContain(objects, entry => entry.Frame == 13);
+    }
+
+    [Fact]
+    public void DismountAtTheWorldEdgeUsesOnlyMapData()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, 3);
+        PutObject(slot, 0, 13, x: 1, y: 0, hits: 0);
+        PutObject(slot, 34, 5, x: 10, y: 40, hits: 0);
+        slot[0xb4 + 34 * 16 + 11] = 0x11;
+        var surface = Start(new(168, 156, new byte[168 * 156]), slot);
+
+        Assert.Equal(Ultima1ExitTransportOutcome.CannotExitHere, surface.ExitTransport());
+        Assert.Equal(3, surface.TransportIndex);
+    }
+
+    [Fact]
+    public void BoardingUsesTheFirstObjectAndRejectionsSpendATurn()
+    {
+        var slot = MakeSlot();
+        PutObject(slot, 1, 6, x: 1, y: 0, hits: 0);
+        PutObject(slot, 2, 11, x: 1, y: 0, hits: 0);
+        var map = new OverworldMap<byte>(3, 1, [1, 1, 1]);
+        var surface = Start(map, slot);
+
+        Assert.Equal(Ultima1BoardOutcome.NoTransport, surface.Board());
+        Assert.Equal(Ultima1ExitTransportOutcome.OnFoot, surface.ExitTransport());
+        Assert.Equal((0, 2u, 7), ((int)surface.TransportIndex, surface.Turns, (int)surface.Food));
+
+        SetWord(slot, 0x30, 1);
+        surface = Start(map, slot);
+        Assert.Equal(Ultima1BoardOutcome.AlreadyMounted, surface.Board());
+        Assert.Equal((1, 1u), ((int)surface.TransportIndex, surface.Turns));
+    }
+
+    [Theory]
+    [InlineData(17, false, Ultima1BoardOutcome.SpaceTransferRequired)]
+    [InlineData(18, true, Ultima1BoardOutcome.TimeTravelTransferRequired)]
+    [InlineData(18, false, Ultima1BoardOutcome.MissingGems)]
+    public void SpecialCraftDistinguishesTransferFromTheMissingGemTurn(int frame, bool allGems, Ultima1BoardOutcome result)
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 1, 0);
+        PutObject(slot, 1, (ushort)frame, x: 1, y: 0, hits: 0);
+        for (var offset = 0x4c; offset <= (allGems ? 0x52 : 0x50); offset += 2)
+            SetWord(slot, offset, 1);
+        var surface = Start(new(3, 1, [1, 1, 1]), slot);
+
+        Assert.Equal(result, surface.Board());
+        if (result == Ultima1BoardOutcome.MissingGems)
+        {
+            Assert.Equal((7, 1u, 7), ((int)surface.TransportIndex, surface.Turns, (int)surface.Food));
+            Assert.Equal(Ultima1ExitTransportOutcome.Exited, surface.ExitTransport());
+        }
+        else
+        {
+            Assert.Equal((0, 0u, 8), ((int)surface.TransportIndex, surface.Turns, (int)surface.Food));
+            Assert.Equal(result, surface.Board());
+        }
+    }
+
     [Fact]
     public void QuitRetriesTheSameSnapshotAndReloadRestartsTheFoodInterval()
     {

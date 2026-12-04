@@ -6,6 +6,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-04, Ultima I dismount at the world edge.** In the 1987 DOS retail remake, X-it can
+  count bytes beyond the map buffer as nearby land. OpenSosaria keeps the linear ground scan
+  within the map buffer. This behavior is always active.
 - **2026-12-04, Akalabeth optional rules.** The 1980 California Pacific Apple II program adds a
   difficulty term to initial monster HP, banks dungeon-exit HP on every successful hit and continues the
   current random sequence when the player enters lucky number zero. Three independent options are off

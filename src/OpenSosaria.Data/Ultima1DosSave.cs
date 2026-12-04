@@ -43,6 +43,9 @@ public sealed class Ultima1DosSave
     public ushort SurfaceY => ReadWord(0x36);
     public uint SurfaceTurns => BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(0xac));
 
+    internal bool HasTimeMachineGems =>
+        ReadWord(0x4c) != 0 && ReadWord(0x4e) != 0 && ReadWord(0x50) != 0 && ReadWord(0x52) != 0;
+
     /// <summary>Reads the active surface objects in slot order, starting with the player marker.</summary>
     public IReadOnlyList<Ultima1DosSurfaceObject> ReadSurfaceObjects()
     {
