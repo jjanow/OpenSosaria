@@ -253,7 +253,8 @@ public sealed class OverworldSessionTests
             (next, _, action) => new(next.Player.Charge - 1, next.Player.HasAccess || action == OverworldAction.East),
             (destination, rover) => destination == (1, 0) && !rover.HasAccess,
             blockedMovementAdvancesTurn: true,
-            canExit: (destination, _) => destination == (-1, 0));
+            canExit: (destination, _) => destination == (-1, 0),
+            advanceArrival: (next, _) => next.Player);
         var routes = 0;
         var areas = new OverworldAreaSession<Terrain, Rover>(outside, (source, action) =>
         {
@@ -265,7 +266,9 @@ public sealed class OverworldSessionTests
 
         areas.TravelTo(yard, yard.State.Player with { Charge = outside.State.Player.Charge });
         Assert.Same(yard, areas.ActiveArea);
-        Assert.Equal(new OverworldState<Rover>((0, 0), 6, new(7, false)), yard.State);
+        Assert.Equal(new OverworldState<Rover>((0, 0), 6, new(8, false)), yard.State);
+        Assert.Equal(OverworldOutcome.Waited, areas.TakeAction(OverworldAction.Wait));
+        Assert.Equal(new OverworldState<Rover>((0, 0), 7, new(7, false)), yard.State);
         Assert.Equal(OverworldOutcome.Occupied, areas.TakeAction(OverworldAction.East));
         Assert.Equal(OverworldOutcome.Moved, areas.TakeAction(OverworldAction.East));
         Assert.Equal(OverworldOutcome.MapBoundary, areas.TakeAction(OverworldAction.North));
@@ -276,11 +279,11 @@ public sealed class OverworldSessionTests
         Assert.Equal(OverworldOutcome.Exited, areas.TakeAction(OverworldAction.West));
 
         Assert.Same(outside, areas.ActiveArea);
-        Assert.Equal(new OverworldState<Rover>((0, 0), 10, new(3, true)), yard.State);
-        Assert.Equal(new OverworldState<Rover>((2, 0), 11, new(7, true)), outside.State);
+        Assert.Equal(new OverworldState<Rover>((0, 0), 11, new(3, true)), yard.State);
+        Assert.Equal(new OverworldState<Rover>((2, 0), 12, new(7, true)), outside.State);
         Assert.Equal(1, routes);
         Assert.Equal(OverworldOutcome.Moved, areas.TakeAction(OverworldAction.South));
-        Assert.Equal(new OverworldState<Rover>((2, 1), 12, new(6, true)), outside.State);
+        Assert.Equal(new OverworldState<Rover>((2, 1), 13, new(6, true)), outside.State);
     }
 
     [Fact]
@@ -336,16 +339,16 @@ public sealed class OverworldSessionTests
         var arrivalPosition = (X: 2, Y: 0);
         var arrivalPlayer = suspended.Player with { Charge = departure.Player.Charge };
         var arrivals = 0;
-        var yard = new OverworldSession<Terrain, Rover>(Yard(), suspended, CanEnter, (next, terrain, action) =>
-        {
-            Assert.Equal(new OverworldState<Rover>(arrivalPosition, 10, arrivalPlayer), next);
-            Assert.Equal(Terrain.ChargingPad, terrain);
-            Assert.Equal(OverworldAction.Wait, action);
-            if (++arrivals == 1)
-                throw new InvalidOperationException("Arrival failed.");
+        var yard = new OverworldSession<Terrain, Rover>(Yard(), suspended, CanEnter, AdvanceTurn,
+            advanceArrival: (next, terrain) =>
+            {
+                Assert.Equal(new OverworldState<Rover>(arrivalPosition, 10, arrivalPlayer), next);
+                Assert.Equal(Terrain.ChargingPad, terrain);
+                if (++arrivals == 1)
+                    throw new InvalidOperationException("Arrival failed.");
 
-            return AdvanceTurn(next, terrain, action);
-        });
+                return next.Player with { Charge = next.Player.Charge + 2 };
+            });
         var areas = new OverworldAreaSession<Terrain, Rover>(outside,
             (_, _) => throw new InvalidOperationException("Unexpected boundary exit."));
 
@@ -359,7 +362,9 @@ public sealed class OverworldSessionTests
         areas.TravelTo(yard, arrivalPlayer, arrivalPosition);
 
         Assert.Same(yard, areas.ActiveArea);
-        Assert.Equal(new OverworldState<Rover>(arrivalPosition, 10, new(16, false)), yard.State);
+        Assert.Equal(new OverworldState<Rover>(arrivalPosition, 10, new(14, false)), yard.State);
+        Assert.Equal(OverworldOutcome.Waited, areas.TakeAction(OverworldAction.Wait));
+        Assert.Equal(new OverworldState<Rover>(arrivalPosition, 11, new(18, false)), yard.State);
         Assert.Equal(OverworldOutcome.ImpassableTerrain, areas.TakeAction(OverworldAction.West));
         Assert.Equal(departure, outside.State);
         Assert.Equal(2, arrivals);
