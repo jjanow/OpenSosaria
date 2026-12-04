@@ -47,6 +47,57 @@ public sealed class Ultima1DosSaveTests
         Assert.Equal("Test 123-456!?", Ultima1DosSave.Read(source).Name);
     }
 
+    [Fact]
+    public void ReadsSurfaceObjectSlotsThroughTheInclusiveLastIndex()
+    {
+        var record = MakeRecord();
+        WriteObject(0, new(10, 1, 12, 20, 0));
+        WriteObject(1, new(21, 4, 13, 20, 350));
+        WriteObject(39, new(23, 2, 28, 20, 351));
+        record[0xaa] = 1;
+
+        using var source = new MemoryStream(record);
+        var save = Ultima1DosSave.Read(source);
+        Assert.Equal(
+            [new(10, 1, 12, 20, 0), new(21, 4, 13, 20, 350)],
+            save.ReadSurfaceObjects());
+        using var exported = new MemoryStream();
+        save.WriteTo(exported);
+        Assert.Equal(record, exported.ToArray());
+
+        record[0xaa] = 39;
+        source.Position = 0;
+        var fullTable = Ultima1DosSave.Read(source).ReadSurfaceObjects();
+        Assert.Equal(40, fullTable.Count);
+        Assert.Equal(new Ultima1DosSurfaceObject(23, 2, 28, 20, 351), fullTable[^1]);
+
+        void WriteObject(int index, Ultima1DosSurfaceObject obj)
+        {
+            var bytes = record.AsSpan(0xb4 + index * 16);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes, obj.Frame);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes[2..], obj.GroundFrame);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes[4..], obj.X);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes[6..], obj.Y);
+            BinaryPrimitives.WriteUInt16LittleEndian(bytes[8..], obj.HitPoints);
+        }
+    }
+
+    [Theory]
+    [InlineData(40)]
+    [InlineData(65535)]
+    public void InvalidObjectIndexDoesNotPreventRawRosterRoundTrip(int index)
+    {
+        var record = MakeRecord();
+        BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(0xaa), (ushort)index);
+        using var source = new MemoryStream(record);
+        var save = Ultima1DosSave.Read(source);
+
+        Assert.Throws<InvalidDataException>(() => save.ReadSurfaceObjects());
+        using var exported = new MemoryStream();
+        save.WriteTo(exported);
+        Assert.Equal(record, exported.ToArray());
+    }
+
     [Theory]
     [InlineData(819)]
     [InlineData(821)]

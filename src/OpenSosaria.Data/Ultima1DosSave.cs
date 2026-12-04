@@ -3,11 +3,18 @@ using OpenSosaria.Core;
 
 namespace OpenSosaria.Data;
 
+/// <summary>A surface object entry from an Ultima I DOS roster record.</summary>
+public readonly record struct Ultima1DosSurfaceObject(
+    ushort Frame, ushort GroundFrame, ushort X, ushort Y, ushort HitPoints);
+
 /// <summary>A player-owned Ultima I DOS retail roster record.</summary>
 public sealed class Ultima1DosSave
 {
     public const int RecordLength = 0x334;
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
+    private const int SurfaceObjectTableOffset = 0xb4;
+    private const int SurfaceObjectLength = 16;
+    private const int SurfaceObjectCapacity = (RecordLength - SurfaceObjectTableOffset) / SurfaceObjectLength;
     private readonly byte[] record;
 
     private Ultima1DosSave(byte[] record, int nameLength)
@@ -35,6 +42,24 @@ public sealed class Ultima1DosSave
     public ushort SurfaceX => ReadWord(0x34);
     public ushort SurfaceY => ReadWord(0x36);
     public uint SurfaceTurns => BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(0xac));
+
+    /// <summary>Reads the active surface objects in slot order, starting with the player marker.</summary>
+    public IReadOnlyList<Ultima1DosSurfaceObject> ReadSurfaceObjects()
+    {
+        var count = ReadWord(0xaa) + 1;
+        if (count > SurfaceObjectCapacity)
+            throw new InvalidDataException("The surface object list extends beyond the DOS roster record.");
+
+        var objects = new Ultima1DosSurfaceObject[count];
+        for (var index = 0; index < count; index++)
+        {
+            var offset = SurfaceObjectTableOffset + index * SurfaceObjectLength;
+            objects[index] = new(ReadWord(offset), ReadWord(offset + 2), ReadWord(offset + 4),
+                ReadWord(offset + 6), ReadWord(offset + 8));
+        }
+
+        return Array.AsReadOnly(objects);
+    }
 
     internal Ultima1DosSave WithSurfaceProgress((int X, int Y) position, uint turns, ushort food, bool moved)
     {
