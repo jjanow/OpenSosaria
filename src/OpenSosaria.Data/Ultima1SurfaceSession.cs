@@ -16,6 +16,23 @@ public readonly record struct Ultima1AttackResult(Ultima1AttackOutcome Outcome, 
 
 public readonly record struct Ultima1HostileAttack(Ultima1DosSurfaceObject Attacker, bool ReachedPlayer);
 
+public enum Ultima1BoardOutcome
+{
+    AlreadyMounted,
+    NoTransport,
+    Boarded,
+    MissingGems,
+    SpaceTransferRequired,
+    TimeTravelTransferRequired
+}
+
+public enum Ultima1ExitTransportOutcome
+{
+    OnFoot,
+    CannotExitHere,
+    Exited
+}
+
 /// <summary>Headless outdoor turns and slot saving over the imported DOS ground grid.</summary>
 public sealed class Ultima1SurfaceSession
 {
@@ -146,6 +163,53 @@ public sealed class Ultima1SurfaceSession
         return outcome;
     }
 
+    /// <summary>Boards the first transport under the player and spends a turn on overworld branches.</summary>
+    public Ultima1BoardOutcome Board()
+    {
+        BeginCommand();
+        if (TransportIndex != 0)
+        {
+            session.TakeAction(OverworldAction.Wait);
+            return Ultima1BoardOutcome.AlreadyMounted;
+        }
+
+        var index = objects.Find(Position, start: 1);
+        var frame = index >= 0 ? objects[index].Frame : 0;
+        var transport = frame switch
+        {
+            >= 11 and <= 14 => frame - 10,
+            >= 15 and <= 18 => frame - 11,
+            _ => 0
+        };
+        if (transport == 6)
+            return Ultima1BoardOutcome.SpaceTransferRequired;
+        if (transport == 7 && Character.HasTimeMachineGems)
+            return Ultima1BoardOutcome.TimeTravelTransferRequired;
+
+        session.TakeStationaryTurn(session.State.Player with { TransportIndex = (ushort)transport });
+        return transport switch
+        {
+            0 => Ultima1BoardOutcome.NoTransport,
+            7 => Ultima1BoardOutcome.MissingGems,
+            _ => Ultima1BoardOutcome.Boarded
+        };
+    }
+
+    /// <summary>Attempts to dismount the current craft and spends an overworld turn.</summary>
+    public Ultima1ExitTransportOutcome ExitTransport()
+    {
+        BeginCommand();
+        var outcome = TransportIndex == 0 ? Ultima1ExitTransportOutcome.OnFoot
+            : CanExitTransport() ? Ultima1ExitTransportOutcome.Exited
+            : Ultima1ExitTransportOutcome.CannotExitHere;
+
+        var player = session.State.Player;
+        if (outcome == Ultima1ExitTransportOutcome.Exited)
+            player = player with { TransportIndex = 0 };
+        session.TakeStationaryTurn(player);
+        return outcome;
+    }
+
     /// <summary>Writes the current turn's state and quits when the write succeeds.</summary>
     public bool TrySaveAndQuit()
     {
@@ -191,6 +255,9 @@ public sealed class Ultima1SurfaceSession
     {
         var position = state.Position;
         var transportIndex = state.Player.TransportIndex;
+        if (transportIndex != TransportIndex)
+            UpdateTransportObjects(transportIndex);
+
         if (position != Position)
         {
             objects[0] = objects[0] with { X = (ushort)position.X, Y = (ushort)position.Y };
@@ -222,6 +289,40 @@ public sealed class Ultima1SurfaceSession
             AttackPlayer(objects[attackers[--count]], position);
 
         return state.Player.SpendTurn(rules.FoodIntervals[transportIndex]);
+    }
+
+    private bool CanExitTransport()
+    {
+        if (unchecked((short)SurfaceFrame(Position, firstSlot: 1)) > 2)
+            return false;
+
+        var (x, y) = Position;
+        for (var dx = -2; dx <= 2; dx++)
+        {
+            for (var dy = -2; dy <= 2; dy++)
+            {
+                if (LinearGroundFrame((x + dx, y + dy)) != 0)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private void UpdateTransportObjects(ushort transportIndex)
+    {
+        var marker = objects[0];
+        if (transportIndex != 0)
+        {
+            var index = objects.Find(Position, start: 1);
+            objects[0] = marker with { Frame = objects[index].Frame };
+            objects.RemoveAt(index);
+            return;
+        }
+
+        var (x, y) = Position;
+        var viewportFrame = unchecked((byte)SurfaceFrame(Position, firstSlot: 0));
+        objects.Append(new(marker.Frame, viewportFrame, (ushort)x, (ushort)y, 0));
+        objects[0] = marker with { Frame = 10, GroundFrame = marker.Frame };
     }
 
     private void TrySpawn((int X, int Y) player)
@@ -382,7 +483,12 @@ public sealed class Ultima1SurfaceSession
         if (index >= 0)
             return objects[index].Frame;
 
-        // The DOS projectile routines probe a linear ground address before wrapping object coordinates.
+        return LinearGroundFrame(position);
+    }
+
+    private byte LinearGroundFrame((int X, int Y) position)
+    {
+        // Projectiles and the dismount scan address the ground buffer linearly.
         var cell = (long)position.Y * Map.Width + position.X;
         if (cell >= 0 && cell < (long)Map.Width * Map.Height)
         {

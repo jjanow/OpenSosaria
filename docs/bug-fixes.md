@@ -6,6 +6,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-04, Ultima I dismount at the world edge.** In the 1987 DOS retail remake, the X-it
+  terrain check can read unrelated data beyond the packed world map near its northern and southern
+  edges. The headless check uses terrain inside the map buffer. This behavior is always active.
 - **2026-12-03, Akalabeth castle quest credit.** In the 1980 California Pacific Apple II edition, a
   nonlethal hit on the assigned creature earned quest credit. OpenSosaria requires a kill, as Lord
   British instructs. The fix is always active.
