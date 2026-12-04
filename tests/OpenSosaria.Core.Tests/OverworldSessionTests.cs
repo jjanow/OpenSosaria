@@ -178,6 +178,58 @@ public sealed class OverworldSessionTests
     }
 
     [Fact]
+    public void BoundaryExitTransfersStateWithoutRunningTheDepartingActorTurn()
+    {
+        var outsidePosition = (X: 2, Y: 0);
+        var checkpoint = new OverworldState<bool>((0, 0), 6, true);
+        var checkedExits = new List<(int X, int Y)>();
+        var yard = new OverworldSession<Terrain, bool>(Yard(), checkpoint, (_, _) => true,
+            (next, _, _) => !next.Player,
+            (destination, robotAtGate) => destination == (1, 0) && robotAtGate,
+            blockedMovementAdvancesTurn: true,
+            canExit: (destination, departure) =>
+            {
+                checkedExits.Add(destination);
+                return destination == (-1, 0) && !departure.Player;
+            });
+
+        Assert.Equal(OverworldOutcome.Occupied, yard.TakeAction(OverworldAction.East));
+        Assert.Equal(new OverworldState<bool>((0, 0), 7, false), yard.State);
+        Assert.Equal(OverworldOutcome.Moved, yard.TakeAction(OverworldAction.East));
+        Assert.Equal(OverworldOutcome.MapBoundary, yard.TakeAction(OverworldAction.North));
+        Assert.Equal(OverworldOutcome.Moved, yard.TakeAction(OverworldAction.West));
+        Assert.Equal(OverworldOutcome.Waited, yard.TakeAction(OverworldAction.Wait));
+
+        var departure = new OverworldState<bool>((0, 0), 11, false);
+        Assert.Equal(OverworldOutcome.Exited, yard.TakeAction(OverworldAction.West));
+        Assert.Equal(departure, yard.State);
+        Assert.Equal([(1, -1), (-1, 0)], checkedExits);
+
+        var outside = new OverworldSession<Terrain, bool>(Yard(), departure with { Position = outsidePosition },
+            (_, _) => true, (arrival, terrain, action) =>
+            {
+                Assert.Equal(new OverworldState<bool>(outsidePosition, 12, false), arrival);
+                Assert.Equal(Terrain.ChargingPad, terrain);
+                Assert.Equal(OverworldAction.Wait, action);
+                return arrival.Player;
+            });
+        outside.TakeStationaryTurn(departure.Player);
+        Assert.Equal(new OverworldState<bool>(outsidePosition, 12, false), outside.State);
+    }
+
+    [Fact]
+    public void ExplicitMoveBlockerTakesPrecedenceOverBoundaryExit()
+    {
+        var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, AdvanceTurn,
+            (destination, _) => (destination, OverworldOutcome.MapBoundary),
+            canExit: (_, _) => throw new InvalidOperationException());
+
+        Assert.Equal(OverworldOutcome.MapBoundary, session.TakeAction(OverworldAction.West));
+        Assert.Equal(checkpoint, session.State);
+    }
+
+    [Fact]
     public void FailedTurnCanRetryFromTheSameSnapshot()
     {
         var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
