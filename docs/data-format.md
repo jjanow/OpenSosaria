@@ -191,8 +191,10 @@ menu, create a new slot or continue an existing one. A confirmed character is wr
 820-byte DOS record. Continuing yields the slot number and decoded save in `Overworld`.
 `StartOverworld` loads the indexed terrain grid and starts a headless session at the saved surface
 position. It passes the roster record to the caller's player-state initializer and uses the caller's
-movement and turn rules. Those rules receive the stored cell IDs. Existing Ultima I DOS module
-imports support both entry points.
+movement and turn rules. Those rules receive the stored cell IDs. The on-foot `StartSurface` entry point
+also provides read-only map inspection. `TryGetGroundFrame` maps source cell IDs to display frames.
+`TryGetSurfaceFrame` reports the first saved object at a cell in slot order, with a ground frame as
+the fallback. The player marker follows the session position after movement.
 
 ## Byte-for-byte reconstruction
 
