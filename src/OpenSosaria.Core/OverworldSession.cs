@@ -14,7 +14,8 @@ public enum OverworldOutcome
     Moved,
     Waited,
     MapBoundary,
-    ImpassableTerrain
+    ImpassableTerrain,
+    Occupied
 }
 
 /// <summary>A position, the number of completed turns and the caller's immutable player state.</summary>
@@ -25,6 +26,7 @@ public sealed class OverworldSession<TTerrain, TPlayer>
 {
     private readonly Func<TTerrain, TPlayer, bool> canEnter;
     private readonly Func<OverworldState<TPlayer>, TTerrain, OverworldAction, TPlayer> advanceTurn;
+    private readonly Func<(int X, int Y), TPlayer, bool>? isOccupied;
     private readonly bool blockedMovementAdvancesTurn;
 
     /// <param name="map">The terrain grid. Terrain values should be immutable.</param>
@@ -54,6 +56,20 @@ public sealed class OverworldSession<TTerrain, TPlayer>
         this.blockedMovementAdvancesTurn = blockedMovementAdvancesTurn;
     }
 
+    /// <summary>Runs the session with an additional occupancy check for passable destinations.</summary>
+    public OverworldSession(
+        OverworldMap<TTerrain> map,
+        OverworldState<TPlayer> startingState,
+        Func<TTerrain, TPlayer, bool> canEnter,
+        Func<OverworldState<TPlayer>, TTerrain, OverworldAction, TPlayer> advanceTurn,
+        Func<(int X, int Y), TPlayer, bool> isOccupied,
+        bool blockedMovementAdvancesTurn = false)
+        : this(map, startingState, canEnter, advanceTurn, blockedMovementAdvancesTurn)
+    {
+        ArgumentNullException.ThrowIfNull(isOccupied);
+        this.isOccupied = isOccupied;
+    }
+
     public OverworldMap<TTerrain> Map { get; }
     public OverworldState<TPlayer> State { get; private set; }
 
@@ -74,8 +90,13 @@ public sealed class OverworldSession<TTerrain, TPlayer>
         if (!Map.TryGetTerrain(destination, out var terrain))
             return BlockMovement(action, OverworldOutcome.MapBoundary);
 
-        if (action != OverworldAction.Wait && !canEnter(terrain, State.Player))
-            return BlockMovement(action, OverworldOutcome.ImpassableTerrain);
+        if (action != OverworldAction.Wait)
+        {
+            if (!canEnter(terrain, State.Player))
+                return BlockMovement(action, OverworldOutcome.ImpassableTerrain);
+            if (isOccupied?.Invoke(destination, State.Player) == true)
+                return BlockMovement(action, OverworldOutcome.Occupied);
+        }
 
         AdvanceTurn(destination, terrain, action);
         return action == OverworldAction.Wait ? OverworldOutcome.Waited : OverworldOutcome.Moved;
