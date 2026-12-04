@@ -5,10 +5,12 @@ namespace OpenSosaria.Data.Tests;
 
 public sealed class Ultima1SurfaceSessionTests
 {
+    private static readonly Ultima1SurfaceRules NoSpawns = new([0], new ushort[15], new ushort[15], [0, 1]);
+
     [Fact]
     public void BlockedMovementSpendsTimeAndGroundFramesSkipSpriteSlots()
     {
-        var surface = new Ultima1SurfaceSession(new(3, 2, [0, 1, 3, 5, 6, 7]), ReadSlot(MakeSlot()), _ => { });
+        var surface = Start(new(3, 2, [0, 1, 3, 5, 6, 7]), MakeSlot());
 
         Assert.True(surface.TryGetGroundFrame((0, 1), out var first));
         Assert.True(surface.TryGetGroundFrame((1, 1), out var second));
@@ -35,7 +37,7 @@ public sealed class Ultima1SurfaceSessionTests
         BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xc8), 2);
         BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xd4), 27);
         BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(0xd8), 2);
-        var surface = new Ultima1SurfaceSession(new(3, 1, [0, 1, 5]), ReadSlot(slot), _ => { });
+        var surface = Start(new(3, 1, [0, 1, 0]), slot);
 
         Assert.False(surface.TryGetSurfaceFrame((-1, 0), out _));
         Assert.True(surface.TryGetSurfaceFrame((0, 0), out var water));
@@ -66,7 +68,7 @@ public sealed class Ultima1SurfaceSessionTests
             if (++writes == 1)
                 throw new IOException("Simulated write failure.");
             saved = slot;
-        });
+        }, NoSpawns, default);
         Assert.Equal(0xffffu, surface.Turns);
         surface.TakeAction(OverworldAction.East);
         Assert.False(surface.TrySaveAndQuit());
@@ -85,7 +87,7 @@ public sealed class Ultima1SurfaceSessionTests
         saved.WriteTo(written);
         Assert.Equal(original, written.ToArray());
 
-        var resumed = new Ultima1SurfaceSession(map, saved, _ => { });
+        var resumed = new Ultima1SurfaceSession(map, saved, _ => { }, NoSpawns, default);
         resumed.TakeAction(OverworldAction.Wait);
         Assert.Equal(((2, 0), 0x10001u, 8), (resumed.Position, resumed.Turns, (int)resumed.Food));
     }
@@ -95,7 +97,7 @@ public sealed class Ultima1SurfaceSessionTests
     {
         var slot = MakeSlot();
         slot[0x28] = 1;
-        var surface = new Ultima1SurfaceSession(new(2, 1, [1, 1]), ReadSlot(slot), _ => { });
+        var surface = Start(new(2, 1, [1, 1]), slot);
 
         surface.TakeAction(OverworldAction.Wait);
         Assert.True(surface.IsAlive);
@@ -104,6 +106,106 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.False(surface.IsAlive);
         Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.Wait));
     }
+
+    [Fact]
+    public void HostileOverlayBlocksFootMovementBeforeTheGroundIsChecked()
+    {
+        var slot = MakeSlot();
+        PutObject(slot, 1, 19, x: 2, y: 0, hits: 10);
+        var surface = Start(new(3, 1, [0, 1, 0]), slot);
+
+        Assert.Equal(OverworldOutcome.Occupied, surface.TakeAction(OverworldAction.East));
+        Assert.Equal(((1, 0), 1u), (surface.Position, surface.Turns));
+        Assert.Equal((ushort)19, Assert.Single(surface.LastHostileAttacks).Attacker.Frame);
+    }
+
+    [Fact]
+    public void NewlySpawnedMonsterMovesBeforeTheNextCommand()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x32, 1037);
+        SetPosition(slot, 49, 40);
+        var tiles = Enumerable.Repeat((byte)2, 168 * 156).ToArray();
+        var rules = NoSpawns with { SpawnThresholds = [35], MonsterWeights = [0, 0, 0, 0, 0, 0, 0, 6] };
+        var surface = Start(new(168, 156, tiles), slot, rules);
+
+        surface.TakeAction(OverworldAction.Wait);
+
+        Assert.True(surface.TryGetSurfaceFrame((61, 30), out var moved));
+        Assert.Equal(33, moved);
+        Assert.True(surface.TryGetSurfaceFrame((62, 30), out var original));
+        Assert.Equal(2, original);
+        Assert.Empty(surface.LastHostileAttacks);
+    }
+
+    [Fact]
+    public void QueuedAttacksRunInReverseOrderAndReportBlockedProjectiles()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 5, 3);
+        PutObject(slot, 1, 27, x: 4, y: 3, hits: 10);
+        PutObject(slot, 2, 31, x: 8, y: 3, hits: 10);
+        var tiles = Enumerable.Repeat((byte)1, 10 * 7).ToArray();
+        tiles[3 * 10 + 6] = 3;
+        var surface = Start(new(10, 7, tiles), slot);
+
+        surface.TakeAction(OverworldAction.Wait);
+
+        Assert.Collection(surface.LastHostileAttacks,
+            attack => Assert.Equal((31, false), ((int)attack.Attacker.Frame, attack.ReachedPlayer)),
+            attack => Assert.Equal((27, true), ((int)attack.Attacker.Frame, attack.ReachedPlayer)));
+    }
+
+    [Fact]
+    public void KillingBeforeTheEncounterPhaseCompactsCompleteSlotsAndSavesRewards()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x18, 20);
+        SetWord(slot, 0x1a, 100);
+        SetWord(slot, 0x2a, 1);
+        PutObject(slot, 1, 27, x: 2, y: 0, hits: 24);
+        PutObject(slot, 2, 6, x: 3, y: 0, hits: 0);
+        slot[0xe3] = 0xab;
+        var rules = NoSpawns with { MonsterDamage = [0, 0, 0, 0, 2] };
+        Ultima1DosSave? saved = null;
+        var surface = new Ultima1SurfaceSession(new(4, 1, [1, 1, 1, 1]), ReadSlot(slot), save => saved = save,
+            rules, default);
+
+        Assert.Equal(new(Ultima1AttackOutcome.Killed, 27, 24), surface.Attack(OverworldAction.East));
+        Assert.Equal((13, 6, 1u), ((int)surface.Coin, (int)surface.Experience, surface.Turns));
+        Assert.Empty(surface.LastHostileAttacks);
+        Assert.True(surface.TrySaveAndQuit());
+        Assert.NotNull(saved);
+        Assert.Equal(2, saved.ReadSurfaceObjects().Count);
+        Assert.Equal(6, saved.ReadSurfaceObjects()[1].Frame);
+        using var written = new MemoryStream();
+        saved.WriteTo(written);
+        Assert.Equal(0xab, written.ToArray()[0xd3]);
+        Assert.Equal(0xab, written.ToArray()[0xe3]);
+    }
+
+    private static Ultima1SurfaceSession Start(OverworldMap<byte> map, byte[] slot, Ultima1SurfaceRules? rules = null) =>
+        new(map, ReadSlot(slot), _ => { }, rules ?? NoSpawns, default);
+
+    private static void SetPosition(byte[] slot, ushort x, ushort y)
+    {
+        SetWord(slot, 0x34, x);
+        SetWord(slot, 0x36, y);
+        PutObject(slot, 0, 10, x, y, hits: 0);
+    }
+
+    private static void PutObject(byte[] slot, ushort index, ushort frame, ushort x, ushort y, ushort hits)
+    {
+        SetWord(slot, 0xaa, index);
+        var offset = 0xb4 + 16 * index;
+        SetWord(slot, offset, frame);
+        SetWord(slot, offset + 4, x);
+        SetWord(slot, offset + 6, y);
+        SetWord(slot, offset + 8, hits);
+    }
+
+    private static void SetWord(byte[] slot, int offset, ushort value) =>
+        BinaryPrimitives.WriteUInt16LittleEndian(slot.AsSpan(offset), value);
 
     private static byte[] MakeSlot()
     {
