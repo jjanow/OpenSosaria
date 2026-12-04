@@ -43,8 +43,8 @@ through knighthood.
 retail DOS edition of the remake. It decodes the overworld, settlement layouts and DOS graphics,
 and verifies that it can reconstruct every input file. Headless startup supports character creation
 and the four-slot DOS roster. The selected character can start a headless overworld session at the saved
-position. The on-foot session supports movement, waiting, saving to the selected slot, and inspection
-of terrain and saved objects. Ultima I gameplay is in development.
+position. The session supports walking or movement from a mounted save, explicit and idle passes,
+a tile-frame viewport, and saving to the selected slot. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 

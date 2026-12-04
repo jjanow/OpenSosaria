@@ -3,15 +3,18 @@ using System.Buffers.Binary;
 namespace OpenSosaria.Data;
 
 internal sealed record Ultima1SurfaceRules(
-    ushort[] SpawnThresholds, ushort[] MonsterWeights, ushort[] MonsterDamage, ushort[] WeaponRanges)
+    ushort[] SpawnThresholds, ushort[] MonsterWeights, ushort[] MonsterDamage, ushort[] WeaponRanges,
+    ushort[] PursuitThresholds, ushort[] FoodIntervals)
 {
     // The importer retains this load image for byte-for-byte reconstruction in existing modules.
     internal const string LoadImagePath = "sources/rules/out-exe-load-image.bin";
     private const int DataSegment = 0xd480;
+    private const int TransportCount = 8;
 
     internal static Ultima1SurfaceRules Read(Stream loadImage) => new(
         ReadTable(loadImage, 0x16cc, 10), ReadTable(loadImage, 0x3698, 15),
-        ReadTable(loadImage, 0x368c, 15), ReadTable(loadImage, 0x26de, 16));
+        ReadTable(loadImage, 0x368c, 15), ReadTable(loadImage, 0x26de, 16),
+        ReadTable(loadImage, 0x36e8, TransportCount), ReadTable(loadImage, 0x36f8, TransportCount));
 
     private static ushort[] ReadTable(Stream loadImage, int offset, int count)
     {
