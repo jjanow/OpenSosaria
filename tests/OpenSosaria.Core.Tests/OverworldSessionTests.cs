@@ -181,6 +181,8 @@ public sealed class OverworldSessionTests
     public void BoundaryExitTransfersStateWithoutRunningTheDepartingActorTurn()
     {
         var outsidePosition = (X: 2, Y: 0);
+        var outsideBeforeEntry = new OverworldState<Rover>(outsidePosition, 5, new(8, true));
+        var outside = Start(outsideBeforeEntry);
         var checkpoint = new OverworldState<bool>((0, 0), 6, true);
         var checkedExits = new List<(int X, int Y)>();
         var yard = new OverworldSession<Terrain, bool>(Yard(), checkpoint, (_, _) => true,
@@ -204,17 +206,41 @@ public sealed class OverworldSessionTests
         Assert.Equal(OverworldOutcome.Exited, yard.TakeAction(OverworldAction.West));
         Assert.Equal(departure, yard.State);
         Assert.Equal([(1, -1), (-1, 0)], checkedExits);
+        Assert.Equal(outsideBeforeEntry, outside.State);
 
-        var outside = new OverworldSession<Terrain, bool>(Yard(), departure with { Position = outsidePosition },
-            (_, _) => true, (arrival, terrain, action) =>
-            {
-                Assert.Equal(new OverworldState<bool>(outsidePosition, 12, false), arrival);
-                Assert.Equal(Terrain.ChargingPad, terrain);
-                Assert.Equal(OverworldAction.Wait, action);
-                return arrival.Player;
-            });
-        outside.TakeStationaryTurn(departure.Player);
-        Assert.Equal(new OverworldState<bool>(outsidePosition, 12, false), outside.State);
+        outside.TakeArrivalTurn(departure.Turns, outside.State.Player with { HasAccess = departure.Player });
+
+        Assert.Equal(new OverworldState<Rover>(outsidePosition, 12, new(12, false)), outside.State);
+        Assert.Equal(departure, yard.State);
+    }
+
+    [Fact]
+    public void FailedArrivalLeavesTheDestinationReadyToRetry()
+    {
+        var suspended = new OverworldState<Rover>((2, 0), 5, new(8, false));
+        var traveler = new Rover(15, true);
+        var attempts = 0;
+        var destination = new OverworldSession<Terrain, Rover>(Yard(), suspended, CanEnter, (next, terrain, action) =>
+        {
+            Assert.Equal(new OverworldState<Rover>(suspended.Position, 12, traveler), next);
+            Assert.Equal(Terrain.ChargingPad, terrain);
+            Assert.Equal(OverworldAction.Wait, action);
+            if (++attempts == 1)
+                throw new InvalidOperationException();
+
+            return AdvanceTurn(next, terrain, action);
+        });
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => destination.TakeArrivalTurn(4, traveler));
+        Assert.Throws<OverflowException>(() => destination.TakeArrivalTurn(long.MaxValue, traveler));
+        Assert.Equal(0, attempts);
+        Assert.Throws<InvalidOperationException>(() => destination.TakeArrivalTurn(11, traveler));
+        Assert.Equal(suspended, destination.State);
+
+        destination.TakeArrivalTurn(11, traveler);
+
+        Assert.Equal(new OverworldState<Rover>(suspended.Position, 12, new(19, true)), destination.State);
+        Assert.Equal(2, attempts);
     }
 
     [Fact]
