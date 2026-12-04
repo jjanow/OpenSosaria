@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Text;
+using OpenSosaria.Core;
 
 namespace OpenSosaria.Data;
 
@@ -7,14 +7,13 @@ namespace OpenSosaria.Data;
 public sealed class Ultima1DosSave
 {
     public const int RecordLength = 0x334;
-    private const int NameFieldLength = 15;
-    private static readonly Encoding NameEncoding = CodePagesEncodingProvider.Instance.GetEncoding(437)!;
+    private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
     private readonly byte[] record;
 
     private Ultima1DosSave(byte[] record, int nameLength)
     {
         this.record = record;
-        Name = NameEncoding.GetString(record, 0, nameLength);
+        Name = Ultima1CharacterCreation.NameEncoding.GetString(record, 0, nameLength);
     }
 
     public string Name { get; }
@@ -34,6 +33,58 @@ public sealed class Ultima1DosSave
     public ushort Seed => ReadWord(0x32);
     public ushort SurfaceX => ReadWord(0x34);
     public ushort SurfaceY => ReadWord(0x36);
+
+    internal static Ultima1DosSave Create(Ultima1CharacterCreation character, DateTimeOffset localTime)
+    {
+        var record = new byte[RecordLength];
+        character.NameBytes.CopyTo(record);
+        WriteWord(0x10, character.RaceIndex);
+        WriteWord(0x12, character.ClassIndex);
+        WriteWord(0x14, character.SexIndex);
+        WriteWord(0x16, 150);
+        for (var i = 0; i < character.Attributes.Count; i++)
+            WriteWord(0x18 + i * sizeof(ushort), character.Attributes[i]);
+        WriteWord(0x24, 100);
+        WriteWord(0x28, 200);
+        WriteWord(0x32, InitialSeed(character, localTime));
+
+        const int startX = 49;
+        const int startY = 40;
+        WriteWord(0x34, startX);
+        WriteWord(0x36, startY);
+        WriteWord(0xb8, startX);
+        WriteWord(0xba, startY);
+
+        // Initial world and inventory fields in the two DOS record blocks.
+        foreach (var offset in new[] { 0x2a, 0x2e, 0x38, 0x56, 0xb6 })
+            WriteWord(offset, 1);
+        foreach (var offset in new[] { 0x54, 0x60, 0x80, 0x96, 0xa8 })
+            WriteWord(offset, ushort.MaxValue);
+        WriteWord(0x62, 2);
+        WriteWord(0xb4, 10);
+
+        return new Ultima1DosSave(record, character.NameBytes.Length);
+
+        void WriteWord(int offset, int value) =>
+            BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(offset), (ushort)value);
+    }
+
+    private static int InitialSeed(Ultima1CharacterCreation character, DateTimeOffset time)
+    {
+        var hoursAndMinutes = ((time.Hour * 2) << 8) | (time.Minute * 4);
+        var secondsAndHundredths = (((time.Second * 8) & 0xff) << 8) | (time.Millisecond / 10);
+        var clockSeed = ((hoursAndMinutes + secondsAndHundredths) ^ 0x91eb) & 0xfff;
+        return clockSeed + character.Attributes[(int)Ultima1Attribute.Wisdom] + character.ClassIndex;
+    }
+
+    internal static string? ReadRosterName(Stream source)
+    {
+        Span<byte> name = stackalloc byte[NameFieldLength];
+        if (source.ReadAtLeast(name, NameFieldLength, throwOnEndOfStream: false) != NameFieldLength)
+            return null;
+        var length = name.IndexOf((byte)0);
+        return length > 0 ? Ultima1CharacterCreation.NameEncoding.GetString(name[..length]) : null;
+    }
 
     /// <summary>Reads one complete slot file from the current stream position. Leaves the stream open.</summary>
     public static Ultima1DosSave Read(Stream source)

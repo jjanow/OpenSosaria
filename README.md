@@ -38,9 +38,10 @@ Headless sessions can load startup text and start character creation and the ope
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
 
-**Ultima I DOS format verification.** The importer reads the 25 files from the extracted 1987
+**Ultima I DOS startup and format verification.** The importer reads the 25 files from the extracted 1987
 retail DOS edition of the remake. It decodes the overworld, settlement layouts and DOS graphics,
-and verifies that it can reconstruct every input file. Ultima I gameplay is in development.
+and verifies that it can reconstruct every input file. Headless startup supports character creation,
+the four-slot DOS roster and loading a saved character for the overworld. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 
