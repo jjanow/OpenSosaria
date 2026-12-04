@@ -916,6 +916,172 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
     }
 
+    [Fact]
+    public void SettlementTurnsUseLocalBlockingAndReturnToTheSuspendedMountedSurface()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x30, 1);
+        PutObject(slot, 0, 11, x: 10, y: 7, hits: 0);
+        PutObject(slot, 1, 27, x: 12, y: 7, hits: 10);
+        var tiles = OpenSettlement();
+        tiles[16 * 38 + 19] = 23;
+        tiles[17 * 38 + 18] = 63;
+        tiles[17 * 38 + 20] = 51;
+        var surface = StartSettlement(1, slot, tiles, [new(21, 18, 17, 1)]);
+
+        Assert.Equal((19, 17), surface.CurrentSettlement!.Position);
+        Assert.Equal(1u, surface.Turns);
+        Assert.Equal(OverworldOutcome.ImpassableTerrain, surface.TakeAction(OverworldAction.North));
+        Assert.Equal(OverworldOutcome.Occupied, surface.TakeAction(OverworldAction.West));
+        Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.East));
+        Assert.Equal((20, 17), surface.CurrentSettlement!.Position);
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.True(surface.PollIdle());
+        Assert.Equal(5u, surface.Turns);
+        Assert.Equal(8, surface.Food);
+        Assert.Equal(OverworldOutcome.Exited, surface.TakeAction(OverworldAction.South));
+
+        Assert.Null(surface.AreaEntry);
+        Assert.Null(surface.CurrentSettlement);
+        Assert.Equal(((10, 7), 6u, 7, 1), (surface.Position, surface.Turns, (int)surface.Food, (int)surface.TransportIndex));
+        var resumed = surface.CaptureCharacter();
+        Assert.Equal((10, 7, 6u), ((int)resumed.SurfaceX, (int)resumed.SurfaceY, resumed.SurfaceTurns));
+        Assert.Equal(11, resumed.ReadSurfaceObjects()[0].Frame);
+
+        surface.Enter();
+        Assert.Equal((19, 17), surface.CurrentSettlement!.Position);
+        Assert.Equal(7u, surface.Turns);
+        Assert.Equal(7, surface.Food);
+    }
+
+    [Fact]
+    public void LocalPickpocketKeepsTheReadiedWeaponAndChangesTheSavedInventory()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x1a, 130);
+        SetWord(slot, 0x2a, 15);
+        SetWord(slot, 0x7e, 2);
+        SetWord(slot, 0x7c, 3);
+        var surface = StartSettlement(1, slot, OpenSettlement(), [new(19, 20, 17, 1)], seed: 0);
+
+        surface.TakeAction(OverworldAction.Wait);
+
+        Assert.Equal(new Ultima1SettlementActor(19, 20, 17, 1), surface.CurrentSettlement!.Actors[0]);
+        Assert.Equal(2, surface.CaptureCharacter().GetWeaponQuantity(15));
+        Assert.Equal(2, surface.CaptureCharacter().GetWeaponQuantity(14));
+    }
+
+    [Fact]
+    public void SuccessfulSettlementAttackAlertsGuardsAndQueuesNearbyAttemptsInSlotOrder()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x18, 40);
+        SetWord(slot, 0x1a, 100);
+        SetWord(slot, 0x2a, 1);
+        var surface = StartSettlement(1, slot, OpenSettlement(),
+            [new(19, 20, 17, 1), new(17, 18, 16, 500), new(17, 23, 14, 500), new(17, 19, 16, 500)]);
+
+        Assert.Equal(Ultima1AttackOutcome.Killed, surface.Attack(OverworldAction.East).Outcome);
+
+        var state = surface.CurrentSettlement!;
+        Assert.True(state.GuardsAlerted);
+        Assert.Equal(new Ultima1SettlementActor(-1, 127, 17, 1), state.Actors[0]);
+        Assert.Equal(new Ultima1SettlementActor(17, 22, 14, 500), state.Actors[2]);
+        Assert.Equal(new[] { state.Actors[1], state.Actors[3] }, surface.LastGuardAttacks);
+        Assert.Equal(1, surface.Experience);
+        Assert.Equal(2u, surface.Turns);
+    }
+
+    [Theory]
+    [InlineData(0, 10, 7000, true, true)]
+    [InlineData(0, 10, 6999, true, false)]
+    [InlineData(1, 8, 7000, false, false)]
+    public void CastleExitChecksEscortPositionAndUsesExperienceBeforeTheReward(int x, int y, ushort experience,
+        bool rescued, bool placed)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x16, 40);
+        SetWord(slot, 0x24, 8);
+        SetWord(slot, 0x26, experience);
+        SetWord(slot, 0xa6, 20);
+        var ground = Enumerable.Repeat((byte)1, 168 * 156).ToArray();
+        ground[14 * 168 + 17] = 2;
+        var surface = StartSettlement(33, slot, OpenSettlement(), [new(22, x, y, 1)],
+            ground: new(168, 156, ground));
+
+        Assert.Equal(OverworldOutcome.Exited, surface.TakeAction(OverworldAction.West));
+
+        Assert.Equal((10, 7), surface.Position);
+        Assert.Equal(2u, surface.Turns);
+        Assert.Equal(rescued ? 540 : 40, surface.Character.HitPoints);
+        Assert.Equal(rescued ? 508 : 8, surface.Coin);
+        Assert.Equal(experience + (rescued ? 500 : 0), surface.Experience);
+        Assert.Equal(rescued, surface.LastSettlementRescue is not null);
+        Assert.Equal(placed, surface.LastSettlementRescue?.TimeMachineDisclosed == true);
+        Assert.Equal(placed ? 1 : 0, surface.CaptureCharacter().GetTransportQuantity(7));
+        if (placed)
+        {
+            Assert.Equal((17, 14), surface.LastSettlementRescue!.TimeMachinePlaced);
+            Assert.Equal(new Ultima1DosSurfaceObject(18, 2, 17, 14, 0),
+                surface.CaptureCharacter().ReadSurfaceObjects()[1]);
+        }
+    }
+
+    [Fact]
+    public void CastleKeyOpensOnlyItsAssociatedDoor()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x18, 40);
+        SetWord(slot, 0x1a, 100);
+        SetWord(slot, 0x2a, 1);
+        var tiles = OpenSettlement();
+        tiles[9 * 38] = 61;
+        tiles[10 * 38] = 60;
+        tiles[8 * 38] = 11;
+        var surface = StartSettlement(33, slot, tiles, [new(19, 1, 9, 1)]);
+
+        Assert.Equal(60, Assert.IsType<Ultima1SettlementEntry>(surface.AreaEntry).CastleKeyId);
+        Assert.Equal(Ultima1SettlementUnlockOutcome.NoKey, surface.UnlockSettlementCell());
+
+        surface = StartSettlement(33, slot, tiles, [new(19, 1, 9, 1)]);
+        Assert.Equal(Ultima1AttackOutcome.Killed, surface.Attack(OverworldAction.East).Outcome);
+        Assert.True(surface.CurrentSettlement!.HasCastleKey);
+        Assert.Equal(Ultima1SettlementUnlockOutcome.WrongLock, surface.UnlockSettlementCell());
+        surface.TakeAction(OverworldAction.South);
+        Assert.Equal(Ultima1SettlementUnlockOutcome.Unlocked, surface.UnlockSettlementCell());
+        Assert.True(surface.CurrentSettlement!.Layout.TryGetTerrain((0, 9), out var gate));
+        Assert.Equal(1, gate);
+    }
+
+    private static byte[] OpenSettlement() => Enumerable.Repeat((byte)1, 38 * 18).ToArray();
+
+    private static Ultima1SurfaceSession StartSettlement(int landmark, byte[] slot, byte[] tiles,
+        Ultima1SettlementActor[] actors, ushort seed = 49152, OverworldMap<byte>? ground = null)
+    {
+        var data = new byte[0x3718];
+        PutLandmark(data, landmark, 10, 7, "Market");
+        var layout = landmark == 33 ? 0 : 2;
+        for (var i = 0; i < 15; i++)
+        {
+            var actor = i < actors.Length ? actors[i] : new(-1, 0, 0, 0);
+            var offset = 0x31dc + (layout * 15 + i) * 8;
+            SetWord(data, offset, unchecked((ushort)actor.Frame));
+            SetWord(data, offset + 2, (ushort)actor.X);
+            SetWord(data, offset + 4, (ushort)actor.Y);
+            SetWord(data, offset + 6, actor.HitPoints);
+        }
+        SetWord(slot, 0x34, 10);
+        SetWord(slot, 0x36, 7);
+        SetWord(slot, 0xb8, 10);
+        SetWord(slot, 0xba, 7);
+        SetWord(slot, 0x32, unchecked((ushort)(seed - Ultima1DosSave.ClockSeed(default) % 999)));
+        var surface = new Ultima1SurfaceSession(ground ?? new(15, 10, Enumerable.Repeat((byte)1, 150).ToArray()),
+            ReadSlot(slot), _ => { }, NoSpawns with { Locations = new(data) }, default, _ => (byte[])tiles.Clone());
+        surface.Enter();
+        return surface;
+    }
+
     private static void PutLandmark(byte[] data, int id, byte x, byte y, string name)
     {
         var nameOffset = 0x100 + 16 * id;

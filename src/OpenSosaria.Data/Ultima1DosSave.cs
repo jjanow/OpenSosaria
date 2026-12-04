@@ -96,6 +96,12 @@ public sealed class Ultima1DosSave
     internal Ultima1DosSave WithSpellQuantity(int index, ushort quantity) =>
         WithWord(SpellQuantityOffset + index * sizeof(ushort), quantity);
 
+    internal Ultima1DosSave WithWeaponQuantity(int index, ushort quantity) =>
+        WithWord(WeaponQuantityOffset + index * sizeof(ushort), quantity);
+
+    internal Ultima1DosSave WithTransportQuantity(int index, ushort quantity) =>
+        WithWord(TransportQuantityOffset + index * sizeof(ushort), quantity);
+
     internal Ultima1DosSave WithOutdoorDeathPenalties(ushort transportIndex)
     {
         var updated = (byte[])record.Clone();

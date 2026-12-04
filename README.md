@@ -47,7 +47,8 @@ position. The session supports walking or movement from a mounted save, explicit
 a tile-frame viewport, and saving to the selected slot. Ready selects a weapon, armour or spell.
 Outdoor Cast uses the readied spell, including Prayer, Magic Missile and Kill. Ztats exposes live
 statistics and possessions across inventory pages. Outdoor resurrection restores life and food
-and applies the DOS equipment and transport losses. Ultima I gameplay is in development.
+and applies the DOS equipment and transport losses. Headless town and castle play supports movement,
+local actors, player attacks, and returning to the overworld. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 
