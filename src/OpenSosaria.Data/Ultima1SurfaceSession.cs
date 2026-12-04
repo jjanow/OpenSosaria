@@ -54,9 +54,10 @@ public sealed class Ultima1SurfaceSession
         Experience = character.Experience;
         LastHostileAttacks = hostileAttacks.AsReadOnly();
         session = new(map,
-            new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns, new(character.Food, 1)),
+            new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns,
+                new(character.Food, 1, character.TransportIndex)),
             (state, _, _) => AdvanceTurn(state),
-            (destination, _) => ResolveMove(destination),
+            (destination, travel) => ResolveMove(destination, travel.TransportIndex),
             blockedMovementAdvancesTurn: true);
     }
 
@@ -65,6 +66,7 @@ public sealed class Ultima1SurfaceSession
     public (int X, int Y) Position => session.State.Position;
     public uint Turns => unchecked((uint)session.State.Turns);
     public ushort Food => session.State.Player.Food;
+    public ushort TransportIndex => session.State.Player.TransportIndex;
     public ushort Coin { get; private set; }
     public ushort Experience { get; private set; }
     public bool IsAlive => unchecked((short)Character.HitPoints) > 0 && unchecked((short)Food) > 0;
@@ -150,7 +152,7 @@ public sealed class Ultima1SurfaceSession
         BeginCommand();
         try
         {
-            writeSlot(Character.WithSurfaceProgress(Position, Turns, Food, Coin, Experience, objects));
+            writeSlot(Character.WithSurfaceProgress(Position, Turns, Food, Coin, Experience, TransportIndex, objects));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -163,13 +165,14 @@ public sealed class Ultima1SurfaceSession
         return true;
     }
 
-    private ((int X, int Y) Position, OverworldOutcome? Blocked) ResolveMove((int X, int Y) destination)
+    private ((int X, int Y) Position, OverworldOutcome? Blocked) ResolveMove(
+        (int X, int Y) destination, ushort transportIndex)
     {
         var probe = Wrap(destination);
         var frame = SurfaceFrame(probe, firstSlot: 1);
         if (IsHostile(frame))
             return (Position, OverworldOutcome.Occupied);
-        var canEnter = Character.TransportIndex switch
+        var canEnter = transportIndex switch
         {
             <= 2 => frame is not (0 or 3),
             3 or 4 => frame == 0,
@@ -187,6 +190,7 @@ public sealed class Ultima1SurfaceSession
     private SurfaceTravel AdvanceTurn(OverworldState<SurfaceTravel> state)
     {
         var position = state.Position;
+        var transportIndex = state.Player.TransportIndex;
         if (position != Position)
         {
             objects[0] = objects[0] with { X = (ushort)position.X, Y = (ushort)position.Y };
@@ -210,14 +214,14 @@ public sealed class Ultima1SurfaceSession
             if (distance <= AttackRange(monster.Frame))
                 attackers[count++] = i;
             else
-                Pursue(i, position);
+                Pursue(i, position, rules.PursuitThresholds[transportIndex]);
         }
 
         hostileAttacks.Clear();
         while (count > 0)
             AttackPlayer(objects[attackers[--count]], position);
 
-        return state.Player.SpendTurn(rules.FoodIntervals[Character.TransportIndex]);
+        return state.Player.SpendTurn(rules.FoodIntervals[transportIndex]);
     }
 
     private void TrySpawn((int X, int Y) player)
@@ -253,7 +257,7 @@ public sealed class Ultima1SurfaceSession
         }
     }
 
-    private void Pursue(int index, (int X, int Y) player)
+    private void Pursue(int index, (int X, int Y) player, ushort threshold)
     {
         var monster = objects[index];
         var dx = Math.Sign(player.X - monster.X);
@@ -269,7 +273,7 @@ public sealed class Ultima1SurfaceSession
             if (step == (0, 0))
                 return false;
 
-            if (random.Roll(1, 100) > rules.PursuitThresholds[Character.TransportIndex])
+            if (random.Roll(1, 100) > threshold)
                 return false;
             var probe = Wrap((monster.X + step.X, monster.Y + step.Y));
             var frame = SurfaceFrame(probe, firstSlot: 0);
@@ -413,9 +417,11 @@ public sealed class Ultima1SurfaceSession
         idlePolls = 0;
     }
 
-    private readonly record struct SurfaceTravel(ushort Food, int FoodCounter)
+    private readonly record struct SurfaceTravel(ushort Food, int FoodCounter, ushort TransportIndex)
     {
         internal SurfaceTravel SpendTurn(int foodInterval) =>
-            FoodCounter >= foodInterval ? new((ushort)(Food - 1), 1) : this with { FoodCounter = FoodCounter + 1 };
+            FoodCounter >= foodInterval
+                ? this with { Food = (ushort)(Food - 1), FoodCounter = 1 }
+                : this with { FoodCounter = FoodCounter + 1 };
     }
 }

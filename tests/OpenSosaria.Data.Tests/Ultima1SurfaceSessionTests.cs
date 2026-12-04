@@ -152,6 +152,7 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(8, surface.Food);
         surface.TakeAction(OverworldAction.Wait);
         Assert.Equal(7, surface.Food);
+        Assert.Equal(3, surface.TransportIndex);
         Assert.True(surface.TrySaveAndQuit());
         Assert.False(surface.PollIdle());
 
