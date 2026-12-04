@@ -13,8 +13,6 @@ public sealed class Ultima1DosSave
     public const int RecordLength = 0x334;
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
     private const int SurfaceObjectTableOffset = 0xb4;
-    private const int SurfaceObjectLength = 16;
-    private const int SurfaceObjectCapacity = (RecordLength - SurfaceObjectTableOffset) / SurfaceObjectLength;
     private readonly byte[] record;
 
     private Ultima1DosSave(byte[] record, int nameLength)
@@ -37,6 +35,8 @@ public sealed class Ultima1DosSave
     public ushort Coin => ReadWord(0x24);
     public ushort Experience => ReadWord(0x26);
     public ushort Food => ReadWord(0x28);
+    public ushort WeaponIndex => ReadWord(0x2a);
+    public ushort ArmourIndex => ReadWord(0x2e);
     public ushort TransportIndex => ReadWord(0x30);
     public ushort Seed => ReadWord(0x32);
     public ushort SurfaceX => ReadWord(0x34);
@@ -46,35 +46,31 @@ public sealed class Ultima1DosSave
     /// <summary>Reads the active surface objects in slot order, starting with the player marker.</summary>
     public IReadOnlyList<Ultima1DosSurfaceObject> ReadSurfaceObjects()
     {
-        var count = ReadWord(0xaa) + 1;
-        if (count > SurfaceObjectCapacity)
-            throw new InvalidDataException("The surface object list extends beyond the DOS roster record.");
-
-        var objects = new Ultima1DosSurfaceObject[count];
-        for (var index = 0; index < count; index++)
-        {
-            var offset = SurfaceObjectTableOffset + index * SurfaceObjectLength;
-            objects[index] = new(ReadWord(offset), ReadWord(offset + 2), ReadWord(offset + 4),
-                ReadWord(offset + 6), ReadWord(offset + 8));
-        }
+        var table = LoadSurfaceObjects();
+        var objects = new Ultima1DosSurfaceObject[table.Count];
+        for (var index = 0; index < objects.Length; index++)
+            objects[index] = table[index];
 
         return Array.AsReadOnly(objects);
     }
 
-    internal Ultima1DosSave WithSurfaceProgress((int X, int Y) position, uint turns, ushort food, bool moved)
+    internal Ultima1SurfaceObjects LoadSurfaceObjects() =>
+        new(record.AsSpan(SurfaceObjectTableOffset), ReadWord(0xaa) + 1);
+
+    internal Ultima1DosSave WithSurfaceProgress((int X, int Y) position, uint turns, ushort food,
+        ushort coin, ushort experience, Ultima1SurfaceObjects objects)
     {
         var updated = (byte[])record.Clone();
         var x = checked((ushort)position.X);
         var y = checked((ushort)position.Y);
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x24), coin);
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x26), experience);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x28), food);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x34), x);
         BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0x36), y);
+        BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0xaa), (ushort)(objects.Count - 1));
         BinaryPrimitives.WriteUInt32LittleEndian(updated.AsSpan(0xac), turns);
-        if (moved)
-        {
-            BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0xb8), x);
-            BinaryPrimitives.WriteUInt16LittleEndian(updated.AsSpan(0xba), y);
-        }
+        objects.WriteTo(updated.AsSpan(SurfaceObjectTableOffset));
         return new Ultima1DosSave(updated, Name.Length);
     }
 
@@ -113,12 +109,14 @@ public sealed class Ultima1DosSave
             BinaryPrimitives.WriteUInt16LittleEndian(record.AsSpan(offset), (ushort)value);
     }
 
-    private static int InitialSeed(Ultima1CharacterCreation character, DateTimeOffset time)
+    private static int InitialSeed(Ultima1CharacterCreation character, DateTimeOffset time) =>
+        ClockSeed(time) + character.Attributes[(int)Ultima1Attribute.Wisdom] + character.ClassIndex;
+
+    internal static int ClockSeed(DateTimeOffset time)
     {
         var hoursAndMinutes = ((time.Hour * 2) << 8) | (time.Minute * 4);
         var secondsAndHundredths = (((time.Second * 8) & 0xff) << 8) | (time.Millisecond / 10);
-        var clockSeed = ((hoursAndMinutes + secondsAndHundredths) ^ 0x91eb) & 0xfff;
-        return clockSeed + character.Attributes[(int)Ultima1Attribute.Wisdom] + character.ClassIndex;
+        return ((hoursAndMinutes + secondsAndHundredths) ^ 0x91eb) & 0xfff;
     }
 
     internal static string? ReadRosterName(Stream source)

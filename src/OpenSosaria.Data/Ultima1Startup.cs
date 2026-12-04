@@ -31,6 +31,7 @@ public sealed class Ultima1Startup
     private const int SlotCount = 4;
     private const int AttractCycleTicks = 50 + 75 + 75 + 300;
     private readonly ModuleResources resources;
+    private readonly string moduleDirectory;
     private readonly string rosterDirectory;
     private readonly TimeProvider clock;
     private readonly string?[] slotPaths = new string?[SlotCount];
@@ -39,10 +40,12 @@ public sealed class Ultima1Startup
     private bool queuedTitleKey;
     private int selectedSlot;
 
-    private Ultima1Startup(RulesProfile profile, ModuleResources resources, string rosterDirectory, TimeProvider clock)
+    private Ultima1Startup(RulesProfile profile, ModuleResources resources, string moduleDirectory,
+        string rosterDirectory, TimeProvider clock)
     {
         Profile = profile;
         this.resources = resources;
+        this.moduleDirectory = moduleDirectory;
         this.rosterDirectory = rosterDirectory;
         this.clock = clock;
         RosterNames = Array.AsReadOnly(rosterNames);
@@ -69,7 +72,7 @@ public sealed class Ultima1Startup
             if (profile.Id != RulesProfile.Ultima1DosRetailId)
                 throw new InvalidDataException($"Profile '{profile.Id}' does not support Ultima I DOS startup.");
 
-            return new Ultima1Startup(profile, new ModuleResources(root, index), Path.GetFullPath(rosterDirectory),
+            return new Ultima1Startup(profile, new ModuleResources(root, index), root, Path.GetFullPath(rosterDirectory),
                 clock ?? TimeProvider.System);
         });
     }
@@ -82,7 +85,10 @@ public sealed class Ultima1Startup
 
         var start = RequireOverworldStart(out var map, out _);
         var path = slotPaths[start.Slot - 1]!;
-        Surface = new Ultima1SurfaceSession(map, start.Character, save => WriteSlot(save, path, replace: true));
+        using var loadImage = ModulePaths.Open(moduleDirectory, Ultima1SurfaceRules.LoadImagePath);
+        var rules = Ultima1SurfaceRules.Read(loadImage);
+        Surface = new Ultima1SurfaceSession(map, start.Character, save => WriteSlot(save, path, replace: true),
+            rules, clock.GetLocalNow());
         return Surface;
     }
 

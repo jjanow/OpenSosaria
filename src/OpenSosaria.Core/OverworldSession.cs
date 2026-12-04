@@ -27,6 +27,7 @@ public sealed class OverworldSession<TTerrain, TPlayer>
     private readonly Func<TTerrain, TPlayer, bool> canEnter;
     private readonly Func<OverworldState<TPlayer>, TTerrain, OverworldAction, TPlayer> advanceTurn;
     private readonly Func<(int X, int Y), TPlayer, bool>? isOccupied;
+    private readonly Func<(int X, int Y), TPlayer, ((int X, int Y) Position, OverworldOutcome? Blocked)>? resolveMove;
     private readonly bool blockedMovementAdvancesTurn;
 
     /// <param name="map">The terrain grid. Terrain values should be immutable.</param>
@@ -73,6 +74,19 @@ public sealed class OverworldSession<TTerrain, TPlayer>
     public OverworldMap<TTerrain> Map { get; }
     public OverworldState<TPlayer> State { get; private set; }
 
+    /// <summary>Supplies the final position and any blocker for a requested cardinal destination.</summary>
+    public OverworldSession(
+        OverworldMap<TTerrain> map,
+        OverworldState<TPlayer> startingState,
+        Func<OverworldState<TPlayer>, TTerrain, OverworldAction, TPlayer> advanceTurn,
+        Func<(int X, int Y), TPlayer, ((int X, int Y) Position, OverworldOutcome? Blocked)> resolveMove,
+        bool blockedMovementAdvancesTurn = false)
+        : this(map, startingState, (_, _) => true, advanceTurn, blockedMovementAdvancesTurn)
+    {
+        ArgumentNullException.ThrowIfNull(resolveMove);
+        this.resolveMove = resolveMove;
+    }
+
     /// <summary>Applies an action according to the session's movement and turn rules.</summary>
     public OverworldOutcome TakeAction(OverworldAction action)
     {
@@ -86,6 +100,14 @@ public sealed class OverworldSession<TTerrain, TPlayer>
             OverworldAction.Wait => (x, y),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
+
+        if (action != OverworldAction.Wait && resolveMove is not null)
+        {
+            var move = resolveMove(destination, State.Player);
+            if (move.Blocked is { } blocked)
+                return BlockMovement(action, blocked);
+            destination = move.Position;
+        }
 
         if (!Map.TryGetTerrain(destination, out var terrain))
             return BlockMovement(action, OverworldOutcome.MapBoundary);
