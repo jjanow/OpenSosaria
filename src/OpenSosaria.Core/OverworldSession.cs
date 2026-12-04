@@ -138,10 +138,19 @@ public sealed class OverworldSession<TTerrain, TPlayer>
     }
 
     /// <summary>Spends a turn at the current position using the supplied player state and the Wait action.</summary>
-    public void TakeStationaryTurn(TPlayer player)
+    public void TakeStationaryTurn(TPlayer player) => AdvanceStationaryTurn(State with { Player = player });
+
+    /// <summary>Processes arrival at this session's current position using the completed turn count from the departing area.</summary>
+    public void TakeArrivalTurn(long departureTurns, TPlayer player)
     {
-        Map.TryGetTerrain(State.Position, out var terrain);
-        AdvanceTurn(State with { Player = player }, terrain!, OverworldAction.Wait);
+        ArgumentOutOfRangeException.ThrowIfLessThan(departureTurns, State.Turns);
+        AdvanceStationaryTurn(State with { Turns = departureTurns, Player = player });
+    }
+
+    private void AdvanceStationaryTurn(OverworldState<TPlayer> next)
+    {
+        Map.TryGetTerrain(next.Position, out var terrain);
+        AdvanceTurn(next, terrain!, OverworldAction.Wait);
     }
 
     private OverworldOutcome BlockMovement(OverworldAction action, OverworldOutcome outcome)
