@@ -6,6 +6,10 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-05, Ultima I dungeon evasion.** Dungeon creatures in the 1987 DOS retail remake
+  check Stamina and armour to determine whether their attacks miss. OpenSosaria uses Agility
+  with the retail threshold and armour term, following the IBM reference card. This correction
+  is always active.
 - **2026-12-04, Ultima I castle Get.** In the 1987 DOS retail remake, pressing Get alongside
   a castle cache gives an empty search. OpenSosaria accepts Get from adjacent tiles as the IBM
   reference card describes, and from the cache tile itself. This correction is always active.
@@ -32,6 +36,8 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-05, Ultima I dungeon resurrection.** A fatal dungeon turn now starts the
+  resurrection sequence and returns the character to the overworld, matching the retail DOS flow.
 - **2026-12-04, Ultima I roster bytes after a kill.** When a killing blow removes the final outdoor
   object, the inactive slot now retains the reduced hit-point word, matching the 1987 DOS retail save.
 - **2026-12-03, Akalabeth surface Escape.** Escape at the overworld prompt closed the Client. It now

@@ -111,9 +111,9 @@ public sealed partial class Ultima1Session
 
     private void AttackFromDungeonCell((int X, int Y) position, short creature, int depth, ref ushort food)
     {
-        // The DOS baseline uses Stamina. The dungeon evasion decision is recorded in the spec.
+        // Use the DOS threshold with Agility, as specified by the reference card decision.
         var armour = Character.ArmourIndex;
-        var defence = unchecked((short)(56 + (short)Character.Stamina / 2 + 8 * armour));
+        var defence = unchecked((short)(56 + (short)Character.Agility / 2 + 8 * armour));
         if (random.Roll(1, MaxDungeonRoll) <= defence)
         {
             RecordDungeonAttack(position, creature, Ultima1DungeonAttackOutcome.Missed);
