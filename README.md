@@ -48,7 +48,9 @@ a tile-frame viewport, and saving to the selected slot. Ready selects a weapon, 
 Outdoor Cast uses the readied spell, including Prayer, Magic Missile and Kill. Ztats exposes live
 statistics and possessions across inventory pages. Outdoor resurrection restores life and food
 and applies the DOS equipment and transport losses. Headless town and castle play supports movement,
-local actors, player attacks, and returning to the overworld. Ultima I gameplay is in development.
+local actors, player attacks, and returning to the overworld. Town counters buy and sell armour
+and weapons, sell food and vehicles, and serve ale and advice. Magic shops display their stock
+and gold prices. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 
