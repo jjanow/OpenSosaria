@@ -6,6 +6,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-05, Ultima I dungeon evasion.** The 1987 DOS retail remake uses Stamina and
+  equipped armour to determine whether a dungeon creature's attack misses. OpenSosaria uses
+  Agility with the same threshold, armour term and damage rules. This behavior is always active.
 - **2026-12-04, Ultima I castle Get position.** The 1987 DOS retail remake accepts Get on
   the castle cache tile. OpenSosaria also lets players use Get one tile away horizontally or
   vertically. Each pickup uses one permission. This behavior is always active.

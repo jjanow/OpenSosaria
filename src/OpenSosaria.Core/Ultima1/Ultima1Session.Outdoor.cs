@@ -88,18 +88,18 @@ public sealed partial class Ultima1Session
         return new(ViewportWidth, ViewportHeight, frames);
     }
 
-    /// <summary>Reads the surface terrain or landmark, or searches ahead underground, then spends a turn.</summary>
+    /// <summary>Identifies the overworld location or searches ahead underground, then spends an area turn.</summary>
     public Ultima1SurfaceInformation InformAndSearch()
     {
         if (AreaEntry is Ultima1DungeonEntry dungeon)
             return SearchDungeon(dungeon);
 
-        BeginCommand();
+        BeginAreaCommand();
         var locations = RequireLocations();
         var landmark = locations.Find(Position);
         TryGetGroundFrame(Position, out var ground);
         var description = locations.Describe(landmark, ground, Continent(Position));
-        session.TakeAction(OverworldAction.Wait);
+        areas.TakeAction(OverworldAction.Wait);
         return new(landmark, description);
     }
 
@@ -257,7 +257,9 @@ public sealed partial class Ultima1Session
         if (AreaEntry is Ultima1DungeonEntry dungeon)
         {
             hostileAttacks.Clear();
-            return state.Player with { Food = AdvanceDungeonEncounters(dungeon, state.Player.Food) };
+            var food = AdvanceDungeonEncounters(dungeon, state.Player.Food);
+            CheckForDeath(food);
+            return state.Player with { Food = food };
         }
         var position = state.Position;
         var transportIndex = state.Player.TransportIndex;

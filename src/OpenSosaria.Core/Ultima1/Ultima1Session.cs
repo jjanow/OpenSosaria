@@ -110,8 +110,7 @@ public sealed partial class Ultima1Session
     public ushort TransportIndex => session.State.Player.TransportIndex;
     public ushort Coin { get; private set; }
     public ushort Experience { get; private set; }
-    public bool IsAlive => resurrectionTicks is null &&
-        (AreaEntry is not Ultima1DungeonEntry || CanContinueDungeonTurn(Food));
+    public bool IsAlive => resurrectionTicks is null;
     public Ultima1Resurrection? Resurrection => resurrectionTicks is int ticks
         ? new(rules.Text is { } text ? Character.Name + text.Read(DeathNoticeSuffix) : null,
             ticks >= DeathNoticeTicks ? rules.Text?.Read(ResurrectionNotice) : null,
@@ -119,12 +118,19 @@ public sealed partial class Ultima1Session
         : null;
     public bool HasQuit { get; private set; }
     public Exception? SaveError { get; private set; }
+    public Ultima1OutdoorResponse? LastSaveRefusal { get; private set; }
     public Ultima1AreaEntry? AreaEntry { get; private set; }
 
     public OverworldOutcome TakeAction(OverworldAction action)
     {
-        if (AreaEntry is Ultima1DungeonEntry dungeon && action != OverworldAction.Wait)
-            return MoveInDungeon(dungeon, action);
+        if (AreaEntry is Ultima1DungeonEntry dungeon)
+        {
+            if (action != OverworldAction.Wait)
+                return MoveInDungeon(dungeon, action);
+
+            BeginDungeonCommand();
+            return session.TakeAction(action);
+        }
 
         if (settlement is null)
         {
@@ -203,7 +209,7 @@ public sealed partial class Ultima1Session
     /// <summary>Records an empty poll. Returns true when a prompt deadline spends a turn.</summary>
     public bool PollIdle()
     {
-        if (HasQuit || AreaEntry is Ultima1DungeonEntry || !IsAlive || TradePrompt is not null ||
+        if (HasQuit || !IsAlive || TradePrompt is not null ||
             CastleAudiencePrompt is not null ||
             ReadyMenu is not null || ztatsPages is not null ||
             ++idlePolls < IdlePollLimit)
@@ -218,7 +224,7 @@ public sealed partial class Ultima1Session
         return true;
     }
 
-    /// <summary>Advances the outdoor resurrection timer. Returns true when the command prompt resumes.</summary>
+    /// <summary>Advances the resurrection timer. Returns true when the outdoor command prompt resumes.</summary>
     public bool AdvanceResurrection(int ticks)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(ticks);
@@ -257,6 +263,7 @@ public sealed partial class Ultima1Session
             resurrectionTicks = null;
             idlePolls = 0;
             hostileAttacks.Clear();
+            dungeonAttacks.Clear();
         }
 
         session = CreateTravelSession(Map, state with
@@ -293,10 +300,20 @@ public sealed partial class Ultima1Session
     public Ultima1DosSave CaptureCharacter() =>
         Character.WithSurfaceProgress(Position, Turns, Food, Coin, Experience, TransportIndex, objects);
 
-    /// <summary>Writes the current turn's state and quits when the write succeeds.</summary>
+    /// <summary>Saves and quits outdoors. Indoors, records the refusal and spends a turn.</summary>
     public bool TrySaveAndQuit()
     {
-        BeginCommand();
+        BeginAreaCommand();
+        LastSaveRefusal = null;
+        SaveError = null;
+        if (AreaEntry is not null)
+        {
+            var text = RequireText();
+            LastSaveRefusal = new(text.Read(QuitCommand) + text.Read(QuitOutsideOnly), Character.SoundEnabled);
+            areas.TakeAction(OverworldAction.Wait);
+            return false;
+        }
+
         try
         {
             writeSlot(CaptureCharacter());
@@ -307,7 +324,6 @@ public sealed partial class Ultima1Session
             return false;
         }
 
-        SaveError = null;
         HasQuit = true;
         return true;
     }
@@ -389,25 +405,36 @@ public sealed partial class Ultima1Session
     {
         if (AreaEntry is not null)
             throw new InvalidOperationException("The character has entered an interior area.");
-        if (HasQuit || !IsAlive)
-            throw new InvalidOperationException("The surface session has ended.");
-        if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null || CastPrompt is not null)
-            throw new InvalidOperationException("An outdoor prompt is already open.");
-
-        idlePolls = 0;
+        BeginMainPrompt();
     }
 
     private void BeginSettlementCommand()
     {
-        if (!IsAlive)
-            throw new InvalidOperationException("The character is awaiting resurrection.");
         if (TradePrompt is not null)
             throw new InvalidOperationException("A merchant prompt is already open.");
         if (CastleAudiencePrompt is not null)
             throw new InvalidOperationException("A castle audience is already open.");
 
-        idlePolls = 0;
+        BeginMainPrompt();
         settlement!.BeginCommand();
+    }
+
+    private void BeginAreaCommand()
+    {
+        if (settlement is not null)
+            BeginSettlementCommand();
+        else
+            BeginMainPrompt();
+    }
+
+    private void BeginMainPrompt()
+    {
+        if (HasQuit || !IsAlive)
+            throw new InvalidOperationException("The command prompt is closed.");
+        if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null || CastPrompt is not null)
+            throw new InvalidOperationException("Another command prompt is already open.");
+
+        idlePolls = 0;
     }
 
     private readonly record struct SurfaceTravel(ushort Food, int FoodCounter, ushort TransportIndex)

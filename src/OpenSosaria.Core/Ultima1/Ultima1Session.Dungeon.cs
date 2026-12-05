@@ -128,11 +128,5 @@ public sealed partial class Ultima1Session
             ? unchecked((short)(Ultima1World.CounterCap - hitPoints)) : unchecked((short)accumulated);
     }
 
-    private void BeginDungeonCommand()
-    {
-        if (!IsAlive || HasQuit)
-            throw new InvalidOperationException("The dungeon session has ended.");
-
-        idlePolls = 0;
-    }
+    private void BeginDungeonCommand() => BeginMainPrompt();
 }

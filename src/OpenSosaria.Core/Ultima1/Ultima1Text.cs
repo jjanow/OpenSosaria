@@ -4,7 +4,7 @@ namespace OpenSosaria.Core;
 internal enum Ultima1Text
 {
     // Death and resurrection.
-    DeathNoticeSuffix, ResurrectionNotice,
+    DeathNoticeSuffix, ResurrectionNotice, QuitCommand, QuitOutsideOnly,
 
     // Command echoes.
     QuestionMark, DropCommand, GetCommand, HyperJumpCommand, KlimbCommand, NoiseCommand, NoiseOn, NoiseOff,

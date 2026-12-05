@@ -190,6 +190,8 @@ internal static class Ultima1DosLayout
     private static int TextOffset(Ultima1Text id) => id switch
     {
         Ultima1Text.DeathNoticeSuffix => 0x39fa,
+        Ultima1Text.QuitCommand => 0x0d44,
+        Ultima1Text.QuitOutsideOnly => 0x0d4c,
         Ultima1Text.ResurrectionNotice => 0x3a0a,
         Ultima1Text.QuestionMark => 0x0235,
         Ultima1Text.DropCommand => 0x0423,

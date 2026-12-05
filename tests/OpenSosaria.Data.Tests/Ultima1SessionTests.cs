@@ -923,7 +923,8 @@ public sealed class Ultima1SessionTests
         SetWord(slot, 0x30, 1);
         PutObject(slot, 1, 27, x: 12, y: 7, hits: 10);
         var surface = new Ultima1Session(map, ReadSlot(slot), _ => { },
-            NoSpawns with { Locations = Ultima1DosLayout.ReadLocations(data) }, default, _ => new byte[38 * 18]);
+            NoSpawns with { Locations = Ultima1DosLayout.ReadLocations(data), Text = Ultima1DosLayout.ReadText(data) },
+            default, _ => new byte[38 * 18]);
 
         var castle = Assert.IsType<Ultima1SettlementEntry>(surface.Enter().Area);
         Assert.True(castle.KingIsProtected);
@@ -937,7 +938,7 @@ public sealed class Ultima1SessionTests
         Assert.True(surface.TryGetSurfaceFrame((12, 7), out var monster));
         Assert.Equal(27, monster);
         Assert.False(surface.PollIdle());
-        Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
+        Assert.False(surface.TrySaveAndQuit());
     }
 
     [Theory]
@@ -967,6 +968,7 @@ public sealed class Ultima1SessionTests
             NoSpawns with
             {
                 Locations = imported.Locations,
+                Text = imported.Text,
                 DungeonFloors = (_, _, _, _, time) => TestFloor(cells =>
                     cells[FloorIndex(8, 1)] = new(3, 4, 5, ClockWord(time)))
             },
@@ -991,8 +993,8 @@ public sealed class Ultima1SessionTests
             (surface.Position, surface.Turns, surface.Food, surface.TransportIndex));
         Assert.Equal(objectsBeforeEntry, surface.CaptureCharacter().ReadSurfaceObjects());
         Assert.Empty(surface.LastHostileAttacks);
-        Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
-        Assert.Equal(27u, surface.Turns);
+        Assert.False(surface.TrySaveAndQuit());
+        Assert.Equal(28u, surface.Turns);
     }
 
     [Fact]
@@ -1200,7 +1202,7 @@ public sealed class Ultima1SessionTests
         Assert.Equal(((2, 1), creature, outcome, damage, stolenWeapon),
             (attack.Position, attack.CreatureIndex, attack.Outcome, attack.Damage, attack.StolenWeaponIndex));
         var destroyed = outcome == Ultima1DungeonAttackOutcome.ArmourDestroyed;
-        Assert.Equal((500 - damage, remainingFood, intelligence, destroyed ? 0 : armour),
+        Assert.Equal((remainingFood == 0 ? 0 : 500 - damage, remainingFood, intelligence, destroyed ? 0 : armour),
             ((int)surface.Character.HitPoints, surface.Food, surface.Character.Intelligence,
                 (int)surface.Character.ArmourIndex));
         Assert.Equal(destroyed ? 1 : 2, surface.Character.GetArmourQuantity(3));
@@ -1209,6 +1211,31 @@ public sealed class Ultima1SessionTests
         Assert.Equal(remainingFood > 0, surface.IsAlive);
         if (remainingFood == 0)
             Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.North));
+    }
+
+    [Theory]
+    [InlineData(8, 47, 0, 0, Ultima1DungeonAttackOutcome.Missed)]
+    [InlineData(16, 47, 0, 0, Ultima1DungeonAttackOutcome.Hit)]
+    [InlineData(8, 0, 47, 0, Ultima1DungeonAttackOutcome.Hit)]
+    [InlineData(16, 0, 0, 3, Ultima1DungeonAttackOutcome.Missed)]
+    [InlineData(24, 0, 0, 3, Ultima1DungeonAttackOutcome.Hit)]
+    public void DungeonEvasionUsesAgilityAndArmourAtTheRetailThreshold(ushort seed, ushort agility, ushort stamina,
+        ushort armour, Ultima1DungeonAttackOutcome expected)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x1a, agility);
+        SetWord(slot, 0x1c, stamina);
+        SetWord(slot, 0x2e, armour);
+        var surface = StartDungeon(slot, (_, _, _, _, _) =>
+        {
+            var floor = TestFloor(cells => cells[FloorIndex(2, 1)] = new(0, 4, 0, 30));
+            return new(floor.Cells.ToArray(), seed);
+        }, hitPoints: 100);
+
+        surface.Enter();
+
+        Assert.Equal(expected, Assert.Single(surface.LastDungeonAttacks).Outcome);
+        Assert.Equal(expected == Ultima1DungeonAttackOutcome.Hit ? 83 : 100, surface.Character.HitPoints);
     }
 
     [Fact]
@@ -1409,6 +1436,118 @@ public sealed class Ultima1SessionTests
         Assert.Equal(1, surface.Character.GetSpellQuantity(Ultima1Spell.Kill));
     }
 
+    [Fact]
+    public void DungeonPassAndInventoryCommandsResumeTheCreatureTurn()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x62, 1);
+        var surface = StartDungeon(slot, (_, _, _, _, _) => TestFloor(cells =>
+            cells[FloorIndex(1, 5)] = new(0, 4, 0, 30)), hitPoints: 100);
+        var entry = Assert.IsType<Ultima1DungeonEntry>(surface.Enter().Area);
+
+        Assert.Equal(OverworldOutcome.Waited, surface.TakeAction(OverworldAction.Wait));
+        Assert.Equal((2u, (ushort)8), (surface.Turns, surface.Food));
+        var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+        Assert.Equal((entry.Position, entry.Facing), (dungeon.Position, dungeon.Facing));
+        Assert.Empty(surface.LastDungeonAttacks);
+
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.True(surface.PollIdle());
+        Assert.Equal(3u, surface.Turns);
+        Assert.Empty(surface.LastDungeonAttacks);
+
+        surface.StartReady();
+        surface.ChooseReadyCategory(Ultima1EquipmentKind.Weapon);
+        for (var poll = 0; poll < 1500; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.Equal(3u, surface.Turns);
+        Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.Wait));
+        surface.ChooseReadyItem(1);
+        Assert.Equal((4u, (ushort)1), (surface.Turns, surface.Character.WeaponIndex));
+        Assert.Single(surface.LastDungeonAttacks);
+
+        surface.OpenZtats();
+        Assert.Contains(new Ultima1ZtatsEntry("Weapon1", 1, true), surface.ZtatsPage!.Entries);
+        Assert.Throws<InvalidOperationException>(() => surface.Attack());
+        Assert.Equal(4u, surface.Turns);
+        surface.AdvanceZtats();
+        Assert.Equal((5u, (ushort)8), (surface.Turns, surface.Food));
+        Assert.Single(surface.LastDungeonAttacks);
+        Assert.Null(surface.ZtatsPage);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(33, false)]
+    public void SettlementSearchInventoryAndQuitUseTheLocalTurn(int landmark, bool sound)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x38, sound ? (ushort)1 : (ushort)0);
+        var surface = StartSettlement(landmark, slot, OpenSettlement(), []);
+        var position = surface.CurrentSettlement!.Position;
+
+        var information = surface.InformAndSearch();
+        Assert.Equal(landmark, information.Landmark!.Id);
+        Assert.Equal(landmark == 1 ? "Town of Market" : "Market", information.Description);
+        Assert.Equal((2u, position), (surface.Turns, surface.CurrentSettlement!.Position));
+
+        surface.StartReady();
+        for (var poll = 0; poll < 1499; poll++)
+            Assert.False(surface.PollIdle());
+        Assert.Equal(2u, surface.Turns);
+        Assert.True(surface.PollIdle());
+        Assert.Equal("No selection", surface.LastReadyMessage);
+
+        surface.OpenZtats();
+        Assert.Throws<InvalidOperationException>(() => surface.InformAndSearch());
+        Assert.Equal(3u, surface.Turns);
+        surface.AdvanceZtats();
+        Assert.Equal(4u, surface.Turns);
+
+        Assert.False(surface.TrySaveAndQuit());
+        Assert.False(surface.HasQuit);
+        Assert.Null(surface.SaveError);
+        Assert.Equal(new Ultima1OutdoorResponse("Quit: go outside", sound), surface.LastSaveRefusal);
+        Assert.Equal((5u, (ushort)8, position), (surface.Turns, surface.Food, surface.CurrentSettlement!.Position));
+    }
+
+    [Theory]
+    [InlineData(4, 1, 8)]
+    [InlineData(16, 100, 1)]
+    public void FatalDungeonQuitRefusalReturnsOutdoorsAfterTheResurrectionTimer(short creature, ushort hits, ushort food)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x24, 30);
+        SetWord(slot, 0x28, food);
+        SetWord(slot, 0x2a, 1);
+        SetWord(slot, 0x62, 1);
+        var surface = StartDungeon(slot, (_, _, _, _, _) => TestFloor(cells =>
+            cells[FloorIndex(1, 3)] = new(0, creature, 0, 30)), hits);
+
+        surface.Enter();
+        Assert.True(surface.IsAlive);
+        Assert.False(surface.TrySaveAndQuit());
+        Assert.False(surface.HasQuit);
+        Assert.NotNull(surface.LastSaveRefusal);
+        Assert.Single(surface.LastDungeonAttacks);
+        Assert.False(surface.IsAlive);
+        Assert.Equal((2u, (ushort)0, (ushort)0, (ushort)0),
+            (surface.Turns, surface.Character.HitPoints, surface.Food, surface.Coin));
+        Assert.False(surface.PollIdle());
+        Assert.Throws<InvalidOperationException>(() => surface.StartReady());
+        Assert.False(surface.AdvanceResurrection(80));
+        Assert.Equal((ushort)1, surface.Character.HitPoints);
+        Assert.True(surface.AdvanceResurrection(int.MaxValue));
+        Assert.Null(surface.AreaEntry);
+        Assert.Null(surface.Resurrection);
+        Assert.Equal((2u, (ushort)99, (ushort)99, (ushort)0, (ushort)0),
+            (surface.Turns, surface.Character.HitPoints, surface.Food,
+                surface.Character.WeaponIndex, surface.Character.GetWeaponQuantity(1)));
+        Assert.Equal(OverworldOutcome.Waited, surface.TakeAction(OverworldAction.Wait));
+        Assert.Equal(3u, surface.Turns);
+    }
+
     private static Ultima1Session StartDungeon(byte[] slot, Ultima1DungeonFloorBuilder floors, ushort hitPoints)
     {
         var data = new byte[0x3a23];
@@ -1417,7 +1556,7 @@ public sealed class Ultima1SessionTests
         SetWord(slot, 0x16, hitPoints);
         PutObject(slot, 0, 10, x: 2, y: 2, hits: 0);
         return new(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()), ReadSlot(slot), _ => { },
-            NoSpawns with
+            InventoryRules() with
             {
                 Locations = Ultima1DosLayout.ReadLocations(data),
                 Text = Ultima1DosLayout.ReadText(data),
@@ -2044,6 +2183,10 @@ public sealed class Ultima1SessionTests
         var data = new byte[0x3718];
         var (x, y) = exterior ?? (10, 7);
         PutLandmark(data, landmark, x, y, "Market");
+        Encoding.ASCII.GetBytes("Town of ", data.AsSpan(0x0c6b));
+        Encoding.ASCII.GetBytes("Quit: ", data.AsSpan(0x0d44));
+        Encoding.ASCII.GetBytes("go outside", data.AsSpan(0x0d4c));
+        Encoding.ASCII.GetBytes("No selection", data.AsSpan(0x26be));
         var layout = landmark >= 33 ? (landmark - 1) % 2 : 2 + (landmark - 1) % 8;
         for (var i = 0; i < 15; i++)
         {
@@ -2064,7 +2207,7 @@ public sealed class Ultima1SessionTests
             : new(168, 156, Enumerable.Repeat((byte)1, 168 * 156).ToArray());
         var surface = new Ultima1Session(ground,
             ReadSlot(slot), _ => { },
-            NoSpawns with { Locations = Ultima1DosLayout.ReadLocations(data), Text = Ultima1DosLayout.ReadText(data) },
+            InventoryRules() with { Locations = Ultima1DosLayout.ReadLocations(data), Text = Ultima1DosLayout.ReadText(data) },
             default, _ => (byte[])tiles.Clone());
         surface.Enter();
         return surface;

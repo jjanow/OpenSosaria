@@ -12,7 +12,7 @@ public sealed partial class Ultima1Session
     /// <summary>Opens Ready's timed category prompt without spending a turn.</summary>
     public void StartReady()
     {
-        BeginCommand();
+        BeginAreaCommand();
         ReadyCategoryPrompt = RequireInventory().CategoryPrompt;
         LastReadyMessage = null;
     }
@@ -34,7 +34,7 @@ public sealed partial class Ultima1Session
         LastReadyMessage = inventory.NoSelection;
         ReadyCategoryPrompt = null;
         idlePolls = 0;
-        session.TakeAction(OverworldAction.Wait);
+        areas.TakeAction(OverworldAction.Wait);
     }
 
     /// <summary>Closes Ready and spends a turn. A null or unavailable inventory index keeps the equipment.</summary>
@@ -44,13 +44,13 @@ public sealed partial class Ultima1Session
         (Character, LastReadyMessage) = RequireInventory().ReadyItem(Character, menu.Kind, index);
         ReadyMenu = null;
         idlePolls = 0;
-        session.TakeAction(OverworldAction.Wait);
+        areas.TakeAction(OverworldAction.Wait);
     }
 
-    /// <summary>Opens the inventory using the live outdoor state.</summary>
+    /// <summary>Opens the inventory using the live character state.</summary>
     public void OpenZtats()
     {
-        BeginCommand();
+        BeginAreaCommand();
         ztatsPages = RequireInventory().Ztats(Character, Coin, Experience, TransportIndex);
     }
 
@@ -63,6 +63,6 @@ public sealed partial class Ultima1Session
             return;
 
         ztatsPages = null;
-        session.TakeAction(OverworldAction.Wait);
+        areas.TakeAction(OverworldAction.Wait);
     }
 }

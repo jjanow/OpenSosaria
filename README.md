@@ -41,11 +41,10 @@ module. Headless tests also cover surface turns, dungeon generation and combat, 
 through knighthood.
 
 **Ultima I is in development and not yet playable in the Client.** The importer reads the 25 files of the 1987
-retail DOS edition of the remake and verifies that it can reconstruct each one. The rules run in headless
-tests so far: character creation and the four-slot DOS roster, outdoor travel on foot and by vehicle, combat,
-spells, inventory, death and resurrection, town shops, castle audiences and quests, and dungeon entry, floors,
-movement, ladders, creature encounters, weapon attacks, dungeon spells, secret-door searches and trapped
-containers. Interior command handling, space and the ending still need headless work, followed by the Client screens.
+retail DOS edition of the remake and verifies that it can reconstruct each one. Headless tests cover character
+creation and the four-slot DOS roster, outdoor travel on foot and by vehicle, and combat, spells, inventory,
+death and resurrection. They also cover town shops, castle audiences and quests, dungeon exploration and combat,
+and interior command handling. Space travel, the ending and the Client screens are still in development.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
