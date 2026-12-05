@@ -1056,6 +1056,99 @@ public sealed class Ultima1SurfaceSessionTests
 
     private static byte[] OpenSettlement() => Enumerable.Repeat((byte)1, 38 * 18).ToArray();
 
+    [Fact]
+    public void FoodTransactionSpendsOneLocalTurnAndCarriesFoodOutOfTown()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x22, 20);
+        SetWord(slot, 0x24, 100);
+        SetWord(slot, 0x28, 200);
+        var tiles = OpenSettlement();
+        tiles[17 * 38 + 19] = 57;
+        var surface = StartSettlement(1, slot, tiles, []);
+        var entered = surface.Turns;
+
+        surface.TakeAction(Ultima1OutdoorCommand.Transact);
+        Assert.Equal(Ultima1TradeStage.BuyOrSell, surface.TradePrompt!.Stage);
+        surface.EnterTradeKey('b');
+        Assert.Equal(Ultima1TradeStage.FoodQuantity, surface.TradePrompt!.Stage);
+        Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.South));
+        for (var i = 0; i < 1500; i++)
+            Assert.False(surface.PollIdle());
+        Assert.Equal(entered, surface.Turns);
+        foreach (var key in "012\b3\r")
+            surface.EnterTradeKey(key);
+
+        Assert.Equal(Ultima1TradeOutcome.Purchased, surface.LastTradeResult!.Outcome);
+        Assert.Equal(entered + 1, surface.Turns);
+        Assert.Equal(48, surface.Coin);
+        Assert.Equal(330, surface.Food);
+        Assert.Equal(330, surface.CaptureCharacter().Food);
+        Assert.Equal(OverworldOutcome.Exited, surface.TakeAction(OverworldAction.South));
+        Assert.Equal(330, surface.Food);
+        surface.TakeAction(OverworldAction.Wait);
+        Assert.Equal(329, surface.Food);
+    }
+
+    [Fact]
+    public void ArmourStockUsesTheTurnThresholdAndSellingClearsEquipment()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x1e, 40);
+        SetWord(slot, 0x22, 20);
+        SetWord(slot, 0x24, 900);
+        SetWord(slot, 0x2e, 5);
+        SetWord(slot, 0x5e, 254);
+        var tiles = OpenSettlement();
+        tiles[17 * 38 + 19] = 54;
+        SetWord(slot, 0xac, 2999);
+        var surface = StartSettlement(1, slot, tiles, []);
+
+        surface.StartTransact();
+        surface.EnterTradeKey('B');
+        Assert.Equal(new[] { 'b', 'c', 'd' }, surface.TradePrompt!.Offers.Select(offer => offer.Key));
+        surface.EnterTradeKey('F');
+        Assert.Equal(Ultima1TradeOutcome.Cancelled, surface.LastTradeResult!.Outcome);
+
+        surface.StartTransact();
+        surface.EnterTradeKey('b');
+        Assert.Equal(new[] { 'b', 'c', 'd', 'e', 'f' }, surface.TradePrompt!.Offers.Select(offer => offer.Key));
+        surface.EnterTradeKey('f');
+        Assert.Equal(Ultima1TradeOutcome.Purchased, surface.LastTradeResult!.Outcome);
+        Assert.Equal(255, surface.Character.GetArmourQuantity(5));
+        Assert.Equal(675, surface.Coin);
+
+        surface.StartTransact();
+        surface.EnterTradeKey('s');
+        surface.EnterTradeKey('f');
+        Assert.Equal(Ultima1TradeOutcome.Sold, surface.LastTradeResult!.Outcome);
+        Assert.Equal(254, surface.Character.GetArmourQuantity(5));
+        Assert.Equal(0, surface.Character.ArmourIndex);
+        Assert.Equal(725, surface.Coin);
+    }
+
+    [Fact]
+    public void AffordableSpellPurchaseWaitsForTheExperienceCostDecision()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x20, 40);
+        SetWord(slot, 0x24, 100);
+        SetWord(slot, 0x26, 200);
+        var tiles = OpenSettlement();
+        tiles[17 * 38 + 19] = 60;
+        var surface = StartSettlement(1, slot, tiles, []);
+
+        surface.StartTransact();
+        surface.EnterTradeKey('b');
+        Assert.Equal(5, surface.TradePrompt!.Offers[0].Price);
+        surface.EnterTradeKey('b');
+
+        Assert.Equal(Ultima1TradeOutcome.DecisionPending, surface.LastTradeResult!.Outcome);
+        Assert.Equal(100, surface.Coin);
+        Assert.Equal(200, surface.Experience);
+        Assert.Equal(0, surface.Character.GetSpellQuantity(1));
+    }
+
     private static Ultima1SurfaceSession StartSettlement(int landmark, byte[] slot, byte[] tiles,
         Ultima1SettlementActor[] actors, ushort seed = 49152, OverworldMap<byte>? ground = null)
     {
@@ -1077,7 +1170,8 @@ public sealed class Ultima1SurfaceSessionTests
         SetWord(slot, 0xba, 7);
         SetWord(slot, 0x32, unchecked((ushort)(seed - Ultima1DosSave.ClockSeed(default) % 999)));
         var surface = new Ultima1SurfaceSession(ground ?? new(15, 10, Enumerable.Repeat((byte)1, 150).ToArray()),
-            ReadSlot(slot), _ => { }, NoSpawns with { Locations = new(data) }, default, _ => (byte[])tiles.Clone());
+            ReadSlot(slot), _ => { }, NoSpawns with { Locations = new(data), Text = new(data) }, default,
+            _ => (byte[])tiles.Clone());
         surface.Enter();
         return surface;
     }

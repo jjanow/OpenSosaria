@@ -75,7 +75,7 @@ public enum Ultima1OutdoorCommand
 public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejectionSound);
 
 /// <summary>Headless surface and settlement turns over the imported DOS maps.</summary>
-public sealed class Ultima1SurfaceSession
+public sealed partial class Ultima1SurfaceSession
 {
     private const int ViewportWidth = 19;
     private const int ViewportHeight = 9;
@@ -118,6 +118,8 @@ public sealed class Ultima1SurfaceSession
         {
             if ((short)objects[i].Frame >= 19)
                 hostileCount++;
+            if ((short)objects[i].Frame <= 17)
+                transportShopCount++;
         }
 
         random = new(unchecked((ushort)(character.Seed + Ultima1DosSave.ClockSeed(localTime) % 999)));
@@ -136,7 +138,7 @@ public sealed class Ultima1SurfaceSession
     public uint Turns => unchecked((uint)areas.ActiveArea.State.Turns);
     public ushort Food => resurrectionTicks is int ticks
         ? RestoredAt(ticks, FoodRestorationStart)
-        : session.State.Player.Food;
+        : areas.ActiveArea.State.Player.Food;
     public ushort TransportIndex => session.State.Player.TransportIndex;
     public ushort Coin { get; private set; }
     public ushort Experience { get; private set; }
@@ -226,6 +228,13 @@ public sealed class Ultima1SurfaceSession
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
     {
+        if (command == Ultima1OutdoorCommand.Transact && settlement is { IsTown: true })
+        {
+            StartTransact();
+            return new(string.Join("\n", TradePrompt?.Lines ?? LastTradeResult!.Lines),
+                LastTradeResult?.Outcome == Ultima1TradeOutcome.NoCounter && Character.SoundEnabled);
+        }
+
         const int questionMark = 0x235;
         var soundEnabled = Character.SoundEnabled;
         var (label, suffix) = command switch
@@ -260,7 +269,8 @@ public sealed class Ultima1SurfaceSession
     /// <summary>Records an empty poll. Returns true when a prompt deadline spends a turn.</summary>
     public bool PollIdle()
     {
-        if (HasQuit || AreaEntry is Ultima1DungeonEntry || !IsAlive || ReadyMenu is not null || ztatsPages is not null ||
+        if (HasQuit || AreaEntry is Ultima1DungeonEntry || !IsAlive || TradePrompt is not null ||
+            ReadyMenu is not null || ztatsPages is not null ||
             ++idlePolls < IdlePollLimit)
             return false;
 
@@ -1121,6 +1131,9 @@ public sealed class Ultima1SurfaceSession
 
     private void BeginSettlementCommand()
     {
+        if (TradePrompt is not null)
+            throw new InvalidOperationException("A merchant prompt is already open.");
+
         idlePolls = 0;
         settlement!.BeginCommand();
     }

@@ -91,7 +91,11 @@ public sealed class Ultima1DosSave
 
     internal Ultima1DosSave WithHitPoints(ushort hitPoints) => WithWord(0x16, hitPoints);
 
+    internal Ultima1DosSave WithWisdom(ushort wisdom) => WithWord(0x20, wisdom);
+
     internal Ultima1DosSave WithSoundEnabled(bool enabled) => WithWord(SoundOffset, (ushort)(enabled ? 1 : 0));
+
+    internal Ultima1DosSave WithArmourQuantity(int index, ushort quantity) => WithWord(0x54 + index * 2, quantity);
 
     internal Ultima1DosSave WithSpellQuantity(int index, ushort quantity) =>
         WithWord(SpellQuantityOffset + index * sizeof(ushort), quantity);
@@ -101,6 +105,8 @@ public sealed class Ultima1DosSave
 
     internal Ultima1DosSave WithTransportQuantity(int index, ushort quantity) =>
         WithWord(TransportQuantityOffset + index * sizeof(ushort), quantity);
+
+    internal Ultima1DosSave WithShuttleSupplies() => WithWord(0xb0, 1000).WithWord(0xb2, 1000);
 
     internal Ultima1DosSave WithOutdoorDeathPenalties(ushort transportIndex)
     {

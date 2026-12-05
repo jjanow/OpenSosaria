@@ -35,8 +35,28 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
     private bool alerted;
     private bool hasKey;
 
+    internal int LayoutIndex => entry.LayoutIndex;
+    internal bool IsTown => entry.CastleNumber is null;
+    internal bool GuardsAlerted => alerted;
+    internal Ultima1NearbyTerrain TransportSites { get; set; } = entry.NearbyTerrain;
+    internal int TavernDrinks { get; set; }
     internal IReadOnlyList<string> Messages => messages;
     internal IReadOnlyList<Ultima1SettlementActor> GuardAttacks => guardAttacks;
+
+    internal byte CounterAt((int X, int Y) position) => layout.TryGetTerrain(position, out var tile) ? tile : (byte)0;
+
+    internal bool HasPatronNear((int X, int Y) player)
+    {
+        for (var dx = -1; dx <= 1; dx++)
+        {
+            for (var dy = -1; dy <= 1; dy++)
+            {
+                if (Probe((player.X + dx, player.Y + dy), player) == Patron)
+                    return true;
+            }
+        }
+        return false;
+    }
 
     internal Ultima1SettlementState Capture((int X, int Y) position) =>
         new(position, layout, Array.AsReadOnly((Ultima1SettlementActor[])actors.Clone()), alerted, hasKey);
