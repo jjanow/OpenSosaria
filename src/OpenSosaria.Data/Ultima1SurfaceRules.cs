@@ -8,16 +8,17 @@ internal sealed record Ultima1SurfaceRules(
 {
     // The importer retains this load image for byte-for-byte reconstruction in existing modules.
     internal const string LoadImagePath = "sources/rules/out-exe-load-image.bin";
-    private const int DataSegment = 0xd480;
+    private const int DataOffset = Ultima1DungeonRules.DataSegment << 4;
     internal Ultima1OutdoorLocations? Locations { get; init; }
     internal Ultima1InventoryRules? Inventory { get; init; }
     internal Ultima1DosText? Text { get; init; }
+    internal Ultima1DungeonRules? Dungeon { get; init; }
 
     internal static Ultima1SurfaceRules Read(Stream loadImage)
     {
-        var data = new byte[0x3a23];
-        loadImage.Position = DataSegment;
-        loadImage.ReadExactly(data);
+        var image = new byte[DataOffset + 0x3a23];
+        loadImage.ReadExactly(image);
+        var data = image[DataOffset..];
         var text = new Ultima1DosText(data);
         return new(ReadTable(data, 0x16cc, 10), ReadTable(data, 0x3698, 15),
             ReadTable(data, 0x368c, 15), ReadTable(data, 0x26de, Ultima1DosSave.WeaponCount),
@@ -25,7 +26,8 @@ internal sealed record Ultima1SurfaceRules(
         {
             Locations = new(data),
             Inventory = new(text),
-            Text = text
+            Text = text,
+            Dungeon = new(image)
         };
     }
 
@@ -42,6 +44,8 @@ internal sealed class Ultima1SurfaceRandom(ushort seed)
 {
     internal ushort EncounterState { get; private set; } = seed;
     private int pursuitState = 1;
+
+    internal void SetEncounterState(ushort state) => EncounterState = state;
 
     internal int Roll(int minimum, int maximum)
     {

@@ -958,8 +958,25 @@ public sealed class Ultima1SurfaceSessionTests
         SetWord(slot, 0xac, 26);
         PutObject(slot, 0, (ushort)(10 + mount), x: 2, y: 2, hits: 0);
         PutObject(slot, 1, 27, x: 3, y: 2, hits: 10);
-        var surface = Start(new(5, 5, tiles), slot, NoSpawns with { Locations = new(data) });
+        var image = new byte[0xd480 + 0x3a23];
+        byte[] floorRoutine =
+        [
+            0xc7, 0x06, 0x0e, 0xae, 0x03, 0x00, // Set geometry at (2,1).
+            0xc7, 0x06, 0x10, 0xae, 0x04, 0x00, // Set creature index.
+            0xc7, 0x06, 0x12, 0xae, 0x05, 0x00, // Set fixture.
+            0xb4, 0x2c, 0xcd, 0x21,             // Read DOS local time into CX and DX.
+            0x89, 0x16, 0x14, 0xae,             // Copy seconds and hundredths to hit points.
+            0xc3
+        ];
+        floorRoutine.CopyTo(image.AsSpan(0x4761));
+        data.CopyTo(image.AsSpan(0xd480));
+        using var loadImage = new MemoryStream(image);
+        var imported = Ultima1SurfaceRules.Read(loadImage);
+        var clock = new DungeonClock { Time = new(2026, 12, 5, 0, 0, 0, TimeSpan.Zero) };
+        var surface = new Ultima1SurfaceSession(new(5, 5, tiles), ReadSlot(slot), _ => { },
+            NoSpawns with { Locations = imported.Locations, Dungeon = imported.Dungeon }, clock.GetLocalNow(), clock: clock);
         var objectsBeforeEntry = surface.CaptureCharacter().ReadSurfaceObjects();
+        clock.Time = clock.Time.AddMilliseconds(1230);
 
         var result = surface.Enter();
 
@@ -968,6 +985,11 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(new Ultima1Landmark(49, (2, 2), "Hollow"), entry.Landmark);
         Assert.Equal(((1, 1), 1, OverworldAction.South, expectedFloorSeed),
             (entry.Position, entry.Depth, entry.Facing, entry.FloorSeed));
+        Assert.Equal((11, 11), (entry.Floor.Width, entry.Floor.Height));
+        Assert.True(entry.Floor.TryGetTerrain((2, 1), out var cell));
+        Assert.Equal(new Ultima1DungeonCell(3, 4, 5, 0x117), cell);
+        Assert.True(entry.Floor.TryGetTerrain((1, 2), out var transposed));
+        Assert.Equal(default, transposed);
         Assert.Equal(new Ultima1NearbyTerrain(1, 6, 1), entry.NearbyTerrain);
         Assert.Equal(((2, 2), 27u, (ushort)8, mount),
             (surface.Position, surface.Turns, surface.Food, surface.TransportIndex));
@@ -976,6 +998,13 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.North));
         Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
         Assert.Equal(27u, surface.Turns);
+    }
+
+    private sealed class DungeonClock : TimeProvider
+    {
+        internal DateTimeOffset Time { get; set; }
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+        public override DateTimeOffset GetUtcNow() => Time;
     }
 
     [Fact]

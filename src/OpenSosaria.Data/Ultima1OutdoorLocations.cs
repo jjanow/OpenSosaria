@@ -52,8 +52,10 @@ public sealed record Ultima1SettlementEntry(Ultima1Landmark Landmark, (int X, in
     public bool KingIsProtected => CastleNumber == 1;
 }
 
+/// <summary>The active dungeon floor immediately after construction.</summary>
 public sealed record Ultima1DungeonEntry(Ultima1Landmark Landmark, (int X, int Y) Position,
-    Ultima1NearbyTerrain NearbyTerrain, int Depth, OverworldAction Facing, ushort FloorSeed)
+    Ultima1NearbyTerrain NearbyTerrain, int Depth, OverworldAction Facing, ushort FloorSeed,
+    OverworldMap<Ultima1DungeonCell> Floor)
     : Ultima1AreaEntry(Landmark, Position, NearbyTerrain);
 
 internal sealed class Ultima1OutdoorLocations(byte[] data)
