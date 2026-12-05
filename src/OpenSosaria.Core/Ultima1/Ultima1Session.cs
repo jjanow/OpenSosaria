@@ -39,7 +39,10 @@ public enum Ultima1OutdoorCommand
     Unrecognized
 }
 
-public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejectionSound);
+public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejectionSound)
+{
+    public bool PlayTrapSound { get; init; }
+}
 
 /// <summary>Headless Ultima I play over the imported maps: the overworld, settlements and dungeons.</summary>
 public sealed partial class Ultima1Session
@@ -141,8 +144,13 @@ public sealed partial class Ultima1Session
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
     {
-        if (command == Ultima1OutdoorCommand.Klimb && AreaEntry is Ultima1DungeonEntry dungeon)
-            return Klimb(dungeon);
+        if (AreaEntry is Ultima1DungeonEntry dungeon)
+        {
+            if (command == Ultima1OutdoorCommand.Klimb)
+                return Klimb(dungeon);
+            if (command is Ultima1OutdoorCommand.Open or Ultima1OutdoorCommand.Unlock or Ultima1OutdoorCommand.Get)
+                return InteractInDungeon(dungeon, command);
+        }
 
         if (command == Ultima1OutdoorCommand.Get && settlement is { } getSite)
             return Get(getSite);

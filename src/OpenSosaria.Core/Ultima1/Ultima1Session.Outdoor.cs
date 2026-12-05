@@ -88,9 +88,12 @@ public sealed partial class Ultima1Session
         return new(ViewportWidth, ViewportHeight, frames);
     }
 
-    /// <summary>Reads the landmark or terrain underfoot, then spends an outdoor turn.</summary>
+    /// <summary>Reads the surface terrain or landmark, or searches ahead underground, then spends a turn.</summary>
     public Ultima1SurfaceInformation InformAndSearch()
     {
+        if (AreaEntry is Ultima1DungeonEntry dungeon)
+            return SearchDungeon(dungeon);
+
         BeginCommand();
         var locations = RequireLocations();
         var landmark = locations.Find(Position);

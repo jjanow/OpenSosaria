@@ -1291,6 +1291,82 @@ public sealed class Ultima1SessionTests
         Assert.Equal(new Ultima1DungeonCell(0, 2, 0, 7), target);
     }
 
+    [Theory]
+    [InlineData(Ultima1DungeonFloor.Open, true)]
+    [InlineData(Ultima1DungeonFloor.Doorway, false)]
+    public void DungeonSearchRevealsTheFacingDoorBeforePursuit(ushort origin, bool revealed)
+    {
+        var surface = StartDungeon(MakeSlot(), (_, _, _, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(1, 1)] = new(origin, -1, 0, 0);
+            cells[FloorIndex(1, 2)] = new(Ultima1DungeonFloor.ConcealedDoor, -1, Ultima1DungeonFloor.Chest, 7);
+            cells[FloorIndex(1, 3)] = new(Ultima1DungeonFloor.Open, 4, 0, 27);
+            cells[FloorIndex(2, 1)] = new(Ultima1DungeonFloor.ConcealedDoor, -1, 0, 0);
+        }), hitPoints: 100);
+        surface.Enter();
+
+        surface.InformAndSearch();
+
+        var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+        Assert.Equal(2u, surface.Turns);
+        Assert.True(dungeon.Floor.TryGetTerrain((1, 2), out var ahead));
+        Assert.Equal(revealed
+            ? new Ultima1DungeonCell(Ultima1DungeonFloor.Doorway, 4, Ultima1DungeonFloor.Chest, 7)
+            : new Ultima1DungeonCell(Ultima1DungeonFloor.ConcealedDoor, -1, Ultima1DungeonFloor.Chest, 7), ahead);
+        Assert.True(dungeon.Floor.TryGetTerrain((2, 1), out var beside));
+        Assert.Equal(Ultima1DungeonFloor.ConcealedDoor, beside.Geometry);
+    }
+
+    [Fact]
+    public void DungeonCoffinCanReleaseACreatureBeforeItsAttackTurn()
+    {
+        var surface = StartDungeon(MakeSlot(), (_, _, _, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.Open, -1, Ultima1DungeonFloor.Coffin, 0);
+            cells[FloorIndex(1, 2)] = new(Ultima1DungeonFloor.DownLadder, -1, Ultima1DungeonFloor.Chest, 7);
+        }), hitPoints: 100);
+        surface.Enter();
+
+        surface.TakeAction(Ultima1OutdoorCommand.Open);
+
+        var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+        Assert.Equal((short)4, Assert.Single(surface.LastDungeonAttacks).CreatureIndex);
+        Assert.Equal((0, 2u), ((int)surface.Coin, surface.Turns));
+        Assert.True(dungeon.Floor.TryGetTerrain((1, 1), out var coffin));
+        Assert.Equal(Ultima1DungeonFloor.Coffin, coffin.Fixture);
+        Assert.True(dungeon.Floor.TryGetTerrain((1, 2), out var ahead));
+        Assert.Equal((Ultima1DungeonFloor.DownLadder, Ultima1DungeonFloor.Chest, (short)4),
+            (ahead.Geometry, ahead.Fixture, ahead.CreatureIndex));
+    }
+
+    [Theory]
+    [InlineData(0, 67, true, true)]
+    [InlineData(0, 67, false, true)]
+    [InlineData(0, 68, true, false)]
+    [InlineData(3, 0, true, false)]
+    public void DungeonChestTrapDependsOnAgilityAndClass(ushort characterClass, ushort agility, bool sound, bool trapped)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x12, characterClass);
+        SetWord(slot, 0x1a, agility);
+        SetWord(slot, 0x38, sound ? (ushort)1 : (ushort)0);
+        var surface = StartDungeon(slot, (_, _, _, _, _) => TestFloor(cells =>
+            cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.Open, -1, Ultima1DungeonFloor.Chest, 0)), hitPoints: 1);
+        surface.Enter();
+
+        Assert.Equal(sound, surface.TakeAction(Ultima1OutdoorCommand.Get).PlayRejectionSound);
+        var response = surface.TakeAction(Ultima1OutdoorCommand.Unlock);
+
+        var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+        Assert.Equal(3u, surface.Turns);
+        Assert.Equal(sound && trapped, response.PlayTrapSound);
+        Assert.False(response.PlayRejectionSound);
+        Assert.Equal(!trapped, surface.IsAlive);
+        Assert.Equal(!trapped, surface.Coin > 0);
+        Assert.True(dungeon.Floor.TryGetTerrain((1, 1), out var player));
+        Assert.Equal(trapped ? Ultima1DungeonFloor.Chest : Ultima1DungeonFloor.NoFixture, player.Fixture);
+    }
+
     [Fact]
     public void DungeonPrayerMapsTheUnlistedRollToDownLadderWithoutSpendingCharges()
     {
