@@ -6,6 +6,10 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-05, Ultima I chamber damage at two Strength or Intelligence.** The 1987 DOS retail remake
+  can stall when a weapon attack or Magic Missile requests a damage range from two through two.
+  OpenSosaria uses the single possible roll of two and applies the ordinary weapon multiplier where relevant.
+  This correction is always active.
 - **2026-12-05, Ultima I dungeon evasion.** Dungeon creatures in the 1987 DOS retail remake
   check Stamina and armour to determine whether their attacks miss. OpenSosaria uses Agility
   with the retail threshold and armour term, following the IBM reference card. This correction

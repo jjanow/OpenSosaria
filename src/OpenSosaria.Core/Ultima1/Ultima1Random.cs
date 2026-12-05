@@ -21,6 +21,13 @@ internal sealed class Ultima1Random(ushort seed)
 
     internal double RollFraction() => NextValue() / 1024.0;
 
+    internal int RollChamberDamage(int maximum)
+    {
+        // DOS subtracts the lower endpoint as an unsigned word and returns only the low byte.
+        // At exactly two the span is zero, so use the lone endpoint without repeating the DOS loop.
+        return maximum < 2 ? (NextValue() + 2) & 255 : Roll(2, maximum);
+    }
+
     private int NextValue()
     {
         var next = unchecked((ushort)(EncounterState + 0x9248));

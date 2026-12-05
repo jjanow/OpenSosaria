@@ -130,6 +130,23 @@ public sealed class Ultima1DosSave
 
     internal Ultima1DosSave WithOverlayDefeat() => WithHitPoints(0).WithWord(0x28, 0);
 
+    internal Ultima1DosSave WithMondainStatus() => WithHitPoints((ushort)Math.Clamp((int)(short)HitPoints, 0, 9999))
+        .WithWord(0x28, (ushort)Math.Clamp((int)(short)Food, 0, 9999))
+        .WithCoin(unchecked((ushort)Math.Min((short)Coin, (short)9999)))
+        .WithWord(0x26, unchecked((ushort)Math.Min((short)Experience, (short)9999)));
+
+    internal Ultima1DosSave WithMindBlast()
+    {
+        var updated = (byte[])record.Clone();
+        for (var offset = 0x18; offset <= 0x22; offset += sizeof(ushort))
+        {
+            var value = (short)ReadWord(offset);
+            var loss = value > 16 ? value / 8 : value >= 2 ? 2 : 0;
+            BinaryPrimitives.WriteInt16LittleEndian(updated.AsSpan(offset), (short)(value - loss));
+        }
+        return new(updated, Name.Length);
+    }
+
     internal Ultima1DosSave WithSpaceKill()
     {
         var experience = unchecked((short)(Experience + 100));

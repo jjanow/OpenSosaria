@@ -588,6 +588,114 @@ public sealed class Ultima1SessionTests
     }
 
     [Fact]
+    public void TimeMachineDefeatResumesSurfaceResurrectionAfterTheDelay()
+    {
+        var surface = BoardTimeMachine(1, (0, 1), 1000);
+        var chamber = Assert.IsType<Ultima1MondainEncounter>(surface.Mondain);
+        Assert.Equal(Ultima1MondainStage.Arrival, chamber.Stage);
+        Assert.True(chamber.ShowArrivalGems);
+        for (var panel = 0; panel < 4; panel++)
+        {
+            Assert.Equal(Ultima1MondainStage.Arrival, chamber.Stage);
+            chamber.Acknowledge();
+        }
+        Assert.Equal(0, chamber.Turns);
+
+        chamber.TakeAction(OverworldAction.West);
+        Assert.Equal(Ultima1MondainStage.Defeat, chamber.Stage);
+        Assert.Equal(((ushort)0, (ushort)0), (chamber.Character.HitPoints, chamber.Character.Food));
+        chamber.AdvanceScene(49);
+        Assert.Same(chamber, surface.Mondain);
+        chamber.AdvanceScene(1);
+
+        Assert.Equal(Ultima1MondainStage.Returned, chamber.Stage);
+        Assert.Null(surface.Mondain);
+        Assert.Null(surface.OverlayTransfer);
+        Assert.Equal(((1, 0), 543u, false), (surface.Position, surface.Turns, surface.IsAlive));
+        Assert.Equal((ushort)7, surface.TransportIndex);
+        Assert.NotNull(surface.Resurrection);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TimeMachineCanWinInEitherOrderAndHoldsTheEnding(bool gemFirst)
+    {
+        var surface = BoardTimeMachine(200, (13, 4), 1);
+        var chamber = Assert.IsType<Ultima1MondainEncounter>(surface.Mondain);
+        for (var panel = 0; panel < 4; panel++)
+            chamber.Acknowledge();
+
+        if (gemFirst)
+            chamber.TakeAction(Ultima1MondainCommand.Get);
+
+        chamber.TakeAction(Ultima1MondainCommand.Attack);
+        Assert.True(chamber.NeedsDirection);
+        chamber.Poll();
+        chamber.ChooseDirection(OverworldAction.East);
+
+        if (!gemFirst)
+        {
+            Assert.False(chamber.HasWon);
+            Assert.Equal(4, chamber.MondainFrame);
+            chamber.TakeAction(Ultima1MondainCommand.Get);
+        }
+
+        Assert.True(chamber.HasWon);
+        Assert.True(chamber.GemDestroyed);
+        Assert.True(chamber.Character.SoundEnabled);
+        Assert.Equal(Ultima1MondainStage.Victory, chamber.Stage);
+        Assert.Equal(((ushort)50, (ushort)8, 2), (chamber.Character.HitPoints, chamber.Character.Food, chamber.Turns));
+        Assert.True(chamber.TryGetTile((14, 4), out var gem));
+        Assert.Equal(0, gem);
+        chamber.SkipVictoryNotice();
+        Assert.Equal(Ultima1MondainStage.Victory, chamber.Stage);
+        chamber.AdvanceScene(10);
+        if (gemFirst)
+            chamber.SkipVictoryNotice();
+        else
+        {
+            for (var poll = 0; poll < 9997; poll++)
+                chamber.Poll();
+            Assert.Equal(Ultima1MondainStage.Victory, chamber.Stage);
+            chamber.Poll();
+        }
+        Assert.Equal(Ultima1MondainStage.EndingImage, chamber.Stage);
+        chamber.AdvanceScene(75);
+        Assert.Equal(Ultima1MondainStage.Complete, chamber.Stage);
+        Assert.Same(chamber, surface.Mondain);
+        Assert.Equal(543u, surface.Turns);
+        Assert.Throws<InvalidOperationException>(() => chamber.TakeAction(Ultima1MondainCommand.Pass));
+    }
+
+    private static Ultima1Session BoardTimeMachine(ushort hp, (int X, int Y) arrival, short mondainHp)
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 1, 0);
+        SetWord(slot, 0x16, hp);
+        SetWord(slot, 0x18, 90);
+        SetWord(slot, 0x1a, 90);
+        SetWord(slot, 0xac, 543);
+        for (var offset = 0x4c; offset <= 0x52; offset += 2)
+            SetWord(slot, offset, 1);
+        PutObject(slot, 1, 18, x: 1, y: 0, hits: 0);
+
+        const int height = Ultima1MondainEncounter.Height;
+        var room = new byte[Ultima1MondainEncounter.Width * height];
+        room[arrival.X * height + arrival.Y] = 20;
+        room[14 * height + 4] = 6;
+        room[16 * height + 4] = room[15 * height + 3] = room[15 * height + 5] = 5;
+        Ultima1MondainRules chamber = new(room, new byte[5], arrival, (15, 4), mondainHp,
+            [3], ["Test weapon"], ["", "West", "East", "North", "South"], id => id.ToString(),
+            [[], [], [], []], [], [], []);
+        var rules = InventoryRules() with { LoadMondain = () => chamber };
+        var surface = new Ultima1Session(new(3, 1, [1, 1, 1]), ReadSlot(slot),
+            _ => throw new InvalidOperationException("Time travel must not write the roster."), rules, default);
+        Assert.Equal(Ultima1BoardOutcome.TimeTravelTransferRequired, surface.Board());
+        return surface;
+    }
+
+    [Fact]
     public void QuitRetriesTheSameSnapshotAndReloadRestartsTheFoodInterval()
     {
         var original = MakeSlot();
