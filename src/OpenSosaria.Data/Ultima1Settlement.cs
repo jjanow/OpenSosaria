@@ -45,6 +45,14 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
 
     internal byte CounterAt((int X, int Y) position) => layout.TryGetTerrain(position, out var tile) ? tile : (byte)0;
 
+    internal bool IsCaughtStealing(ushort classIndex)
+    {
+        const int thief = 3;
+        var roll = random.Roll(1, 255);
+        alerted = alerted || roll < 38 || (classIndex != thief && roll <= 77);
+        return alerted;
+    }
+
     internal bool HasPatronNear((int X, int Y) player)
     {
         for (var dx = -1; dx <= 1; dx++)
@@ -108,9 +116,21 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
                 continue;
 
             Say(0x4c5);
-            random.Roll(1, 255);
-            // [U] The IBM card credits Agility. DOS uses Stamina and equipped armour.
             guardAttacks.Add(guard);
+            // The 1981 Apple II town check gives a second chance to evade.
+            var defence = random.RollFraction() * character.Agility + 4 * character.ArmourIndex;
+            if (defence > (IsTown ? 30 : 40) || (IsTown && random.RollFraction() > 0.75))
+            {
+                Say(0x1e1);
+                continue;
+            }
+
+            var damage = random.Roll(2, 15 + character.HitPoints / 128);
+            if (text is not null)
+                messages.Add(FormattableString.Invariant($"{text.Read(0x4d8)}{damage}{text.Read(0x1d8)}"));
+            character = character.WithHitPoints((ushort)Math.Clamp(character.HitPoints - damage, 0, 9999));
+            if (character.HitPoints == 0)
+                break;
         }
         return character;
     }

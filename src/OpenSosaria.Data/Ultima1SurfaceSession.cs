@@ -34,7 +34,10 @@ public sealed record Ultima1CastPrompt(string SpellName, string Text);
 public sealed record Ultima1CastResult(Ultima1CastOutcome Outcome, string SpellName, string Text,
     Ultima1AttackResult? Projectile = null, ushort RemovedObjectFrame = 0);
 
-public readonly record struct Ultima1HostileAttack(Ultima1DosSurfaceObject Attacker, bool ReachedPlayer);
+public readonly record struct Ultima1HostileAttack(Ultima1DosSurfaceObject Attacker, bool ReachedPlayer)
+{
+    public int Damage { get; init; }
+}
 
 public sealed record Ultima1Resurrection(string? DeathNotice, string? ResurrectionNotice, bool SiteUnavailable);
 
@@ -228,6 +231,9 @@ public sealed partial class Ultima1SurfaceSession
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
     {
+        if (command == Ultima1OutdoorCommand.Steal && settlement is { } local)
+            return Steal(local);
+
         if (command == Ultima1OutdoorCommand.Transact && settlement is { IsTown: true })
         {
             StartTransact();
@@ -305,7 +311,7 @@ public sealed partial class Ultima1SurfaceSession
         if (next < ResurrectionEnd)
             return false;
 
-        var state = session.State;
+        var state = session.State with { Turns = areas.ActiveArea.State.Turns };
         Character = Character.WithOutdoorDeathPenalties(state.Player.TransportIndex);
         if (state.Player.TransportIndex != 0)
             objects[0] = objects[0] with { Frame = 10 };
@@ -326,6 +332,8 @@ public sealed partial class Ultima1SurfaceSession
             Player = state.Player with { Food = RestoredAmount, TransportIndex = 0 }
         });
         areas = new(session, ReturnFromSettlement);
+        settlement = null;
+        AreaEntry = null;
         return site is not null;
     }
 
@@ -541,6 +549,7 @@ public sealed partial class Ultima1SurfaceSession
             (turn, _, _) =>
             {
                 Character = local.Advance(turn.Position, Character);
+                CheckForDeath(turn.Player.Food);
                 return turn.Player;
             },
             (position, _) => (position, local.MovementBlocker(position, areas.ActiveArea.State.Position)),
@@ -994,9 +1003,19 @@ public sealed partial class Ultima1SurfaceSession
                 break;
         }
 
-        random.Roll(1, 255);
-        // [U] The IBM card and DOS use different defence attributes. Leave reached shots unresolved.
-        hostileAttacks.Add(new(monster, projectile == player));
+        var reachedPlayer = projectile == player;
+        var roll = random.RollFraction() * 15;
+        // The 1981 Apple II evasion check applies the transport bonus on every shot.
+        var armour = Character.ArmourIndex <= 3 ? 2 * Character.ArmourIndex : 5;
+        var defence = Math.Min(80, Character.Agility * (15 + armour) / 10.0);
+        var damage = 0;
+        if (reachedPlayer && roll * roll > defence)
+        {
+            var strength = rules.MonsterDamage[(monster.Frame - 19) / 2];
+            damage = random.Roll(1, 2 * strength + 1);
+            Character = Character.WithHitPoints((ushort)Math.Clamp(Character.HitPoints - damage, 0, 9999));
+        }
+        hostileAttacks.Add(new(monster, reachedPlayer) { Damage = damage });
     }
 
     private Ultima1AttackResult Shoot(OverworldAction? direction, int range, int accuracy,
@@ -1131,6 +1150,8 @@ public sealed partial class Ultima1SurfaceSession
 
     private void BeginSettlementCommand()
     {
+        if (!IsAlive)
+            throw new InvalidOperationException("The character is awaiting resurrection.");
         if (TradePrompt is not null)
             throw new InvalidOperationException("A merchant prompt is already open.");
 
