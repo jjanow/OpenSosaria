@@ -968,7 +968,7 @@ public sealed class Ultima1SessionTests
             {
                 Locations = imported.Locations,
                 DungeonFloors = (_, _, _, _, time) => TestFloor(cells =>
-                    cells[FloorIndex(2, 1)] = new(3, 4, 5, ClockWord(time)))
+                    cells[FloorIndex(8, 1)] = new(3, 4, 5, ClockWord(time)))
             },
             clock.GetLocalNow(), clock: clock);
         var objectsBeforeEntry = surface.CaptureCharacter().ReadSurfaceObjects();
@@ -982,10 +982,10 @@ public sealed class Ultima1SessionTests
         Assert.Equal(((1, 1), 1, OverworldAction.South, expectedFloorSeed),
             (entry.Position, entry.Depth, entry.Facing, entry.FloorSeed));
         Assert.Equal((11, 11), (entry.Floor.Width, entry.Floor.Height));
-        Assert.True(entry.Floor.TryGetTerrain((2, 1), out var cell));
+        Assert.True(entry.Floor.TryGetTerrain((8, 1), out var cell));
         Assert.Equal(new Ultima1DungeonCell(3, 4, 5, 0x117), cell);
-        Assert.True(entry.Floor.TryGetTerrain((1, 2), out var transposed));
-        Assert.Equal(default, transposed);
+        Assert.True(entry.Floor.TryGetTerrain((1, 8), out var transposed));
+        Assert.Equal(new Ultima1DungeonCell(0, -1, 0, 0), transposed);
         Assert.Equal(new Ultima1NearbyTerrain(1, 6, 1), entry.NearbyTerrain);
         Assert.Equal(((2, 2), 27u, (ushort)8, mount),
             (surface.Position, surface.Turns, surface.Food, surface.TransportIndex));
@@ -1058,7 +1058,8 @@ public sealed class Ultima1SessionTests
                     cells[FloorIndex(1, 2)] = new(Ultima1DungeonFloor.Doorway, -1, 0, 0);
                     cells[FloorIndex(1, 3)] = new(Ultima1DungeonFloor.Doorway, -1, 0, 0);
                     cells[FloorIndex(0, 2)] = new(Ultima1DungeonFloor.Wall, 0, 0, 0);
-                    cells[FloorIndex(2, 2)] = new(0, 4, 0, 0);
+                    // A fixture word of 999 keeps the blocker out of the encounter scan.
+                    cells[FloorIndex(2, 2)] = new(0, 4, 999, 0);
 
                     // A ladder at (2,1): down on depth 1, up on depth 2, with a creature if the player rode it.
                     cells[FloorIndex(2, 1)] = new((ushort)(depth + 5), (short)(position.X == 2 ? 5 : -1), 0,
@@ -1143,9 +1144,115 @@ public sealed class Ultima1SessionTests
     public void DungeonExitAwardUsesTheDosHitPointCap(ushort hits, ushort accumulated, short applied) =>
         Assert.Equal(applied, Ultima1Session.ExitHitPointAward(hits, accumulated));
 
+    [Fact]
+    public void DungeonEntryPursuitKeepsCellHitPointsAndBlockedCommandsSpendEncounterTurns()
+    {
+        var surface = StartDungeon(MakeSlot(), (_, _, _, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(2, 2)] = new(Ultima1DungeonFloor.Doorway, 4, Ultima1DungeonFloor.Chest, 27);
+            cells[FloorIndex(1, 2)] = new(Ultima1DungeonFloor.Open, -1, Ultima1DungeonFloor.Coffin, 7);
+        }), hitPoints: 100);
+
+        var entry = Assert.IsType<Ultima1DungeonEntry>(surface.Enter().Area);
+        Assert.Empty(surface.LastDungeonAttacks);
+        Assert.True(entry.Floor.TryGetTerrain((2, 2), out var source));
+        Assert.Equal(new Ultima1DungeonCell(Ultima1DungeonFloor.Doorway, -1, Ultima1DungeonFloor.Chest, 27), source);
+        Assert.True(entry.Floor.TryGetTerrain((1, 2), out var destination));
+        Assert.Equal(new Ultima1DungeonCell(Ultima1DungeonFloor.Open, 4, Ultima1DungeonFloor.Coffin, 7), destination);
+
+        Assert.Equal(OverworldOutcome.Occupied, surface.TakeAction(OverworldAction.North));
+        Assert.Equal(17, Assert.Single(surface.LastDungeonAttacks).Damage);
+        Assert.Equal(83, surface.Character.HitPoints);
+        surface.TakeAction(Ultima1OutdoorCommand.Klimb);
+        Assert.Equal(17, Assert.Single(surface.LastDungeonAttacks).Damage);
+        Assert.Equal((3u, (ushort)66, (ushort)8), (surface.Turns, surface.Character.HitPoints, surface.Food));
+    }
+
+    [Theory]
+    [InlineData(4, 0, 3, 8, Ultima1DungeonAttackOutcome.Missed, 0, 8, 93, null)]
+    [InlineData(9, 427, 3, 8, Ultima1DungeonAttackOutcome.ArmourDestroyed, 0, 8, 93, null)]
+    [InlineData(9, 0, 0, 8, Ultima1DungeonAttackOutcome.Hit, 82, 8, 93, null)]
+    [InlineData(16, 0, 0, 1, Ultima1DungeonAttackOutcome.FoodStolen, 0, 0, 93, null)]
+    [InlineData(21, 6968, 0, 8, Ultima1DungeonAttackOutcome.MentalAttack, 0, 8, 51, null)]
+    [InlineData(21, 0, 0, 8, Ultima1DungeonAttackOutcome.Hit, 241, 8, 93, null)]
+    [InlineData(2, 0, 0, 8, Ultima1DungeonAttackOutcome.Hit, 5, 8, 93, 4)]
+    public void DungeonAttackAppliesTheRetailDamageOrCreatureEffect(short creature, ushort seed, ushort armour,
+        ushort food, Ultima1DungeonAttackOutcome outcome, int damage, ushort remainingFood,
+        ushort intelligence, int? stolenWeapon)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x22, 93);
+        SetWord(slot, 0x28, food);
+        SetWord(slot, 0x2a, 1);
+        SetWord(slot, 0x2e, armour);
+        SetWord(slot, 0x5a, 2);
+        SetWord(slot, 0x62, 1);
+        SetWord(slot, 0x68, 2);
+        var surface = StartDungeon(slot, (_, _, _, _, _) =>
+        {
+            var floor = TestFloor(cells => cells[FloorIndex(2, 1)] = new(0, creature, 0, 30));
+            return new(floor.Cells.ToArray(), seed);
+        }, hitPoints: 500);
+
+        surface.Enter();
+
+        var attack = Assert.Single(surface.LastDungeonAttacks);
+        Assert.Equal(((2, 1), creature, outcome, damage, stolenWeapon),
+            (attack.Position, attack.CreatureIndex, attack.Outcome, attack.Damage, attack.StolenWeaponIndex));
+        var destroyed = outcome == Ultima1DungeonAttackOutcome.ArmourDestroyed;
+        Assert.Equal((500 - damage, remainingFood, intelligence, destroyed ? 0 : armour),
+            ((int)surface.Character.HitPoints, surface.Food, surface.Character.Intelligence,
+                (int)surface.Character.ArmourIndex));
+        Assert.Equal(destroyed ? 1 : 2, surface.Character.GetArmourQuantity(3));
+        Assert.Equal(1, surface.Character.GetWeaponQuantity(1));
+        Assert.Equal(stolenWeapon.HasValue ? 1 : 2, surface.Character.GetWeaponQuantity(4));
+        Assert.Equal(remainingFood > 0, surface.IsAlive);
+        if (remainingFood == 0)
+            Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.North));
+    }
+
+    [Fact]
+    public void DungeonKlimbRunsEncountersOnTheDestinationFloor()
+    {
+        var surface = StartDungeon(MakeSlot(), (_, _, depth, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(1, 1)] = new(depth == 1 ? Ultima1DungeonFloor.DownLadder : Ultima1DungeonFloor.UpLadder,
+                -1, 0, 0);
+            if (depth == 2)
+                cells[FloorIndex(2, 1)] = new(0, 16, 0, 30);
+        }), hitPoints: 100);
+
+        surface.Enter();
+        Assert.Empty(surface.LastDungeonAttacks);
+        surface.TakeAction(Ultima1OutdoorCommand.Klimb);
+        Assert.Equal(Ultima1DungeonAttackOutcome.FoodStolen, Assert.Single(surface.LastDungeonAttacks).Outcome);
+        Assert.Equal(4, surface.Food);
+        surface.TakeAction(Ultima1OutdoorCommand.Klimb);
+        Assert.Empty(surface.LastDungeonAttacks);
+        Assert.Equal((3u, (ushort)4, 1), (surface.Turns, surface.Food,
+            Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry).Depth));
+    }
+
+    private static Ultima1Session StartDungeon(byte[] slot, Ultima1DungeonFloorBuilder floors, ushort hitPoints)
+    {
+        var data = new byte[0x3a23];
+        PutLandmark(data, 49, 2, 2, "Hollow");
+        SetPosition(slot, 2, 2);
+        SetWord(slot, 0x16, hitPoints);
+        PutObject(slot, 0, 10, x: 2, y: 2, hits: 0);
+        return new(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()), ReadSlot(slot), _ => { },
+            NoSpawns with
+            {
+                Locations = Ultima1DosLayout.ReadLocations(data),
+                Text = Ultima1DosLayout.ReadText(data),
+                DungeonFloors = floors
+            }, DateTimeOffset.UnixEpoch);
+    }
+
     private static Ultima1DungeonFloorResult TestFloor(Action<Ultima1DungeonCell[]> fill)
     {
         var cells = new Ultima1DungeonCell[Ultima1DungeonFloor.Side * Ultima1DungeonFloor.Side];
+        Array.Fill(cells, new(0, Ultima1DungeonFloor.NoCreature, 0, 0));
         fill(cells);
         return new(cells, 0);
     }

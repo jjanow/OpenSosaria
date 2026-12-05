@@ -250,10 +250,11 @@ public sealed partial class Ultima1Session
 
     private SurfaceTravel AdvanceTurn(OverworldState<SurfaceTravel> state)
     {
-        if (AreaEntry is Ultima1DungeonEntry)
+        dungeonAttacks.Clear();
+        if (AreaEntry is Ultima1DungeonEntry dungeon)
         {
             hostileAttacks.Clear();
-            return state.Player;
+            return state.Player with { Food = AdvanceDungeonEncounters(dungeon, state.Player.Food) };
         }
         var position = state.Position;
         var transportIndex = state.Player.TransportIndex;

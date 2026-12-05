@@ -104,6 +104,8 @@ public sealed class Ultima1DosSave
 
     internal Ultima1DosSave WithWisdom(ushort wisdom) => WithWord(0x20, wisdom);
 
+    internal Ultima1DosSave WithIntelligence(ushort intelligence) => WithWord(0x22, intelligence);
+
     internal Ultima1DosSave WithSoundEnabled(bool enabled) => WithWord(SoundOffset, (ushort)(enabled ? 1 : 0));
 
     internal Ultima1DosSave WithArmourQuantity(int index, ushort quantity) => WithWord(0x54 + index * 2, quantity);

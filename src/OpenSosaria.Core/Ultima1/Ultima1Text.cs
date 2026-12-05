@@ -26,6 +26,10 @@ internal enum Ultima1Text
     KlimbNoLadder, KlimbWrongFacing, KlimbUp, KlimbDown, DungeonExitAwardPrefix, DungeonExitAwardUnit,
     DungeonExitAwardSuffix,
 
+    // Dungeon encounter feedback.
+    DungeonAttackPrefix, DungeonAttackSuffix, DungeonHitPrefix, DungeonArmourDestroyed, DungeonFoodStolen,
+    DungeonMentalAttack, DungeonWeaponStolen, DungeonWeaponVowelArticleEnding, DungeonMimic,
+
     // Get and Steal.
     GetInTown, NothingHere, CacheRefusedLine1, CacheRefusedLine2, CaughtStealing, FoundPrefix, FoundFoodUnit,
     FoundFoodSuffix, FoundArmourArticle, FoundWeaponPrefix,
@@ -75,7 +79,9 @@ internal enum Ultima1NameList
     Incantations,
 
     /// <summary>The monsters named by the even-numbered castles' quests, in castle order.</summary>
-    CastleQuestMonsters
+    CastleQuestMonsters,
+
+    DungeonCreatures
 }
 
 /// <summary>Indexed groups of lines that are shown together.</summary>
