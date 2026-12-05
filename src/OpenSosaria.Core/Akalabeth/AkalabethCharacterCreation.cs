@@ -51,7 +51,17 @@ public sealed class AkalabethCharacterCreation
         0x80518f6217, 0x8068331579, 0x8100000000
     ];
 
-    internal AkalabethCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules, AkalabethOptions options)
+    /// <summary>Starts retail character creation with the session's current RNG.</summary>
+    public AkalabethCharacterCreation(ApplesoftRandom random) : this(random, AkalabethCreationRules.Retail)
+    {
+    }
+
+    /// <summary>Starts character creation with the session's current RNG.</summary>
+    /// <param name="random">The generator the whole session shares.</param>
+    /// <param name="rules">The creation rules read from the module.</param>
+    /// <param name="options">The optional rules chosen on the welcome screen.</param>
+    public AkalabethCharacterCreation(ApplesoftRandom random, AkalabethCreationRules rules,
+        AkalabethOptions options = default)
     {
         ArgumentNullException.ThrowIfNull(random);
         ArgumentNullException.ThrowIfNull(rules);

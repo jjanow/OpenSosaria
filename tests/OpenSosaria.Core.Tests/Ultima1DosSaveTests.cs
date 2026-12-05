@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace OpenSosaria.Data.Tests;
+namespace OpenSosaria.Core.Tests;
 
 public sealed class Ultima1DosSaveTests
 {

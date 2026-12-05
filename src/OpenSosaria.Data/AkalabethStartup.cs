@@ -144,13 +144,13 @@ public sealed class AkalabethStartupSession
     internal AkalabethStartupSession(AkalabethStartup startup, ApplesoftRandom random, AkalabethOptions options)
     {
         Startup = startup;
-        Creation = startup.Profile.CreateCharacterCreation(random, startup.CreationRules, options);
+        Creation = new AkalabethCharacterCreation(random, startup.CreationRules, options);
     }
 
     public AkalabethStartup Startup { get; }
     public AkalabethCharacterCreation Creation { get; private set; }
 
-    public AkalabethOpeningShop OpenShop() => shop ??= Startup.Profile.CreateOpeningShop(Creation, Startup.ShopOffers);
+    public AkalabethOpeningShop OpenShop() => shop ??= new AkalabethOpeningShop(Creation, Startup.ShopOffers);
 
     public AkalabethSurface StartSurface() => surface ??= OpenShop().StartSurface(Startup.FoodItemKey);
 

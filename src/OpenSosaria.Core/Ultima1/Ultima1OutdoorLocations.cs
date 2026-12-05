@@ -1,7 +1,4 @@
-using System.Buffers.Binary;
-using OpenSosaria.Core;
-
-namespace OpenSosaria.Data;
+namespace OpenSosaria.Core;
 
 public enum Ultima1LandmarkKind
 {
@@ -15,9 +12,9 @@ public sealed record Ultima1Landmark(int Id, (int X, int Y) Position, string Nam
 {
     public Ultima1LandmarkKind Kind => Id switch
     {
-        <= 32 => Ultima1LandmarkKind.Town,
-        <= 40 => Ultima1LandmarkKind.Castle,
-        <= 48 => Ultima1LandmarkKind.Signpost,
+        <= Ultima1LandmarkId.LastTown => Ultima1LandmarkKind.Town,
+        <= Ultima1LandmarkId.LastCastle => Ultima1LandmarkKind.Castle,
+        <= Ultima1LandmarkId.LastSignpost => Ultima1LandmarkKind.Signpost,
         _ => Ultima1LandmarkKind.Dungeon
     };
 }
@@ -48,7 +45,7 @@ public sealed record Ultima1SettlementEntry(Ultima1Landmark Landmark, (int X, in
     Ultima1NearbyTerrain NearbyTerrain, int LayoutIndex, OverworldMap<byte> Layout,
     IReadOnlyList<Ultima1SettlementActor> Actors, int? CastleKeyId) : Ultima1AreaEntry(Landmark, Position, NearbyTerrain)
 {
-    public int? CastleNumber => CastleKeyId is null ? null : Landmark.Id - 32;
+    public int? CastleNumber => CastleKeyId is null ? null : Landmark.Id - Ultima1LandmarkId.LastTown;
     public bool KingIsProtected => CastleNumber == 1;
 }
 
@@ -61,33 +58,31 @@ public sealed record Ultima1DungeonEntry(Ultima1Landmark Landmark, (int X, int Y
     public ushort ExitHitPointAward { get; init; }
 }
 
-internal sealed class Ultima1OutdoorLocations(byte[] data)
+/// <summary>The landmark and settlement tables of the imported module.</summary>
+/// <param name="LandmarkPositions">Overworld coordinates in landmark id order, starting with id 1.</param>
+/// <param name="SignpostRewardAttributes">The attribute each signpost raises, in signpost order.</param>
+/// <param name="SettlementActors">The starting residents of each settlement layout.</param>
+internal sealed record Ultima1LocationTables(
+    IReadOnlyList<(int X, int Y)> LandmarkPositions,
+    IReadOnlyList<ushort> SignpostRewardAttributes,
+    IReadOnlyList<IReadOnlyList<Ultima1SettlementActor>> SettlementActors);
+
+internal sealed class Ultima1OutdoorLocations(Ultima1LocationTables tables, Ultima1TextCatalogue text)
 {
-    private readonly Ultima1DosText text = new(data);
     internal const int SettlementWidth = 38;
     internal const int SettlementHeight = 18;
     internal const int SettlementCount = 10;
-    private const int LocationCount = 84;
-    private const int ActorCount = 15;
-    private const int ActorRecordSize = 8;
-    private static readonly int[][] InscriptionOffsets =
-    [
-        [0x99e, 0x9b6],
-        [0x9c7, 0x9dd],
-        [0x9f9, 0xa07],
-        [0xa21, 0xa30, 0xa44, 0xa5c, 0xa6b, 0xa7d, 0xa96, 0xaae],
-        [0xac8, 0xad8, 0xae8, 0xb02],
-        [0xac8, 0xb1c],
-        [0xac8, 0xb2e],
-        [0xb44, 0xb59]
-    ];
+    internal const int LandmarkCount = 84;
+    internal const int SignpostCount = 8;
+    internal const int ActorsPerSettlement = 15;
+    private const int AttributeCount = 7;
 
     internal Ultima1Landmark? Find((int X, int Y) position)
     {
-        for (var i = 0; i < LocationCount; i++)
+        for (var i = 0; i < tables.LandmarkPositions.Count; i++)
         {
-            if (position == (data[0x18c8 + i], data[0x191c + i]))
-                return new(i + 1, position, text.ReadName(0x307c, i + 1));
+            if (position == tables.LandmarkPositions[i])
+                return new(i + 1, position, text.ReadName(Ultima1NameList.Landmarks, i + 1));
         }
         return null;
     }
@@ -95,40 +90,33 @@ internal sealed class Ultima1OutdoorLocations(byte[] data)
     internal string Describe(Ultima1Landmark? landmark, byte groundFrame, int continent)
     {
         if (landmark is not null)
-            return landmark.Kind == Ultima1LandmarkKind.Town ? text.Read(0xc6b) + landmark.Name : landmark.Name;
+        {
+            return landmark.Kind == Ultima1LandmarkKind.Town
+                ? text.Read(Ultima1Text.InformTownPrefix) + landmark.Name : landmark.Name;
+        }
 
         return groundFrame switch
         {
-            0 => text.Read(0xc78),
-            2 => text.Read(0xc87),
-            _ => text.Read(0xc9c) + text.ReadName(0x3174, continent)
+            (byte)Ultima1SurfaceFrame.Water => text.Read(Ultima1Text.InformWater),
+            (byte)Ultima1SurfaceFrame.Woods => text.Read(Ultima1Text.InformWoods),
+            _ => text.Read(Ultima1Text.InformContinentPrefix) + text.ReadName(Ultima1NameList.Continents, continent)
         };
     }
 
     internal IReadOnlyList<string> ReadInscription(int index) =>
-        Array.AsReadOnly(Array.ConvertAll(InscriptionOffsets[index], text.Read));
+        text.ReadBlock(Ultima1TextBlock.SignpostInscription, index);
 
     internal int ReadRewardAttribute(int index)
     {
-        var attribute = ReadWord(0x3708 + index * 2);
-        if (attribute > 6)
-            throw new InvalidDataException("Invalid DOS signpost attribute index.");
+        var attribute = tables.SignpostRewardAttributes[index];
+        if (attribute >= AttributeCount)
+            throw new InvalidDataException("Invalid signpost attribute index.");
         return attribute;
     }
 
     internal string ReadRewardName(Ultima1SignpostEffect effect, int index) =>
-        text.ReadName(effect == Ultima1SignpostEffect.Attribute ? 0x28aa : 0x277e, index);
+        text.ReadName(effect == Ultima1SignpostEffect.Attribute ? Ultima1NameList.Attributes : Ultima1NameList.Weapons,
+            index);
 
-    internal IReadOnlyList<Ultima1SettlementActor> ReadActors(int layout)
-    {
-        var actors = new Ultima1SettlementActor[ActorCount];
-        for (var i = 0; i < actors.Length; i++)
-        {
-            var offset = 0x31dc + (layout * ActorCount + i) * ActorRecordSize;
-            actors[i] = new((short)ReadWord(offset), ReadWord(offset + 2), ReadWord(offset + 4), ReadWord(offset + 6));
-        }
-        return Array.AsReadOnly(actors);
-    }
-
-    private ushort ReadWord(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+    internal IReadOnlyList<Ultima1SettlementActor> ReadActors(int layout) => tables.SettlementActors[layout];
 }

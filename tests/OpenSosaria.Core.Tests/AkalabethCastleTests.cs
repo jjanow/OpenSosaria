@@ -6,7 +6,6 @@ namespace OpenSosaria.Core.Tests;
 
 public sealed class AkalabethCastleTests
 {
-    private static readonly RulesProfile Retail = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
     private const string Food = "item/base/food";
     private const string Name = "JANE DOE";
     private const ulong CastleRandom = 0x805c899c9a;
@@ -213,12 +212,12 @@ public sealed class AkalabethCastleTests
         int task = 0, int difficulty = 1, AkalabethRoll? attributes = null)
     {
         var random = new ApplesoftRandom();
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
         Assert.True(creation.SubmitNumber("42"));
         Assert.True(creation.SubmitNumber(difficulty == 1 ? "1" : "10"));
         creation.ReviewRoll(accept: true);
         Assert.True(creation.SelectClass(AkalabethClass.Fighter));
-        var shop = Retail.CreateOpeningShop(creation, [new(Food, 1, food + 3)]);
+        var shop = new AkalabethOpeningShop(creation, [new(Food, 1, food + 3)]);
         Assert.Equal(ShopPurchaseResult.Purchased, shop.Buy(Food));
         shop.Leave();
         var surface = shop.StartSurface(Food);

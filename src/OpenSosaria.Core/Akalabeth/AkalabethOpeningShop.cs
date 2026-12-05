@@ -21,7 +21,8 @@ public sealed class AkalabethOpeningShop
     private AkalabethOverworld? overworld;
     private AkalabethSurface? surface;
 
-    internal AkalabethOpeningShop(AkalabethCharacterCreation creation, IEnumerable<AkalabethShopOffer> offers)
+    /// <summary>Opens the shop for a character whose class has been selected.</summary>
+    public AkalabethOpeningShop(AkalabethCharacterCreation creation, IEnumerable<AkalabethShopOffer> offers)
     {
         ArgumentNullException.ThrowIfNull(creation);
         ArgumentNullException.ThrowIfNull(offers);

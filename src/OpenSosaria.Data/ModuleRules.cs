@@ -53,11 +53,8 @@ public static class ModuleRules
     }
 
     /// <summary>Reads the opening shop rule table and starts a shop for the accepted character.</summary>
-    public static AkalabethOpeningShop ReadOpeningShop(Stream ruleTable, RulesProfile profile, AkalabethCharacterCreation creation)
-    {
-        ArgumentNullException.ThrowIfNull(profile);
-        return profile.CreateOpeningShop(creation, ReadJson(ruleTable, "opening shop", ReadOffers));
-    }
+    public static AkalabethOpeningShop ReadOpeningShop(Stream ruleTable, AkalabethCharacterCreation creation) =>
+        new(creation, ReadJson(ruleTable, "opening shop", ReadOffers));
 
     internal static List<AkalabethShopOffer> ReadOffers(JsonElement table)
     {

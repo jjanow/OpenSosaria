@@ -2,5 +2,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="OpenSosaria.Data" />
     <InternalsVisibleTo Include="OpenSosaria.Core.Tests" />
+    <InternalsVisibleTo Include="OpenSosaria.Data.Tests" />
   </ItemGroup>
 </Project>

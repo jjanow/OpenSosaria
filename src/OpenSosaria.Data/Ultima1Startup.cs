@@ -1,7 +1,7 @@
 using System.Text.Json;
 using OpenSosaria.Core;
 using static OpenSosaria.Data.ModuleRules;
-using static OpenSosaria.Data.Ultima1OutdoorLocations;
+using static OpenSosaria.Core.Ultima1OutdoorLocations;
 
 namespace OpenSosaria.Data;
 
@@ -60,7 +60,7 @@ public sealed class Ultima1Startup
     public IReadOnlyList<string?> RosterNames { get; }
     public Ultima1CharacterCreation? Creation { get; private set; }
     public Ultima1OverworldStart? Overworld { get; private set; }
-    public Ultima1SurfaceSession? Surface { get; private set; }
+    public Ultima1Session? Session { get; private set; }
     public Exception? FileError { get; private set; }
     public bool AllocationCue { get; private set; }
 
@@ -79,33 +79,30 @@ public sealed class Ultima1Startup
         });
     }
 
-    /// <summary>Opens the outdoor surface session for the selected DOS roster slot.</summary>
-    public Ultima1SurfaceSession StartSurface()
+    /// <summary>Opens the play session for the selected DOS roster slot.</summary>
+    public Ultima1Session StartSession()
     {
-        if (Surface is not null)
-            return Surface;
+        if (Session is not null)
+            return Session;
 
         var start = RequireOverworldStart(out var map, out _);
         var path = slotPaths[start.Slot - 1]!;
-        using var loadImage = ModulePaths.Open(moduleDirectory, Ultima1SurfaceRules.LoadImagePath);
-        var rules = Ultima1SurfaceRules.Read(loadImage);
-        Surface = new Ultima1SurfaceSession(map, start.Character, save => WriteSlot(save, path, replace: true),
+        using var loadImage = ModulePaths.Open(moduleDirectory, Ultima1DosLayout.LoadImagePath);
+        var rules = Ultima1DosLayout.Read(loadImage);
+        Session = new Ultima1Session(map, start.Character, save => WriteSlot(save, path, replace: true),
             rules, clock.GetLocalNow(), index => resources.Read(SettlementLayoutsKey, table => ReadSettlement(table, index)),
             clock);
-        return Surface;
+        return Session;
     }
 
     /// <summary>Starts a headless session from the loaded roster record with caller-supplied surface rules.</summary>
     public OverworldSession<byte, TPlayer> StartOverworld<TPlayer>(
-        Func<Ultima1DosSave, TPlayer> loadPlayer,
-        Func<byte, TPlayer, bool> canEnter,
-        Func<OverworldState<TPlayer>, byte, OverworldAction, TPlayer> advanceTurn)
+        Func<Ultima1DosSave, TPlayer> loadPlayer, OverworldRules<byte, TPlayer> rules)
     {
         ArgumentNullException.ThrowIfNull(loadPlayer);
-        ArgumentNullException.ThrowIfNull(canEnter);
-        ArgumentNullException.ThrowIfNull(advanceTurn);
+        ArgumentNullException.ThrowIfNull(rules);
         var start = RequireOverworldStart(out var map, out var position);
-        return new OverworldSession<byte, TPlayer>(map, new(position, 0, loadPlayer(start.Character)), canEnter, advanceTurn);
+        return new OverworldSession<byte, TPlayer>(map, new(position, 0, loadPlayer(start.Character)), rules);
     }
 
     private Ultima1OverworldStart RequireOverworldStart(out OverworldMap<byte> map, out (int X, int Y) position)

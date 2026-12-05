@@ -88,13 +88,13 @@ public sealed class OverworldSessionTests
     {
         var checkpoint = new OverworldState<Rover>((2, 0), 4, new(8, false));
         var replacement = new Rover(15, true);
-        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, CanEnter, (next, terrain, action) =>
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, new((next, terrain, action) =>
         {
             Assert.Equal(checkpoint with { Turns = 5, Player = replacement }, next);
             Assert.Equal(Terrain.ChargingPad, terrain);
             Assert.Equal(OverworldAction.Wait, action);
             throw new InvalidOperationException();
-        });
+        }) { CanEnter = CanEnter });
 
         Assert.Throws<InvalidOperationException>(() => session.TakeStationaryTurn(replacement));
         Assert.Equal(checkpoint, session.State);
@@ -109,8 +109,7 @@ public sealed class OverworldSessionTests
         var seenOnTurn = new List<OverworldState<YardTravel>>();
         var failParking = true;
         var session = new OverworldSession<Terrain, YardTravel>(Yard(), new((0, 0), 0, pedestrian),
-            (terrain, travel) => terrain != Terrain.Gate || travel.Riding,
-            (next, _, action) =>
+            new((next, _, action) =>
             {
                 seenOnTurn.Add(next);
                 if (action == OverworldAction.Wait && next.Player == parked && failParking)
@@ -119,7 +118,7 @@ public sealed class OverworldSessionTests
                     throw new InvalidOperationException();
                 }
                 return next.Player;
-            });
+            }) { CanEnter = (terrain, travel) => terrain != Terrain.Gate || travel.Riding });
 
         Assert.Equal(OverworldOutcome.ImpassableTerrain, session.TakeAction(OverworldAction.East));
         session.TakeStationaryTurn(rider);
@@ -141,13 +140,16 @@ public sealed class OverworldSessionTests
     {
         var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
         var checkedCells = new List<(int X, int Y)>();
-        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, CanEnter, AdvanceTurn,
-            (destination, rover) =>
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, new(AdvanceTurn)
+        {
+            CanEnter = CanEnter,
+            IsOccupied = (destination, rover) =>
             {
                 Assert.Equal(checkpoint.Player, rover);
                 checkedCells.Add(destination);
                 return destination == (1, 0);
-            });
+            }
+        });
 
         Assert.Equal(OverworldOutcome.MapBoundary, session.TakeAction(OverworldAction.North));
         Assert.Equal(OverworldOutcome.ImpassableTerrain, session.TakeAction(OverworldAction.South));
@@ -161,15 +163,16 @@ public sealed class OverworldSessionTests
     public void ABlockedTurnCanClearTheDestinationForTheNextMove()
     {
         var checkpoint = new OverworldState<bool>((0, 0), 0, true);
-        var session = new OverworldSession<Terrain, bool>(Yard(), checkpoint, (_, _) => true,
-            (next, terrain, action) =>
+        var session = new OverworldSession<Terrain, bool>(Yard(), checkpoint, new((next, terrain, action) =>
             {
                 Assert.Equal(OverworldAction.East, action);
                 Assert.Equal(next.Player ? Terrain.Workshop : Terrain.Gate, terrain);
                 return false;
-            },
-            (destination, gateOccupied) => destination == (1, 0) && gateOccupied,
-            blockedMovementAdvancesTurn: true);
+            })
+        {
+            IsOccupied = (destination, gateOccupied) => destination == (1, 0) && gateOccupied,
+            BlockedMovementAdvancesTurn = true
+        });
 
         Assert.Equal(OverworldOutcome.Occupied, session.TakeAction(OverworldAction.East));
         Assert.Equal(new OverworldState<bool>((0, 0), 1, false), session.State);
@@ -185,15 +188,16 @@ public sealed class OverworldSessionTests
         var outside = Start(outsideBeforeEntry);
         var checkpoint = new OverworldState<bool>((0, 0), 6, true);
         var checkedExits = new List<(int X, int Y)>();
-        var yard = new OverworldSession<Terrain, bool>(Yard(), checkpoint, (_, _) => true,
-            (next, _, _) => !next.Player,
-            (destination, robotAtGate) => destination == (1, 0) && robotAtGate,
-            blockedMovementAdvancesTurn: true,
-            canExit: (destination, departure) =>
+        var yard = new OverworldSession<Terrain, bool>(Yard(), checkpoint, new((next, _, _) => !next.Player)
+        {
+            IsOccupied = (destination, robotAtGate) => destination == (1, 0) && robotAtGate,
+            BlockedMovementAdvancesTurn = true,
+            CanExit = (destination, departure) =>
             {
                 checkedExits.Add(destination);
                 return destination == (-1, 0) && !departure.Player;
-            });
+            }
+        });
 
         Assert.Equal(OverworldOutcome.Occupied, yard.TakeAction(OverworldAction.East));
         Assert.Equal(new OverworldState<bool>((0, 0), 7, false), yard.State);
@@ -220,7 +224,7 @@ public sealed class OverworldSessionTests
         var suspended = new OverworldState<Rover>((2, 0), 5, new(8, false));
         var traveler = new Rover(15, true);
         var attempts = 0;
-        var destination = new OverworldSession<Terrain, Rover>(Yard(), suspended, CanEnter, (next, terrain, action) =>
+        var destination = new OverworldSession<Terrain, Rover>(Yard(), suspended, new((next, terrain, action) =>
         {
             Assert.Equal(new OverworldState<Rover>(suspended.Position, 12, traveler), next);
             Assert.Equal(Terrain.ChargingPad, terrain);
@@ -229,7 +233,7 @@ public sealed class OverworldSessionTests
                 throw new InvalidOperationException();
 
             return AdvanceTurn(next, terrain, action);
-        });
+        }) { CanEnter = CanEnter });
 
         Assert.Throws<ArgumentOutOfRangeException>(() => destination.TakeArrivalTurn(4, traveler));
         Assert.Throws<OverflowException>(() => destination.TakeArrivalTurn(long.MaxValue, traveler));
@@ -248,13 +252,14 @@ public sealed class OverworldSessionTests
     {
         var outsideBeforeEntry = new OverworldState<Rover>((2, 0), 5, new(8, true));
         var outside = Start(outsideBeforeEntry);
-        var yard = new OverworldSession<Terrain, Rover>(Yard(), new((0, 0), 0, new(0, false)),
-            (_, _) => true,
-            (next, _, action) => new(next.Player.Charge - 1, next.Player.HasAccess || action == OverworldAction.East),
-            (destination, rover) => destination == (1, 0) && !rover.HasAccess,
-            blockedMovementAdvancesTurn: true,
-            canExit: (destination, _) => destination == (-1, 0),
-            advanceArrival: (next, _) => next.Player);
+        var yard = new OverworldSession<Terrain, Rover>(Yard(), new((0, 0), 0, new(0, false)), new((next, _, action) =>
+            new(next.Player.Charge - 1, next.Player.HasAccess || action == OverworldAction.East))
+        {
+            IsOccupied = (destination, rover) => destination == (1, 0) && !rover.HasAccess,
+            BlockedMovementAdvancesTurn = true,
+            CanExit = (destination, _) => destination == (-1, 0),
+            AdvanceArrival = (next, _) => next.Player
+        });
         var routes = 0;
         var areas = new OverworldAreaSession<Terrain, Rover>(outside, (source, action) =>
         {
@@ -290,17 +295,20 @@ public sealed class OverworldSessionTests
     public void AreaControllerCanRetryAfterRoutingOrArrivalFails()
     {
         var departure = new OverworldState<Rover>((0, 0), 9, new(8, true));
-        var source = new OverworldSession<Terrain, Rover>(Yard(), departure, CanEnter,
-            (_, _, _) => throw new InvalidOperationException("Unexpected departure turn."),
-            canExit: (position, _) => position == (-1, 0));
+        var source = new OverworldSession<Terrain, Rover>(Yard(), departure,
+            new((_, _, _) => throw new InvalidOperationException("Unexpected departure turn."))
+        {
+            CanEnter = CanEnter,
+            CanExit = (position, _) => position == (-1, 0)
+        });
         var suspended = new OverworldState<Rover>((2, 0), 4, new(3, true));
         var arrivals = 0;
-        var destination = new OverworldSession<Terrain, Rover>(Yard(), suspended, CanEnter, (next, terrain, action) =>
+        var destination = new OverworldSession<Terrain, Rover>(Yard(), suspended, new((next, terrain, action) =>
         {
             if (++arrivals == 1)
                 throw new InvalidOperationException("Arrival failed.");
             return AdvanceTurn(next, terrain, action);
-        });
+        }) { CanEnter = CanEnter });
         var routes = 0;
         var areas = new OverworldAreaSession<Terrain, Rover>(source, (area, _) =>
         {
@@ -339,8 +347,10 @@ public sealed class OverworldSessionTests
         var arrivalPosition = (X: 2, Y: 0);
         var arrivalPlayer = suspended.Player with { Charge = departure.Player.Charge };
         var arrivals = 0;
-        var yard = new OverworldSession<Terrain, Rover>(Yard(), suspended, CanEnter, AdvanceTurn,
-            advanceArrival: (next, terrain) =>
+        var yard = new OverworldSession<Terrain, Rover>(Yard(), suspended, new(AdvanceTurn)
+        {
+            CanEnter = CanEnter,
+            AdvanceArrival = (next, terrain) =>
             {
                 Assert.Equal(new OverworldState<Rover>(arrivalPosition, 10, arrivalPlayer), next);
                 Assert.Equal(Terrain.ChargingPad, terrain);
@@ -348,7 +358,8 @@ public sealed class OverworldSessionTests
                     throw new InvalidOperationException("Arrival failed.");
 
                 return next.Player with { Charge = next.Player.Charge + 2 };
-            });
+            }
+        });
         var areas = new OverworldAreaSession<Terrain, Rover>(outside,
             (_, _) => throw new InvalidOperationException("Unexpected boundary exit."));
 
@@ -374,9 +385,11 @@ public sealed class OverworldSessionTests
     public void ExplicitMoveBlockerTakesPrecedenceOverBoundaryExit()
     {
         var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
-        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, AdvanceTurn,
-            (destination, _) => (destination, OverworldOutcome.MapBoundary),
-            canExit: (_, _) => throw new InvalidOperationException());
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, new(AdvanceTurn)
+        {
+            ResolveMove = (destination, _) => (destination, OverworldOutcome.MapBoundary),
+            CanExit = (_, _) => throw new InvalidOperationException()
+        });
 
         Assert.Equal(OverworldOutcome.MapBoundary, session.TakeAction(OverworldAction.West));
         Assert.Equal(checkpoint, session.State);
@@ -387,13 +400,13 @@ public sealed class OverworldSessionTests
     {
         var checkpoint = new OverworldState<Rover>((0, 0), 4, new(8, true));
         var attempts = 0;
-        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, CanEnter, (next, terrain, action) =>
+        var session = new OverworldSession<Terrain, Rover>(Yard(), checkpoint, new((next, terrain, action) =>
         {
             if (++attempts == 1)
                 throw new InvalidOperationException();
 
             return AdvanceTurn(next, terrain, action);
-        });
+        }) { CanEnter = CanEnter });
 
         Assert.Throws<InvalidOperationException>(() => session.TakeAction(OverworldAction.East));
         Assert.Equal(checkpoint, session.State);
@@ -414,7 +427,7 @@ public sealed class OverworldSessionTests
         new(3, 2, [Terrain.Workshop, Terrain.Gate, Terrain.ChargingPad, Terrain.Fence, Terrain.Track, Terrain.Track]);
 
     private static OverworldSession<Terrain, Rover> Start(OverworldState<Rover> state) =>
-        new(Yard(), state, CanEnter, AdvanceTurn);
+        new(Yard(), state, new(AdvanceTurn) { CanEnter = CanEnter });
 
     private static bool CanEnter(Terrain terrain, Rover rover) =>
         terrain != Terrain.Fence && (terrain != Terrain.Gate || rover.HasAccess);

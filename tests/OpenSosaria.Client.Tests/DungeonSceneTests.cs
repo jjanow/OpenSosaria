@@ -93,13 +93,12 @@ public sealed class DungeonSceneTests
     private static AkalabethSurface EnterDungeon(ApplesoftRandom random)
     {
         const string food = "item/base/food";
-        var profile = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
-        var creation = profile.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
         creation.SubmitNumber("42");
         creation.SubmitNumber("1");
         creation.ReviewRoll(accept: true);
         creation.SelectClass(AkalabethClass.Fighter);
-        var shop = profile.CreateOpeningShop(creation, [new(food, 1, 10)]);
+        var shop = new AkalabethOpeningShop(creation, [new(food, 1, 10)]);
         Assert.Equal(ShopPurchaseResult.Purchased, shop.Buy(food));
         shop.Leave();
 

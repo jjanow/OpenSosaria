@@ -7,7 +7,6 @@ public sealed class AkalabethOverworldTests
 {
     private const string Food = "item/base/provisions";
     private const string FirstOverworldFingerprint = "FE52CF92AD0E65BE7E116B4987014D0B99CDDB25BB7F21DB8D4187EBF2F4B22D";
-    private static readonly RulesProfile Retail = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
     private static readonly AkalabethCreationRules CreationRules = new(1, 10, 21, 4);
 
     [Fact]
@@ -65,7 +64,7 @@ public sealed class AkalabethOverworldTests
     {
         var random = new ApplesoftRandom(0x7e0bae0e12ul);
         var options = new AkalabethOptions { RepeatableLuckyNumberZero = true };
-        var first = Retail.CreateCharacterCreation(random, CreationRules, options);
+        var first = new AkalabethCharacterCreation(random, CreationRules, options);
         var shop = OpenShop(first, "0", rejectFirstRoll: true);
         Assert.Equal(new AkalabethRoll(24, 19, 22, 22, 11, 22), first.Roll);
         shop.Leave();
@@ -84,7 +83,7 @@ public sealed class AkalabethOverworldTests
         Assert.Equal(surface.World.StartingTown, restartedShop.EnterOverworld().StartingTown);
         Assert.Equal(mapState, random.State);
 
-        var nonzero = Retail.CreateCharacterCreation(random, CreationRules, options);
+        var nonzero = new AkalabethCharacterCreation(random, CreationRules, options);
         var nonzeroShop = OpenShop(nonzero, "42");
         nonzeroShop.Leave();
         Assert.Equal(new AkalabethRoll(21, 23, 15, 4, 12, 11), nonzero.Roll);
@@ -109,7 +108,7 @@ public sealed class AkalabethOverworldTests
         Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(world.Tiles)));
 
     private static AkalabethOpeningShop OpenShop(ApplesoftRandom random, string luckyNumber, bool rejectFirstRoll = false) =>
-        OpenShop(Retail.CreateCharacterCreation(random), luckyNumber, rejectFirstRoll);
+        OpenShop(new AkalabethCharacterCreation(random), luckyNumber, rejectFirstRoll);
 
     private static AkalabethOpeningShop OpenShop(AkalabethCharacterCreation creation, string luckyNumber,
         bool rejectFirstRoll = false)
@@ -122,6 +121,6 @@ public sealed class AkalabethOverworldTests
         }
         creation.ReviewRoll(accept: true);
         Assert.True(creation.SelectClass(AkalabethClass.Fighter));
-        return Retail.CreateOpeningShop(creation, [new(Food, Price: 1, Quantity: 10)]);
+        return new AkalabethOpeningShop(creation, [new(Food, Price: 1, Quantity: 10)]);
     }
 }

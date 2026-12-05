@@ -2,13 +2,11 @@ namespace OpenSosaria.Core.Tests;
 
 public sealed class AkalabethCharacterCreationTests
 {
-    private static readonly RulesProfile Retail = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
-
     [Fact]
     public void FirstRollMatchesTheRetailCheckpoint()
     {
         var random = new ApplesoftRandom();
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
 
         Assert.Equal(AkalabethCreationStep.LuckyNumber, creation.Step);
         Assert.True(creation.SubmitNumber("42"));
@@ -35,7 +33,7 @@ public sealed class AkalabethCharacterCreationTests
     public void DifficultyRetriesAndInvalidClassChoicesKeepTheRandomState()
     {
         var random = new ApplesoftRandom();
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
         Assert.True(creation.SubmitNumber(" -4 2"));
         Assert.Equal(-42, creation.LuckyNumber);
 
@@ -70,7 +68,7 @@ public sealed class AkalabethCharacterCreationTests
     {
         var random = new ApplesoftRandom();
         var rules = new AkalabethCreationRules(3, 5, 21, 4);
-        var creation = Retail.CreateCharacterCreation(random, rules);
+        var creation = new AkalabethCharacterCreation(random, rules);
 
         Assert.True(creation.SubmitNumber("42"));
         Assert.False(creation.SubmitNumber("2.9"));
@@ -87,7 +85,7 @@ public sealed class AkalabethCharacterCreationTests
     public void ZeroOnRestartContinuesFromTheSessionState()
     {
         var random = new ApplesoftRandom();
-        var first = Retail.CreateCharacterCreation(random);
+        var first = new AkalabethCharacterCreation(random);
         Assert.True(first.SubmitNumber("0"));
         Assert.True(first.SubmitNumber("1"));
         Assert.Equal(new AkalabethRoll(24, 10, 6, 22, 19, 20), first.Roll);
@@ -95,7 +93,7 @@ public sealed class AkalabethCharacterCreationTests
         first.ReviewRoll(accept: true);
         Assert.True(first.SelectClass(AkalabethClass.Fighter));
 
-        var restarted = Retail.CreateCharacterCreation(random);
+        var restarted = new AkalabethCharacterCreation(random);
         Assert.True(restarted.SubmitNumber("no number"));
         Assert.Equal(0, restarted.LuckyNumber);
         Assert.True(restarted.SubmitNumber("1"));
@@ -107,7 +105,7 @@ public sealed class AkalabethCharacterCreationTests
     public void RollUsesTheApplesoftArithmeticBoundary()
     {
         var random = new ApplesoftRandom(0x6a1bc796ce);
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
 
         Assert.True(creation.SubmitNumber("0"));
         Assert.True(creation.SubmitNumber("1"));
@@ -120,7 +118,7 @@ public sealed class AkalabethCharacterCreationTests
     public void NumericOverflowRestartsAtTheLuckyNumberPrompt()
     {
         var random = new ApplesoftRandom();
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
         Assert.False(creation.SubmitNumber("1E128"));
         Assert.Equal(AkalabethCreationStep.LuckyNumber, creation.Step);
 

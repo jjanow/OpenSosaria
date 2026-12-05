@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace OpenSosaria.Data;
+namespace OpenSosaria.Core;
 
 /// <summary>Retains the complete slot bytes when the surface changes an object or compacts the table.</summary>
 internal sealed class Ultima1SurfaceObjects
