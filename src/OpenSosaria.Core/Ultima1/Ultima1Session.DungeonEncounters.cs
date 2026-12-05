@@ -169,9 +169,7 @@ public sealed partial class Ultima1Session
         List<string> lines = [];
         if (rules.Text is { } text)
         {
-            var name = creature == Mimic
-                ? text.Read(DungeonMimic)
-                : text.ReadName(Ultima1NameList.DungeonCreatures, creature);
+            var name = ReadDungeonCreatureName(text, creature);
             lines.Add(text.Read(DungeonAttackPrefix) + name + text.Read(DungeonAttackSuffix));
 
             if (stolenWeapon is int weapon)
@@ -200,4 +198,7 @@ public sealed partial class Ultima1Session
 
         dungeonAttacks.Add(new(position, creature, outcome, damage, stolenWeapon, lines.AsReadOnly()));
     }
+
+    private static string ReadDungeonCreatureName(Ultima1TextCatalogue text, short creature) =>
+        creature == Mimic ? text.Read(DungeonMimic) : text.ReadName(Ultima1NameList.DungeonCreatures, creature);
 }

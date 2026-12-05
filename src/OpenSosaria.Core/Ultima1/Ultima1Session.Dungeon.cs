@@ -5,6 +5,8 @@ namespace OpenSosaria.Core;
 
 public sealed partial class Ultima1Session
 {
+    private int dungeonCreatureTypes;
+
     private Ultima1DungeonEntry BuildDungeonFloor(Ultima1Landmark landmark, Ultima1NearbyTerrain nearby,
         (int X, int Y) position, OverworldAction facing, int depth, bool ascending = false, ushort exitAward = 0)
     {
@@ -13,6 +15,12 @@ public sealed partial class Ultima1Session
         var built = rules.DungeonFloors(Character.Seed, (x, y), depth, position,
             new((byte)now.Hour, (byte)now.Minute, (byte)now.Second, (byte)(now.Millisecond / 10)));
         var cells = built.Cells.ToArray();
+        dungeonCreatureTypes = 0;
+        foreach (var cell in cells)
+        {
+            if (cell.CreatureIndex != Ultima1DungeonFloor.NoCreature)
+                dungeonCreatureTypes |= 1 << (cell.CreatureIndex % Ultima1DungeonFloor.CreatureTypesPerBand);
+        }
 
         // An upward climb clears the creature on the arrival cell after the floor is built.
         if (ascending)

@@ -44,8 +44,8 @@ through knighthood.
 retail DOS edition of the remake and verifies that it can reconstruct each one. The rules run in headless
 tests so far: character creation and the four-slot DOS roster, outdoor travel on foot and by vehicle, combat,
 spells, inventory, death and resurrection, town shops, castle audiences and quests, and dungeon entry, floors,
-movement, ladders and creature encounters. Dungeon combat commands, space and the ending still need headless
-work, followed by the Client screens.
+movement, ladders, creature encounters, weapon attacks and dungeon spells. Dungeon interactions, space and the
+ending still need headless work, followed by the Client screens.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.

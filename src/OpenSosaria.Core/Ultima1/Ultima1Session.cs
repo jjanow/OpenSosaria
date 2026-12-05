@@ -13,7 +13,12 @@ public enum Ultima1AttackOutcome
     UnavailableVehicle
 }
 
-public readonly record struct Ultima1AttackResult(Ultima1AttackOutcome Outcome, ushort Frame = 0, int Damage = 0);
+public readonly record struct Ultima1AttackResult(Ultima1AttackOutcome Outcome, ushort Frame = 0, int Damage = 0)
+{
+    public Ultima1DungeonStrike? Dungeon { get; init; }
+}
+
+public sealed record Ultima1DungeonStrike((int X, int Y)? Position, short? CreatureIndex, string Text);
 
 public sealed record Ultima1Resurrection(string? DeathNotice, string? ResurrectionNotice, bool SiteUnavailable);
 
@@ -256,10 +261,13 @@ public sealed partial class Ultima1Session
         return site is not null;
     }
 
-    /// <summary>Attacks with the equipped weapon and spends a turn. Wait represents an expired direction
-    /// prompt, and null represents an invalid direction key.</summary>
-    public Ultima1AttackResult Attack(OverworldAction? direction)
+    /// <summary>Attacks and spends a turn. Dungeons use the current facing. Outside a dungeon, Wait
+    /// represents an expired direction prompt, and null represents an invalid direction key.</summary>
+    public Ultima1AttackResult Attack(OverworldAction? direction = null)
     {
+        if (AreaEntry is Ultima1DungeonEntry dungeon)
+            return AttackInDungeon(dungeon);
+
         if (settlement is null)
             BeginCommand();
         else
