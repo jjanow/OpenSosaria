@@ -1,6 +1,6 @@
-using OpenSosaria.Core;
+using static OpenSosaria.Core.Ultima1Text;
 
-namespace OpenSosaria.Data;
+namespace OpenSosaria.Core;
 
 public sealed record Ultima1SettlementState((int X, int Y) Position, OverworldMap<byte> Layout,
     IReadOnlyList<Ultima1SettlementActor> Actors, bool GuardsAlerted, bool HasCastleKey)
@@ -18,7 +18,7 @@ public enum Ultima1SettlementUnlockOutcome
     Unlocked
 }
 
-internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1SurfaceRandom random, Ultima1DosText? text)
+internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Random random, Ultima1TextCatalogue? text)
 {
     private const short Open = -1;
     private const short Wall = 0;
@@ -29,7 +29,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
     private const short Merchant = 21;
     private const short Princess = 22;
     private const short Patron = 50;
-    private const byte OpenMarker = 63;
+    private const byte OpenMarker = Ultima1SettlementTile.Open;
 
     private readonly Ultima1SettlementActor[] actors = entry.Actors.ToArray();
     private readonly List<string> messages = [];
@@ -56,7 +56,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
         foreach (var (dx, dy) in pickupOffsets)
         {
             var tile = CounterAt((position.X + dx, position.Y + dy));
-            if (tile is 55 or 57 or 59)
+            if (tile is Ultima1SettlementTile.ArmourCache or Ultima1SettlementTile.FoodCache or Ultima1SettlementTile.WeaponCache)
                 return tile;
         }
 
@@ -65,9 +65,8 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
 
     internal bool IsCaughtStealing(ushort classIndex)
     {
-        const int thief = 3;
         var roll = random.Roll(1, 255);
-        alerted = alerted || roll < 38 || (classIndex != thief && roll <= 77);
+        alerted = alerted || roll < 38 || (classIndex != Ultima1Class.Thief && roll <= 77);
         return alerted;
     }
 
@@ -136,20 +135,20 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
             if (Math.Max(Math.Abs(guard.X - player.X), Math.Abs(guard.Y - player.Y)) > 1)
                 continue;
 
-            Say(0x4c5);
+            Say(Ultima1Text.GuardAttacks);
             guardAttacks.Add(guard);
             // The 1981 Apple II town check gives a second chance to evade.
             var defence = random.RollFraction() * character.Agility + 4 * character.ArmourIndex;
             if (defence > (IsTown ? 30 : 40) || (IsTown && random.RollFraction() > 0.75))
             {
-                Say(0x1e1);
+                Say(AttackMissed);
                 continue;
             }
 
             var damage = random.Roll(2, 15 + character.HitPoints / 128);
             if (text is not null)
-                messages.Add(FormattableString.Invariant($"{text.Read(0x4d8)}{damage}{text.Read(0x1d8)}"));
-            character = character.WithHitPoints((ushort)Math.Clamp(character.HitPoints - damage, 0, 9999));
+                messages.Add(FormattableString.Invariant($"{text.Read(GuardHitPrefix)}{damage}{text.Read(DamageSuffix)}"));
+            character = character.WithHitPoints((ushort)Math.Clamp(character.HitPoints - damage, 0, Ultima1World.CounterCap));
             if (character.HitPoints == 0)
                 break;
         }
@@ -170,36 +169,36 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
         var slot = Array.FindIndex(actors, actor => (actor.X, actor.Y) == cell);
         if (slot < 0 || actors[slot].Frame == Open)
         {
-            Say(0x1e1);
+            Say(AttackMissed);
             return (new(Ultima1AttackOutcome.NoTarget), 0);
         }
         if (random.Roll(1, 100) > accuracy)
         {
-            Say(0x1e1);
+            Say(AttackMissed);
             return (new(Ultima1AttackOutcome.Missed, unchecked((ushort)frame)), 0);
         }
 
-        Say(0x4e0);
+        Say(AttackHitPrefix);
         Say(frame switch
         {
-            King => 0x4e5,
-            Guard => 0x4ec,
-            Merchant => 0x4f4,
-            Princess => 0x4ff,
-            BardOrJester => entry.CastleNumber is null ? 0x50a : 0x511,
-            Patron => sex == 0 ? 0x51a : 0x522,
-            _ => 0
+            King => TargetKing,
+            Guard => TargetGuard,
+            Merchant => TargetMerchant,
+            Princess => TargetPrincess,
+            BardOrJester => entry.CastleNumber is null ? TargetBard : TargetJester,
+            Patron => sex == 0 ? TargetPatronForMale : TargetPatronForFemale,
+            _ => (Ultima1Text?)null
         });
         alerted = true;
         var actor = actors[slot];
         if (damage >= (short)actor.HitPoints)
         {
-            Say(0x52b);
+            Say(TargetKilled);
             actors[slot] = actor with { Frame = Open, X = 127 };
             if (frame == BardOrJester && entry.CastleNumber is not null)
             {
                 hasKey = true;
-                Say(0x533);
+                Say(CastleKeyFound);
             }
             var experience = frame switch
             {
@@ -218,7 +217,8 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
     internal Ultima1SettlementUnlockOutcome Unlock((int X, int Y) position)
     {
         if (entry.CastleKeyId is null || position.Y == 0 ||
-            !layout.TryGetTerrain(position, out var lockId) || lockId is not (60 or 61))
+            !layout.TryGetTerrain(position, out var lockId) ||
+            lockId is not (Ultima1SettlementTile.FirstCastleLock or Ultima1SettlementTile.SecondCastleLock))
             return Ultima1SettlementUnlockOutcome.NoLock;
         if (!hasKey)
             return Ultima1SettlementUnlockOutcome.NoKey;
@@ -234,7 +234,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
                 tiles[y * layout.Width + x] = tile;
             }
         }
-        tiles[(position.Y - 1) * layout.Width + position.X] = 1;
+        tiles[(position.Y - 1) * layout.Width + position.X] = Ultima1SettlementTile.Floor;
         layout = new(layout.Width, layout.Height, tiles);
         return Ultima1SettlementUnlockOutcome.Unlocked;
     }
@@ -270,15 +270,15 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
             if (taken)
             {
                 if (roll < (short)character.Agility + 128)
-                    Say(entry.CastleNumber is null ? 0x443 : 0x459);
+                    Say(entry.CastleNumber is null ? BardStole : JesterStole);
                 return character;
             }
         }
 
         if (random.Roll(1, 255) < 15)
         {
-            Say(entry.CastleNumber is null ? 0x476 : 0x49b);
-            Say(entry.CastleNumber is null ? 0x48b : 0x4b3);
+            Say(entry.CastleNumber is null ? BardSongLine1 : JesterSongLine1);
+            Say(entry.CastleNumber is null ? BardSongLine2 : JesterSongLine2);
         }
         return character;
     }
@@ -333,7 +333,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
         return tile switch
         {
             OpenMarker => OpenMarker,
-            1 or >= 51 => Open,
+            Ultima1SettlementTile.Floor or >= Ultima1SettlementTile.FirstWalkableMarker => Open,
             _ => Wall
         };
     }
@@ -348,9 +348,9 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
         return Open;
     }
 
-    private void Say(int offset)
+    private void Say(Ultima1Text? id)
     {
-        if (offset != 0 && text is not null)
-            messages.Add(text.Read(offset));
+        if (id is { } line && text is not null)
+            messages.Add(text.Read(line));
     }
 }

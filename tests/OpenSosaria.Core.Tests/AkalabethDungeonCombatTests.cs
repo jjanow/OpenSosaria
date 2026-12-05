@@ -11,7 +11,6 @@ namespace OpenSosaria.Core.Tests;
 
 public sealed class AkalabethDungeonCombatTests
 {
-    private static readonly RulesProfile Retail = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
     private static readonly AkalabethCreationRules CreationRules = new(1, 10, 21, 4);
     private static readonly string[] ItemKeys = Enumerable.Range(0, 6).Select(slot => $"item/base/slot-{slot}").ToArray();
     private static readonly AkalabethRoll ArchivedAttributes = new(21, 23, 15, 4, 12, 10);
@@ -420,13 +419,13 @@ public sealed class AkalabethDungeonCombatTests
         AkalabethOptions options = default, int difficulty = 1)
     {
         var random = new ApplesoftRandom();
-        var creation = Retail.CreateCharacterCreation(random, CreationRules, options);
+        var creation = new AkalabethCharacterCreation(random, CreationRules, options);
         creation.SubmitNumber("42");
         creation.SubmitNumber(difficulty.ToString(CultureInfo.InvariantCulture));
         creation.ReviewRoll(accept: true);
         creation.SelectClass(playerClass);
         var offers = ItemKeys.Select((key, slot) => new AkalabethShopOffer(key, 1, slot == 0 ? 10 : 1));
-        var shop = Retail.CreateOpeningShop(creation, offers);
+        var shop = new AkalabethOpeningShop(creation, offers);
         Assert.Equal(ShopPurchaseResult.Purchased, shop.Buy(ItemKeys[0]));
         if (weapon != Weapon.Hands)
         {

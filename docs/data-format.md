@@ -181,7 +181,7 @@ images and bit masks, including all stored alignment variants of the space sprit
 source recipes restore the original packing and padding. They also encode DOS MZ headers and
 preserve their load images as opaque ranges. The `ultima1-dos-retail` rules profile requires both map keys.
 
-Player-owned Ultima I DOS roster files are separate from the module. `OpenSosaria.Data.Ultima1DosSave`
+Player-owned Ultima I DOS roster files are separate from the module. `OpenSosaria.Core.Ultima1DosSave`
 reads a complete `PLAYERn.U1` file, exposes the character name and the fields used at startup,
 and can write the input record back byte for byte.
 
@@ -191,7 +191,7 @@ menu, create a new slot or continue an existing one. A confirmed character is wr
 820-byte DOS record. Continuing yields the slot number and decoded save in `Overworld`.
 `StartOverworld` loads the indexed terrain grid and starts a headless session at the saved surface
 position. It passes the roster record to the caller's player-state initializer and uses the caller's
-movement and turn rules. Those rules receive the stored cell IDs. The on-foot `StartSurface` entry point
+movement and turn rules. Those rules receive the stored cell IDs. The on-foot `StartSession` entry point
 also provides read-only map inspection. `TryGetGroundFrame` maps source cell IDs to display frames.
 `TryGetSurfaceFrame` reports the first saved object at a cell in slot order, with a ground frame as
 the fallback. The player marker follows the session position after movement.

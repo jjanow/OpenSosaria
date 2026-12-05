@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
-using OpenSosaria.Core;
 
-namespace OpenSosaria.Data;
+namespace OpenSosaria.Core;
 
 /// <summary>A surface object entry from an Ultima I DOS roster record.</summary>
 public readonly record struct Ultima1DosSurfaceObject(

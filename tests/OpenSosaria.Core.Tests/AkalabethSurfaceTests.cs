@@ -13,8 +13,6 @@ public sealed class AkalabethSurfaceTests
     private const string Food = "item/base/provisions";
     private const string Gear = "item/base/gear";
     private const ulong StartingRandomState = 0x805c899c9a;
-    private static readonly RulesProfile Retail = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -360,13 +358,13 @@ public sealed class AkalabethSurfaceTests
 
     private static AkalabethSurface StartSurface(ApplesoftRandom random, bool buyFood = true, int foodLot = 10)
     {
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
         Assert.True(creation.SubmitNumber("42"));
         Assert.True(creation.SubmitNumber("1"));
         creation.ReviewRoll(accept: true);
         Assert.True(creation.SelectClass(AkalabethClass.Fighter));
 
-        var shop = Retail.CreateOpeningShop(creation, [new(Food, 1, foodLot), new(Gear, 1, 15_000)]);
+        var shop = new AkalabethOpeningShop(creation, [new(Food, 1, foodLot), new(Gear, 1, 15_000)]);
         Assert.Throws<InvalidOperationException>(() => shop.StartSurface(Food));
         if (buyFood)
         {

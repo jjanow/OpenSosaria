@@ -1,7 +1,7 @@
 using System.Globalization;
-using OpenSosaria.Core;
+using static OpenSosaria.Core.Ultima1Text;
 
-namespace OpenSosaria.Data;
+namespace OpenSosaria.Core;
 
 public enum Ultima1CastleAudienceStage { Offer, Payment, Continue }
 
@@ -23,18 +23,8 @@ public sealed record Ultima1CastleAudiencePrompt(Ultima1CastleAudienceStage Stag
 public sealed record Ultima1CastleAudienceResult(Ultima1CastleAudienceOutcome Outcome,
     IReadOnlyList<string> Lines, bool PlayRejectionSound);
 
-public sealed partial class Ultima1SurfaceSession
+public sealed partial class Ultima1Session
 {
-    private static readonly int[] CastleMonsterNames = [0x12f1, 0x1302, 0x1313, 0x131d];
-
-    private static readonly int[][] CastleGemClues =
-    [
-        [0x13ab, 0x13ca, 0x13e6],
-        [0x1405, 0x1423, 0x143e, 0x1459],
-        [0x146f, 0x148b, 0x14a6, 0x14c0],
-        [0x14d4, 0x14f2, 0x1510, 0x152e]
-    ];
-
     private Ultima1CastleAudienceResult? pendingAudienceResult;
 
     public Ultima1CastleAudiencePrompt? CastleAudiencePrompt { get; private set; }
@@ -43,17 +33,18 @@ public sealed partial class Ultima1SurfaceSession
     private void StartCastleAudience(Ultima1Settlement castle, int castleNumber)
     {
         var text = RequireText();
-        var title = text.Read(0x156a);
+        var title = text.Read(AudienceTitle);
         LastCastleAudienceResult = null;
-        if (castle.CounterAt(areas.ActiveArea.State.Position) != 62)
-            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.NoThrone, [title, text.Read(0x157d)], false));
+        if (castle.CounterAt(areas.ActiveArea.State.Position) != Ultima1SettlementTile.Throne)
+            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.NoThrone, [title, text.Read(AudienceNoThrone)], false));
         else if (castle.GuardsAlerted)
-            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.GuardsAlerted, [title, text.Read(0x158d)], false));
+            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.GuardsAlerted,
+                [title, text.Read(AudienceGuardsAlerted)], false));
         else if (Character.CastleQuest(castleNumber) == 1)
             RewardCastleQuest(castle, castleNumber, text);
         else
             CastleAudiencePrompt = new(Ultima1CastleAudienceStage.Offer,
-                [title, text.Read(0x15a5), text.Read(0x15bb)]);
+                [title, text.Read(AudienceOfferLine1), text.Read(AudienceOfferLine2)]);
     }
 
     /// <summary>Feeds one key to the current castle audience prompt.</summary>
@@ -69,11 +60,11 @@ public sealed partial class Ultima1SurfaceSession
             case Ultima1CastleAudienceStage.Offer:
                 if (key is 'p' or 'P')
                     CastleAudiencePrompt = new(Ultima1CastleAudienceStage.Payment,
-                        [text.Read(0x15d0), text.Read(0x15d6)]);
+                        [text.Read(AudiencePaymentLine1), text.Read(AudiencePaymentLine2)]);
                 else if (key is 's' or 'S')
                     OfferCastleService(settlement!.CastleNumber!.Value, text);
                 else
-                    FinishCastleAudience(new(Ultima1CastleAudienceOutcome.Cancelled, [text.Read(0x15c8)], false));
+                    FinishCastleAudience(new(Ultima1CastleAudienceOutcome.Cancelled, [text.Read(AudienceCancelled)], false));
                 break;
             case Ultima1CastleAudienceStage.Payment:
                 var (digits, submitted) = ReadQuantityKey(prompt.PaymentInput, key);
@@ -89,43 +80,57 @@ public sealed partial class Ultima1SurfaceSession
         }
     }
 
-    private void PayForHealing(int amount, Ultima1DosText text)
+    private void PayForHealing(int amount, Ultima1TextCatalogue text)
     {
         if (amount == 0)
-            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.Cancelled, [text.Read(0x3df)], false));
+            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.Cancelled, [text.Read(AudiencePaymentCancelled)], false));
         else if (amount > (short)Coin)
-            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.CannotAfford, [text.Read(0x3e4)], Character.SoundEnabled));
+            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.CannotAfford, [text.Read(AudienceCannotAfford)],
+                Character.SoundEnabled));
         else
         {
             Coin -= (ushort)amount;
             var gain = amount * 3 / 2;
             var hitPoints = unchecked((short)(Character.HitPoints + gain));
-            Character = Character.WithHitPoints((ushort)Math.Clamp((int)hitPoints, 0, 9999));
+            Character = Character.WithHitPoints((ushort)Math.Clamp((int)hitPoints, 0, Ultima1World.CounterCap));
             FinishCastleAudience(new(Ultima1CastleAudienceOutcome.Healed,
-                [text.Read(0x15e1), FormattableString.Invariant($"{text.Read(0x15f7)}{gain}{text.Read(0x15fd)}")], false));
+                [
+                    text.Read(AudienceHealed),
+                    FormattableString.Invariant(
+                        $"{text.Read(AudienceHealedAmountPrefix)}{gain}{text.Read(AudienceHealedAmountSuffix)}")
+                ], false));
         }
     }
 
-    private void OfferCastleService(int castleNumber, Ultima1DosText text)
+    private void OfferCastleService(int castleNumber, Ultima1TextCatalogue text)
     {
         if (Character.CastleQuest(castleNumber) == -1)
         {
-            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.QuestActive, [text.Read(0x1609), text.Read(0x161d)], false));
+            FinishCastleAudience(new(Ultima1CastleAudienceOutcome.QuestActive,
+                [text.Read(QuestActiveLine1), text.Read(QuestActiveLine2)], false));
             return;
         }
 
         Character = Character.WithCastleQuest(castleNumber, -1);
         var assignment = castleNumber % 2 == 1
-            ? new[] { text.Read(0x1328), text.ReadName(0x307c, 49 - castleNumber) }
-            : new[] { text.Read(0x12df), text.Read(CastleMonsterNames[castleNumber / 2 - 1]) };
+            ? new[]
+            {
+                text.Read(QuestFindLandmark),
+                text.ReadName(Ultima1NameList.Landmarks, Ultima1LandmarkId.LastSignpost + 1 - castleNumber)
+            }
+            : new[] { text.Read(QuestKillMonster), text.ReadName(Ultima1NameList.CastleQuestMonsters, castleNumber / 2 - 1) };
         AwaitCastleAcknowledgement(Ultima1CastleAudienceOutcome.QuestAssigned,
-            [.. assignment, text.Read(0x133a), text.Read(0x134e)], text);
+            [.. assignment, text.Read(QuestAssignedLine1), text.Read(QuestAssignedLine2)], text);
     }
 
-    private void RewardCastleQuest(Ultima1Settlement castle, int castleNumber, Ultima1DosText text)
+    private void RewardCastleQuest(Ultima1Settlement castle, int castleNumber, Ultima1TextCatalogue text)
     {
         Character = Character.WithCastleQuest(castleNumber, 0);
-        var lines = new List<string> { text.Read(0x1543) + Character.Name + text.Read(0x1548), text.Read(0x1555) };
+        var lines = new List<string>
+        {
+            text.Read(QuestRewardGreetingPrefix) + Character.Name + text.Read(QuestRewardGreetingSuffix),
+            text.Read(QuestRewardLine)
+        };
         if (castleNumber % 2 == 1)
         {
             var strength = (short)Character.Strength;
@@ -134,27 +139,28 @@ public sealed partial class Ultima1SurfaceSession
                 gain = 1;
             Character = Character.WithStrength(unchecked((ushort)(strength + gain)));
             var plural = gain == 1 ? "" : "s";
-            lines.Add(text.Read(0x1361));
-            lines.Add(FormattableString.Invariant($"{gain}{text.Read(0x137b)}{plural}{text.Read(0x1382)}"));
+            lines.Add(text.Read(QuestStrengthReward));
+            lines.Add(FormattableString.Invariant(
+                $"{gain}{text.Read(QuestStrengthUnit)}{plural}{text.Read(QuestStrengthSuffix)}"));
         }
         else
         {
             var gem = Continent(Position);
             Character = Character.WithGemQuantity(gem, unchecked((ushort)(Character.GetGemQuantity(gem) + 1)));
-            if (gem == 3)
+            if (gem == Ultima1World.ContinentCount - 1)
                 castle.CachePermissions = 9;
-            lines.Add(text.Read(0x1390));
-            lines.AddRange(CastleGemClues[gem].Select(text.Read));
+            lines.Add(text.Read(QuestGemReward));
+            lines.AddRange(text.ReadBlock(Ultima1TextBlock.CastleGemClues, gem));
         }
 
         AwaitCastleAcknowledgement(Ultima1CastleAudienceOutcome.QuestRewarded, lines.AsReadOnly(), text);
     }
 
     private void AwaitCastleAcknowledgement(Ultima1CastleAudienceOutcome outcome, IReadOnlyList<string> lines,
-        Ultima1DosText text)
+        Ultima1TextCatalogue text)
     {
         pendingAudienceResult = new(outcome, lines, false);
-        CastleAudiencePrompt = new(Ultima1CastleAudienceStage.Continue, [.. lines, text.Read(0x19d2)]);
+        CastleAudiencePrompt = new(Ultima1CastleAudienceStage.Continue, [.. lines, text.Read(ContinuePrompt)]);
     }
 
     private void FinishCastleAudience(Ultima1CastleAudienceResult result)

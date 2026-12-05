@@ -4,9 +4,9 @@ using OpenSosaria.Core;
 
 namespace OpenSosaria.Data.Tests;
 
-public sealed class Ultima1SurfaceSessionTests
+public sealed class Ultima1SessionTests
 {
-    private static readonly Ultima1SurfaceRules NoSpawns = new([0], new ushort[15], new ushort[15], [0, 1],
+    private static readonly Ultima1Rules NoSpawns = new([0], new ushort[15], new ushort[15], [0, 1],
         [100, 0, 0, 0, 0, 0, 0, 0], [2, 1, 2, 3, 4, 3, 1, 0]);
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class Ultima1SurfaceSessionTests
         var map = new OverworldMap<byte>(3, 1, [1, 1, 1]);
         var rules = InventoryRules();
         Ultima1DosSave? written = null;
-        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), save => written = save, rules, default);
+        var surface = new Ultima1Session(map, ReadSlot(slot), save => written = save, rules, default);
 
         Assert.Equal(new Ultima1OutdoorResponse("Audio out", false), surface.TakeAction(Ultima1OutdoorCommand.Noise));
         Assert.False(surface.Character.SoundEnabled);
@@ -158,7 +158,7 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.False(written!.SoundEnabled);
         Assert.Equal((2u, 7), (written.SurfaceTurns, (int)written.Food));
 
-        var resumed = new Ultima1SurfaceSession(map, written, _ => { }, rules, default);
+        var resumed = new Ultima1Session(map, written, _ => { }, rules, default);
         Assert.Equal(new Ultima1OutdoorResponse("Audio up", false), resumed.TakeAction(Ultima1OutdoorCommand.Noise));
         Assert.Equal(new Ultima1OutdoorResponse("Pardon?", true), resumed.TakeAction(Ultima1OutdoorCommand.Unrecognized));
         using var stream = new MemoryStream();
@@ -308,7 +308,7 @@ public sealed class Ultima1SurfaceSessionTests
         var tiles = new byte[168 * 156];
         tiles[147 * 168] = 2;
         Ultima1DosSave? saved = null;
-        var surface = new Ultima1SurfaceSession(new(168, 156, tiles), ReadSlot(slot), save => saved = save,
+        var surface = new Ultima1Session(new(168, 156, tiles), ReadSlot(slot), save => saved = save,
             NoSpawns, default);
 
         Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.East));
@@ -364,7 +364,7 @@ public sealed class Ultima1SurfaceSessionTests
         slot[0xe3] = 0xab;
         var map = new OverworldMap<byte>(4, 1, [1, 1, 1, 1]);
         Ultima1DosSave? saved = null;
-        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), save => saved = save, NoSpawns, default);
+        var surface = new Ultima1Session(map, ReadSlot(slot), save => saved = save, NoSpawns, default);
 
         Assert.Equal(Ultima1BoardOutcome.Boarded, surface.Board());
         Assert.Equal((transport, 1u), ((int)surface.TransportIndex, surface.Turns));
@@ -454,7 +454,7 @@ public sealed class Ultima1SurfaceSessionTests
         for (ushort index = 1; index < 40; index++)
             PutObject(slot, index, 5, x: 2, y: 0, hits: 0);
         Ultima1DosSave? saved = null;
-        var surface = new Ultima1SurfaceSession(new(3, 1, [1, 1, 1]), ReadSlot(slot), save => saved = save,
+        var surface = new Ultima1Session(new(3, 1, [1, 1, 1]), ReadSlot(slot), save => saved = save,
             NoSpawns, default);
 
         Assert.Equal(Ultima1ExitTransportOutcome.Exited, surface.ExitTransport());
@@ -535,7 +535,7 @@ public sealed class Ultima1SurfaceSessionTests
         var map = new OverworldMap<byte>(3, 1, [1, 1, 1]);
         Ultima1DosSave? saved = null;
         var writes = 0;
-        var surface = new Ultima1SurfaceSession(map, ReadSlot(original), slot =>
+        var surface = new Ultima1Session(map, ReadSlot(original), slot =>
         {
             if (++writes == 1)
                 throw new IOException("Simulated write failure.");
@@ -559,7 +559,7 @@ public sealed class Ultima1SurfaceSessionTests
         saved.WriteTo(written);
         Assert.Equal(original, written.ToArray());
 
-        var resumed = new Ultima1SurfaceSession(map, saved, _ => { }, NoSpawns, default);
+        var resumed = new Ultima1Session(map, saved, _ => { }, NoSpawns, default);
         resumed.TakeAction(OverworldAction.Wait);
         Assert.Equal(((2, 0), 0x10001u, 8), (resumed.Position, resumed.Turns, (int)resumed.Food));
     }
@@ -664,7 +664,7 @@ public sealed class Ultima1SurfaceSessionTests
         slot[0xe3] = 0xab;
         var rules = NoSpawns with { MonsterDamage = [0, 0, 0, 0, 2] };
         Ultima1DosSave? saved = null;
-        var surface = new Ultima1SurfaceSession(new(4, 1, [1, 1, 1, 1]), ReadSlot(slot), save => saved = save,
+        var surface = new Ultima1Session(new(4, 1, [1, 1, 1, 1]), ReadSlot(slot), save => saved = save,
             rules, default);
 
         Assert.Equal(new(Ultima1AttackOutcome.Killed, 27, 24), surface.Attack(OverworldAction.East));
@@ -881,14 +881,14 @@ public sealed class Ultima1SurfaceSessionTests
         SetWord(data, 0x370a, 6);
         SetWord(data, 0x28aa + 12, 0x90);
         Encoding.ASCII.GetBytes("Intellect", data.AsSpan(0x90));
-        var rules = NoSpawns with { Locations = new(data) };
+        var rules = NoSpawns with { Locations = Ultima1DosLayout.ReadLocations(data) };
         var slot = MakeSlot();
         SetWord(slot, 0x22, 20);
         SetWord(slot, 0x48, ushort.MaxValue);
         SetWord(slot, 0xa8, ushort.MaxValue);
         var map = new OverworldMap<byte>(4, 1, [1, 1, 1, 1]);
         Ultima1DosSave? saved = null;
-        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), save => saved = save, rules, default);
+        var surface = new Ultima1Session(map, ReadSlot(slot), save => saved = save, rules, default);
 
         Assert.Equal("Obelisk", surface.InformAndSearch().Description);
         Assert.Equal(20, surface.Character.Intelligence);
@@ -900,7 +900,7 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(22, saved.Intelligence);
         Assert.Equal(2u, saved.SurfaceTurns);
 
-        var resumed = new Ultima1SurfaceSession(map, saved, _ => { }, rules, default);
+        var resumed = new Ultima1Session(map, saved, _ => { }, rules, default);
         var repeat = Assert.IsType<Ultima1SignpostVisit>(resumed.Enter().Signpost);
         Assert.False(repeat.QuestCompleted);
         Assert.Equal(Ultima1SignpostEffect.NoEffect, repeat.Effect);
@@ -922,8 +922,8 @@ public sealed class Ultima1SurfaceSessionTests
         SetPosition(slot, 10, 7);
         SetWord(slot, 0x30, 1);
         PutObject(slot, 1, 27, x: 12, y: 7, hits: 10);
-        var surface = new Ultima1SurfaceSession(map, ReadSlot(slot), _ => { },
-            NoSpawns with { Locations = new(data) }, default, _ => new byte[38 * 18]);
+        var surface = new Ultima1Session(map, ReadSlot(slot), _ => { },
+            NoSpawns with { Locations = Ultima1DosLayout.ReadLocations(data) }, default, _ => new byte[38 * 18]);
 
         var castle = Assert.IsType<Ultima1SettlementEntry>(surface.Enter().Area);
         Assert.True(castle.KingIsProtected);
@@ -959,22 +959,18 @@ public sealed class Ultima1SurfaceSessionTests
         PutObject(slot, 0, (ushort)(10 + mount), x: 2, y: 2, hits: 0);
         PutObject(slot, 1, 27, x: 3, y: 2, hits: 10);
         var image = new byte[0xd480 + 0x3a23];
-        byte[] floorRoutine =
-        [
-            0xc7, 0x06, 0x0e, 0xae, 0x03, 0x00, // Set geometry at (2,1).
-            0xc7, 0x06, 0x10, 0xae, 0x04, 0x00, // Set creature index.
-            0xc7, 0x06, 0x12, 0xae, 0x05, 0x00, // Set fixture.
-            0xb4, 0x2c, 0xcd, 0x21,             // Read DOS local time into CX and DX.
-            0x89, 0x16, 0x14, 0xae,             // Copy seconds and hundredths to hit points.
-            0xc3
-        ];
-        floorRoutine.CopyTo(image.AsSpan(0x4761));
         data.CopyTo(image.AsSpan(0xd480));
         using var loadImage = new MemoryStream(image);
-        var imported = Ultima1SurfaceRules.Read(loadImage);
+        var imported = Ultima1DosLayout.Read(loadImage);
         var clock = new DungeonClock { Time = new(2026, 12, 5, 0, 0, 0, TimeSpan.Zero) };
-        var surface = new Ultima1SurfaceSession(new(5, 5, tiles), ReadSlot(slot), _ => { },
-            NoSpawns with { Locations = imported.Locations, Dungeon = imported.Dungeon }, clock.GetLocalNow(), clock: clock);
+        var surface = new Ultima1Session(new(5, 5, tiles), ReadSlot(slot), _ => { },
+            NoSpawns with
+            {
+                Locations = imported.Locations,
+                DungeonFloors = (_, _, _, _, time) => TestFloor(cells =>
+                    cells[FloorIndex(2, 1)] = new(3, 4, 5, ClockWord(time)))
+            },
+            clock.GetLocalNow(), clock: clock);
         var objectsBeforeEntry = surface.CaptureCharacter().ReadSurfaceObjects();
         clock.Time = clock.Time.AddMilliseconds(1230);
 
@@ -1000,6 +996,37 @@ public sealed class Ultima1SurfaceSessionTests
     }
 
     [Fact]
+    public void DungeonEntryBuildsTheFloorWithThePortedGeneratorByDefault()
+    {
+        var data = new byte[0x3718];
+        PutLandmark(data, 49, 2, 2, "Hollow");
+        var slot = MakeSlot();
+        SetPosition(slot, 2, 2);
+        SetWord(slot, 0x32, 42);
+        PutObject(slot, 0, 10, x: 2, y: 2, hits: 0);
+        var image = new byte[0xd480 + 0x3a23];
+        data.CopyTo(image.AsSpan(0xd480));
+        using var loadImage = new MemoryStream(image);
+        var imported = Ultima1DosLayout.Read(loadImage);
+        var clock = new DungeonClock { Time = new(2026, 12, 5, 13, 7, 41, 250, TimeSpan.Zero) };
+        var surface = new Ultima1Session(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()), ReadSlot(slot),
+            _ => { }, NoSpawns with { Locations = imported.Locations }, clock.GetLocalNow(), clock: clock);
+
+        var entry = Assert.IsType<Ultima1DungeonEntry>(surface.Enter().Area);
+
+        var expected = Ultima1DungeonFloor.Build(42, (2, 2), 1, (1, 1), new(13, 7, 41, 25));
+        for (var y = 0; y < Ultima1DungeonFloor.Side; y++)
+        {
+            for (var x = 0; x < Ultima1DungeonFloor.Side; x++)
+            {
+                Assert.True(entry.Floor.TryGetTerrain((x, y), out var cell));
+                Assert.Equal(expected[x, y], cell);
+            }
+        }
+        Assert.Equal(Ultima1DungeonFloor.UpLadder, expected[1, 1].Geometry);
+    }
+
+    [Fact]
     public void DungeonTraversalPreservesOutdoorStateUntilKlimbReturnsToTheSurface()
     {
         var data = new byte[0x3a23];
@@ -1011,30 +1038,8 @@ public sealed class Ultima1SurfaceSessionTests
         Encoding.ASCII.GetBytes(" downwards ", data.AsSpan(0xccc));
         var image = new byte[0xd480 + data.Length];
         data.CopyTo(image.AsSpan(0xd480));
-        byte[] floorRoutine =
-        [
-            0xc7, 0x06, 0xb6, 0xad, 7, 0,       // Up ladder at (1,1).
-            0xc7, 0x06, 0xb8, 0xad, 255, 255,   // No creature on the up ladder.
-            0xc7, 0x06, 0xbe, 0xad, 3, 0,       // Doorway at (1,2).
-            0xc7, 0x06, 0xc0, 0xad, 255, 255,   // No creature in the doorway.
-            0xc7, 0x06, 0xc6, 0xad, 3, 0,       // Another doorway at (1,3).
-            0xc7, 0x06, 0xc8, 0xad, 255, 255,
-            0xc7, 0x06, 0x66, 0xad, 1, 0,       // Wall at (0,2).
-            0xc7, 0x06, 0x18, 0xae, 4, 0,       // Creature at (2,2).
-            0xa1, 0x50, 0xad,                   // Put ladder 6 or 7 at (2,1), according to depth.
-            0x05, 5, 0,
-            0xa3, 0x0e, 0xae,
-            0xc7, 0x06, 0x10, 0xae, 255, 255,
-            0x83, 0x3e, 0x3e, 0xad, 2,         // Place a creature there if the player rode the ladder.
-            0x75, 6,
-            0xc7, 0x06, 0x10, 0xae, 5, 0,
-            0xb4, 0x2c, 0xcd, 0x21,            // Copy clock seconds and hundredths to the ladder cell.
-            0x89, 0x16, 0x14, 0xae,
-            0xc3
-        ];
-        floorRoutine.CopyTo(image.AsSpan(0x4761));
         using var loadImage = new MemoryStream(image);
-        var imported = Ultima1SurfaceRules.Read(loadImage);
+        var imported = Ultima1DosLayout.Read(loadImage);
         var slot = MakeSlot();
         SetPosition(slot, 2, 2);
         SetWord(slot, 0x30, 1);
@@ -1042,10 +1047,23 @@ public sealed class Ultima1SurfaceSessionTests
         PutObject(slot, 0, 11, x: 2, y: 2, hits: 0);
         PutObject(slot, 1, 12, x: 3, y: 2, hits: 0);
         var clock = new DungeonClock { Time = new(2026, 12, 5, 0, 0, 0, TimeSpan.Zero) };
-        var surface = new Ultima1SurfaceSession(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()),
+        var surface = new Ultima1Session(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()),
             ReadSlot(slot), _ => { }, NoSpawns with
             {
-                Locations = imported.Locations, Dungeon = imported.Dungeon, Text = imported.Text
+                Locations = imported.Locations,
+                Text = imported.Text,
+                DungeonFloors = (_, _, depth, position, time) => TestFloor(cells =>
+                {
+                    cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.UpLadder, -1, 0, 0);
+                    cells[FloorIndex(1, 2)] = new(Ultima1DungeonFloor.Doorway, -1, 0, 0);
+                    cells[FloorIndex(1, 3)] = new(Ultima1DungeonFloor.Doorway, -1, 0, 0);
+                    cells[FloorIndex(0, 2)] = new(Ultima1DungeonFloor.Wall, 0, 0, 0);
+                    cells[FloorIndex(2, 2)] = new(0, 4, 0, 0);
+
+                    // A ladder at (2,1): down on depth 1, up on depth 2, with a creature if the player rode it.
+                    cells[FloorIndex(2, 1)] = new((ushort)(depth + 5), (short)(position.X == 2 ? 5 : -1), 0,
+                        ClockWord(time));
+                })
             }, clock.GetLocalNow(), clock: clock);
         var surfaceObjects = surface.CaptureCharacter().ReadSurfaceObjects();
         var entry = Assert.IsType<Ultima1DungeonEntry>(surface.Enter().Area);
@@ -1123,7 +1141,18 @@ public sealed class Ultima1SurfaceSessionTests
     [InlineData(9900, 150, 99)]
     [InlineData(9999, 1000, 0)]
     public void DungeonExitAwardUsesTheDosHitPointCap(ushort hits, ushort accumulated, short applied) =>
-        Assert.Equal(applied, Ultima1SurfaceSession.ExitHitPointAward(hits, accumulated));
+        Assert.Equal(applied, Ultima1Session.ExitHitPointAward(hits, accumulated));
+
+    private static Ultima1DungeonFloorResult TestFloor(Action<Ultima1DungeonCell[]> fill)
+    {
+        var cells = new Ultima1DungeonCell[Ultima1DungeonFloor.Side * Ultima1DungeonFloor.Side];
+        fill(cells);
+        return new(cells, 0);
+    }
+
+    private static int FloorIndex(int x, int y) => Ultima1DungeonFloor.Side * y + x;
+
+    private static ushort ClockWord(Ultima1DosClock time) => (ushort)((time.Second << 8) | time.Hundredths);
 
     private sealed class DungeonClock : TimeProvider
     {
@@ -1725,7 +1754,7 @@ public sealed class Ultima1SurfaceSessionTests
         return tiles;
     }
 
-    private static Ultima1SurfaceSession StartSettlement(int landmark, byte[] slot, byte[] tiles,
+    private static Ultima1Session StartSettlement(int landmark, byte[] slot, byte[] tiles,
         Ultima1SettlementActor[] actors, ushort seed = 49152, OverworldMap<byte>? ground = null,
         (byte X, byte Y)? exterior = null)
     {
@@ -1750,9 +1779,10 @@ public sealed class Ultima1SurfaceSessionTests
         ground ??= exterior is null
             ? new(15, 10, Enumerable.Repeat((byte)1, 150).ToArray())
             : new(168, 156, Enumerable.Repeat((byte)1, 168 * 156).ToArray());
-        var surface = new Ultima1SurfaceSession(ground,
-            ReadSlot(slot), _ => { }, NoSpawns with { Locations = new(data), Text = new(data) }, default,
-            _ => (byte[])tiles.Clone());
+        var surface = new Ultima1Session(ground,
+            ReadSlot(slot), _ => { },
+            NoSpawns with { Locations = Ultima1DosLayout.ReadLocations(data), Text = Ultima1DosLayout.ReadText(data) },
+            default, _ => (byte[])tiles.Clone());
         surface.Enter();
         return surface;
     }
@@ -1889,7 +1919,7 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal((0, 0, 1u), ((int)surface.Coin, (int)surface.Experience, surface.Turns));
     }
 
-    private static Ultima1SurfaceRules InventoryRules()
+    private static Ultima1Rules InventoryRules()
     {
         var data = new byte[0x3a23];
         var nameOffset = 0x2a00;
@@ -1934,13 +1964,13 @@ public sealed class Ultima1SurfaceSessionTests
         var loadImage = new byte[0xd480 + data.Length];
         data.CopyTo(loadImage.AsSpan(0xd480));
         using var stream = new MemoryStream(loadImage);
-        var imported = Ultima1SurfaceRules.Read(stream);
+        var imported = Ultima1DosLayout.Read(stream);
         return NoSpawns with { Inventory = imported.Inventory, Text = imported.Text };
 
         void PutText(int offset, string value) => Encoding.ASCII.GetBytes(value, data.AsSpan(offset));
     }
 
-    private static Ultima1SurfaceSession Start(OverworldMap<byte> map, byte[] slot, Ultima1SurfaceRules? rules = null) =>
+    private static Ultima1Session Start(OverworldMap<byte> map, byte[] slot, Ultima1Rules? rules = null) =>
         new(map, ReadSlot(slot), _ => { }, rules ?? NoSpawns, default);
 
     private static void SetPosition(byte[] slot, ushort x, ushort y)

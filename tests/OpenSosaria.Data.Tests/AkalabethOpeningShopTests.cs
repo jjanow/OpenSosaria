@@ -18,8 +18,6 @@ public sealed class AkalabethOpeningShopTests
         }
         """;
 
-    private static readonly RulesProfile Retail = RulesProfile.Resolve("akalabeth-apple2-retail", "akalabeth");
-
     [Fact]
     public void OpeningPurchaseMatchesTheRecordedInventoryAndGold()
     {
@@ -94,7 +92,7 @@ public sealed class AkalabethOpeningShopTests
     [Fact]
     public void StartingTheShopRequiresASelectedClass()
     {
-        var creation = Retail.CreateCharacterCreation(new ApplesoftRandom());
+        var creation = new AkalabethCharacterCreation(new ApplesoftRandom());
 
         Assert.Throws<InvalidOperationException>(() => OpenShop(creation));
     }
@@ -117,7 +115,7 @@ public sealed class AkalabethOpeningShopTests
 
     private static AkalabethCharacterCreation CreateCharacter(ApplesoftRandom random, AkalabethClass characterClass)
     {
-        var creation = Retail.CreateCharacterCreation(random);
+        var creation = new AkalabethCharacterCreation(random);
         Assert.True(creation.SubmitNumber("42"));
         Assert.True(creation.SubmitNumber("1"));
         creation.ReviewRoll(accept: true);
@@ -128,6 +126,6 @@ public sealed class AkalabethOpeningShopTests
     private static AkalabethOpeningShop OpenShop(AkalabethCharacterCreation creation, string json = Offers)
     {
         using var ruleTable = new MemoryStream(Encoding.UTF8.GetBytes(json));
-        return ModuleRules.ReadOpeningShop(ruleTable, Retail, creation);
+        return ModuleRules.ReadOpeningShop(ruleTable, creation);
     }
 }

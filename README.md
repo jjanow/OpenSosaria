@@ -12,10 +12,11 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 - **Bring your own files.** OpenSosaria ships no original game data. A built-in importer reads your own copy of each
   game (for example the DOS versions sold today, or disk images of the original releases) and builds the game data on
   your machine.
-- **Faithful first.** Each game plays 1:1 with a chosen original version. The original program is studied routine by
-  routine and its behaviour ported whole, checked side by side against the original running in an emulator. Anything
-  not yet confirmed is marked `[?]` in the specs and the code; nothing is guessed. Where the program and the manual
-  disagree, the difference is written up.
+- **Compatible first.** Each game behaves as a chosen original version does, so your saves, maps and the manual's
+  instructions all work. The engine is our own code: each rule is written up as a behavioural spec, implemented in
+  C#, and checked against your copy of the original running in an emulator. Anything not yet confirmed is marked
+  `[?]` in the specs and the code; nothing is guessed. Where the program and the manual disagree, the difference
+  is written up.
 - **Quality of life as options.** Conveniences that later games and ports added (mouse support, larger maps, faster
   animation, better menus, auto-mapping and the like) are settings you switch on. Off means the original.
 - **Keyboard, mouse and gamepad**: each one plays every game on its own.
@@ -39,21 +40,12 @@ Headless sessions can load startup text and start character creation and the ope
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
 
-**Ultima I DOS startup and format verification.** The importer reads the 25 files from the extracted 1987
-retail DOS edition of the remake. It decodes the overworld, settlement layouts and DOS graphics,
-and verifies that it can reconstruct every input file. Headless startup supports character creation
-and the four-slot DOS roster. The selected character can start a headless overworld session at the saved
-position. The session supports walking or movement from a mounted save, explicit and idle passes,
-a tile-frame viewport, and saving to the selected slot. Ready selects a weapon, armour or spell.
-Outdoor Cast uses the readied spell, including Prayer, Magic Missile and Kill. Ztats exposes live
-statistics and possessions across inventory pages. Outdoor resurrection restores life and food
-and applies the DOS equipment and transport losses. Headless town and castle play supports movement,
-local actors, player attacks, and returning to the overworld. Town counters buy and sell armour
-and weapons, sell food and vehicles, and serve ale and advice. Magic shops display their stock
-and prices, including the experience cost for Kill. Castle audiences offer healing and quests.
-The fourth-quadrant gem reward grants nine cache pickups for that visit. Use Get on a cache tile
-or from one tile away horizontally or vertically. Headless dungeon play supports entry, relative
-turning and stepping, climbing ladders and returning to the overworld. Ultima I gameplay is in development.
+**Ultima I is in development and not yet playable in the Client.** The importer reads the 25 files of the 1987
+retail DOS edition of the remake and verifies that it can reconstruct each one. The rules run in headless
+tests so far: character creation and the four-slot DOS roster, outdoor travel on foot and by vehicle, combat,
+spells, inventory, death and resurrection, town shops, castle audiences and quests, and dungeon entry, floors,
+movement and ladders. Dungeon encounters, space and the ending are still to come, followed by the Client screens.
+Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 
@@ -133,12 +125,12 @@ dotnet test OpenSosaria.sln --configuration Release --no-build
 
 | Path | What it is |
 |---|---|
-| `src/OpenSosaria.Core` | Rules, game state, world, conversation, combat, saves. No graphics; unit-tested. |
-| `src/OpenSosaria.Data` | The open game-data format, schemas and loaders. |
+| `src/OpenSosaria.Core` | Rules, game state and sessions, one folder per game plus the shared map session. No graphics; unit-tested. |
+| `src/OpenSosaria.Data` | Loads imported modules and turns their tables and text into Core's rule data. |
 | `src/OpenSosaria.Importer` | Converts your original games (and their saves) into game data. |
 | `src/OpenSosaria.Importer.Cli` | Command-line entry point for the importer. |
 | `src/OpenSosaria.Client` | The MonoGame front end. |
-| `src/OpenSosaria.Tools` | Developer tools: viewers, script runners, comparisons against the originals. |
+| `src/OpenSosaria.Tools` | Placeholder for developer tools; empty so far. |
 | `tests/` | Tests for each project. |
 
 ## License
