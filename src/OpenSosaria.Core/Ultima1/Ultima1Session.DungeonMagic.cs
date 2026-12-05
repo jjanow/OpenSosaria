@@ -51,8 +51,7 @@ public sealed partial class Ultima1Session
             {
                 case Ultima1Spell.Open when tile.Fixture == Coffin:
                 case Ultima1Spell.Unlock when tile.Fixture == Chest:
-                    ChangeDungeonCell(dungeon, position, tile with { Fixture = NoFixture });
-                    var coin = AwardDungeonCoin(random.Roll(3, dungeon.Depth * dungeon.Depth + 9), text);
+                    var coin = LootDungeonContainer(dungeon, tile, text);
                     var container = text.Read(spell == Ultima1Spell.Open ? DungeonCoffin : DungeonChest);
                     return (Ultima1CastOutcome.OpenedContainer, container + text.Read(DungeonContainerOpened) + "\n" + coin, null);
 

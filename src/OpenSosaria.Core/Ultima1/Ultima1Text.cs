@@ -57,7 +57,10 @@ internal enum Ultima1Text
     ZtatsHeading, ZtatsPlayerPrefix,
 
     // Inform and search.
-    InformTownPrefix, InformWater, InformWoods, InformContinentPrefix
+    InformTownPrefix, InformWater, InformWoods, InformContinentPrefix,
+
+    DungeonSearchPrefix, DungeonSecretDoorFound, DungeonSearchNothing, DungeonOpenCoffin, DungeonUnlockChest,
+    DungeonNoContainer, DungeonChestTrap
 }
 
 /// <summary>Indexed lists of names.</summary>

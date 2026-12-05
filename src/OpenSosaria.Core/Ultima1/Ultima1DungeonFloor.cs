@@ -245,10 +245,16 @@ public static class Ultima1DungeonFloor
         }
         while ((usedTypes & (1 << choice)) != 0);
 
+        ref var destination = ref cells[Side * y + x];
+        destination = AddCreature(destination, depth, choice, ref usedTypes, random);
+    }
+
+    internal static Ultima1DungeonCell AddCreature(Ultima1DungeonCell cell, int depth, int choice,
+        ref int usedTypes, Ultima1Random random)
+    {
         usedTypes |= 1 << choice;
         var type = (depth - 1) / 2 * CreatureTypesPerBand + choice;
-        ref var destination = ref cells[Side * y + x];
-        destination = destination with
+        return cell with
         {
             CreatureIndex = (short)type,
             HitPoints = (ushort)(random.Roll(1, depth * depth + 1) + 10 + type)

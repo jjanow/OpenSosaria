@@ -144,9 +144,14 @@ public sealed partial class Ultima1Session
         }
 
         var stolenWeapon = creature == DungeonThief ? StealDungeonWeapon() : null;
+        ApplyDungeonDamage(damage);
+        RecordDungeonAttack(position, creature, Ultima1DungeonAttackOutcome.Hit, damage, stolenWeapon);
+    }
+
+    private void ApplyDungeonDamage(int damage)
+    {
         var remaining = unchecked((short)(Character.HitPoints - damage));
         Character = Character.WithHitPoints((ushort)Math.Clamp((int)remaining, 0, Ultima1World.CounterCap));
-        RecordDungeonAttack(position, creature, Ultima1DungeonAttackOutcome.Hit, damage, stolenWeapon);
     }
 
     private int? StealDungeonWeapon()
