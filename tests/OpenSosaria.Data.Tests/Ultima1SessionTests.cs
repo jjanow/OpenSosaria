@@ -521,8 +521,69 @@ public sealed class Ultima1SessionTests
         }
         else
         {
-            Assert.Equal((0, 0u, 8), ((int)surface.TransportIndex, surface.Turns, (int)surface.Food));
-            Assert.Equal(result, surface.Board());
+            var transfer = Assert.IsType<Ultima1OverlayTransfer>(surface.OverlayTransfer);
+            Assert.Equal(frame == 17 ? Ultima1Overlay.Space : Ultima1Overlay.TimeMachine, transfer.Destination);
+            Assert.Equal(((ushort)(frame - 11), 0u, (ushort)8),
+                (transfer.Character.TransportIndex, surface.Turns, surface.Food));
+            Assert.Equal((ushort)frame, Assert.Single(transfer.Character.ReadSurfaceObjects()).Frame);
+            Assert.Throws<InvalidOperationException>(() => surface.Board());
+            Assert.False(surface.PollIdle());
+        }
+    }
+
+    [Theory]
+    [InlineData(17, false)]
+    [InlineData(17, true)]
+    [InlineData(18, true)]
+    public void OverlayTransferRestoresTheReturnedRecordWithoutWritingTheRoster(int frame, bool defeat)
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 1, 0);
+        SetWord(slot, 0xac, 543);
+        SetWord(slot, 0xae, 4);
+        for (var offset = 0x4c; offset <= 0x52; offset += 2)
+            SetWord(slot, offset, 1);
+        PutObject(slot, 1, (ushort)frame, x: 1, y: 0, hits: 0);
+        PutObject(slot, 2, 16, x: 0, y: 0, hits: 0);
+        slot[0xda] = 73;
+        slot[0x333] = 99;
+        var surface = new Ultima1Session(new(3, 1, [1, 1, 1]), ReadSlot(slot),
+            _ => throw new InvalidOperationException("An overlay must not write the roster."), NoSpawns, default);
+        surface.Board();
+
+        using var stream = new MemoryStream();
+        surface.OverlayTransfer!.Character.WriteTo(stream);
+        var bytes = stream.ToArray();
+        Assert.Equal((ushort)1, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(0xaa)));
+        Assert.Equal((byte)73, bytes[0xca]);
+        Assert.Equal((byte)99, bytes[0x333]);
+        SetWord(bytes, 0x24, 91);
+        SetWord(bytes, 0x26, 623);
+        SetWord(bytes, 0xa6, 20);
+        if (defeat && frame == 17)
+        {
+            SetWord(bytes, 0x16, 0);
+            SetWord(bytes, 0x28, 0);
+        }
+
+        if (frame == 18)
+            surface.ReturnFromTimeMachineDefeat(ReadSlot(bytes));
+        else
+            surface.ReturnToSurface(ReadSlot(bytes));
+
+        Assert.Null(surface.OverlayTransfer);
+        Assert.Equal(0x0004021fu, surface.Turns);
+        Assert.Equal((1, 0), surface.Position);
+        Assert.Equal((ushort)(frame - 11), surface.TransportIndex);
+        Assert.Equal((ushort)623, surface.Experience);
+        Assert.Equal((ushort)20, surface.Character.EnemyVesselsDestroyed);
+        Assert.Equal(!defeat, surface.IsAlive);
+        Assert.Equal((ushort)(defeat ? 0 : 91), surface.Coin);
+        if (!defeat)
+        {
+            Assert.Equal((ushort)8, surface.Food);
+            Assert.Equal(Ultima1ExitTransportOutcome.Exited, surface.ExitTransport());
+            Assert.Equal(Ultima1BoardOutcome.SpaceTransferRequired, surface.Board());
         }
     }
 
