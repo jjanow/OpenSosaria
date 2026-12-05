@@ -1458,6 +1458,74 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.All(Enumerable.Range(1, 5), i => Assert.Equal(0, surface.Character.GetArmourQuantity(i)));
     }
 
+    [Theory]
+    [InlineData(0, 0, 55)]
+    [InlineData(0, -1, 55)]
+    [InlineData(1, 0, 57)]
+    [InlineData(0, 1, 59)]
+    [InlineData(-1, 0, 59)]
+    [InlineData(1, 1, 0)]
+    public void CastleGetUsesTheCurrentTileOrCardinalNeighborAndSpendsOnePermission(int dx, int dy, byte reward)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x3a + 2 * 8, 1);
+        var tiles = ThroneSettlement();
+        var marker = reward == 0 ? (byte)55 : reward;
+        var cachePosition = (X: 2 + dx, Y: 9 + dy);
+        tiles[cachePosition.Y * 38 + cachePosition.X] = marker;
+        if (dx == 0 && dy == 0)
+            tiles[8 * 38 + 2] = 59;
+        var surface = StartSettlement(40, slot, tiles, [], exterior: (135, 105));
+        surface.StartTransact();
+        surface.EnterCastleAudienceKey(' ');
+        surface.TakeAction(OverworldAction.East);
+        surface.TakeAction(OverworldAction.East);
+        var foodBefore = surface.Food;
+        var turnsBefore = surface.Turns;
+
+        var response = surface.TakeAction(Ultima1OutdoorCommand.Get);
+
+        var state = surface.CurrentSettlement!;
+        Assert.False(response.PlayRejectionSound);
+        Assert.Equal(reward == 0 ? 9 : 8, state.CachePermissions);
+        Assert.Equal(turnsBefore + 1, surface.Turns);
+        Assert.Equal((2, 9), state.Position);
+        Assert.True(state.Layout.TryGetTerrain(cachePosition, out var remainingMarker));
+        Assert.Equal(marker, remainingMarker);
+        Assert.Equal(reward == 55 ? 1 : 0, Enumerable.Range(1, 5).Sum(i => surface.Character.GetArmourQuantity(i)));
+        Assert.Equal(reward == 59 ? 1 : 0, Enumerable.Range(1, 15).Sum(i => surface.Character.GetWeaponQuantity(i)));
+        if (reward == 57)
+            Assert.InRange(surface.Food - foodBefore, 2, 31);
+        else
+            Assert.Equal(foodBefore, surface.Food);
+    }
+
+    [Fact]
+    public void CastleGetSpendsPermissionsEvenWhenFoodIsCappedAndRefusesWhenExhausted()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x28, 9999);
+        SetWord(slot, 0x38, 1);
+        SetWord(slot, 0x3a + 2 * 8, 1);
+        var tiles = ThroneSettlement();
+        tiles[9 * 38 + 1] = 57;
+        var surface = StartSettlement(40, slot, tiles, [], exterior: (135, 105));
+        Assert.True(surface.TakeAction(Ultima1OutdoorCommand.Get).PlayRejectionSound);
+        surface.StartTransact();
+        surface.EnterCastleAudienceKey(' ');
+
+        for (var remaining = 8; remaining >= 0; remaining--)
+        {
+            Assert.False(surface.TakeAction(Ultima1OutdoorCommand.Get).PlayRejectionSound);
+            Assert.Equal(remaining, surface.CurrentSettlement!.CachePermissions);
+        }
+
+        Assert.True(surface.TakeAction(Ultima1OutdoorCommand.Get).PlayRejectionSound);
+        Assert.Equal(0, surface.CurrentSettlement!.CachePermissions);
+        Assert.Equal(9999, surface.Food);
+        Assert.Equal(13u, surface.Turns);
+    }
+
     private static byte[] ThroneSettlement()
     {
         var tiles = OpenSettlement();

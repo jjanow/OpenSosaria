@@ -231,15 +231,8 @@ public sealed partial class Ultima1SurfaceSession
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
     {
-        if (command == Ultima1OutdoorCommand.Get && settlement is { IsTown: true })
-        {
-            BeginSettlementCommand();
-            var townText = RequireText();
-            var refusal = new Ultima1OutdoorResponse(townText.Read(0xc25) + townText.Read(0xc29) + townText.Read(0x235),
-                Character.SoundEnabled);
-            areas.TakeAction(OverworldAction.Wait);
-            return refusal;
-        }
+        if (command == Ultima1OutdoorCommand.Get && settlement is { } getSite)
+            return Get(getSite);
 
         if (command == Ultima1OutdoorCommand.Steal && settlement is { } local)
             return Steal(local);
