@@ -168,6 +168,7 @@ internal static class Ultima1DosLayout
         Ultima1NameList.Continents => 0x3174,
         Ultima1NameList.Directions => 0x37d4,
         Ultima1NameList.Incantations => 0x2b56,
+        Ultima1NameList.DungeonCreatures => 0x3930,
         _ => throw new ArgumentOutOfRangeException(nameof(list))
     };
 
@@ -248,6 +249,15 @@ internal static class Ultima1DosLayout
         Ultima1Text.DungeonExitAwardPrefix => 0x0b8d,
         Ultima1Text.DungeonExitAwardUnit => 0x0cbf,
         Ultima1Text.DungeonExitAwardSuffix => 0x0cc5,
+        Ultima1Text.DungeonAttackPrefix => 0x16f0,
+        Ultima1Text.DungeonAttackSuffix => 0x018d,
+        Ultima1Text.DungeonHitPrefix => 0x01ac,
+        Ultima1Text.DungeonArmourDestroyed => 0x16fd,
+        Ultima1Text.DungeonFoodStolen => 0x170e,
+        Ultima1Text.DungeonMentalAttack => 0x1729,
+        Ultima1Text.DungeonWeaponStolen => 0x1738,
+        Ultima1Text.DungeonWeaponVowelArticleEnding => 0x1746,
+        Ultima1Text.DungeonMimic => 0x085d,
         Ultima1Text.GetInTown => 0x0c29,
         Ultima1Text.NothingHere => 0x0c14,
         Ultima1Text.CacheRefusedLine1 => 0x0bef,

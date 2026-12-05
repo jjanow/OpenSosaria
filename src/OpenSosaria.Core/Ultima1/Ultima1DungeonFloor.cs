@@ -259,7 +259,7 @@ public static class Ultima1DungeonFloor
         hitPoints[x, y] = (ushort)(random.Roll(1, depth * depth + 1) + 10 + type);
     }
 
-    private static bool BlocksContents(ushort geometry) => geometry is Wall or ConcealedDoor or ForceField;
+    internal static bool BlocksContents(ushort geometry) => geometry is Wall or ConcealedDoor or ForceField;
 
     /// <summary>The encounter generator, as far as floor construction uses it.</summary>
     private struct Random(ushort seed)

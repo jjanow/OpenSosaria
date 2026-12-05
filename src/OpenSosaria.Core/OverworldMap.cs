@@ -21,6 +21,7 @@ public sealed class OverworldMap<TTerrain>
 
     public int Width { get; }
     public int Height { get; }
+    internal ReadOnlySpan<TTerrain> Tiles => tiles;
 
     public bool TryGetTerrain((int X, int Y) position, [MaybeNullWhen(false)] out TTerrain terrain)
     {

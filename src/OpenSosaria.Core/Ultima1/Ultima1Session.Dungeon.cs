@@ -60,8 +60,7 @@ public sealed partial class Ultima1Session
     private static OverworldOutcome DungeonStepOutcome(Ultima1DungeonEntry dungeon, (int X, int Y) target)
     {
         if (!dungeon.Floor.TryGetTerrain(target, out var destination) ||
-            destination.Geometry is Ultima1DungeonFloor.Wall or Ultima1DungeonFloor.ConcealedDoor or
-                Ultima1DungeonFloor.ForceField)
+            Ultima1DungeonFloor.BlocksContents(destination.Geometry))
             return OverworldOutcome.ImpassableTerrain;
 
         dungeon.Floor.TryGetTerrain(dungeon.Position, out var origin);

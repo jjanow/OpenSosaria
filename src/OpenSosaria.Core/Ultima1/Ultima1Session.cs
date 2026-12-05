@@ -85,6 +85,7 @@ public sealed partial class Ultima1Session
         Coin = character.Coin;
         Experience = character.Experience;
         LastHostileAttacks = hostileAttacks.AsReadOnly();
+        LastDungeonAttacks = dungeonAttacks.AsReadOnly();
         session = CreateTravelSession(map, new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns,
             new(character.Food, 1, character.TransportIndex)));
         areas = new(session, ReturnFromSettlement);
@@ -101,7 +102,8 @@ public sealed partial class Ultima1Session
     public ushort TransportIndex => session.State.Player.TransportIndex;
     public ushort Coin { get; private set; }
     public ushort Experience { get; private set; }
-    public bool IsAlive => resurrectionTicks is null;
+    public bool IsAlive => resurrectionTicks is null &&
+        (AreaEntry is not Ultima1DungeonEntry || CanContinueDungeonTurn(Food));
     public Ultima1Resurrection? Resurrection => resurrectionTicks is int ticks
         ? new(rules.Text is { } text ? Character.Name + text.Read(DeathNoticeSuffix) : null,
             ticks >= DeathNoticeTicks ? rules.Text?.Read(ResurrectionNotice) : null,
