@@ -10,6 +10,10 @@ internal enum Ultima1Text
     QuestionMark, DropCommand, GetCommand, HyperJumpCommand, KlimbCommand, NoiseCommand, NoiseOn, NoiseOff,
     OpenCommand, StealCommand, TransactCommand, UnlockCommand, ViewChangeCommand, UnrecognizedCommand,
 
+    // Settlement Drop.
+    DropCategoryPrompt, DropAcknowledged, DropDonation, DropPencePrompt, DropNothing, DropCannotAfford,
+    DropSpellReward, DropItemHeading, DropWeaponPrompt, DropArmourPrompt, DropCancelled, DropItemSeparator,
+
     // Magic.
     SpellExhausted, CastDirectionPromptPrefix, CastDirectionPromptSuffix, SpellDungeonOnly, CastInvalidDirection,
     MagicMissileCast, KillCast, SpellFailed, PrayerAnswered, PrayerRemovedMonster, PrayerNoEffect,

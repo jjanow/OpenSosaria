@@ -43,12 +43,14 @@ through knighthood.
 **Ultima I is in development and not yet playable in the Client.** The importer reads the 25 files of the 1987
 retail DOS edition of the remake and verifies that it can reconstruct each one. Headless tests cover character
 creation and the four-slot DOS roster, outdoor travel on foot and by vehicle, and combat, spells, inventory,
-death and resurrection. They also cover town shops, castle audiences and quests, dungeon exploration and combat,
-interior commands, and spaceflight through landing or loss of the ship. The Mondain encounter, ending and Client
+death and resurrection. They also cover town shops, castle audiences and quests, settlement Drop and donations,
+dungeon exploration and combat, spaceflight, the time machine, and the final encounter and ending. The Client
 screens are still in development.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
+If you imported Ultima I before the importer added the headless rule resources, reimport into a new
+directory and keep your existing roster.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import ultima1-dos ultima1-module
