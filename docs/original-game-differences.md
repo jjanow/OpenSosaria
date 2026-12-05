@@ -6,6 +6,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-05, Ultima I chamber damage roll.** In the 1987 DOS retail remake, a weapon or Magic Missile
+  roll whose range is exactly two through two can stall the encounter. OpenSosaria continues with a base roll
+  of two and applies the ordinary multiplier where relevant. This rule is always active.
 - **2026-12-05, Ultima I dungeon evasion.** The 1987 DOS retail remake uses Stamina and
   equipped armour to determine whether a dungeon creature's attack misses. OpenSosaria uses
   Agility with the same threshold, armour term and damage rules. This behavior is always active.

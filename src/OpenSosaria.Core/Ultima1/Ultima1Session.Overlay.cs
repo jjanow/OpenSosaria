@@ -13,6 +13,7 @@ public sealed partial class Ultima1Session
 {
     public Ultima1OverlayTransfer? OverlayTransfer { get; private set; }
     public Ultima1SpaceFlight? Space { get; private set; }
+    public Ultima1MondainEncounter? Mondain { get; private set; }
 
     /// <summary>Resumes outdoor play from an overlay's returned INUSE.U1 record.</summary>
     public void ReturnToSurface(Ultima1DosSave character)
@@ -39,6 +40,7 @@ public sealed partial class Ultima1Session
         dungeonAttacks.Clear();
         OverlayTransfer = null;
         Space = null;
+        Mondain = null;
         CheckForDeath(character.Food);
     }
 
@@ -54,6 +56,7 @@ public sealed partial class Ultima1Session
     private void DepartSurface(int objectIndex, int transport, Ultima1Overlay overlay)
     {
         var spaceRules = overlay == Ultima1Overlay.Space ? rules.LoadSpace?.Invoke() : null;
+        var mondainRules = overlay == Ultima1Overlay.TimeMachine ? rules.LoadMondain?.Invoke() : null;
         objects[0] = objects[0] with { Frame = objects[objectIndex].Frame };
         objects.RemoveAt(objectIndex);
         var state = session.State;
@@ -66,6 +69,9 @@ public sealed partial class Ultima1Session
         OverlayTransfer = new(overlay, Character);
         if (spaceRules is not null)
             Space = new(Character, spaceRules, clock, ReturnToSurface);
+        if (mondainRules is not null)
+            Mondain = new(Character, mondainRules, RequireInventory(), RequireText(), clock.GetLocalNow(),
+                ReturnFromTimeMachineDefeat);
     }
 
     private void ValidateSurfaceTransport(Ultima1DosSave character)
