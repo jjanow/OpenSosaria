@@ -39,23 +39,28 @@ public sealed partial class Ultima1SurfaceSession
     public Ultima1TradePrompt? TradePrompt { get; private set; }
     public Ultima1TradeResult? LastTradeResult { get; private set; }
 
-    /// <summary>Opens the town counter at the character's current tile.</summary>
+    /// <summary>Opens the town counter or castle audience at the character's current tile.</summary>
     public void StartTransact()
     {
-        if (settlement is not { IsTown: true } town)
-            throw new InvalidOperationException("Town merchant transactions require a town.");
+        var local = settlement ?? throw new InvalidOperationException("Transactions require a settlement.");
 
         BeginSettlementCommand();
+        if (local.CastleNumber is int castleNumber)
+        {
+            StartCastleAudience(local, castleNumber);
+            return;
+        }
+
         LastTradeResult = null;
         var text = RequireText();
         var title = text.Read(0x1269);
-        if (town.GuardsAlerted)
+        if (local.GuardsAlerted)
         {
             FinishTrade(Ultima1TradeOutcome.GuardsAlerted, [title, text.Read(0x1272)]);
             return;
         }
 
-        var merchant = town.CounterAt(areas.ActiveArea.State.Position) switch
+        var merchant = local.CounterAt(areas.ActiveArea.State.Position) switch
         {
             54 or 55 => Ultima1Merchant.Armour,
             56 or 57 => Ultima1Merchant.Food,
@@ -269,21 +274,11 @@ public sealed partial class Ultima1SurfaceSession
 
     private void EnterFoodQuantity(Ultima1TradePrompt prompt, char key, Ultima1DosText text)
     {
-        var digits = prompt.QuantityInput;
-        if (key is '\b' or '\x01')
+        var (digits, submitted) = ReadQuantityKey(prompt.QuantityInput, key);
+        if (!submitted)
         {
-            TradePrompt = prompt with { QuantityInput = digits.Length == 0 ? digits : digits[..^1] };
+            TradePrompt = prompt with { QuantityInput = digits };
             return;
-        }
-        if (key is >= '0' and <= '9')
-        {
-            if (key != '0' || digits.Length > 0)
-                digits += key;
-            if (digits.Length < 4)
-            {
-                TradePrompt = prompt with { QuantityInput = digits };
-                return;
-            }
         }
 
         var packs = digits.Length == 0 ? 0 : int.Parse(digits, CultureInfo.InvariantCulture);
@@ -300,6 +295,17 @@ public sealed partial class Ultima1SurfaceSession
             var food = (ushort)Math.Clamp((int)unchecked((short)(Food + 10 * packs)), 0, 9999);
             FinishTrade(Ultima1TradeOutcome.Purchased, [text.Read(0x1225), text.Read(0xda6)], food);
         }
+    }
+
+    private static (string Digits, bool Submitted) ReadQuantityKey(string digits, char key)
+    {
+        if (key is '\b' or '\x01')
+            return (digits.Length == 0 ? digits : digits[..^1], false);
+        if (key is < '0' or > '9')
+            return (digits, true);
+        if (key != '0' || digits.Length > 0)
+            digits += key;
+        return (digits, digits.Length == 4);
     }
 
     private void ParkPurchasedTransport(int index)
