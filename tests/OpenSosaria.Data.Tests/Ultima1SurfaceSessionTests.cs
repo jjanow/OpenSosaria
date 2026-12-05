@@ -995,10 +995,135 @@ public sealed class Ultima1SurfaceSessionTests
             (surface.Position, surface.Turns, surface.Food, surface.TransportIndex));
         Assert.Equal(objectsBeforeEntry, surface.CaptureCharacter().ReadSurfaceObjects());
         Assert.Empty(surface.LastHostileAttacks);
-        Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.North));
         Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
         Assert.Equal(27u, surface.Turns);
     }
+
+    [Fact]
+    public void DungeonTraversalPreservesOutdoorStateUntilKlimbReturnsToTheSurface()
+    {
+        var data = new byte[0x3a23];
+        PutLandmark(data, 49, 2, 2, "Hollow");
+        Encoding.ASCII.GetBytes("Climb", data.AsSpan(0xcdc));
+        Encoding.ASCII.GetBytes(" huh?", data.AsSpan(0xce3));
+        Encoding.ASCII.GetBytes("Turn first", data.AsSpan(0xcea));
+        Encoding.ASCII.GetBytes(" upwards ", data.AsSpan(0xcb1));
+        Encoding.ASCII.GetBytes(" downwards ", data.AsSpan(0xccc));
+        var image = new byte[0xd480 + data.Length];
+        data.CopyTo(image.AsSpan(0xd480));
+        byte[] floorRoutine =
+        [
+            0xc7, 0x06, 0xb6, 0xad, 7, 0,       // Up ladder at (1,1).
+            0xc7, 0x06, 0xb8, 0xad, 255, 255,   // No creature on the up ladder.
+            0xc7, 0x06, 0xbe, 0xad, 3, 0,       // Doorway at (1,2).
+            0xc7, 0x06, 0xc0, 0xad, 255, 255,   // No creature in the doorway.
+            0xc7, 0x06, 0xc6, 0xad, 3, 0,       // Another doorway at (1,3).
+            0xc7, 0x06, 0xc8, 0xad, 255, 255,
+            0xc7, 0x06, 0x66, 0xad, 1, 0,       // Wall at (0,2).
+            0xc7, 0x06, 0x18, 0xae, 4, 0,       // Creature at (2,2).
+            0xa1, 0x50, 0xad,                   // Put ladder 6 or 7 at (2,1), according to depth.
+            0x05, 5, 0,
+            0xa3, 0x0e, 0xae,
+            0xc7, 0x06, 0x10, 0xae, 255, 255,
+            0x83, 0x3e, 0x3e, 0xad, 2,         // Place a creature there if the player rode the ladder.
+            0x75, 6,
+            0xc7, 0x06, 0x10, 0xae, 5, 0,
+            0xb4, 0x2c, 0xcd, 0x21,            // Copy clock seconds and hundredths to the ladder cell.
+            0x89, 0x16, 0x14, 0xae,
+            0xc3
+        ];
+        floorRoutine.CopyTo(image.AsSpan(0x4761));
+        using var loadImage = new MemoryStream(image);
+        var imported = Ultima1SurfaceRules.Read(loadImage);
+        var slot = MakeSlot();
+        SetPosition(slot, 2, 2);
+        SetWord(slot, 0x30, 1);
+        SetWord(slot, 0x38, 1);
+        PutObject(slot, 0, 11, x: 2, y: 2, hits: 0);
+        PutObject(slot, 1, 12, x: 3, y: 2, hits: 0);
+        var clock = new DungeonClock { Time = new(2026, 12, 5, 0, 0, 0, TimeSpan.Zero) };
+        var surface = new Ultima1SurfaceSession(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()),
+            ReadSlot(slot), _ => { }, NoSpawns with
+            {
+                Locations = imported.Locations, Dungeon = imported.Dungeon, Text = imported.Text
+            }, clock.GetLocalNow(), clock: clock);
+        var surfaceObjects = surface.CaptureCharacter().ReadSurfaceObjects();
+        var entry = Assert.IsType<Ultima1DungeonEntry>(surface.Enter().Area);
+
+        var turns = 1u;
+        var facing = OverworldAction.South;
+        Assert.Equal(0, entry.ExitHitPointAward);
+        Move(OverworldAction.North, OverworldOutcome.Moved, (1, 2));
+        Move(OverworldAction.North, OverworldOutcome.ImpassableTerrain, (1, 2));
+        Climb("Climb huh?", rejection: true);
+        facing = OverworldAction.West;
+        Move(OverworldAction.East, OverworldOutcome.Turned, (1, 2));
+        Move(OverworldAction.North, OverworldOutcome.ImpassableTerrain, (1, 2));
+        facing = OverworldAction.East;
+        Move(OverworldAction.South, OverworldOutcome.Turned, (1, 2));
+        Move(OverworldAction.North, OverworldOutcome.Occupied, (1, 2));
+        facing = OverworldAction.North;
+        Move(OverworldAction.West, OverworldOutcome.Turned, (1, 2));
+        Move(OverworldAction.North, OverworldOutcome.Moved, (1, 1));
+        facing = OverworldAction.East;
+        Move(OverworldAction.East, OverworldOutcome.Turned, (1, 1));
+        Move(OverworldAction.North, OverworldOutcome.Moved, (2, 1));
+        Climb("Climb\nTurn first", rejection: true);
+        Assert.Same(entry.Floor, Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry).Floor);
+
+        facing = OverworldAction.South;
+        Move(OverworldAction.East, OverworldOutcome.Turned, (2, 1));
+        clock.Time = clock.Time.AddMilliseconds(1230);
+        Climb("Climb downwards 2");
+        CheckFloor(2, 5, 0x117);
+
+        clock.Time = clock.Time.AddMilliseconds(1120);
+        Climb("Climb upwards 1");
+        CheckFloor(1, -1, 0x223);
+        facing = OverworldAction.West;
+        Move(OverworldAction.East, OverworldOutcome.Turned, (2, 1));
+        Move(OverworldAction.North, OverworldOutcome.Moved, (1, 1));
+        facing = OverworldAction.South;
+        Move(OverworldAction.West, OverworldOutcome.Turned, (1, 1));
+        Assert.Equal(surfaceObjects, surface.CaptureCharacter().ReadSurfaceObjects());
+
+        Climb("Climb upwards 0");
+        Assert.Null(surface.AreaEntry);
+        Assert.Equal(((2, 2), (ushort)1, (ushort)7), (surface.Position, surface.TransportIndex, surface.Food));
+        Assert.Equal(surfaceObjects, surface.CaptureCharacter().ReadSurfaceObjects());
+
+        void Move(OverworldAction direction, OverworldOutcome expected, (int X, int Y) position)
+        {
+            Assert.Equal(expected, surface.TakeAction(direction));
+            Assert.Equal(++turns, surface.Turns);
+            var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+            Assert.Equal((position, facing), (dungeon.Position, dungeon.Facing));
+            Assert.Equal(((2, 2), (ushort)8), (surface.Position, surface.Food));
+        }
+
+        void Climb(string message, bool rejection = false)
+        {
+            Assert.Equal(new Ultima1OutdoorResponse(message, rejection), surface.TakeAction(Ultima1OutdoorCommand.Klimb));
+            Assert.Equal(++turns, surface.Turns);
+        }
+
+        void CheckFloor(int depth, short creature, ushort creatureHp)
+        {
+            var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+            Assert.Equal((depth, (2, 1), facing), (dungeon.Depth, dungeon.Position, dungeon.Facing));
+            Assert.True(dungeon.Floor.TryGetTerrain(dungeon.Position, out var ladder));
+            Assert.Equal(new Ultima1DungeonCell((ushort)(depth + 5), creature, 0, creatureHp), ladder);
+            Assert.Equal(8, surface.Food);
+        }
+    }
+
+    [Theory]
+    [InlineData(9900, 0, 0)]
+    [InlineData(800, 150, 150)]
+    [InlineData(9900, 150, 99)]
+    [InlineData(9999, 1000, 0)]
+    public void DungeonExitAwardUsesTheDosHitPointCap(ushort hits, ushort accumulated, short applied) =>
+        Assert.Equal(applied, Ultima1SurfaceSession.ExitHitPointAward(hits, accumulated));
 
     private sealed class DungeonClock : TimeProvider
     {

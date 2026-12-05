@@ -58,7 +58,7 @@ public enum Ultima1ExitTransportOutcome
     Exited
 }
 
-/// <summary>Commands that respond immediately and spend a turn on the surface.</summary>
+/// <summary>Commands that respond immediately and spend a turn.</summary>
 public enum Ultima1OutdoorCommand
 {
     Drop,
@@ -77,7 +77,7 @@ public enum Ultima1OutdoorCommand
 
 public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejectionSound);
 
-/// <summary>Headless surface and settlement turns over the imported DOS maps.</summary>
+/// <summary>Headless surface and interior turns over the imported DOS maps.</summary>
 public sealed partial class Ultima1SurfaceSession
 {
     private const int ViewportWidth = 19;
@@ -215,6 +215,9 @@ public sealed partial class Ultima1SurfaceSession
 
     public OverworldOutcome TakeAction(OverworldAction action)
     {
+        if (AreaEntry is Ultima1DungeonEntry dungeon && action != OverworldAction.Wait)
+            return MoveInDungeon(dungeon, action);
+
         if (settlement is null)
         {
             BeginCommand();
@@ -233,6 +236,9 @@ public sealed partial class Ultima1SurfaceSession
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
     {
+        if (command == Ultima1OutdoorCommand.Klimb && AreaEntry is Ultima1DungeonEntry dungeon)
+            return Klimb(dungeon);
+
         if (command == Ultima1OutdoorCommand.Get && settlement is { } getSite)
             return Get(getSite);
 
@@ -770,15 +776,7 @@ public sealed partial class Ultima1SurfaceSession
         }
         var nearby = new Ultima1NearbyTerrain(water, grass, woods);
         if (landmark.Kind == Ultima1LandmarkKind.Dungeon)
-        {
-            const int depth = 1;
-            var position = (1, 1);
-            var dungeon = rules.Dungeon ?? throw new InvalidOperationException("No dungeon floor rules are available.");
-            var (floor, randomState) = dungeon.BuildFloor((x, y), Character.Seed, depth, position, clock.GetLocalNow);
-            random.SetEncounterState(randomState);
-            return new Ultima1DungeonEntry(landmark, position, nearby, depth, OverworldAction.South,
-                unchecked((ushort)(Character.Seed + 5 * x + 3 * y + 17 * depth)), floor);
-        }
+            return BuildDungeonFloor(landmark, nearby, (1, 1), OverworldAction.South, depth: 1);
 
         var castle = landmark.Kind == Ultima1LandmarkKind.Castle;
         var index = castle ? (landmark.Id - 1) % 2 : 2 + (landmark.Id - 1) % 8;
