@@ -114,6 +114,17 @@ public sealed class Ultima1StartupTests : IDisposable
         Assert.Equal("Third", ReadSlot("PLAYER3.U1").Name);
         Assert.Equal("Fourth", ReadSlot("PLAYER4.U1").Name);
         Assert.Equal(4, Directory.GetFiles(RosterPath).Length);
+
+        startup.ReturnAfterQuit();
+        Assert.Equal(Ultima1StartupStage.Menu, startup.Stage);
+        Assert.Null(startup.Overworld);
+        Assert.Null(startup.Session);
+        Press(startup, 'B');
+        Press(startup, '2');
+        var resumed = startup.StartSession();
+        Assert.NotSame(session, resumed);
+        Assert.Equal((48, 40), resumed.Position);
+        Assert.Equal(1u, resumed.Turns);
     }
 
     [Fact]

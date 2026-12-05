@@ -1,0 +1,357 @@
+using OpenSosaria.Core;
+using static OpenSosaria.Client.Ultima1PreviewText;
+
+namespace OpenSosaria.Client;
+
+internal readonly record struct Ultima1Choice(char Key, string Label);
+
+internal sealed class Ultima1SurfaceClient(Ultima1Session session)
+{
+    private const int PollInterval = 3;
+    private const int AimPollLimit = 1500;
+    private static readonly Ultima1Choice[] Commands =
+    [
+        new('a', Ui("Attack")), new('b', Ui("Board")), new('c', Ui("Cast")), new('d', Ui("Drop")), new('e', Ui("Enter")),
+        new('f', Ui("Fire")), new('g', Ui("Get")), new('h', Ui("HyperJump")), new('i', Ui("Inform")),
+        new('k', Ui("Klimb")), new('n', Ui("Noise")), new('o', Ui("Open")), new('q', Ui("SaveAndQuit")),
+        new('r', Ui("Ready")), new('s', Ui("Steal")), new('t', Ui("Transact")), new('u', Ui("Unlock")),
+        new('v', Ui("ViewChange")), new('x', Ui("Dismount")), new('z', Ui("Ztats")), new(' ', Ui("Pass"))
+    ];
+
+    private readonly List<string> messages = [];
+    private uint reportedTurn = session.Turns;
+    private char aim;
+    private int aimPolls;
+    private int pollTicks;
+
+    internal Ultima1Session Session => session;
+    internal IReadOnlyList<string> Messages => messages;
+    internal bool IsHandoff => session.AreaEntry is Ultima1DungeonEntry || session.OverlayTransfer is not null;
+    internal bool IsCommand => session.IsAlive && !IsHandoff && Prompt is null;
+    internal object? Prompt => aim != '\0' ? aim : (object?)session.CastPrompt ?? session.ReadyCategoryPrompt ??
+        (object?)session.ReadyMenu ?? session.ZtatsPage ?? (object?)session.DropPrompt ??
+        session.TradePrompt ?? (object?)session.CastleAudiencePrompt;
+    internal bool Aiming => aim != '\0' || session.CastPrompt is not null;
+    internal object? PromptContext => Prompt switch
+    {
+        Ultima1ZtatsPage page => page,
+        Ultima1DropPrompt drop => drop.Stage,
+        Ultima1TradePrompt trade => trade.Stage,
+        Ultima1CastleAudiencePrompt audience => audience.Stage,
+        object prompt => prompt.GetType(),
+        _ => null
+    };
+
+    internal IReadOnlyList<string> PromptLines()
+    {
+        if (aim != '\0')
+            return [aim == 'a' ? Ui("AttackDirection") : Ui("FireDirection")];
+        if (session.CastPrompt is { } cast)
+            return [cast.Text];
+        if (session.ReadyCategoryPrompt is { } category)
+            return [category];
+        if (session.ReadyMenu is { } ready)
+            return [ready.Heading, ready.Prompt];
+        if (session.ZtatsPage is { } ztats)
+        {
+            return [.. new[] { ztats.Heading, ztats.PlayerLine, ztats.Description }.OfType<string>(),
+                .. ztats.Entries.Select(row => row.IsEquipped
+                    ? $"{row.Name}  {row.Quantity}  ·  {Ui("Equipped")}" : $"{row.Name}  {row.Quantity}"),
+                ztats.MoreLabel ?? ztats.ContinuePrompt];
+        }
+        if (session.DropPrompt is { } drop)
+            return drop.Stage == Ultima1DropStage.Pence ? [.. drop.Lines, drop.AmountInput + "▏"] : drop.Lines;
+        if (session.TradePrompt is { } trade)
+            return trade.Stage == Ultima1TradeStage.FoodQuantity ? [.. trade.Lines, trade.QuantityInput + "▏"] : trade.Lines;
+        if (session.CastleAudiencePrompt is { } audience)
+            return audience.Stage == Ultima1CastleAudienceStage.Payment
+                ? [.. audience.Lines, audience.PaymentInput + "▏"] : audience.Lines;
+        return [];
+    }
+
+    internal IReadOnlyList<Ultima1Choice> Choices()
+    {
+        if (Aiming)
+            return [new('\x1b', Ui("Cancel"))];
+        if (session.ReadyCategoryPrompt is not null)
+            return [new('w', Ui("Weapon")), new('a', Ui("Armour")), new('s', Ui("Spell")), new('\x1b', Ui("Cancel"))];
+        if (session.ReadyMenu is { } ready)
+            return [.. ready.Choices.Select(item => new Ultima1Choice(item.Letter, item.Name)), new('\x1b', Ui("KeepEquipment"))];
+        if (session.ZtatsPage is { } ztats)
+            return [new('\r', ztats.MoreLabel is null ? Ui("Return") : Ui("NextPage"))];
+        if (session.DropPrompt is { } drop)
+            return drop.Stage switch
+            {
+                Ultima1DropStage.Category => [new('a', Ui("Armour")), new('w', Ui("Weapon")), new('p', Ui("Pence")), new('\x1b', Ui("Cancel"))],
+                Ultima1DropStage.Pence => QuantityChoices(),
+                _ => [.. drop.Choices.Select(item => new Ultima1Choice(item.Letter, item.Name)), new('\x1b', Ui("Cancel"))]
+            };
+        if (session.TradePrompt is { } trade)
+            return trade.Stage switch
+            {
+                Ultima1TradeStage.BuyOrSell => [new('b', Ui("Buy")), new('s', Ui("Sell")), new('\x1b', Ui("Cancel"))],
+                Ultima1TradeStage.FoodQuantity => QuantityChoices(),
+                Ultima1TradeStage.TavernAdvice => [new('\r', Ui("Continue"))],
+                _ => [.. trade.Offers.Select(item => new Ultima1Choice(item.Key,
+                        item.ExperienceCost == 0 ? $"{item.Name}  ·  {item.Price}" :
+                            Ui("ExperiencePrice", item.Name, item.Price, item.ExperienceCost))),
+                    new('\x1b', Ui("Cancel"))]
+            };
+        if (session.CastleAudiencePrompt is { } audience)
+            return audience.Stage switch
+            {
+                Ultima1CastleAudienceStage.Offer => [new('p', Ui("Pay")), new('s', Ui("Service")), new('\x1b', Ui("Cancel"))],
+                Ultima1CastleAudienceStage.Payment => QuantityChoices(),
+                _ => [new('\r', Ui("Continue"))]
+            };
+        return IsCommand ? Commands : [];
+    }
+
+    internal bool Advance(int ticks)
+    {
+        if (IsHandoff)
+            return false;
+        if (!session.IsAlive)
+        {
+            session.AdvanceResurrection(ticks);
+            return ticks != 0;
+        }
+
+        var changed = false;
+        pollTicks += ticks;
+        while (pollTicks >= PollInterval)
+        {
+            pollTicks -= PollInterval;
+            if (aim != '\0')
+            {
+                if (++aimPolls == AimPollLimit)
+                {
+                    Input('\0', OverworldAction.Wait);
+                    changed = true;
+                }
+                continue;
+            }
+
+            var ready = session.ReadyCategoryPrompt is not null;
+            var cast = session.CastPrompt is not null;
+            if (session.PollIdle())
+            {
+                Report(ready ? session.LastReadyMessage : cast ? session.LastCastResult?.Text : Ui("Pass"));
+                changed = true;
+            }
+            if (!session.IsAlive)
+                break;
+        }
+        return changed;
+    }
+
+    internal void Input(char key, OverworldAction? direction = null)
+    {
+        if (!session.IsAlive || session.HasQuit || IsHandoff)
+            return;
+
+        key = char.ToLowerInvariant(key);
+        if (aim != '\0')
+        {
+            var fire = aim == 'f';
+            aim = '\0';
+            Report(Describe(fire ? session.Fire(direction) : session.Attack(direction)));
+        }
+        else if (session.CastPrompt is not null)
+            Report(session.ChooseCastDirection(direction).Text);
+        else if (session.ReadyCategoryPrompt is not null)
+        {
+            session.ChooseReadyCategory(key switch
+            {
+                'w' => Ultima1EquipmentKind.Weapon, 'a' => Ultima1EquipmentKind.Armour,
+                's' => Ultima1EquipmentKind.Spell, _ => null
+            });
+            if (session.ReadyMenu is null)
+                Report(session.LastReadyMessage);
+        }
+        else if (session.ReadyMenu is not null)
+        {
+            session.ChooseReadyItem(key is >= 'a' and <= 'z' ? key - 'a' : null);
+            Report(session.LastReadyMessage);
+        }
+        else if (session.ZtatsPage is not null)
+        {
+            if (key is '\r' or ' ')
+            {
+                session.AdvanceZtats();
+                if (session.ZtatsPage is null)
+                    Report(Ui("Ztats"));
+            }
+        }
+        else if (session.DropPrompt is not null)
+        {
+            session.EnterDropKey(PromptKey(key));
+            if (session.DropPrompt is null)
+                Report(session.LastDropResult?.Text);
+        }
+        else if (session.TradePrompt is not null)
+        {
+            session.EnterTradeKey(PromptKey(key));
+            if (session.TradePrompt is null)
+                Report(session.LastTradeResult?.Lines ?? []);
+        }
+        else if (session.CastleAudiencePrompt is not null)
+        {
+            session.EnterCastleAudienceKey(PromptKey(key));
+            if (session.CastleAudiencePrompt is null)
+                Report(session.LastCastleAudienceResult?.Lines ?? []);
+        }
+        else if (direction is { } movement)
+            Move(movement);
+        else
+            Command(key);
+    }
+
+    private void Command(char key)
+    {
+        var indoors = session.AreaEntry is Ultima1SettlementEntry;
+        switch (key)
+        {
+            case ' ':
+                Move(OverworldAction.Wait);
+                break;
+            case 'a' when session.CanAimWeapon:
+            case 'f' when session.CanAimVehicle:
+                aim = key;
+                aimPolls = 0;
+                pollTicks = 0;
+                break;
+            case 'a':
+                Report(Describe(session.Attack()));
+                break;
+            case 'f':
+                Report(Describe(session.Fire(null)));
+                break;
+            case '8': Report(Describe(session.Attack(OverworldAction.North))); break;
+            case '2': Report(Describe(session.Attack(OverworldAction.South))); break;
+            case '4': Report(Describe(session.Attack(OverworldAction.West))); break;
+            case '6': Report(Describe(session.Attack(OverworldAction.East))); break;
+            case 'b' when !indoors:
+                Report(session.Board() switch
+                {
+                    Ultima1BoardOutcome.AlreadyMounted => Ui("AlreadyAboard"),
+                    Ultima1BoardOutcome.NoTransport => Ui("NoTransport"),
+                    Ultima1BoardOutcome.MissingGems => Ui("MissingGems"),
+                    _ => Ui("Board")
+                });
+                break;
+            case 'b' or 'e' or 'x' when indoors:
+                session.TakeAction(OverworldAction.Wait);
+                Report(key switch { 'b' => Ui("BoardRefusal"), 'e' => Ui("EnterRefusal"), _ => Ui("DismountRefusal") });
+                break;
+            case 'c':
+                session.StartCast();
+                if (session.CastPrompt is null)
+                    Report(session.LastCastResult?.Text);
+                break;
+            case 'e' when !indoors:
+                var enter = session.Enter();
+                if (enter.Signpost is { } signpost)
+                    Report([.. signpost.Inscription,
+                        .. (signpost.RewardName is { } name ? new[] { $"+{signpost.Amount} {name}" } : Array.Empty<string>())]);
+                else
+                    Report(enter.Landmark is { } site ? Ui("SiteEntered", site.Name) : Ui("NoEntrance"));
+                break;
+            case 'i':
+                Report(session.InformAndSearch().Description);
+                break;
+            case 'q':
+                if (!session.TrySaveAndQuit())
+                    Report(session.LastSaveRefusal?.Text ?? session.SaveError?.Message);
+                break;
+            case 'r':
+                session.StartReady();
+                break;
+            case 'u' when indoors:
+                Report(session.UnlockSettlementCell() switch
+                {
+                    Ultima1SettlementUnlockOutcome.NoLock => Ui("NoLock"),
+                    Ultima1SettlementUnlockOutcome.NoKey => Ui("NeedKey"),
+                    Ultima1SettlementUnlockOutcome.WrongLock => Ui("WrongKey"),
+                    _ => Ui("Unlocked")
+                });
+                break;
+            case 'x' when !indoors:
+                Report(session.ExitTransport() switch
+                {
+                    Ultima1ExitTransportOutcome.OnFoot => Ui("AlreadyOnFoot"),
+                    Ultima1ExitTransportOutcome.CannotExitHere => Ui("CannotDismount"),
+                    _ => Ui("Dismounted")
+                });
+                break;
+            case 'z':
+                session.OpenZtats();
+                break;
+            default:
+                var command = key switch
+                {
+                    'd' => Ultima1OutdoorCommand.Drop, 'g' => Ultima1OutdoorCommand.Get,
+                    'h' => Ultima1OutdoorCommand.HyperJump, 'k' => Ultima1OutdoorCommand.Klimb,
+                    'n' => Ultima1OutdoorCommand.Noise, 'o' => Ultima1OutdoorCommand.Open,
+                    's' => Ultima1OutdoorCommand.Steal, 't' => Ultima1OutdoorCommand.Transact,
+                    'u' => Ultima1OutdoorCommand.Unlock, 'v' => Ultima1OutdoorCommand.ViewChange,
+                    '\x1b' => Ultima1OutdoorCommand.Escape, _ => Ultima1OutdoorCommand.Unrecognized
+                };
+                var response = session.TakeAction(command);
+                if (Prompt is null)
+                    Report(response.Text);
+                break;
+        }
+    }
+
+    private void Move(OverworldAction movement)
+    {
+        var result = session.TakeAction(movement);
+        var message = result switch
+        {
+            OverworldOutcome.Waited => Ui("Pass"),
+            OverworldOutcome.Occupied => Ui("Occupied", Ui(movement.ToString())),
+            OverworldOutcome.ImpassableTerrain or OverworldOutcome.MapBoundary => Ui("Blocked", Ui(movement.ToString())),
+            OverworldOutcome.Exited => Ui("LeftSettlement", Ui(movement.ToString())),
+            _ => Ui(movement.ToString())
+        };
+        if (result == OverworldOutcome.Exited && session.LastSettlementRescue is { } rescue)
+        {
+            Report(message, Ui("PrincessRescued"),
+                rescue.TimeMachineDisclosed ? Ui("TimeMachineDisclosed") : null);
+        }
+        else
+            Report(message);
+    }
+
+    private void Report(params string?[] lines) => Report((IEnumerable<string?>)lines);
+
+    private void Report(IEnumerable<string?> lines)
+    {
+        messages.AddRange(lines.OfType<string>().Where(line => !string.IsNullOrWhiteSpace(line)));
+        if (reportedTurn == session.Turns)
+            return;
+        reportedTurn = session.Turns;
+        messages.AddRange(session.LastSettlementMessages);
+        foreach (var attack in session.LastHostileAttacks)
+            messages.Add(attack.ReachedPlayer ? Ui("MonsterDamage", attack.Damage) : Ui("MonsterMissed"));
+    }
+
+    private static char PromptKey(char key) => key == '\0' ? '\x1b' : key;
+
+    private static string Describe(Ultima1AttackResult result) => result.Outcome switch
+    {
+        Ultima1AttackOutcome.UnavailableWeapon => Ui("WeaponUnavailable"),
+        Ultima1AttackOutcome.UnavailableVehicle => Ui("FireRefusal"),
+        Ultima1AttackOutcome.InvalidDirection => Ui("AttackCancelled"),
+        Ultima1AttackOutcome.NoTarget => Ui("NoTarget"),
+        Ultima1AttackOutcome.Missed => Ui("AttackMissed"),
+        Ultima1AttackOutcome.Hit => Ui("AttackHit", result.Damage),
+        Ultima1AttackOutcome.Killed => Ui("AttackKilled", result.Damage),
+        _ => throw new ArgumentOutOfRangeException(nameof(result))
+    };
+
+    private static Ultima1Choice[] QuantityChoices() =>
+        [.. "1234567890".Select(digit => new Ultima1Choice(digit, digit.ToString())),
+            new('\b', Ui("Erase")), new('\r', Ui("Confirm"))];
+}

@@ -6,6 +6,11 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-05, Ultima I startup and surface preview.** The 1987 DOS retail remake uses a timed
+  text and graphics introduction, a keyboard roster and a command prompt below the tile display.
+  The Client uses the imported DOS castle plate and EGA tiles in a window with selectable roster,
+  character and command options. Mouse and gamepad can also enter a name on screen. The command
+  history can scroll alongside the live stats. This layout applies throughout the preview.
 - **2026-12-05, Ultima I chamber damage roll.** In the 1987 DOS retail remake, a weapon or Magic Missile
   roll whose range is exactly two through two can stall the encounter. OpenSosaria continues with a base roll
   of two and applies the ordinary multiplier where relevant. This rule is always active.

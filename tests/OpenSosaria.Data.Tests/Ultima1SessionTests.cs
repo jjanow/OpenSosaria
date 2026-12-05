@@ -1102,6 +1102,12 @@ public sealed class Ultima1SessionTests
         Assert.True(castle.Layout.TryGetTerrain((31, 14), out var gate));
         Assert.Equal(11, gate);
         Assert.Equal(13, castle.Actors[0].Frame);
+        var view = Assert.IsType<OverworldMap<ushort>>(surface.CaptureSettlementViewport());
+        Assert.Equal((38, 18), (view.Width, view.Height));
+        Assert.True(view.TryGetTerrain(castle.Position, out var playerFrame));
+        Assert.Equal(18, playerFrame);
+        Assert.True(view.TryGetTerrain((31, 14), out var gateFrame));
+        Assert.Equal(gate, gateFrame);
         Assert.Equal(1u, surface.Turns);
         Assert.Equal(8, surface.Food);
         Assert.True(surface.TryGetSurfaceFrame((12, 7), out var monster));

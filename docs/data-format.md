@@ -178,7 +178,8 @@ The Ultima I DOS retail format adapter imports an extracted 25-file program dire
 `rule-table/base/overworld-map` and `rule-table/base/settlement-layouts` documents carry dimensions
 and original cell IDs in row order. The `dos-retail` pack stores one byte per pixel for indexed
 images and bit masks, including all stored alignment variants of the space sprites. The
-source recipes restore the original packing and padding. They also encode DOS MZ headers and
+source recipes restore the original packing and padding. The Client loads the castle plate and
+the EGA surface and settlement sprite banks from the pack index. The recipes also encode DOS MZ headers and
 preserve their load images as opaque ranges for reconstruction. The `ultima1-dos-retail` rules profile requires
 both map keys. Its headless session also reads these indexed resources:
 

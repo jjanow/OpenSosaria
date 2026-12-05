@@ -110,6 +110,9 @@ public sealed partial class Ultima1Session
     public Exception? SaveError { get; private set; }
     public Ultima1OutdoorResponse? LastSaveRefusal { get; private set; }
     public Ultima1AreaEntry? AreaEntry { get; private set; }
+    public bool CanAimWeapon => Character.WeaponIndex < rules.WeaponRanges.Length &&
+        rules.WeaponRanges[Character.WeaponIndex] != 0;
+    public bool CanAimVehicle => AreaEntry is null && TransportIndex is Ultima1Transport.Frigate or Ultima1Transport.Aircar;
 
     public OverworldOutcome TakeAction(OverworldAction action)
     {
@@ -185,7 +188,7 @@ public sealed partial class Ultima1Session
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
-        BeginCommand();
+        BeginAreaCommand();
         var text = RequireText();
         var response = text.Read(label);
         if (suffix is { } ending)
@@ -194,7 +197,7 @@ public sealed partial class Ultima1Session
         if (toggleSound)
             Character = Character.WithSoundEnabled(!soundEnabled);
 
-        session.TakeAction(OverworldAction.Wait);
+        areas.TakeAction(OverworldAction.Wait);
         return new(response, !toggleSound && soundEnabled);
     }
 
@@ -280,7 +283,7 @@ public sealed partial class Ultima1Session
         else
             BeginSettlementCommand();
         var weapon = Character.WeaponIndex;
-        Ultima1AttackResult outcome = weapon >= rules.WeaponRanges.Length || rules.WeaponRanges[weapon] == 0
+        Ultima1AttackResult outcome = !CanAimWeapon
             ? new(Ultima1AttackOutcome.UnavailableWeapon)
             : Shoot(direction, rules.WeaponRanges[weapon], (short)Character.Agility + 50,
                 2, (short)Character.Strength + 8 * weapon);

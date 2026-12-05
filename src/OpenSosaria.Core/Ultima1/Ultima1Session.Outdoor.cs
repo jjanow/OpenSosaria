@@ -186,12 +186,12 @@ public sealed partial class Ultima1Session
     /// prompt, and null represents an invalid direction key.</summary>
     public Ultima1AttackResult Fire(OverworldAction? direction)
     {
-        BeginCommand();
-        Ultima1AttackResult outcome = TransportIndex is Ultima1Transport.Frigate or Ultima1Transport.Aircar
+        BeginAreaCommand();
+        Ultima1AttackResult outcome = CanAimVehicle
             ? Shoot(direction, range: 3, accuracy: 80, minimumDamage: 1,
                 maximumDamage: 10 * TransportIndex, bonusDamage: 30)
             : new(Ultima1AttackOutcome.UnavailableVehicle);
-        session.TakeAction(OverworldAction.Wait);
+        areas.TakeAction(OverworldAction.Wait);
         return outcome;
     }
 

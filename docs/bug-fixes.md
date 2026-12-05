@@ -40,6 +40,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-05, Ultima I settlement command dispatch.** Shared commands such as Noise and
+  Fire now resolve in the active settlement and spend a local turn. Their surface-only dispatch
+  previously raised an error when issued in a town or castle.
 - **2026-12-05, Ultima I dungeon resurrection.** A fatal dungeon turn now starts the
   resurrection sequence and returns the character to the overworld, matching the retail DOS flow.
 - **2026-12-04, Ultima I roster bytes after a kill.** When a killing blow removes the final outdoor

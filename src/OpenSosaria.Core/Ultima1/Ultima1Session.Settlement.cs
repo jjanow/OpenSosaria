@@ -18,6 +18,10 @@ public sealed partial class Ultima1Session
     public IReadOnlyList<Ultima1SettlementActor> LastGuardAttacks => settlement?.GuardAttacks.ToArray() ?? [];
     public Ultima1SettlementRescue? LastSettlementRescue { get; private set; }
 
+    /// <summary>Copies the entire settlement in draw order, including residents and the player.</summary>
+    public OverworldMap<ushort>? CaptureSettlementViewport() =>
+        settlement?.CaptureViewport(areas.ActiveArea.State.Position);
+
     private void EnterSettlement(Ultima1SettlementEntry entry)
     {
         var local = new Ultima1Settlement(entry, random, rules.Text);

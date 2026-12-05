@@ -89,6 +89,25 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
             CachePermissions = CachePermissions
         };
 
+    internal OverworldMap<ushort> CaptureViewport((int X, int Y) player)
+    {
+        var frames = new ushort[layout.Width * layout.Height];
+        for (var i = 0; i < frames.Length; i++)
+        {
+            var tile = layout.Tiles[i];
+            frames[i] = tile >= Ultima1SettlementTile.FirstWalkableMarker ? Ultima1SettlementTile.Floor : tile;
+        }
+
+        for (var slot = actors.Length - 1; slot >= 0; slot--)
+        {
+            var actor = actors[slot];
+            if (actor.Frame > 0 && layout.TryGetTerrain((actor.X, actor.Y), out _))
+                frames[actor.Y * layout.Width + actor.X] = (ushort)actor.Frame;
+        }
+        frames[player.Y * layout.Width + player.X] = (ushort)Player;
+        return new(layout.Width, layout.Height, frames);
+    }
+
     internal void BeginCommand()
     {
         messages.Clear();

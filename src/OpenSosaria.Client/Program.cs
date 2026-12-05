@@ -52,8 +52,28 @@ internal static class Program
             return 0;
         }
 
+        if (args is ["--preview-ultima1", var modulePath, var rosterPath] &&
+            !string.IsNullOrWhiteSpace(modulePath) && !string.IsNullOrWhiteSpace(rosterPath))
+        {
+            try
+            {
+                var startup = Ultima1Startup.Load(modulePath, rosterPath);
+                var art = Ultima1DosArt.Load(modulePath);
+                Directory.CreateDirectory(rosterPath);
+                using var game = new Ultima1Game(startup, art);
+                game.Run();
+                return 0;
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Ultima I preview failed. {exception.Message}");
+                return 1;
+            }
+        }
+
         Console.Error.WriteLine(
-            "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>]]");
+            "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
+            "--preview-ultima1 <module-directory> <roster-directory>]");
         return 2;
     }
 }

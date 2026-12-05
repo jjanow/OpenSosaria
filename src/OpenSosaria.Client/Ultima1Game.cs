@@ -1,0 +1,319 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using OpenSosaria.Core;
+using OpenSosaria.Data;
+using static OpenSosaria.Client.Ultima1PreviewText;
+
+namespace OpenSosaria.Client;
+
+internal sealed partial class Ultima1Game : Game
+{
+    private static readonly TimeSpan DosTick = TimeSpan.FromTicks(549_254);
+    private static readonly (OverworldAction Direction, string Label)[] Directions =
+    [
+        (OverworldAction.North, Ui("North")), (OverworldAction.South, Ui("South")),
+        (OverworldAction.West, Ui("West")), (OverworldAction.East, Ui("East"))
+    ];
+
+    private readonly Ultima1Startup startup;
+    private readonly Ultima1DosArt art;
+    private readonly Ultima1CharacterLabels labels;
+    private readonly StartupControls controls = new();
+    private readonly List<Button> buttons = [];
+    private readonly List<Button> pointerOnly = [];
+    private Ultima1Canvas view = null!;
+    private SpriteBatch sprites = null!;
+    private Ultima1SurfaceClient? surface;
+    private TimeSpan clockRemainder;
+    private object? page;
+    private int focus;
+    private int columns = 1;
+    private int scroll;
+    private int scrollLimit;
+    private int alphabetPage;
+    private bool pad;
+    private bool commandPicker;
+    private bool dirty = true;
+    private bool showAllocationCue;
+
+    internal Ultima1Game(Ultima1Startup startup, Ultima1DosArt art)
+    {
+        this.startup = startup;
+        this.art = art;
+        labels = startup.ReadCharacterLabels();
+        _ = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = Ultima1Canvas.Width,
+            PreferredBackBufferHeight = Ultima1Canvas.Height
+        };
+        Window.Title = $"OpenSosaria | {Ui("GameTitle")}";
+        IsMouseVisible = true;
+        Window.TextInput += (_, input) =>
+        {
+            if (IsActive && EditingName && !char.IsControl(input.Character))
+            {
+                pad = false;
+                Send(input.Character);
+            }
+        };
+    }
+
+    protected override void LoadContent()
+    {
+        view = new(GraphicsDevice, art);
+        sprites = new(GraphicsDevice);
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        if (dirty)
+            Refresh();
+        controls.Poll(IsActive, HandleKey, HandleAction, Click);
+
+        clockRemainder += gameTime.ElapsedGameTime;
+        var ticks = (int)(clockRemainder.Ticks / DosTick.Ticks);
+        clockRemainder -= ticks * DosTick;
+        if (surface is null)
+        {
+            var previous = startup.Stage;
+            var hadPublisherCaption = startup.ShowsPublisherCaption;
+            startup.AdvanceTitle(ticks);
+            dirty |= previous != startup.Stage || hadPublisherCaption != startup.ShowsPublisherCaption;
+        }
+        else if (IsActive)
+            dirty |= surface.Advance(ticks);
+
+        if (dirty)
+            Refresh();
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        sprites.Begin(samplerState: SamplerState.PointClamp);
+        view.Draw(sprites);
+        sprites.End();
+        base.Draw(gameTime);
+    }
+
+    protected override void UnloadContent()
+    {
+        sprites?.Dispose();
+        view?.Dispose();
+        base.UnloadContent();
+    }
+
+    private bool EditingName => startup.Creation?.Step == Ultima1CreationStep.Name;
+
+    private bool HandleKey(Keys key)
+    {
+        if (key is Keys.LeftShift or Keys.RightShift or Keys.LeftControl or Keys.RightControl or
+            Keys.LeftAlt or Keys.RightAlt or Keys.LeftWindows or Keys.RightWindows or Keys.CapsLock or Keys.NumLock)
+            return true;
+        if (controls.KeyboardBindings.TryGetValue(key, out var binding) && binding is StartupAction.Confirm or
+            StartupAction.Erase or StartupAction.Exit or StartupAction.Previous or StartupAction.Next or
+            StartupAction.Left or StartupAction.Right or StartupAction.Pass or StartupAction.ShopHistoryOlder or
+            StartupAction.ShopHistoryNewer)
+            return false;
+
+        pad = false;
+        commandPicker = false;
+        if (!EditingName)
+            Send(key switch
+            {
+                >= Keys.A and <= Keys.Z => (char)key,
+                >= Keys.D0 and <= Keys.D9 => (char)key,
+                >= Keys.NumPad0 and <= Keys.NumPad9 => (char)('0' + key - Keys.NumPad0),
+                _ => '\0'
+            });
+        return true;
+    }
+
+    private void HandleAction(StartupAction action, bool gamepad)
+    {
+        dirty |= pad != gamepad;
+        pad = gamepad;
+        if (!gamepad)
+            commandPicker = false;
+        if (action is StartupAction.ShopHistoryOlder or StartupAction.ShopHistoryNewer)
+        {
+            Scroll(action == StartupAction.ShopHistoryOlder ? 1 : -1);
+            return;
+        }
+        if (gamepad && action == StartupAction.Pause)
+        {
+            Scroll(-1);
+            return;
+        }
+        if (startup.Stage < Ultima1StartupStage.Menu)
+        {
+            Send('\r');
+            return;
+        }
+        if (surface is { } play && (play.IsCommand || play.Aiming))
+        {
+            if (gamepad && play.IsCommand && action == StartupAction.Options)
+            {
+                commandPicker = !commandPicker;
+                focus = 0;
+                dirty = true;
+                return;
+            }
+            if (gamepad && commandPicker && action is StartupAction.Exit or StartupAction.Erase)
+            {
+                commandPicker = false;
+                dirty = true;
+                return;
+            }
+            if (!commandPicker && Direction(action) is { } direction)
+            {
+                Move(direction);
+                return;
+            }
+            if (!commandPicker && gamepad && play.IsCommand && action is StartupAction.Confirm or StartupAction.Erase
+                or StartupAction.Statistics or StartupAction.Attack)
+            {
+                Send(action switch
+                {
+                    StartupAction.Confirm => 'e', StartupAction.Erase => ' ',
+                    StartupAction.Statistics => 'z', _ => 'a'
+                });
+                return;
+            }
+        }
+        if (startup.Creation?.Step == Ultima1CreationStep.Attributes)
+        {
+            if (Direction(action) is { } direction)
+                SendAllocation(direction);
+            else if (action is StartupAction.Pass or StartupAction.Confirm)
+                Send(' ');
+            else if (action is StartupAction.Exit or StartupAction.Erase)
+                Send('\x1b');
+            return;
+        }
+        if (EditingName && !gamepad)
+        {
+            if (action is StartupAction.Erase or StartupAction.Left)
+                Send('\b');
+            if (action == StartupAction.Confirm)
+                Send('\r');
+            return;
+        }
+        if (Direction(action) is { } selection && (gamepad || surface is null))
+        {
+            Select(selection);
+            return;
+        }
+        switch (action)
+        {
+            case StartupAction.Confirm when gamepad || surface?.IsHandoff == true || (surface is null &&
+                startup.Stage is not Ultima1StartupStage.LoadError):
+                if (buttons.Count != 0)
+                    buttons[focus].Activate();
+                break;
+            case StartupAction.Exit or StartupAction.Erase when gamepad:
+                Send(EditingName && action == StartupAction.Erase ? '\b' : '\x1b');
+                break;
+            default:
+                Send(action switch
+                {
+                    StartupAction.Confirm => '\r', StartupAction.Pass => ' ',
+                    StartupAction.Exit => '\x1b', StartupAction.Erase => '\b', _ => '\0'
+                });
+                break;
+        }
+    }
+
+    private void Send(char key)
+    {
+        dirty = true;
+        if (surface is { } play)
+        {
+            commandPicker = false;
+            play.Input(key);
+            if (play.Session.HasQuit)
+            {
+                startup.ReturnAfterQuit();
+                surface = null;
+            }
+            return;
+        }
+
+        if (startup.Stage == Ultima1StartupStage.SaveError && key == '\r' ||
+            startup.Stage == Ultima1StartupStage.LoadError && key == ' ')
+            showAllocationCue = false;
+        var previous = startup.Creation?.Step;
+        startup.Press(new ConsoleKeyInfo(key, key switch
+        {
+            '\r' => ConsoleKey.Enter, '\x1b' => ConsoleKey.Escape, '\b' => ConsoleKey.Backspace,
+            ' ' => ConsoleKey.Spacebar, _ => 0
+        }, false, false, false));
+        if (startup.AllocationCue)
+            showAllocationCue = true;
+        if (previous != startup.Creation?.Step)
+        {
+            showAllocationCue = false;
+            alphabetPage = 0;
+        }
+        if (startup.Stage == Ultima1StartupStage.Overworld)
+            surface = new(startup.StartSession());
+    }
+
+    private void Move(OverworldAction direction)
+    {
+        surface!.Input('\0', direction);
+        dirty = true;
+    }
+
+    private void SendAllocation(OverworldAction direction)
+    {
+        startup.Press(new ConsoleKeyInfo('\0', direction switch
+        {
+            OverworldAction.North => ConsoleKey.UpArrow, OverworldAction.South => ConsoleKey.DownArrow,
+            OverworldAction.West => ConsoleKey.LeftArrow, _ => ConsoleKey.RightArrow
+        }, false, false, false));
+        showAllocationCue = false;
+        dirty = true;
+    }
+
+    private void Click(Point point)
+    {
+        pad = false;
+        foreach (var button in pointerOnly.Concat(buttons))
+        {
+            if (!button.Bounds.Contains(point))
+                continue;
+            button.Activate();
+            dirty = true;
+            return;
+        }
+    }
+
+    private void Select(OverworldAction direction)
+    {
+        if (buttons.Count == 0)
+            return;
+        var step = direction switch
+        {
+            OverworldAction.North => -columns, OverworldAction.South => columns,
+            OverworldAction.West => -1, _ => 1
+        };
+        focus = ((focus + step) % buttons.Count + buttons.Count) % buttons.Count;
+        dirty = true;
+    }
+
+    private void Scroll(int direction)
+    {
+        scroll = Math.Clamp(scroll + direction, 0, scrollLimit);
+        dirty = true;
+    }
+
+    private static OverworldAction? Direction(StartupAction action) => action switch
+    {
+        StartupAction.Previous => OverworldAction.North, StartupAction.Next => OverworldAction.South,
+        StartupAction.Left => OverworldAction.West, StartupAction.Right => OverworldAction.East, _ => null
+    };
+
+    private sealed record Button(Rectangle Bounds, Action Activate);
+}

@@ -40,13 +40,12 @@ Headless sessions can load startup text and start character creation and the ope
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
 
-**Ultima I is in development and not yet playable in the Client.** The importer reads the 25 files of the 1987
-retail DOS edition of the remake and verifies that it can reconstruct each one. Headless tests cover character
-creation and the four-slot DOS roster, outdoor travel on foot and by vehicle, and combat, spells, inventory,
-death and resurrection. They also cover town shops, castle audiences and quests, settlement Drop and donations,
-dungeon exploration and combat, spaceflight, the time machine, and the final encounter and ending. The Client
-screens are still in development.
+**The Ultima I Client preview covers startup, the DOS roster, outdoor travel, towns and castles.** The importer
+reads the 25 files of the 1987 retail DOS remake. The headless engine also covers dungeons, spaceflight,
+the time machine, and the final encounter and ending. Those Client screens are in development.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
+
+### Run the Ultima I preview
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 If you imported Ultima I before the importer added the headless rule resources, reimport into a new
@@ -55,7 +54,15 @@ directory and keep your existing roster.
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import ultima1-dos ultima1-module
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify ultima1-dos ultima1-module
+dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-ultima1 ultima1-module ultima1-roster
 ```
+
+Use an empty roster directory or put copies of your DOS `PLAYER1.U1` through `PLAYER4.U1`
+files there. Use the listed keys or click the options to create or continue a character.
+On a gamepad, use the D-pad and A to select options, including the on-screen name keyboard.
+Move with arrow keys, the D-pad, or the on-screen directions. Press E or gamepad A to enter
+a location. Press Space or gamepad B to pass. Press Start on a gamepad to select from the
+command panel. Q or **Save and quit** outdoors writes the selected slot and returns to the roster.
 
 ### Run Akalabeth
 

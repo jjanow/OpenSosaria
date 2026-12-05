@@ -25,6 +25,9 @@ public enum Ultima1StartupStage
 /// <summary>The original slot number and loaded character at the overworld handoff.</summary>
 public sealed record Ultima1OverworldStart(int Slot, Ultima1DosSave Character);
 
+public sealed record Ultima1CharacterLabels(IReadOnlyList<string> Attributes, IReadOnlyList<string> Races,
+    IReadOnlyList<string> Classes);
+
 /// <summary>The DOS retail startup flow for an imported module and a player-owned roster directory.</summary>
 public sealed class Ultima1Startup
 {
@@ -63,6 +66,23 @@ public sealed class Ultima1Startup
     public Ultima1Session? Session { get; private set; }
     public Exception? FileError { get; private set; }
     public bool AllocationCue { get; private set; }
+    public bool ShowsPublisherCaption => Stage == Ultima1StartupStage.Copyright && titleTicks >= 5;
+
+    public Ultima1CharacterLabels ReadCharacterLabels() => Ultima1ModuleRules.ReadCharacterLabels(resources);
+
+    public bool IsSlotOccupied(int slot) => slot is >= 1 and <= SlotCount && slotPaths[slot - 1] is not null;
+
+    /// <summary>Returns to the roster after a successful outdoor save.</summary>
+    public void ReturnAfterQuit()
+    {
+        if (Session?.HasQuit != true)
+            throw new InvalidOperationException("Save and quit the active session before returning to the roster.");
+
+        ScanRoster();
+        Session = null;
+        Overworld = null;
+        ShowMenu();
+    }
 
     public static Ultima1Startup Load(string moduleDirectory, string rosterDirectory, TimeProvider? clock = null)
     {

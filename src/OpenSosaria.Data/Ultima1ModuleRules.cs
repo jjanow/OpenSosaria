@@ -87,6 +87,15 @@ internal static class Ultima1ModuleRules
             position.Y >= 0 && position.Y < Ultima1MondainRules.Height;
     }
 
+    internal static Ultima1CharacterLabels ReadCharacterLabels(ModuleResources resources)
+    {
+        var text = resources.Read(SurfaceTextKey, Decode<SurfaceText>).ToCatalogue();
+        return new(Names(Ultima1NameList.Attributes, 1), Names(Ultima1NameList.Races), Names(Ultima1NameList.Classes));
+
+        string[] Names(Ultima1NameList list, int first = 0) => Enumerable.Range(first, NameCount(list) - first)
+            .Select(index => text.ReadName(list, index)).ToArray();
+    }
+
     private static T Decode<T>(JsonElement json) =>
         json.Deserialize<T>(JsonOptions) ?? throw new InvalidDataException("Missing Ultima I resource document.");
 

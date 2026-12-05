@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="AllocateAttributes" xml:space="preserve"><value>Allocate attributes</value></data>
+  <data name="AlreadyAboard" xml:space="preserve"><value>Already aboard.</value></data>
+  <data name="AlreadyOnFoot" xml:space="preserve"><value>Already on foot.</value></data>
+  <data name="Armour" xml:space="preserve"><value>Armour</value></data>
+  <data name="Attack" xml:space="preserve"><value>Attack</value></data>
+  <data name="AttackCancelled" xml:space="preserve"><value>Attack cancelled.</value></data>
+  <data name="AttackDirection" xml:space="preserve"><value>Attack in which direction?</value></data>
+  <data name="AttackHit" xml:space="preserve"><value>Hit · {0} damage</value></data>
+  <data name="AttackKilled" xml:space="preserve"><value>Defeated · {0} damage</value></data>
+  <data name="AttackMissed" xml:space="preserve"><value>Missed.</value></data>
+  <data name="BackspaceKey" xml:space="preserve"><value>Bksp</value></data>
+  <data name="Blocked" xml:space="preserve"><value>{0} · Blocked</value></data>
+  <data name="Board" xml:space="preserve"><value>Board</value></data>
+  <data name="BoardRefusal" xml:space="preserve"><value>Board?</value></data>
+  <data name="Buy" xml:space="preserve"><value>Buy</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="CannotDismount" xml:space="preserve"><value>You cannot dismount here.</value></data>
+  <data name="Cast" xml:space="preserve"><value>Cast</value></data>
+  <data name="CharacterMenu" xml:space="preserve"><value>Character menu</value></data>
+  <data name="Choose" xml:space="preserve"><value>Choose</value></data>
+  <data name="ChooseClass" xml:space="preserve"><value>Choose a class</value></data>
+  <data name="ChooseRace" xml:space="preserve"><value>Choose a race</value></data>
+  <data name="ChooseSex" xml:space="preserve"><value>Choose a sex</value></data>
+  <data name="ClosePreview" xml:space="preserve"><value>Close preview</value></data>
+  <data name="Coin" xml:space="preserve"><value>Coin</value></data>
+  <data name="Commands" xml:space="preserve"><value>Commands</value></data>
+  <data name="Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="ContinueCharacter" xml:space="preserve"><value>Continue a character</value></data>
+  <data name="CreateCharacter" xml:space="preserve"><value>Create a character</value></data>
+  <data name="Credits" xml:space="preserve"><value>Richard Garriott  ·  Origin Systems</value></data>
+  <data name="Destination" xml:space="preserve"><value>Destination: {0}</value></data>
+  <data name="Dismount" xml:space="preserve"><value>Dismount</value></data>
+  <data name="Dismounted" xml:space="preserve"><value>Dismounted.</value></data>
+  <data name="DismountRefusal" xml:space="preserve"><value>X-it?</value></data>
+  <data name="Drop" xml:space="preserve"><value>Drop</value></data>
+  <data name="East" xml:space="preserve"><value>East</value></data>
+  <data name="EmptyRoster" xml:space="preserve"><value>The roster is empty.</value></data>
+  <data name="EmptySlot" xml:space="preserve"><value>Empty slot</value></data>
+  <data name="Enter" xml:space="preserve"><value>Enter</value></data>
+  <data name="EnterName" xml:space="preserve"><value>Name your character</value></data>
+  <data name="EnterRefusal" xml:space="preserve"><value>Enter?</value></data>
+  <data name="Erase" xml:space="preserve"><value>Erase</value></data>
+  <data name="EscapeKey" xml:space="preserve"><value>Esc</value></data>
+  <data name="Experience" xml:space="preserve"><value>Experience</value></data>
+  <data name="ExperiencePrice" xml:space="preserve"><value>{0}  ·  {1} coin + {2} XP</value></data>
+  <data name="Female" xml:space="preserve"><value>Female</value></data>
+  <data name="Fire" xml:space="preserve"><value>Fire</value></data>
+  <data name="FireDirection" xml:space="preserve"><value>Fire in which direction?</value></data>
+  <data name="FireRefusal" xml:space="preserve"><value>Fire?</value></data>
+  <data name="FirstAdventure" xml:space="preserve"><value>A new edition of the Ultima adventure</value></data>
+  <data name="Food" xml:space="preserve"><value>Food</value></data>
+  <data name="GameTitle" xml:space="preserve"><value>Ultima I</value></data>
+  <data name="Get" xml:space="preserve"><value>Get</value></data>
+  <data name="Handoff" xml:space="preserve"><value>This preview ends at the entrance.</value></data>
+  <data name="Hits" xml:space="preserve"><value>Hits</value></data>
+  <data name="HyperJump" xml:space="preserve"><value>Hyper jump</value></data>
+  <data name="Inform" xml:space="preserve"><value>Inform &amp; search</value></data>
+  <data name="KeepEquipment" xml:space="preserve"><value>Keep equipment</value></data>
+  <data name="KeyAllocationHelp" xml:space="preserve"><value>↑ ↓ select  ·  ← → adjust  ·  Space continues  ·  Esc cancels</value></data>
+  <data name="KeyboardCommandHelp" xml:space="preserve"><value>Arrow keys move  ·  Space passes</value></data>
+  <data name="Klimb" xml:space="preserve"><value>Klimb</value></data>
+  <data name="LeftSettlement" xml:space="preserve"><value>{0} · Left settlement</value></data>
+  <data name="LoadError" xml:space="preserve"><value>Character could not be loaded</value></data>
+  <data name="Male" xml:space="preserve"><value>Male</value></data>
+  <data name="MissingGems" xml:space="preserve"><value>The time machine needs all four gems.</value></data>
+  <data name="MonsterDamage" xml:space="preserve"><value>Monster attack · {0} damage</value></data>
+  <data name="MonsterMissed" xml:space="preserve"><value>Monster attack · Missed</value></data>
+  <data name="MoreKeys" xml:space="preserve"><value>More keys</value></data>
+  <data name="Move" xml:space="preserve"><value>Move</value></data>
+  <data name="NameHelp" xml:space="preserve"><value>Type a name or select the on-screen keys</value></data>
+  <data name="NeedKey" xml:space="preserve"><value>You need a key.</value></data>
+  <data name="Newer" xml:space="preserve"><value>Newer</value></data>
+  <data name="NextPage" xml:space="preserve"><value>Next page</value></data>
+  <data name="NoEntrance" xml:space="preserve"><value>There is no entrance here.</value></data>
+  <data name="Noise" xml:space="preserve"><value>Noise</value></data>
+  <data name="NoLock" xml:space="preserve"><value>Unlock what?</value></data>
+  <data name="North" xml:space="preserve"><value>North</value></data>
+  <data name="NoTarget" xml:space="preserve"><value>Nothing in reach.</value></data>
+  <data name="NoTransport" xml:space="preserve"><value>There is no transport here.</value></data>
+  <data name="Occupied" xml:space="preserve"><value>{0} · Occupied</value></data>
+  <data name="Older" xml:space="preserve"><value>Older</value></data>
+  <data name="Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Overworld" xml:space="preserve"><value>Overworld</value></data>
+  <data name="PadAllocationHelp" xml:space="preserve"><value>D-pad selects and adjusts  ·  A continues  ·  B cancels</value></data>
+  <data name="PadChoiceHelp" xml:space="preserve"><value>D-pad selects  ·  A confirms</value></data>
+  <data name="PadCommandHelp" xml:space="preserve"><value>Start opens commands  ·  A selects</value></data>
+  <data name="PadMoveHelp" xml:space="preserve"><value>D-pad moves  ·  A enters  ·  B passes</value></data>
+  <data name="PadNameHelp" xml:space="preserve"><value>D-pad selects  ·  A types  ·  B erases</value></data>
+  <data name="Pass" xml:space="preserve"><value>Pass</value></data>
+  <data name="Pay" xml:space="preserve"><value>Pay</value></data>
+  <data name="Pence" xml:space="preserve"><value>Pence</value></data>
+  <data name="Presents" xml:space="preserve"><value>Presents</value></data>
+  <data name="DosConversion" xml:space="preserve"><value>DOS conversion by John Fachini</value></data>
+  <data name="Equipped" xml:space="preserve"><value>Ready</value></data>
+  <data name="PointsRemaining" xml:space="preserve"><value>{0} points remaining</value></data>
+  <data name="PrincessRescued" xml:space="preserve"><value>The princess escaped.</value></data>
+  <data name="Publisher" xml:space="preserve"><value>Origin Systems</value></data>
+  <data name="Ready" xml:space="preserve"><value>Ready</value></data>
+  <data name="ReplaceCharacter" xml:space="preserve"><value>Replace a character</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Return" xml:space="preserve"><value>Return</value></data>
+  <data name="ReturnToMenu" xml:space="preserve"><value>Return to menu</value></data>
+  <data name="ReviewCharacter" xml:space="preserve"><value>Review character</value></data>
+  <data name="SaveAndQuit" xml:space="preserve"><value>Save and quit</value></data>
+  <data name="SaveCharacter" xml:space="preserve"><value>Save character</value></data>
+  <data name="SaveError" xml:space="preserve"><value>Character could not be saved</value></data>
+  <data name="Sell" xml:space="preserve"><value>Sell</value></data>
+  <data name="Service" xml:space="preserve"><value>Service</value></data>
+  <data name="SiteEntered" xml:space="preserve"><value>Enter {0}</value></data>
+  <data name="South" xml:space="preserve"><value>South</value></data>
+  <data name="SpaceKey" xml:space="preserve"><value>Space</value></data>
+  <data name="Spell" xml:space="preserve"><value>Spell</value></data>
+  <data name="SpendPoints" xml:space="preserve"><value>Use the remaining points to continue.</value></data>
+  <data name="StartOver" xml:space="preserve"><value>Start over</value></data>
+  <data name="Steal" xml:space="preserve"><value>Steal</value></data>
+  <data name="Subtitle" xml:space="preserve"><value>The First Age of Darkness</value></data>
+  <data name="TimeMachineDisclosed" xml:space="preserve"><value>The princess told you about the time machine.</value></data>
+  <data name="Transact" xml:space="preserve"><value>Transact</value></data>
+  <data name="Unlock" xml:space="preserve"><value>Unlock</value></data>
+  <data name="Unlocked" xml:space="preserve"><value>Unlocked.</value></data>
+  <data name="UnreadableSlot" xml:space="preserve"><value>Unreadable slot</value></data>
+  <data name="ViewChange" xml:space="preserve"><value>View change</value></data>
+  <data name="Wait" xml:space="preserve"><value>Pass</value></data>
+  <data name="Weapon" xml:space="preserve"><value>Weapon</value></data>
+  <data name="WeaponUnavailable" xml:space="preserve"><value>The readied weapon cannot attack here.</value></data>
+  <data name="West" xml:space="preserve"><value>West</value></data>
+  <data name="WrongKey" xml:space="preserve"><value>The key does not fit.</value></data>
+  <data name="Ztats" xml:space="preserve"><value>Ztats</value></data>
+</root>
