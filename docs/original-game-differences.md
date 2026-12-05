@@ -6,6 +6,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-04, Ultima I castle Get position.** The 1987 DOS retail remake accepts Get on
+  the castle cache tile. OpenSosaria also lets players use Get one tile away horizontally or
+  vertically. Each pickup uses one permission. This behavior is always active.
 - **2026-12-04, Ultima I spell purchase cost.** The 1987 DOS retail remake charges only gold.
   OpenSosaria keeps those gold prices and also requires and spends 10 experience for Kill,
   as in the 1986 Apple II remake. Other spells cost only gold. This behavior is always active.

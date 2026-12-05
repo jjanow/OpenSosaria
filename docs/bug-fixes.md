@@ -6,6 +6,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-04, Ultima I castle Get.** In the 1987 DOS retail remake, pressing Get alongside
+  a castle cache gives an empty search. OpenSosaria accepts Get from adjacent tiles as the IBM
+  reference card describes, and from the cache tile itself. This correction is always active.
 - **2026-12-04, Ultima I spell purchase cost.** The 1987 DOS retail remake charges only gold
   for spells. OpenSosaria follows the manual using the 1986 Apple II remake's additional
   10-experience charge for Kill. This correction is always active.

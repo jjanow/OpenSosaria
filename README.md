@@ -50,7 +50,9 @@ statistics and possessions across inventory pages. Outdoor resurrection restores
 and applies the DOS equipment and transport losses. Headless town and castle play supports movement,
 local actors, player attacks, and returning to the overworld. Town counters buy and sell armour
 and weapons, sell food and vehicles, and serve ale and advice. Magic shops display their stock
-and gold prices. Ultima I gameplay is in development.
+and prices, including the experience cost for Kill. Castle audiences offer healing and quests.
+The fourth-quadrant gem reward grants nine cache pickups for that visit. Use Get on a cache tile
+or from one tile away horizontally or vertically. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 

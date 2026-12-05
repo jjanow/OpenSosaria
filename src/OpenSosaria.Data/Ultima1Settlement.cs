@@ -50,6 +50,19 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
 
     internal byte CounterAt((int X, int Y) position) => layout.TryGetTerrain(position, out var tile) ? tile : (byte)0;
 
+    internal byte CacheAtOrNextTo((int X, int Y) position)
+    {
+        ReadOnlySpan<(int X, int Y)> pickupOffsets = [(0, 0), (0, -1), (1, 0), (0, 1), (-1, 0)];
+        foreach (var (dx, dy) in pickupOffsets)
+        {
+            var tile = CounterAt((position.X + dx, position.Y + dy));
+            if (tile is 55 or 57 or 59)
+                return tile;
+        }
+
+        return 0;
+    }
+
     internal bool IsCaughtStealing(ushort classIndex)
     {
         const int thief = 3;
