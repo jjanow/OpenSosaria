@@ -60,9 +60,9 @@ public sealed partial class Ultima1Session
     private OverworldSession<byte, SurfaceTravel> session;
     private OverworldAreaSession<byte, SurfaceTravel> areas;
     private readonly Action<Ultima1DosSave> writeSlot;
-    private readonly Ultima1SurfaceObjects objects;
+    private Ultima1SurfaceObjects objects;
     private readonly Ultima1Rules rules;
-    private readonly Ultima1Random random;
+    private Ultima1Random random;
     private readonly TimeProvider clock;
     private int idlePolls;
     private int? resurrectionTicks;
@@ -71,31 +71,20 @@ public sealed partial class Ultima1Session
         Ultima1Rules rules, DateTimeOffset localTime, Func<int, byte[]>? readSettlement = null,
         TimeProvider? clock = null)
     {
-        if (character.TransportIndex >= rules.FoodIntervals.Length ||
-            character.TransportIndex >= rules.PursuitThresholds.Length)
-            throw new InvalidDataException("The surface transport index has no outdoor rules.");
-
         Character = character;
         this.writeSlot = writeSlot;
         this.rules = rules;
         this.clock = clock ?? TimeProvider.System;
         this.readSettlement = readSettlement;
+        ValidateSurfaceTransport(character);
         objects = character.LoadSurfaceObjects();
-        for (var i = 0; i < objects.Count; i++)
-        {
-            if ((short)objects[i].Frame >= Ultima1SurfaceFrame.FirstHostile)
-                hostileCount++;
-            if ((short)objects[i].Frame <= Ultima1SurfaceFrame.Shuttle)
-                transportShopCount++;
-        }
-
-        random = new(unchecked((ushort)(character.Seed + Ultima1DosSave.ClockSeed(localTime) % ClockSeedModulus)));
+        CountSurfaceObjects();
+        random = CreateSurfaceRandom(character, localTime);
         Coin = character.Coin;
         Experience = character.Experience;
         LastHostileAttacks = hostileAttacks.AsReadOnly();
         LastDungeonAttacks = dungeonAttacks.AsReadOnly();
-        session = CreateTravelSession(map, new((character.SurfaceX, character.SurfaceY), character.SurfaceTurns,
-            new(character.Food, 1, character.TransportIndex)));
+        session = LoadSurfaceTravel(map, character);
         areas = new(session, ReturnFromSettlement);
         CheckForDeath(character.Food);
     }
@@ -209,7 +198,7 @@ public sealed partial class Ultima1Session
     /// <summary>Records an empty poll. Returns true when a prompt deadline spends a turn.</summary>
     public bool PollIdle()
     {
-        if (HasQuit || !IsAlive || TradePrompt is not null ||
+        if (HasQuit || !IsAlive || OverlayTransfer is not null || TradePrompt is not null ||
             CastleAudiencePrompt is not null ||
             ReadyMenu is not null || ztatsPages is not null ||
             ++idlePolls < IdlePollLimit)
@@ -429,7 +418,7 @@ public sealed partial class Ultima1Session
 
     private void BeginMainPrompt()
     {
-        if (HasQuit || !IsAlive)
+        if (HasQuit || !IsAlive || OverlayTransfer is not null)
             throw new InvalidOperationException("The command prompt is closed.");
         if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null || CastPrompt is not null)
             throw new InvalidOperationException("Another command prompt is already open.");

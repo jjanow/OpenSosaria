@@ -23,6 +23,8 @@ public sealed class Ultima1DosSave
     internal const int TransportCount = 8;
     internal const int GemCount = 4;
     private const int LastSignpostOffset = 0xa8;
+    private const int SpaceFuelOffset = 0xb0;
+    private const int SpaceShieldsOffset = 0xb2;
     private const int SurfaceObjectTableOffset = 0xb4;
     private readonly byte[] record;
 
@@ -56,6 +58,8 @@ public sealed class Ultima1DosSave
     public bool SoundEnabled => ReadWord(SoundOffset) != 0;
     public ushort EnemyVesselsDestroyed => ReadWord(0xa6);
     public uint SurfaceTurns => BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(0xac));
+    public ushort ShuttleFuel => ReadWord(SpaceFuelOffset);
+    public ushort ShuttleShields => ReadWord(SpaceShieldsOffset);
 
     /// <summary>Reads the saved quantity of a weapon by its DOS inventory index.</summary>
     public ushort GetWeaponQuantity(int index) => ReadQuantity(index, WeaponCount, WeaponQuantityOffset);
@@ -119,7 +123,21 @@ public sealed class Ultima1DosSave
     internal Ultima1DosSave WithTransportQuantity(int index, ushort quantity) =>
         WithWord(TransportQuantityOffset + index * sizeof(ushort), quantity);
 
-    internal Ultima1DosSave WithShuttleSupplies() => WithWord(0xb0, 1000).WithWord(0xb2, 1000);
+    internal Ultima1DosSave WithShuttleSupplies() => WithShuttleSupplies(1000, 1000);
+
+    internal Ultima1DosSave WithShuttleSupplies(ushort fuel, ushort shields) =>
+        WithWord(SpaceFuelOffset, fuel).WithWord(SpaceShieldsOffset, shields);
+
+    internal Ultima1DosSave WithOverlayDefeat() => WithHitPoints(0).WithWord(0x28, 0);
+
+    internal Ultima1DosSave WithSpaceKill()
+    {
+        var experience = unchecked((short)(Experience + 100));
+        return WithWord(0xa6, unchecked((ushort)(EnemyVesselsDestroyed + 1)))
+            .WithWord(0x26, unchecked((ushort)Math.Min(experience, (short)9999)));
+    }
+
+    internal Ultima1DosSave WithCoin(ushort coin) => WithWord(0x24, coin);
 
     internal Ultima1DosSave WithOutdoorDeathPenalties(ushort transportIndex)
     {

@@ -148,9 +148,15 @@ public sealed partial class Ultima1Session
         var index = objects.Find(Position, start: 1);
         var transport = index >= 0 ? Ultima1SurfaceFrame.TransportOf(objects[index].Frame) : Ultima1Transport.OnFoot;
         if (transport == Ultima1Transport.Shuttle)
+        {
+            DepartSurface(index, transport, Ultima1Overlay.Space);
             return Ultima1BoardOutcome.SpaceTransferRequired;
+        }
         if (transport == Ultima1Transport.TimeMachine && Character.HasTimeMachineGems)
+        {
+            DepartSurface(index, transport, Ultima1Overlay.TimeMachine);
             return Ultima1BoardOutcome.TimeTravelTransferRequired;
+        }
 
         session.TakeStationaryTurn(session.State.Player with { TransportIndex = (ushort)transport });
         return transport switch

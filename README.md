@@ -44,7 +44,8 @@ through knighthood.
 retail DOS edition of the remake and verifies that it can reconstruct each one. Headless tests cover character
 creation and the four-slot DOS roster, outdoor travel on foot and by vehicle, and combat, spells, inventory,
 death and resurrection. They also cover town shops, castle audiences and quests, dungeon exploration and combat,
-and interior command handling. Space travel, the ending and the Client screens are still in development.
+interior commands, and spaceflight through landing or loss of the ship. The Mondain encounter, ending and Client
+screens are still in development.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
