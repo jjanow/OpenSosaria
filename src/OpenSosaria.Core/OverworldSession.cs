@@ -16,7 +16,8 @@ public enum OverworldOutcome
     MapBoundary,
     ImpassableTerrain,
     Occupied,
-    Exited
+    Exited,
+    Turned
 }
 
 /// <summary>A position, the number of completed turns and the caller's immutable player state.</summary>

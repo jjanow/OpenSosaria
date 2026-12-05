@@ -8,13 +8,16 @@ public readonly record struct Ultima1DungeonCell(ushort Geometry, short Creature
 internal sealed class Ultima1DungeonRules(byte[] loadImage)
 {
     internal const ushort DataSegment = 0x0d48;
+    internal const ushort DownLadder = 6;
+    internal const ushort UpLadder = 7;
     private const int Side = 11;
     private const int CellBytes = 8;
     private const int FloorOffset = 0xad56;
     private const int RandomOffset = 0x267c;
 
     internal (OverworldMap<Ultima1DungeonCell> Floor, ushort RandomState) BuildFloor(
-        (int X, int Y) outside, ushort rosterSeed, int depth, (int X, int Y) position, Func<DateTimeOffset> readLocalClock)
+        (int X, int Y) outside, ushort rosterSeed, int depth, (int X, int Y) position,
+        Func<DateTimeOffset> readLocalClock, bool clearArrivalCreature)
     {
         var routine = new RealModeRoutine(loadImage, DataSegment);
         routine.WriteData(0x3aaa, rosterSeed);
@@ -35,6 +38,14 @@ internal sealed class Ultima1DungeonRules(byte[] loadImage)
                     routine.ReadData(source + 4), routine.ReadData(source + 6));
             }
         }
+
+        // An upward climb clears the creature index only, after the original floor routine returns.
+        if (clearArrivalCreature)
+        {
+            var arrival = Side * position.Y + position.X;
+            cells[arrival] = cells[arrival] with { CreatureIndex = -1 };
+        }
+
         return (new(Side, Side, cells), routine.ReadData(RandomOffset));
     }
 }

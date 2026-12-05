@@ -52,7 +52,8 @@ local actors, player attacks, and returning to the overworld. Town counters buy 
 and weapons, sell food and vehicles, and serve ale and advice. Magic shops display their stock
 and prices, including the experience cost for Kill. Castle audiences offer healing and quests.
 The fourth-quadrant gem reward grants nine cache pickups for that visit. Use Get on a cache tile
-or from one tile away horizontally or vertically. Ultima I gameplay is in development.
+or from one tile away horizontally or vertically. Headless dungeon play supports entry, relative
+turning and stepping, climbing ladders and returning to the overworld. Ultima I gameplay is in development.
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 
