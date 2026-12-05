@@ -6,6 +6,13 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-04, Ultima I spell purchase cost.** The 1987 DOS retail remake charges only gold.
+  OpenSosaria keeps those gold prices and also requires and spends 10 experience for Kill,
+  as in the 1986 Apple II remake. Other spells cost only gold. This behavior is always active.
+- **2026-12-04, Ultima I Agility and evasion.** The 1987 DOS retail remake checks Stamina
+  and equipped armour when monsters attack outdoors or guards attack in a town or castle.
+  OpenSosaria uses the 1981 Apple II evasion checks, which use Agility and equipped armour.
+  The DOS damage rolls still apply on hits. This behavior is always active.
 - **2026-12-04, Ultima I resurrection over open water.** The 1987 DOS retail remake continues
   to search for a landing site even when its candidate sequence repeats. OpenSosaria ends the
   search when the sequence repeats and reports that the character is stranded. The restored stats

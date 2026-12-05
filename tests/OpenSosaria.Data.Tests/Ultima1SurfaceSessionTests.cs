@@ -624,8 +624,32 @@ public sealed class Ultima1SurfaceSessionTests
         surface.TakeAction(OverworldAction.Wait);
 
         Assert.Collection(surface.LastHostileAttacks,
-            attack => Assert.Equal((31, false), ((int)attack.Attacker.Frame, attack.ReachedPlayer)),
+            attack => Assert.Equal((31, false, 0), ((int)attack.Attacker.Frame, attack.ReachedPlayer, attack.Damage)),
             attack => Assert.Equal((27, true), ((int)attack.Attacker.Frame, attack.ReachedPlayer)));
+    }
+
+    [Theory]
+    [InlineData(11, 0, 0, 2)]
+    [InlineData(11, 99, 0, 2)]
+    [InlineData(20, 0, 0, 0)]
+    [InlineData(11, 0, 3, 0)]
+    public void OutdoorEvasionUsesAgilityAndArmour(ushort agility, ushort stamina, ushort armour, int damage)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x1a, agility);
+        SetWord(slot, 0x1c, stamina);
+        SetWord(slot, 0x2e, armour);
+        SetWord(slot, 0x32, (ushort)(11200 - Ultima1DosSave.ClockSeed(default) % 999));
+        PutObject(slot, 1, 27, x: 2, y: 0, hits: 10);
+        var rules = NoSpawns with { MonsterDamage = [0, 0, 0, 0, 4] };
+        var surface = Start(new(3, 1, [1, 1, 1]), slot, rules);
+
+        surface.TakeAction(OverworldAction.Wait);
+
+        var attack = Assert.Single(surface.LastHostileAttacks);
+        Assert.True(attack.ReachedPlayer);
+        Assert.Equal(damage, attack.Damage);
+        Assert.Equal(12 - damage, surface.Character.HitPoints);
     }
 
     [Fact]
@@ -989,8 +1013,49 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Equal(new Ultima1SettlementActor(-1, 127, 17, 1), state.Actors[0]);
         Assert.Equal(new Ultima1SettlementActor(17, 22, 14, 500), state.Actors[2]);
         Assert.Equal(new[] { state.Actors[1], state.Actors[3] }, surface.LastGuardAttacks);
+        Assert.Equal(3, surface.Character.HitPoints);
         Assert.Equal(1, surface.Experience);
         Assert.Equal(2u, surface.Turns);
+    }
+
+    [Fact]
+    public void TownGuardCanMissOnTheSecondEvasionRoll()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x1a, 100);
+        SetWord(slot, 0x2a, 1);
+        var surface = StartSettlement(1, slot, OpenSettlement(),
+            [new(19, 20, 17, 1), new(17, 19, 16, 500)], seed: 32);
+
+        Assert.Equal(Ultima1AttackOutcome.Killed, surface.Attack(OverworldAction.East).Outcome);
+
+        Assert.Single(surface.LastGuardAttacks);
+        Assert.Equal(12, surface.Character.HitPoints);
+    }
+
+    [Fact]
+    public void CastleGuardUsesItsOwnEvasionThresholdAndLethalDamageReturnsOutdoors()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x16, 2);
+        SetWord(slot, 0x1a, 100);
+        SetWord(slot, 0x24, 30);
+        SetWord(slot, 0x2a, 1);
+        var surface = StartSettlement(33, slot, OpenSettlement(),
+            [new(19, 1, 9, 1), new(17, 0, 8, 500), new(17, 1, 8, 500)], seed: 0);
+
+        Assert.Equal(Ultima1AttackOutcome.Killed, surface.Attack(OverworldAction.East).Outcome);
+
+        Assert.Single(surface.LastGuardAttacks);
+        Assert.False(surface.IsAlive);
+        Assert.Equal((0, 0, 2u), ((int)surface.Character.HitPoints, (int)surface.Coin, surface.Turns));
+        Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.Wait));
+        Assert.True(surface.AdvanceResurrection(int.MaxValue));
+        Assert.Null(surface.CurrentSettlement);
+        Assert.Null(surface.AreaEntry);
+        Assert.Equal((99, 99, 2u), ((int)surface.Character.HitPoints, (int)surface.Food, surface.Turns));
+        surface.TakeAction(OverworldAction.Wait);
+        Assert.Equal(3u, surface.Turns);
     }
 
     [Theory]
@@ -1055,6 +1120,63 @@ public sealed class Ultima1SurfaceSessionTests
     }
 
     private static byte[] OpenSettlement() => Enumerable.Repeat((byte)1, 38 * 18).ToArray();
+
+    [Theory]
+    [InlineData(1704, 3, true)] // 37: even a Thief is caught.
+    [InlineData(1712, 3, false)] // 38: a Thief succeeds.
+    [InlineData(1712, 0, true)]
+    [InlineData(2024, 0, true)] // 77: a Fighter is still caught.
+    [InlineData(0, 0, false)] // 78: a Fighter succeeds.
+    public void SettlementTheftChecksClassAndAlertsGuardsBeforeTheirTurn(ushort seed, ushort classIndex, bool caught)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x12, classIndex);
+        var tiles = OpenSettlement();
+        tiles[17 * 38 + 19] = 55;
+        var surface = StartSettlement(1, slot, tiles, [new(17, 23, 17, 100)], seed);
+
+        Assert.False(surface.TakeAction(Ultima1OutdoorCommand.Steal).PlayRejectionSound);
+
+        var state = surface.CurrentSettlement!;
+        Assert.Equal(caught, state.GuardsAlerted);
+        Assert.Equal(caught ? 22 : 23, state.Actors[0].X);
+        Assert.Equal(caught ? 0 : 1, Enumerable.Range(1, 5).Sum(i => surface.Character.GetArmourQuantity(i)));
+        Assert.Equal(2u, surface.Turns);
+        if (caught)
+        {
+            surface.TakeAction(Ultima1OutdoorCommand.Steal);
+            Assert.Equal(0, Enumerable.Range(1, 5).Sum(i => surface.Character.GetArmourQuantity(i)));
+            Assert.Equal(3u, surface.Turns);
+        }
+    }
+
+    [Theory]
+    [InlineData(57, 9998, 9999, 254, 254)]
+    [InlineData(59, 200, 200, 254, 255)]
+    [InlineData(59, 200, 200, 255, 255)]
+    [InlineData(58, 200, 200, 254, 254)]
+    public void TheftUsesTheRawMarkerAndUpdatesTheSavedFoodOrInventory(byte marker, ushort initialFood,
+        ushort expectedFood, ushort initialWeapons, ushort expectedWeapons)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x28, initialFood);
+        SetWord(slot, 0x38, 1);
+        SetWord(slot, 0x6e, initialWeapons);
+        var tiles = OpenSettlement();
+        tiles[17 * 38 + 19] = marker;
+        var surface = StartSettlement(1, slot, tiles, [], seed: 0);
+
+        var response = surface.TakeAction(Ultima1OutdoorCommand.Steal);
+        var saved = surface.CaptureCharacter();
+
+        Assert.Equal(marker == 58, response.PlayRejectionSound);
+        Assert.Equal(expectedFood, saved.Food);
+        Assert.Equal(expectedWeapons, saved.GetWeaponQuantity(7));
+        Assert.Equal(2u, saved.SurfaceTurns);
+        Assert.False(surface.CurrentSettlement!.GuardsAlerted);
+        Assert.Equal(OverworldOutcome.Exited, surface.TakeAction(OverworldAction.South));
+        Assert.Equal(expectedFood, surface.Food);
+    }
 
     [Fact]
     public void FoodTransactionSpendsOneLocalTurnAndCarriesFoodOutOfTown()
@@ -1128,25 +1250,60 @@ public sealed class Ultima1SurfaceSessionTests
     }
 
     [Fact]
-    public void AffordableSpellPurchaseWaitsForTheExperienceCostDecision()
+    public void OrdinarySpellPurchaseSpendsOnlyGold()
     {
         var slot = MakeSlot();
         SetWord(slot, 0x20, 40);
         SetWord(slot, 0x24, 100);
-        SetWord(slot, 0x26, 200);
         var tiles = OpenSettlement();
         tiles[17 * 38 + 19] = 60;
         var surface = StartSettlement(1, slot, tiles, []);
 
         surface.StartTransact();
         surface.EnterTradeKey('b');
-        Assert.Equal(5, surface.TradePrompt!.Offers[0].Price);
+        var spell = surface.TradePrompt!.Offers[0];
+        Assert.Equal((5, 0), (spell.Price, spell.ExperienceCost));
         surface.EnterTradeKey('b');
 
-        Assert.Equal(Ultima1TradeOutcome.DecisionPending, surface.LastTradeResult!.Outcome);
-        Assert.Equal(100, surface.Coin);
-        Assert.Equal(200, surface.Experience);
-        Assert.Equal(0, surface.Character.GetSpellQuantity(1));
+        Assert.Equal(Ultima1TradeOutcome.Purchased, surface.LastTradeResult!.Outcome);
+        Assert.Equal(95, surface.Coin);
+        Assert.Equal(0, surface.Experience);
+        Assert.Equal(1, surface.Character.GetSpellQuantity(1));
+    }
+
+    [Theory]
+    [InlineData(50, 10, 0, true)]
+    [InlineData(100, 9, 3, false)]
+    [InlineData(49, 20, 3, false)]
+    [InlineData(100, 20, 255, true)]
+    public void KillPurchaseChecksBothBalancesBeforeSpending(ushort coin, ushort experience, ushort quantity,
+        bool purchased)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x12, 2);
+        SetWord(slot, 0x20, 40);
+        SetWord(slot, 0x24, coin);
+        SetWord(slot, 0x26, experience);
+        SetWord(slot, 0x94, quantity);
+        var tiles = OpenSettlement();
+        tiles[17 * 38 + 19] = 60;
+        var surface = StartSettlement(2, slot, tiles, []);
+
+        surface.StartTransact();
+        surface.EnterTradeKey('b');
+        var kill = Assert.Single(surface.TradePrompt!.Offers, offer => offer.Key == 'k');
+        Assert.Equal((50, 10), (kill.Price, kill.ExperienceCost));
+        Assert.DoesNotContain(surface.TradePrompt.Offers, offer => offer.Key != 'k' && offer.ExperienceCost != 0);
+        surface.EnterTradeKey('K');
+
+        Assert.Equal(purchased ? Ultima1TradeOutcome.Purchased : Ultima1TradeOutcome.CannotAfford,
+            surface.LastTradeResult!.Outcome);
+        Assert.Null(surface.TradePrompt);
+        Assert.Equal(2u, surface.Turns);
+        var saved = surface.CaptureCharacter();
+        Assert.Equal(purchased ? coin - 50 : coin, saved.Coin);
+        Assert.Equal(purchased ? experience - 10 : experience, saved.Experience);
+        Assert.Equal(purchased ? Math.Min(quantity + 1, 255) : quantity, saved.GetSpellQuantity(10));
     }
 
     private static Ultima1SurfaceSession StartSettlement(int landmark, byte[] slot, byte[] tiles,
@@ -1154,7 +1311,7 @@ public sealed class Ultima1SurfaceSessionTests
     {
         var data = new byte[0x3718];
         PutLandmark(data, landmark, 10, 7, "Market");
-        var layout = landmark == 33 ? 0 : 2;
+        var layout = landmark >= 33 ? (landmark - 1) % 2 : 2 + (landmark - 1) % 8;
         for (var i = 0; i < 15; i++)
         {
             var actor = i < actors.Length ? actors[i] : new(-1, 0, 0, 0);

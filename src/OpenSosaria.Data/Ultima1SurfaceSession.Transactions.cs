@@ -6,9 +6,12 @@ public enum Ultima1Merchant { Armour, Food, Weapons, Spells, Tavern, Transport }
 
 public enum Ultima1TradeStage { BuyOrSell, Item, FoodQuantity, TavernAdvice }
 
-public enum Ultima1TradeOutcome { GuardsAlerted, NoCounter, Cancelled, Refused, CannotAfford, Purchased, Sold, DecisionPending }
+public enum Ultima1TradeOutcome { GuardsAlerted, NoCounter, Cancelled, Refused, CannotAfford, Purchased, Sold }
 
-public sealed record Ultima1TradeOffer(char Key, string Name, int Price);
+public sealed record Ultima1TradeOffer(char Key, string Name, int Price)
+{
+    public int ExperienceCost { get; init; }
+}
 
 public sealed record Ultima1TradePrompt(Ultima1Merchant Merchant, Ultima1TradeStage Stage,
     IReadOnlyList<string> Lines, IReadOnlyList<Ultima1TradeOffer> Offers, string QuantityInput = "");
@@ -179,7 +182,10 @@ public sealed partial class Ultima1SurfaceSession
 
         var offers = displayed.ConvertAll(i =>
             new Ultima1TradeOffer((char)((merchant == Ultima1Merchant.Transport ? 'a' - 1 : 'a') + i),
-                TradeName(merchant, i, text), TradePrice(merchant, i)));
+                TradeName(merchant, i, text), TradePrice(merchant, i))
+            {
+                ExperienceCost = TradeExperienceCost(merchant, i)
+            });
         TradePrompt = new(merchant, Ultima1TradeStage.Item, lines.AsReadOnly(), offers.AsReadOnly());
     }
 
@@ -220,37 +226,34 @@ public sealed partial class Ultima1SurfaceSession
         }
 
         var price = TradePrice(merchant, index);
-        if (!selling && price > (short)Coin)
+        var experienceCost = TradeExperienceCost(merchant, index);
+        if (!selling && (price > (short)Coin || (experienceCost > 0 && experienceCost > (short)Experience)))
         {
             FinishTrade(Ultima1TradeOutcome.CannotAfford, [text.Read(0x220), text.Read(0xdb2)]);
             return;
         }
 
         var name = TradeName(merchant, index, text);
-        if (merchant == Ultima1Merchant.Spells)
-        {
-            // [U] The manual names an experience cost. The DOS shop only deducts gold.
-            FinishTrade(Ultima1TradeOutcome.DecisionPending, [name]);
-            return;
-        }
-
         ChangeTradeCoin(selling ? price : -price);
+        Experience -= (ushort)experienceCost;
         if (merchant == Ultima1Merchant.Transport)
             ParkPurchasedTransport(index);
         else
-            ChangeTradeEquipment(merchant, index);
+            ChangeTradeInventory(merchant, index);
         FinishTrade(selling ? Ultima1TradeOutcome.Sold : Ultima1TradeOutcome.Purchased,
             [name, text.Read(selling ? 0xdac : 0xda6)]);
     }
 
-    private void ChangeTradeEquipment(Ultima1Merchant merchant, int index)
+    private void ChangeTradeInventory(Ultima1Merchant merchant, int index)
     {
         var quantity = TradeQuantity(merchant, index);
         if (!selling && (short)quantity >= 255)
             return;
 
         var updated = unchecked((ushort)(quantity + (selling ? -1 : 1)));
-        if (merchant == Ultima1Merchant.Weapons)
+        if (merchant == Ultima1Merchant.Spells)
+            Character = Character.WithSpellQuantity(index, updated);
+        else if (merchant == Ultima1Merchant.Weapons)
         {
             Character = Character.WithWeaponQuantity(index, updated);
             if (selling && Character.WeaponIndex == index)
@@ -396,8 +399,16 @@ public sealed partial class Ultima1SurfaceSession
         _ => throw new ArgumentOutOfRangeException(nameof(merchant))
     };
 
-    private ushort TradeQuantity(Ultima1Merchant merchant, int index) =>
-        merchant == Ultima1Merchant.Weapons ? Character.GetWeaponQuantity(index) : Character.GetArmourQuantity(index);
+    private static int TradeExperienceCost(Ultima1Merchant merchant, int index) =>
+        merchant == Ultima1Merchant.Spells && index == KillSpell ? 10 : 0;
+
+    private ushort TradeQuantity(Ultima1Merchant merchant, int index) => merchant switch
+    {
+        Ultima1Merchant.Weapons => Character.GetWeaponQuantity(index),
+        Ultima1Merchant.Armour => Character.GetArmourQuantity(index),
+        Ultima1Merchant.Spells => Character.GetSpellQuantity(index),
+        _ => throw new ArgumentOutOfRangeException(nameof(merchant))
+    };
 
     private static string TradeName(Ultima1Merchant merchant, int index, Ultima1DosText text) =>
         text.ReadName(merchant switch
