@@ -90,7 +90,8 @@ public sealed class Ultima1Startup
         using var loadImage = ModulePaths.Open(moduleDirectory, Ultima1SurfaceRules.LoadImagePath);
         var rules = Ultima1SurfaceRules.Read(loadImage);
         Surface = new Ultima1SurfaceSession(map, start.Character, save => WriteSlot(save, path, replace: true),
-            rules, clock.GetLocalNow(), index => resources.Read(SettlementLayoutsKey, table => ReadSettlement(table, index)));
+            rules, clock.GetLocalNow(), index => resources.Read(SettlementLayoutsKey, table => ReadSettlement(table, index)),
+            clock);
         return Surface;
     }
 

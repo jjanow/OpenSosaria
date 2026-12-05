@@ -98,6 +98,7 @@ public sealed partial class Ultima1SurfaceSession
     private readonly Ultima1SurfaceObjects objects;
     private readonly Ultima1SurfaceRules rules;
     private readonly Ultima1SurfaceRandom random;
+    private readonly TimeProvider clock;
     private readonly Func<int, byte[]>? readSettlement;
     private readonly List<Ultima1HostileAttack> hostileAttacks = [];
     private int hostileCount;
@@ -106,7 +107,7 @@ public sealed partial class Ultima1SurfaceSession
     private Queue<Ultima1ZtatsPage>? ztatsPages;
 
     internal Ultima1SurfaceSession(OverworldMap<byte> map, Ultima1DosSave character, Action<Ultima1DosSave> writeSlot,
-        Ultima1SurfaceRules rules, DateTimeOffset localTime, Func<int, byte[]>? readSettlement = null)
+        Ultima1SurfaceRules rules, DateTimeOffset localTime, Func<int, byte[]>? readSettlement = null, TimeProvider? clock = null)
     {
         if (character.TransportIndex >= rules.FoodIntervals.Length ||
             character.TransportIndex >= rules.PursuitThresholds.Length)
@@ -115,6 +116,7 @@ public sealed partial class Ultima1SurfaceSession
         Character = character;
         this.writeSlot = writeSlot;
         this.rules = rules;
+        this.clock = clock ?? TimeProvider.System;
         this.readSettlement = readSettlement;
         objects = character.LoadSurfaceObjects();
         for (var i = 0; i < objects.Count; i++)
@@ -768,8 +770,15 @@ public sealed partial class Ultima1SurfaceSession
         }
         var nearby = new Ultima1NearbyTerrain(water, grass, woods);
         if (landmark.Kind == Ultima1LandmarkKind.Dungeon)
-            return new Ultima1DungeonEntry(landmark, (1, 1), nearby, 1, OverworldAction.South,
-                unchecked((ushort)(Character.Seed + 5 * x + 3 * y + 17)));
+        {
+            const int depth = 1;
+            var position = (1, 1);
+            var dungeon = rules.Dungeon ?? throw new InvalidOperationException("No dungeon floor rules are available.");
+            var (floor, randomState) = dungeon.BuildFloor((x, y), Character.Seed, depth, position, clock.GetLocalNow);
+            random.SetEncounterState(randomState);
+            return new Ultima1DungeonEntry(landmark, position, nearby, depth, OverworldAction.South,
+                unchecked((ushort)(Character.Seed + 5 * x + 3 * y + 17 * depth)), floor);
+        }
 
         var castle = landmark.Kind == Ultima1LandmarkKind.Castle;
         var index = castle ? (landmark.Id - 1) % 2 : 2 + (landmark.Id - 1) % 8;
