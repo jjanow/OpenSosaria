@@ -3,7 +3,10 @@ using OpenSosaria.Core;
 namespace OpenSosaria.Data;
 
 public sealed record Ultima1SettlementState((int X, int Y) Position, OverworldMap<byte> Layout,
-    IReadOnlyList<Ultima1SettlementActor> Actors, bool GuardsAlerted, bool HasCastleKey);
+    IReadOnlyList<Ultima1SettlementActor> Actors, bool GuardsAlerted, bool HasCastleKey)
+{
+    public int CachePermissions { get; init; }
+}
 
 public sealed record Ultima1SettlementRescue(bool TimeMachineDisclosed, (int X, int Y)? TimeMachinePlaced);
 
@@ -37,7 +40,9 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
 
     internal int LayoutIndex => entry.LayoutIndex;
     internal bool IsTown => entry.CastleNumber is null;
+    internal int? CastleNumber => entry.CastleNumber;
     internal bool GuardsAlerted => alerted;
+    internal int CachePermissions { get; set; }
     internal Ultima1NearbyTerrain TransportSites { get; set; } = entry.NearbyTerrain;
     internal int TavernDrinks { get; set; }
     internal IReadOnlyList<string> Messages => messages;
@@ -67,7 +72,10 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Sur
     }
 
     internal Ultima1SettlementState Capture((int X, int Y) position) =>
-        new(position, layout, Array.AsReadOnly((Ultima1SettlementActor[])actors.Clone()), alerted, hasKey);
+        new(position, layout, Array.AsReadOnly((Ultima1SettlementActor[])actors.Clone()), alerted, hasKey)
+        {
+            CachePermissions = CachePermissions
+        };
 
     internal void BeginCommand()
     {

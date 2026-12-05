@@ -13,6 +13,8 @@ public sealed class Ultima1DosSave
     public const int RecordLength = 0x334;
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
     private const int SoundOffset = 0x38;
+    private const int CastleQuestOffset = 0x3a;
+    private const int GemQuantityOffset = 0x4c;
     private const int WeaponQuantityOffset = 0x60;
     private const int SpellQuantityOffset = 0x80;
     private const int TransportQuantityOffset = 0x96;
@@ -62,7 +64,17 @@ public sealed class Ultima1DosSave
     public ushort GetArmourQuantity(int index) => ReadQuantity(index, ArmourCount, 0x54);
     public ushort GetSpellQuantity(int index) => ReadQuantity(index, SpellCount, SpellQuantityOffset);
     public ushort GetTransportQuantity(int index) => ReadQuantity(index, TransportCount, TransportQuantityOffset);
-    public ushort GetGemQuantity(int index) => ReadQuantity(index, GemCount, 0x4c);
+    public ushort GetGemQuantity(int index) => ReadQuantity(index, GemCount, GemQuantityOffset);
+
+    internal short CastleQuest(int castleNumber) => (short)ReadWord(CastleQuestOffset + castleNumber * sizeof(ushort));
+
+    internal Ultima1DosSave WithCastleQuest(int castleNumber, short status) =>
+        WithWord(CastleQuestOffset + castleNumber * sizeof(ushort), unchecked((ushort)status));
+
+    internal Ultima1DosSave WithStrength(ushort strength) => WithWord(0x18, strength);
+
+    internal Ultima1DosSave WithGemQuantity(int index, ushort quantity) =>
+        WithWord(GemQuantityOffset + index * sizeof(ushort), quantity);
 
     private ushort ReadQuantity(int index, int count, int offset)
     {
@@ -145,8 +157,8 @@ public sealed class Ultima1DosSave
     internal (Ultima1DosSave Save, bool QuestCompleted, Ultima1SignpostEffect Effect, int RewardIndex, int Amount)
         VisitSignpost(int signpost, int attribute)
     {
-        var questOffset = 0x3a + (8 - signpost) * 2;
-        var questCompleted = (signpost & 1) != 0 && ReadWord(questOffset) == ushort.MaxValue;
+        var castleNumber = 8 - signpost;
+        var questCompleted = (signpost & 1) != 0 && CastleQuest(castleNumber) == -1;
         var repeat = ReadWord(LastSignpostOffset) == signpost;
         var effect = signpost == 6 ? Ultima1SignpostEffect.Silent : Ultima1SignpostEffect.NoEffect;
         if (repeat && !questCompleted)
@@ -156,7 +168,7 @@ public sealed class Ultima1DosSave
         var rewardIndex = 0;
         var amount = 0;
         if (questCompleted)
-            WriteWord(questOffset, 1);
+            WriteWord(CastleQuestOffset + castleNumber * sizeof(ushort), 1);
         if (!repeat)
         {
             WriteWord(LastSignpostOffset, signpost);

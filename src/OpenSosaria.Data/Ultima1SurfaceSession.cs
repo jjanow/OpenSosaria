@@ -231,14 +231,27 @@ public sealed partial class Ultima1SurfaceSession
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
     {
+        if (command == Ultima1OutdoorCommand.Get && settlement is { IsTown: true })
+        {
+            BeginSettlementCommand();
+            var townText = RequireText();
+            var refusal = new Ultima1OutdoorResponse(townText.Read(0xc25) + townText.Read(0xc29) + townText.Read(0x235),
+                Character.SoundEnabled);
+            areas.TakeAction(OverworldAction.Wait);
+            return refusal;
+        }
+
         if (command == Ultima1OutdoorCommand.Steal && settlement is { } local)
             return Steal(local);
 
-        if (command == Ultima1OutdoorCommand.Transact && settlement is { IsTown: true })
+        if (command == Ultima1OutdoorCommand.Transact && settlement is { } destination)
         {
             StartTransact();
-            return new(string.Join("\n", TradePrompt?.Lines ?? LastTradeResult!.Lines),
-                LastTradeResult?.Outcome == Ultima1TradeOutcome.NoCounter && Character.SoundEnabled);
+            if (destination.IsTown)
+                return new(string.Join("\n", TradePrompt?.Lines ?? LastTradeResult!.Lines),
+                    LastTradeResult?.Outcome == Ultima1TradeOutcome.NoCounter && Character.SoundEnabled);
+            return new(string.Join("\n", CastleAudiencePrompt?.Lines ?? LastCastleAudienceResult!.Lines),
+                LastCastleAudienceResult?.PlayRejectionSound == true);
         }
 
         const int questionMark = 0x235;
@@ -276,6 +289,7 @@ public sealed partial class Ultima1SurfaceSession
     public bool PollIdle()
     {
         if (HasQuit || AreaEntry is Ultima1DungeonEntry || !IsAlive || TradePrompt is not null ||
+            CastleAudiencePrompt is not null ||
             ReadyMenu is not null || ztatsPages is not null ||
             ++idlePolls < IdlePollLimit)
             return false;
@@ -1154,6 +1168,8 @@ public sealed partial class Ultima1SurfaceSession
             throw new InvalidOperationException("The character is awaiting resurrection.");
         if (TradePrompt is not null)
             throw new InvalidOperationException("A merchant prompt is already open.");
+        if (CastleAudiencePrompt is not null)
+            throw new InvalidOperationException("A castle audience is already open.");
 
         idlePolls = 0;
         settlement!.BeginCommand();
