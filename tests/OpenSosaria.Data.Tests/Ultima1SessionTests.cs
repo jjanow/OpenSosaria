@@ -1128,16 +1128,12 @@ public sealed class Ultima1SessionTests
         SetWord(slot, 0xac, 26);
         PutObject(slot, 0, (ushort)(10 + mount), x: 2, y: 2, hits: 0);
         PutObject(slot, 1, 27, x: 3, y: 2, hits: 10);
-        var image = new byte[0xd480 + 0x3a23];
-        data.CopyTo(image.AsSpan(0xd480));
-        using var loadImage = new MemoryStream(image);
-        var imported = Ultima1DosLayout.Read(loadImage);
         var clock = new DungeonClock { Time = new(2026, 12, 5, 0, 0, 0, TimeSpan.Zero) };
         var surface = new Ultima1Session(new(5, 5, tiles), ReadSlot(slot), _ => { },
             NoSpawns with
             {
-                Locations = imported.Locations,
-                Text = imported.Text,
+                Locations = Ultima1DosLayout.ReadLocations(data),
+                Text = Ultima1DosLayout.ReadText(data),
                 DungeonFloors = (_, _, _, _, time) => TestFloor(cells =>
                     cells[FloorIndex(8, 1)] = new(3, 4, 5, ClockWord(time)))
             },
@@ -1167,7 +1163,7 @@ public sealed class Ultima1SessionTests
     }
 
     [Fact]
-    public void DungeonEntryBuildsTheFloorWithThePortedGeneratorByDefault()
+    public void DungeonEntryBuildsTheFloorWithTheRuleTable()
     {
         var data = new byte[0x3718];
         PutLandmark(data, 49, 2, 2, "Hollow");
@@ -1175,17 +1171,15 @@ public sealed class Ultima1SessionTests
         SetPosition(slot, 2, 2);
         SetWord(slot, 0x32, 42);
         PutObject(slot, 0, 10, x: 2, y: 2, hits: 0);
-        var image = new byte[0xd480 + 0x3a23];
-        data.CopyTo(image.AsSpan(0xd480));
-        using var loadImage = new MemoryStream(image);
-        var imported = Ultima1DosLayout.Read(loadImage);
+        var obstacles = Enumerable.Repeat((5, 5), 16).ToArray();
         var clock = new DungeonClock { Time = new(2026, 12, 5, 13, 7, 41, 250, TimeSpan.Zero) };
+        var rules = NoSpawns with { Locations = Ultima1DosLayout.ReadLocations(data), DungeonObstacles = obstacles };
         var surface = new Ultima1Session(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()), ReadSlot(slot),
-            _ => { }, NoSpawns with { Locations = imported.Locations }, clock.GetLocalNow(), clock: clock);
+            _ => { }, rules, clock.GetLocalNow(), clock: clock);
 
         var entry = Assert.IsType<Ultima1DungeonEntry>(surface.Enter().Area);
 
-        var expected = Ultima1DungeonFloor.Build(42, (2, 2), 1, (1, 1), new(13, 7, 41, 25));
+        var expected = Ultima1DungeonFloor.Build(42, (2, 2), 1, (1, 1), new(13, 7, 41, 25), obstacles);
         for (var y = 0; y < Ultima1DungeonFloor.Side; y++)
         {
             for (var x = 0; x < Ultima1DungeonFloor.Side; x++)
@@ -1207,10 +1201,6 @@ public sealed class Ultima1SessionTests
         Encoding.ASCII.GetBytes("Turn first", data.AsSpan(0xcea));
         Encoding.ASCII.GetBytes(" upwards ", data.AsSpan(0xcb1));
         Encoding.ASCII.GetBytes(" downwards ", data.AsSpan(0xccc));
-        var image = new byte[0xd480 + data.Length];
-        data.CopyTo(image.AsSpan(0xd480));
-        using var loadImage = new MemoryStream(image);
-        var imported = Ultima1DosLayout.Read(loadImage);
         var slot = MakeSlot();
         SetPosition(slot, 2, 2);
         SetWord(slot, 0x30, 1);
@@ -1221,8 +1211,8 @@ public sealed class Ultima1SessionTests
         var surface = new Ultima1Session(new(5, 5, Enumerable.Repeat((byte)1, 25).ToArray()),
             ReadSlot(slot), _ => { }, NoSpawns with
             {
-                Locations = imported.Locations,
-                Text = imported.Text,
+                Locations = Ultima1DosLayout.ReadLocations(data),
+                Text = Ultima1DosLayout.ReadText(data),
                 DungeonFloors = (_, _, depth, position, time) => TestFloor(cells =>
                 {
                     cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.UpLadder, -1, 0, 0);
@@ -2556,11 +2546,8 @@ public sealed class Ultima1SessionTests
         PutText(0x39c7, "Kills");
         PutText(0x39fa, " falls");
         PutText(0x3a0a, "Returning");
-        var loadImage = new byte[0xd480 + data.Length];
-        data.CopyTo(loadImage.AsSpan(0xd480));
-        using var stream = new MemoryStream(loadImage);
-        var imported = Ultima1DosLayout.Read(stream);
-        return NoSpawns with { Inventory = imported.Inventory, Text = imported.Text };
+        var text = Ultima1DosLayout.ReadText(data);
+        return NoSpawns with { Inventory = new Ultima1InventoryRules(text), Text = text };
 
         void PutText(int offset, string value) => Encoding.ASCII.GetBytes(value, data.AsSpan(offset));
     }

@@ -12,6 +12,7 @@ public sealed class Ultima1DosSave
     public const int RecordLength = 0x334;
     private const int NameFieldLength = Ultima1CharacterCreation.MaximumNameBytes + 1;
     private const int SoundOffset = 0x38;
+    private const int StrengthOffset = 0x18;
     private const int CastleQuestOffset = 0x3a;
     private const int GemQuantityOffset = 0x4c;
     private const int WeaponQuantityOffset = 0x60;
@@ -39,7 +40,7 @@ public sealed class Ultima1DosSave
     public ushort ClassIndex => ReadWord(0x12);
     public ushort SexIndex => ReadWord(0x14);
     public ushort HitPoints => ReadWord(0x16);
-    public ushort Strength => ReadWord(0x18);
+    public ushort Strength => ReadWord(StrengthOffset);
     public ushort Agility => ReadWord(0x1a);
     public ushort Stamina => ReadWord(0x1c);
     public ushort Charisma => ReadWord(0x1e);
@@ -74,7 +75,15 @@ public sealed class Ultima1DosSave
     internal Ultima1DosSave WithCastleQuest(int castleNumber, short status) =>
         WithWord(CastleQuestOffset + castleNumber * sizeof(ushort), unchecked((ushort)status));
 
-    internal Ultima1DosSave WithStrength(ushort strength) => WithWord(0x18, strength);
+    internal Ultima1DosSave WithStrength(ushort strength) => WithWord(StrengthOffset, strength);
+
+    internal Ultima1DosSave WithAttributeGain(Ultima1Attribute attribute, int amount)
+    {
+        const int cap = 99;
+        var offset = StrengthOffset + (int)attribute * sizeof(ushort);
+        var updated = unchecked((short)(ReadWord(offset) + amount));
+        return WithWord(offset, unchecked((ushort)Math.Min((int)updated, cap)));
+    }
 
     internal Ultima1DosSave WithGemQuantity(int index, ushort quantity) =>
         WithWord(GemQuantityOffset + index * sizeof(ushort), quantity);
@@ -138,7 +147,7 @@ public sealed class Ultima1DosSave
     internal Ultima1DosSave WithMindBlast()
     {
         var updated = (byte[])record.Clone();
-        for (var offset = 0x18; offset <= 0x22; offset += sizeof(ushort))
+        for (var offset = StrengthOffset; offset <= 0x22; offset += sizeof(ushort))
         {
             var value = (short)ReadWord(offset);
             var loss = value > 16 ? value / 8 : value >= 2 ? 2 : 0;

@@ -5,30 +5,33 @@ public sealed class Ultima1DungeonFloorTests
     private const int Side = Ultima1DungeonFloor.Side;
     private static readonly Ultima1DosClock Noon = new(12, 0, 0, 0);
 
+    private static readonly (int X, int Y)[] Obstacles = Enumerable.Range(0, Ultima1DungeonFloor.ObstacleCount)
+        .Select(index => (2 + index % 4, 2 + index / 4)).ToArray();
+
     public static TheoryData<int> Depths => [.. Enumerable.Range(1, 10)];
 
     // Digests are FNV-1a 64 over the 484 cell words in row-major order and then the random state, low byte first.
-    // The expected values come from the 1987 DOS retail floor routine.
+    // The values come from replaying the 1987 DOS floor routine with the synthetic obstacle table above.
     [Theory]
-    [InlineData(0x0000, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0xe375, 0xd07b1d30ff0f0a17UL)]
-    [InlineData(0xffff, 167, 155, 1, 1, 1, 23, 59, 59, 99, 0xe54a, 0xa8a96e860073680fUL)]
-    [InlineData(0x04d2, 40, 40, 1, 9, 9, 0, 0, 0, 0, 0x355d, 0x2efb232dbe3109d6UL)]
-    [InlineData(0x04d2, 40, 40, 1, 9, 9, 12, 0, 0, 0, 0xbff4, 0x236f2d30022de711UL)]
-    [InlineData(0x1234, 40, 40, 2, 3, 7, 12, 34, 56, 78, 0x9a4d, 0x8d039f2aa7175e86UL)]
-    [InlineData(0xabcd, 100, 20, 3, 7, 3, 6, 5, 4, 3, 0xa645, 0x969a2ffadca89f19UL)]
-    [InlineData(0x8000, 20, 100, 4, 3, 7, 18, 30, 31, 50, 0x4b48, 0x1467f78656278e52UL)]
-    [InlineData(0x0001, 130, 120, 5, 7, 3, 0, 59, 32, 0, 0x3da8, 0xd7bd1848b8617635UL)]
-    [InlineData(0x7fff, 83, 77, 6, 3, 7, 9, 9, 9, 9, 0x64b9, 0x333298ea51242ba7UL)]
-    [InlineData(0x04d2, 84, 78, 7, 7, 3, 21, 45, 0, 99, 0xc839, 0x3a248aae71eb1f81UL)]
-    [InlineData(0xffff, 0, 155, 8, 3, 7, 1, 2, 3, 4, 0xe144, 0x8889f6b2516222d5UL)]
-    [InlineData(0x0000, 167, 0, 9, 7, 3, 13, 13, 13, 13, 0x490b, 0x55fa91d1c48f10bcUL)]
-    [InlineData(0xbeef, 61, 39, 10, 3, 7, 23, 0, 59, 0, 0x23cd, 0x47c7f4be65188be6UL)]
-    [InlineData(0x0101, 12, 140, 10, 5, 5, 0, 0, 0, 99, 0x74c7, 0xd9fcbf1df01d1f0fUL)]
+    [InlineData(0x0000, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0xe375, 0x2b934ef31ce6c2f0UL)]
+    [InlineData(0xffff, 167, 155, 1, 1, 1, 23, 59, 59, 99, 0xe54a, 0x5910a3879c1e2272UL)]
+    [InlineData(0x04d2, 40, 40, 1, 9, 9, 0, 0, 0, 0, 0x355d, 0x2ad6d5675e222a56UL)]
+    [InlineData(0x04d2, 40, 40, 1, 9, 9, 12, 0, 0, 0, 0xbff4, 0xc8d997b987e71915UL)]
+    [InlineData(0x1234, 40, 40, 2, 3, 7, 12, 34, 56, 78, 0x9a4d, 0xe686bc621cd2f5e2UL)]
+    [InlineData(0xabcd, 100, 20, 3, 7, 3, 6, 5, 4, 3, 0xa645, 0xd38a2c5adb39cb63UL)]
+    [InlineData(0x8000, 20, 100, 4, 3, 7, 18, 30, 31, 50, 0x11e9, 0xf221bfc2b9863ae9UL)]
+    [InlineData(0x0001, 130, 120, 5, 7, 3, 0, 59, 32, 0, 0x3c0c, 0x66d7484962228071UL)]
+    [InlineData(0x7fff, 83, 77, 6, 3, 7, 9, 9, 9, 9, 0x1b36, 0xe905b3ea75b2c680UL)]
+    [InlineData(0x04d2, 84, 78, 7, 7, 3, 21, 45, 0, 99, 0xc839, 0xceed69350f51e533UL)]
+    [InlineData(0xffff, 0, 155, 8, 3, 7, 1, 2, 3, 4, 0xe144, 0xf088d8441dccf196UL)]
+    [InlineData(0x0000, 167, 0, 9, 7, 3, 13, 13, 13, 13, 0x490b, 0x3b578ba9d0b1dc30UL)]
+    [InlineData(0xbeef, 61, 39, 10, 3, 7, 23, 0, 59, 0, 0xf023, 0x7f2ecf4c02c49972UL)]
+    [InlineData(0x0101, 12, 140, 10, 5, 5, 0, 0, 0, 99, 0x74c7, 0x633dde9eef5da804UL)]
     public void MatchesTheOriginalFloorAndRandomState(
         ushort rosterSeed, int outsideX, int outsideY, int depth, int x, int y,
         byte hour, byte minute, byte second, byte hundredths, ushort randomState, ulong digest)
     {
-        var floor = Ultima1DungeonFloor.Build(
+        var floor = Build(
             rosterSeed, (outsideX, outsideY), depth, (x, y), new(hour, minute, second, hundredths));
 
         Assert.Equal(randomState, floor.RandomState);
@@ -85,9 +88,9 @@ public sealed class Ultima1DungeonFloorTests
     [MemberData(nameof(Depths))]
     public void KeepsGeometryWhenOnlyTheClockOrPositionChanges(int depth)
     {
-        var first = Ultima1DungeonFloor.Build(0x2468, (52, 61), depth, (1, 1), new(8, 15, 20, 40));
-        var second = Ultima1DungeonFloor.Build(0x2468, (52, 61), depth, (5, 5), new(19, 2, 47, 93));
-        var repeat = Ultima1DungeonFloor.Build(0x2468, (52, 61), depth, (1, 1), new(8, 15, 20, 40));
+        var first = Build(0x2468, (52, 61), depth, (1, 1), new(8, 15, 20, 40));
+        var second = Build(0x2468, (52, 61), depth, (5, 5), new(19, 2, 47, 93));
+        var repeat = Build(0x2468, (52, 61), depth, (1, 1), new(8, 15, 20, 40));
 
         Assert.Equal(Geometry(first), Geometry(second));
         Assert.NotEqual(Digest(first), Digest(second));
@@ -98,23 +101,23 @@ public sealed class Ultima1DungeonFloorTests
     [Fact]
     public void ChangesGeometryWithTheSeedTheOutsideCellAndTheDepth()
     {
-        var floor = Geometry(Ultima1DungeonFloor.Build(100, (30, 40), 3, (1, 1), Noon));
+        var floor = Geometry(Build(100, (30, 40), 3, (1, 1), Noon));
 
-        Assert.NotEqual(floor, Geometry(Ultima1DungeonFloor.Build(101, (30, 40), 3, (1, 1), Noon)));
-        Assert.NotEqual(floor, Geometry(Ultima1DungeonFloor.Build(100, (31, 40), 3, (1, 1), Noon)));
-        Assert.NotEqual(floor, Geometry(Ultima1DungeonFloor.Build(100, (30, 41), 3, (1, 1), Noon)));
-        Assert.NotEqual(floor, Geometry(Ultima1DungeonFloor.Build(100, (30, 40), 5, (1, 1), Noon)));
+        Assert.NotEqual(floor, Geometry(Build(101, (30, 40), 3, (1, 1), Noon)));
+        Assert.NotEqual(floor, Geometry(Build(100, (31, 40), 3, (1, 1), Noon)));
+        Assert.NotEqual(floor, Geometry(Build(100, (30, 41), 3, (1, 1), Noon)));
+        Assert.NotEqual(floor, Geometry(Build(100, (30, 40), 5, (1, 1), Noon)));
 
         // The geometry seed is one sum, so inputs with the same total share a layout.
-        Assert.Equal(floor, Geometry(Ultima1DungeonFloor.Build(105, (29, 40), 3, (1, 1), Noon)));
+        Assert.Equal(floor, Geometry(Build(105, (29, 40), 3, (1, 1), Noon)));
     }
 
     [Fact]
     public void DropsTheClockBitsTheOriginalSeedDrops()
     {
-        var noon = Ultima1DungeonFloor.Build(0x04d2, (40, 40), 4, (1, 1), Noon);
-        var seconds = Ultima1DungeonFloor.Build(0x04d2, (40, 40), 4, (1, 1), new(0, 0, 59, 0));
-        var later = Ultima1DungeonFloor.Build(0x04d2, (40, 40), 4, (1, 1), new(12, 0, 0, 1));
+        var noon = Build(0x04d2, (40, 40), 4, (1, 1), Noon);
+        var seconds = Build(0x04d2, (40, 40), 4, (1, 1), new(0, 0, 59, 0));
+        var later = Build(0x04d2, (40, 40), 4, (1, 1), new(12, 0, 0, 1));
 
         Assert.Equal(noon.Cells.ToArray(), seconds.Cells.ToArray());
         Assert.Equal(noon.RandomState, seconds.RandomState);
@@ -170,7 +173,11 @@ public sealed class Ultima1DungeonFloorTests
     [InlineData(0)]
     [InlineData(11)]
     public void RejectsDepthsOutsideTheDungeon(int depth) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Ultima1DungeonFloor.Build(0, (0, 0), depth, (1, 1), Noon));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Build(0, (0, 0), depth, (1, 1), Noon));
+
+    private static Ultima1DungeonFloorResult Build(ushort seed, (int X, int Y) outside, int depth,
+        (int X, int Y) position, Ultima1DosClock clock) =>
+        Ultima1DungeonFloor.Build(seed, outside, depth, position, clock, Obstacles);
 
     private static List<Ultima1DungeonFloorResult> Sample(int depth, (int X, int Y)? position = null)
     {
@@ -181,7 +188,7 @@ public sealed class Ultima1DungeonFloorTests
         {
             for (var tick = 0; tick < 25; tick++)
             {
-                floors.Add(Ultima1DungeonFloor.Build(seeds[i], outside[i], depth, position ?? (1, 1),
+                floors.Add(Build(seeds[i], outside[i], depth, position ?? (1, 1),
                     new((byte)(tick % 24), (byte)(tick * 7 % 60), (byte)(tick * 13 % 60), (byte)(tick * 31 % 100))));
             }
         }

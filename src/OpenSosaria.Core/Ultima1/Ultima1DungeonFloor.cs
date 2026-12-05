@@ -34,7 +34,7 @@ public sealed class Ultima1DungeonFloorResult
     }
 }
 
-/// <summary>Builds a floor. The session uses <see cref="Ultima1DungeonFloor.Build"/> unless its rules supply another.</summary>
+/// <summary>Overrides the floor generator for a prepared encounter.</summary>
 internal delegate Ultima1DungeonFloorResult Ultima1DungeonFloorBuilder(
     ushort rosterSeed, (int X, int Y) outside, int depth, (int X, int Y) position, Ultima1DosClock clock);
 
@@ -86,6 +86,7 @@ public static class Ultima1DungeonFloor
     /// <summary>Each pair of depths draws from its own band of this many creature types.</summary>
     public const int CreatureTypesPerBand = 5;
 
+    internal const int ObstacleCount = 16;
     private const int MonsterPlacements = 3;
     private const int MonsterPlacementTries = 500;
     private const int FieldThreshold = 160;
@@ -98,30 +99,28 @@ public static class Ultima1DungeonFloor
     private static readonly (int X, int Y) NortheastLadder = (7, 3);
     private static readonly (int X, int Y) SouthwestLadder = (3, 7);
 
-    // Obstacle cells as (first, second). Odd depths read a pair as (x, y) and even depths as (y, x).
-    private static readonly (int First, int Second)[] ObstacleCells =
-    [
-        (4, 1), (8, 1), (5, 2), (2, 3), (8, 3), (1, 4), (5, 4), (4, 5),
-        (6, 5), (1, 6), (3, 6), (7, 6), (3, 8), (9, 8), (2, 9), (6, 9)
-    ];
-
     /// <summary>Builds the floor at <paramref name="depth"/> of the dungeon entered at <paramref name="outside"/>.</summary>
     /// <param name="rosterSeed">The seed word saved with the character.</param>
     /// <param name="outside">The suspended outdoor coordinates of the dungeon entrance.</param>
     /// <param name="depth">The depth, 1 to 10.</param>
     /// <param name="position">The player's cell on the floor. No creature is placed on it.</param>
     /// <param name="clock">The DOS clock at construction. It decides containers and creatures, not geometry.</param>
+    /// <param name="obstacleCells">Candidate obstacle coordinates in roll order. Even floors transpose each pair.</param>
     public static Ultima1DungeonFloorResult Build(
-        ushort rosterSeed, (int X, int Y) outside, int depth, (int X, int Y) position, Ultima1DosClock clock)
+        ushort rosterSeed, (int X, int Y) outside, int depth, (int X, int Y) position, Ultima1DosClock clock,
+        IReadOnlyList<(int X, int Y)> obstacleCells)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(depth, MinimumDepth);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(depth, MaximumDepth);
+        ArgumentNullException.ThrowIfNull(obstacleCells);
+        if (obstacleCells.Count != ObstacleCount || obstacleCells.Any(cell => !IsObstacleCell(cell)))
+            throw new ArgumentException("Expected 16 candidate cells inside the dungeon boundary.", nameof(obstacleCells));
 
         var geometry = new ushort[Side, Side];
         var fixture = new ushort[Side, Side];
 
         var random = new Ultima1Random(unchecked((ushort)(outside.X * 5 + outside.Y * 3 + depth * 17 + rosterSeed)));
-        BuildGeometry(geometry, depth, random);
+        BuildGeometry(geometry, depth, random, obstacleCells);
 
         random.SetEncounterState(ClockSeed(clock));
         PlaceContainers(geometry, fixture, depth, random);
@@ -140,7 +139,8 @@ public static class Ultima1DungeonFloor
         return new(cells, random.EncounterState);
     }
 
-    private static void BuildGeometry(ushort[,] geometry, int depth, Ultima1Random random)
+    private static void BuildGeometry(ushort[,] geometry, int depth, Ultima1Random random,
+        IReadOnlyList<(int X, int Y)> obstacleCells)
     {
         for (var i = 0; i < Side; i++)
         {
@@ -167,13 +167,16 @@ public static class Ultima1DungeonFloor
         for (var obstacle = 0; obstacle <= depth * 2; obstacle++)
         {
             var code = random.Roll(1, 255) > FieldThreshold ? ForceField : Wall;
-            var (first, second) = ObstacleCells[random.Roll(1, 16) - 1];
+            var (first, second) = obstacleCells[random.Roll(1, ObstacleCount) - 1];
             if ((depth & 1) != 0)
                 geometry[first, second] = code;
             else
                 geometry[second, first] = code;
         }
     }
+
+    internal static bool IsObstacleCell((int X, int Y) cell) =>
+        cell.X > 0 && cell.X < Side - 1 && cell.Y > 0 && cell.Y < Side - 1;
 
     private static ushort ClockSeed(Ultima1DosClock clock)
     {

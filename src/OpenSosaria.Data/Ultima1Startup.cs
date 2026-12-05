@@ -87,12 +87,7 @@ public sealed class Ultima1Startup
 
         var start = RequireOverworldStart(out var map, out _);
         var path = slotPaths[start.Slot - 1]!;
-        using var loadImage = ModulePaths.Open(moduleDirectory, Ultima1DosLayout.LoadImagePath);
-        var rules = Ultima1DosLayout.Read(loadImage) with
-        {
-            LoadSpace = () => Ultima1DosSpaceLayout.Read(moduleDirectory),
-            LoadMondain = () => Ultima1DosMondainLayout.Read(moduleDirectory)
-        };
+        var rules = Ultima1ModuleRules.Read(resources, moduleDirectory);
         Session = new Ultima1Session(map, start.Character, save => WriteSlot(save, path, replace: true),
             rules, clock.GetLocalNow(), index => resources.Read(SettlementLayoutsKey, table => ReadSettlement(table, index)),
             clock);

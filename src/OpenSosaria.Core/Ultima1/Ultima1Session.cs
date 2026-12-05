@@ -22,7 +22,7 @@ public sealed record Ultima1DungeonStrike((int X, int Y)? Position, short? Creat
 
 public sealed record Ultima1Resurrection(string? DeathNotice, string? ResurrectionNotice, bool SiteUnavailable);
 
-/// <summary>Commands that respond immediately and spend a turn.</summary>
+/// <summary>Area commands that respond directly or open an input prompt.</summary>
 public enum Ultima1OutdoorCommand
 {
     Drop,
@@ -42,6 +42,7 @@ public enum Ultima1OutdoorCommand
 public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejectionSound)
 {
     public bool PlayTrapSound { get; init; }
+    public bool PlayDonationSound { get; init; }
 }
 
 /// <summary>Headless Ultima I play over the imported maps: the overworld, settlements and dungeons.</summary>
@@ -139,6 +140,9 @@ public sealed partial class Ultima1Session
 
     public Ultima1OutdoorResponse TakeAction(Ultima1OutdoorCommand command)
     {
+        if (command == Ultima1OutdoorCommand.Drop)
+            return StartDrop();
+
         if (AreaEntry is Ultima1DungeonEntry dungeon)
         {
             if (command == Ultima1OutdoorCommand.Klimb)
@@ -168,7 +172,6 @@ public sealed partial class Ultima1Session
         var soundEnabled = Character.SoundEnabled;
         var (label, suffix) = command switch
         {
-            Ultima1OutdoorCommand.Drop => (DropCommand, none),
             Ultima1OutdoorCommand.Get => (GetCommand, questionMark),
             Ultima1OutdoorCommand.HyperJump => (HyperJumpCommand, none),
             Ultima1OutdoorCommand.Klimb => (KlimbCommand, questionMark),
@@ -199,7 +202,7 @@ public sealed partial class Ultima1Session
     public bool PollIdle()
     {
         if (HasQuit || !IsAlive || OverlayTransfer is not null || TradePrompt is not null ||
-            CastleAudiencePrompt is not null ||
+            CastleAudiencePrompt is not null || DropPrompt is not null ||
             ReadyMenu is not null || ztatsPages is not null ||
             ++idlePolls < IdlePollLimit)
             return false;
@@ -420,7 +423,8 @@ public sealed partial class Ultima1Session
     {
         if (HasQuit || !IsAlive || OverlayTransfer is not null)
             throw new InvalidOperationException("The command prompt is closed.");
-        if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null || CastPrompt is not null)
+        if (ReadyCategoryPrompt is not null || ReadyMenu is not null || ztatsPages is not null || CastPrompt is not null ||
+            DropPrompt is not null)
             throw new InvalidOperationException("Another command prompt is already open.");
 
         idlePolls = 0;

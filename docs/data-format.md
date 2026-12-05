@@ -179,7 +179,20 @@ The Ultima I DOS retail format adapter imports an extracted 25-file program dire
 and original cell IDs in row order. The `dos-retail` pack stores one byte per pixel for indexed
 images and bit masks, including all stored alignment variants of the space sprites. The
 source recipes restore the original packing and padding. They also encode DOS MZ headers and
-preserve their load images as opaque ranges. The `ultima1-dos-retail` rules profile requires both map keys.
+preserve their load images as opaque ranges for reconstruction. The `ultima1-dos-retail` rules profile requires
+both map keys. Its headless session also reads these indexed resources:
+
+| Key | Contents |
+| --- | --- |
+| `rule-table/base/surface-rules` | Outdoor, settlement and dungeon tables, including the dungeon obstacle coordinates. |
+| `string-table/base/surface-text` | Named messages, indexed names and groups of lines. |
+| `rule-table/base/space-rules` | Berth offsets, targeting bounds, and decoded space obstacle masks. |
+| `rule-table/base/chamber-rules` | Chamber map, starting positions, enemy HP, weapon ranges and graphics length suffix. |
+| `string-table/base/chamber-text` | Named chamber messages, indexed names and positioned text panels. |
+
+Ship collision checks also read the imported CGA space sprite pixels. Verification compares the runtime
+resources against the supplied program files. For headless play with a module imported before these
+resources were added, import again into an empty directory and keep using the same player roster.
 
 Player-owned Ultima I DOS roster files are separate from the module. `OpenSosaria.Core.Ultima1DosSave`
 reads a complete `PLAYERn.U1` file, exposes the character name and the fields used at startup,

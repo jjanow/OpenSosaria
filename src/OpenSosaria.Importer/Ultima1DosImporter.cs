@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using OpenSosaria.Data;
+using static OpenSosaria.Data.Ultima1ModuleRules;
 using static OpenSosaria.Importer.RetailModuleFiles;
 using static OpenSosaria.Importer.Ultima1DosGraphics;
 
@@ -50,6 +52,9 @@ public static class Ultima1DosImporter
 
     private static readonly ResourceIndex[] MapIndex = Inputs.Where(file => file.Map is not null)
         .Select(file => new ResourceIndex(file.Map!.Key, file.ResourcePath)).ToArray();
+    private static readonly ResourceIndex[] RuntimeIndex =
+        [.. MapIndex, .. new[] { SurfaceKey, SurfaceTextKey, SpaceKey, ChamberKey, ChamberTextKey }
+            .Select(key => new ResourceIndex(key, RuntimePath(key)))];
     private static readonly ResourceIndex[] ImageIndex = Inputs.Where(file => file.Image is not null)
         .Select(file => new ResourceIndex(file.ImageKey, file.ResourcePath)).ToArray();
 
@@ -82,11 +87,13 @@ public static class Ultima1DosImporter
             blocks.Add(new(file.Id, bytes.Length, Sha256(bytes), file.Parts()));
         }
 
-        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, "1.0.0",
+        foreach (var (path, bytes) in ReadRuntimeResources(originals))
+            output.Add(path, bytes);
+        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, "1.1.0",
             inputs.ToArray(), blocks.ToArray())));
         output.Add(PackPath, Json(new PackManifest("rules", ImageIndex, [])));
         output.Add(ManifestPath, Json(new ModuleManifest(1, Profile, "ultima1", Profile, "en",
-            MapIndex, [new(PackId, PackPath)], [new("rules", SourcePath)])));
+            RuntimeIndex, [new(PackId, PackPath)], [new("rules", SourcePath)])));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
@@ -94,7 +101,7 @@ public static class Ultima1DosImporter
     public static IReadOnlyDictionary<string, byte[]> Rebuild(string moduleDirectory)
     {
         var files = new RetailModuleFiles(moduleDirectory);
-        var source = ReadModule(files);
+        var source = ReadModule(files, out _);
         return Rebuild(files, source);
     }
 
@@ -102,7 +109,7 @@ public static class Ultima1DosImporter
     {
         var originals = ReadInputs(inputDirectory);
         var files = new RetailModuleFiles(moduleDirectory);
-        var source = ReadModule(files);
+        var source = ReadModule(files, out var hasRuntimeResources);
         var rebuilt = Rebuild(files, source);
         var results = new List<BlockVerification>(Inputs.Length);
         foreach (var block in source.Blocks)
@@ -120,8 +127,37 @@ public static class Ultima1DosImporter
                 throw new InvalidDataException($"Source set 'rules', block '{block.Id}' has an incorrect SHA-256.");
             results.Add(new(block.Id, bytes.Length, block.Parts.Any(part => part.Kind == "raw")));
         }
+        if (hasRuntimeResources)
+        {
+            foreach (var (path, bytes) in ReadRuntimeResources(originals))
+            {
+                using var expected = JsonDocument.Parse(bytes);
+                if (!JsonElement.DeepEquals(expected.RootElement, files.ReadJson<JsonElement>(path)))
+                    throw new InvalidDataException($"Ultima I runtime resource '{path}' differs from the DOS input files.");
+            }
+        }
         return results;
     }
+
+    private static Dictionary<string, byte[]> ReadRuntimeResources(
+        Dictionary<string, (string Name, byte[] Bytes)> originals)
+    {
+        var surface = Ultima1DosLayout.Decode(Image("out-exe"));
+        var space = Ultima1DosSpaceLayout.Decode(Image("space-exe"));
+        var chamber = Ultima1DosMondainLayout.Decode(Image("mondain-exe"));
+        return new(StringComparer.Ordinal)
+        {
+            [RuntimePath(SurfaceKey)] = Json(surface.Tables),
+            [RuntimePath(SurfaceTextKey)] = Json(surface.Text),
+            [RuntimePath(SpaceKey)] = Json(space),
+            [RuntimePath(ChamberKey)] = Json(chamber.Tables),
+            [RuntimePath(ChamberTextKey)] = Json(chamber.Text)
+        };
+
+        ReadOnlySpan<byte> Image(string block) => originals[block].Bytes.AsSpan(MzHeaderLength);
+    }
+
+    private static string RuntimePath(string key) => $"data/{key}.json";
 
     private static Dictionary<string, byte[]> Rebuild(RetailModuleFiles files, SourceManifest source)
     {
@@ -161,12 +197,14 @@ public static class Ultima1DosImporter
         }
     }
 
-    private static SourceManifest ReadModule(RetailModuleFiles files)
+    private static SourceManifest ReadModule(RetailModuleFiles files, out bool hasRuntimeResources)
     {
         var module = files.ReadJson<ModuleManifest>(ManifestPath);
+        hasRuntimeResources = module.Resources.SequenceEqual(RuntimeIndex);
         if (module.FormatVersion != 1 || module.Id != Profile || module.RulesProfile != Profile ||
             module.Game != "ultima1" || module.DefaultLocale != "en" || module.DefaultPresentationPack is not null ||
-            !module.Resources.SequenceEqual(MapIndex) || module.SourceSets is not [{ Id: "rules", Path: SourcePath }] ||
+            (!hasRuntimeResources && !module.Resources.SequenceEqual(MapIndex)) ||
+            module.SourceSets is not [{ Id: "rules", Path: SourcePath }] ||
             module.PresentationPacks is not [{ Id: PackId, Path: PackPath }])
             throw new InvalidDataException("Expected a version 1 Ultima I DOS retail module.");
 
@@ -178,6 +216,8 @@ public static class Ultima1DosImporter
         if (source.Platform != "dos" || source.Release != Release || source.Adapter != Adapter ||
             source.Inputs.Length != Inputs.Length || source.Blocks.Length != Inputs.Length)
             throw new InvalidDataException("Expected the 1987 Ultima I DOS retail source set.");
+        if (!hasRuntimeResources && source.ImporterVersion != "1.0.0")
+            throw new InvalidDataException("The Ultima I DOS module is missing its runtime resource index.");
 
         for (var i = 0; i < Inputs.Length; i++)
         {

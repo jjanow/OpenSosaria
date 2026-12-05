@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using OpenSosaria.Core;
+using static OpenSosaria.Data.Ultima1ModuleRules;
 using static OpenSosaria.Core.Ultima1OutdoorLocations;
 
 namespace OpenSosaria.Data;
@@ -7,8 +8,6 @@ namespace OpenSosaria.Data;
 /// <summary>Maps each rule table and string the Core rules name to its place in the DOS rules executable.</summary>
 internal static class Ultima1DosLayout
 {
-    // The importer retains this load image for byte-for-byte reconstruction in existing modules.
-    internal const string LoadImagePath = "sources/rules/out-exe-load-image.bin";
     private const int DataSegment = 0x0d48;
     private const int DataOffset = DataSegment << 4;
     private const int DataLength = 0x3a23;
@@ -23,6 +22,8 @@ internal static class Ultima1DosLayout
     private const int PursuitThresholds = 0x36e8;
     private const int FoodIntervals = 0x36f8;
     private const int SignpostRewardAttributes = 0x3708;
+    private const int DungeonObstacleFirst = 0x3820;
+    private const int DungeonObstacleSecond = 0x3840;
 
     // One byte per landmark.
     private const int LandmarkColumns = 0x18c8;
@@ -89,32 +90,44 @@ internal static class Ultima1DosLayout
 
     private static readonly int[] TavernAdviceSecondPage = [0x1005, 0x1023, 0x1041, 0x105a, 0x1077, 0x1095, 0x10b2];
 
-    /// <summary>Builds the session rules from the retained load image of the rules executable.</summary>
-    internal static Ultima1Rules Read(Stream loadImage)
+    /// <summary>Decodes the surface and dungeon resources from the player's DOS executable at import.</summary>
+    internal static (SurfaceTables Tables, SurfaceText Text) Decode(ReadOnlySpan<byte> loadImage)
     {
-        var image = new byte[DataOffset + DataLength];
-        loadImage.ReadExactly(image);
-        var data = image[DataOffset..];
-        var text = ReadText(data);
-        return new(ReadTable(data, SpawnThresholds, SpawnLevelCount), ReadTable(data, MonsterWeights, MonsterCount),
+        var data = loadImage.Slice(DataOffset, DataLength).ToArray();
+        var (landmarks, rewards, actors) = DecodeLocations(data);
+        var first = ReadTable(data, DungeonObstacleFirst, Ultima1DungeonFloor.ObstacleCount);
+        var second = ReadTable(data, DungeonObstacleSecond, Ultima1DungeonFloor.ObstacleCount);
+        var obstacles = first.Zip(second, (x, y) => new Point(x, y)).ToArray();
+        var tables = new SurfaceTables(
+            ReadTable(data, SpawnThresholds, SpawnLevelCount), ReadTable(data, MonsterWeights, MonsterCount),
             ReadTable(data, MonsterDamage, MonsterCount), ReadTable(data, WeaponRanges, Ultima1DosSave.WeaponCount),
             ReadTable(data, PursuitThresholds, Ultima1DosSave.TransportCount),
-            ReadTable(data, FoodIntervals, Ultima1DosSave.TransportCount))
-        {
-            Locations = ReadLocations(data),
-            Inventory = new(text),
-            Text = text
-        };
+            ReadTable(data, FoodIntervals, Ultima1DosSave.TransportCount), landmarks, rewards, actors, obstacles);
+        var lookup = ReadText(data);
+        var text = new SurfaceText(
+            Enum.GetValues<Ultima1Text>().ToDictionary(id => id, lookup.Read),
+            Enum.GetValues<Ultima1NameList>().ToDictionary(list => list, list => Enumerable.Range(0, NameCount(list))
+                .Select(index => list == Ultima1NameList.Landmarks && index == 0 ? "" : lookup.ReadName(list, index))
+                .ToArray()),
+            Enum.GetValues<Ultima1TextBlock>().ToDictionary(block => block, block => Enumerable.Range(0, BlockCount(block))
+                .Select(index => lookup.ReadBlock(block, index).ToArray()).ToArray()));
+        return (tables, text);
     }
 
     /// <summary>Reads the landmark and settlement tables from the executable's data segment.</summary>
     internal static Ultima1OutdoorLocations ReadLocations(byte[] data)
     {
-        var landmarks = new (int X, int Y)[LandmarkCount];
-        for (var i = 0; i < landmarks.Length; i++)
-            landmarks[i] = (data[LandmarkColumns + i], data[LandmarkRows + i]);
+        var (landmarks, rewards, actors) = DecodeLocations(data);
+        return new(new(Array.ConvertAll(landmarks, point => point.Coordinates), rewards, actors), ReadText(data));
+    }
 
-        var actors = new IReadOnlyList<Ultima1SettlementActor>[SettlementCount];
+    private static (Point[] Landmarks, ushort[] Rewards, Ultima1SettlementActor[][] Actors) DecodeLocations(byte[] data)
+    {
+        var landmarks = new Point[LandmarkCount];
+        for (var i = 0; i < landmarks.Length; i++)
+            landmarks[i] = new(data[LandmarkColumns + i], data[LandmarkRows + i]);
+
+        var actors = new Ultima1SettlementActor[SettlementCount][];
         for (var layout = 0; layout < actors.Length; layout++)
         {
             var residents = new Ultima1SettlementActor[ActorsPerSettlement];
@@ -124,11 +137,10 @@ internal static class Ultima1DosLayout
                 residents[i] = new((short)ReadWord(data, offset), ReadWord(data, offset + 2),
                     ReadWord(data, offset + 4), ReadWord(data, offset + 6));
             }
-            actors[layout] = Array.AsReadOnly(residents);
+            actors[layout] = residents;
         }
 
-        return new(new(Array.AsReadOnly(landmarks), ReadTable(data, SignpostRewardAttributes, SignpostCount),
-            Array.AsReadOnly(actors)), ReadText(data));
+        return (landmarks, ReadTable(data, SignpostRewardAttributes, SignpostCount), actors);
     }
 
     /// <summary>Reads strings from the executable's data segment as the rules ask for them.</summary>
@@ -195,6 +207,18 @@ internal static class Ultima1DosLayout
         Ultima1Text.ResurrectionNotice => 0x3a0a,
         Ultima1Text.QuestionMark => 0x0235,
         Ultima1Text.DropCommand => 0x0423,
+        Ultima1Text.DropCategoryPrompt => 0x0429,
+        Ultima1Text.DropAcknowledged => 0x03cb,
+        Ultima1Text.DropDonation => 0x03cf,
+        Ultima1Text.DropPencePrompt => 0x03d7,
+        Ultima1Text.DropNothing => 0x03df,
+        Ultima1Text.DropCannotAfford => 0x03e4,
+        Ultima1Text.DropSpellReward => 0x03fd,
+        Ultima1Text.DropItemHeading => 0x0407,
+        Ultima1Text.DropWeaponPrompt => 0x040e,
+        Ultima1Text.DropArmourPrompt => 0x041a,
+        Ultima1Text.DropCancelled => 0x0220,
+        Ultima1Text.DropItemSeparator => 0x0417,
         Ultima1Text.GetCommand => 0x0c25,
         Ultima1Text.HyperJumpCommand => 0x0c2f,
         Ultima1Text.KlimbCommand => 0x0cdc,

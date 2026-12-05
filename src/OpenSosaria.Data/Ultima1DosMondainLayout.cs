@@ -1,11 +1,11 @@
 using System.Buffers.Binary;
 using OpenSosaria.Core;
+using static OpenSosaria.Data.Ultima1ModuleRules;
 
 namespace OpenSosaria.Data;
 
 internal static class Ultima1DosMondainLayout
 {
-    private const string LoadImagePath = "sources/rules/mondain-exe-load-image.bin";
     private const int DataOffset = 0x5970;
     private const int PlayerPosition = 0x0126;
     private const int MondainPosition = 0x012a;
@@ -28,12 +28,9 @@ internal static class Ultima1DosMondainLayout
         0x8e0, 0xa82
     ];
 
-    internal static Ultima1MondainRules Read(string moduleDirectory)
+    internal static (ChamberTables Tables, ChamberText Text) Decode(ReadOnlySpan<byte> loadImage)
     {
-        using var image = ModulePaths.Open(moduleDirectory, LoadImagePath);
-        image.Seek(DataOffset, SeekOrigin.Begin);
-        var data = new byte[TextEnd];
-        image.ReadExactly(data);
+        var data = loadImage.Slice(DataOffset, TextEnd).ToArray();
 
         const int cellCount = Ultima1MondainRules.Width * Ultima1MondainRules.Height;
         var cells = data.AsSpan(Chamber, cellCount).ToArray();
@@ -42,7 +39,7 @@ internal static class Ultima1DosMondainLayout
         var ranges = Enumerable.Range(0, Ultima1DosSave.WeaponCount)
             .Select(index => ReadWord(WeaponRanges + index * sizeof(ushort))).ToArray();
 
-        IReadOnlyList<Ultima1MondainLine>[] panels =
+        Ultima1MondainLine[][] panels =
         [
             Lines((5, 3, 0x61a), (5, 4, 0x638), (12, 6, 0x657), (4, 9, 0x668), (5, 11, 0x68a),
                 (11, 12, 0x6a9), (4, 14, 0x6bd), (6, 15, 0x6de), (6, 16, 0x6fb)),
@@ -51,22 +48,24 @@ internal static class Ultima1DosMondainLayout
             Lines((4, 8, 0x806), (4, 9, 0x828), (12, 10, 0x849)),
             Lines((11, 6, 0x85b), (9, 7, 0x86e), (4, 8, 0x884), (9, 13, 0x8a4))
         ];
-        return new(cells, data.AsSpan(GraphicsLengthSuffix, GraphicsLengthSuffixSize).ToArray(), arrival, mondain,
-            (short)ReadWord(MondainHitPoints), ranges,
+        var tables = new ChamberTables(cells, data.AsSpan(GraphicsLengthSuffix, GraphicsLengthSuffixSize).ToArray(),
+            arrival, mondain, (short)ReadWord(MondainHitPoints), ranges);
+        var text = new ChamberText(
+            Enum.GetValues<Ultima1MondainText>().ToDictionary(id => id, id => ReadString(TextOffsets[(int)id])),
             ReadNames(AttackNames, Ultima1DosSave.WeaponCount), ReadNames(Directions, 5),
-            id => ReadString(TextOffsets[(int)id]), Array.AsReadOnly(panels),
-            Lines((5, 6, 0x509), (5, 7, 0x527), (5, 12, 0x541)),
+            panels, Lines((5, 6, 0x509), (5, 7, 0x527), (5, 12, 0x541)),
             Strings(0x3cf, 0x3db, 0x3f9), Strings(0x37a, 0x396, 0x3b4));
+        return (tables, text);
 
         ushort ReadWord(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
 
-        (int X, int Y) ReadPosition(int offset)
+        Point ReadPosition(int offset)
         {
             var x = ReadWord(offset);
             var y = ReadWord(offset + sizeof(ushort));
             if (x >= Ultima1MondainRules.Width || y >= Ultima1MondainRules.Height)
                 throw new InvalidDataException("An initial Ultima I chamber position is outside the map.");
-            return (x, y);
+            return new(x, y);
         }
 
         string ReadString(int offset)
@@ -83,9 +82,9 @@ internal static class Ultima1DosMondainLayout
         string[] ReadNames(int offset, int count) => Enumerable.Range(0, count)
             .Select(index => ReadString(ReadWord(offset + index * sizeof(ushort)))).ToArray();
 
-        IReadOnlyList<string> Strings(params int[] offsets) => Array.AsReadOnly(Array.ConvertAll(offsets, ReadString));
+        string[] Strings(params int[] offsets) => Array.ConvertAll(offsets, ReadString);
 
-        IReadOnlyList<Ultima1MondainLine> Lines(params (int X, int Y, int Text)[] entries) =>
-            Array.AsReadOnly(Array.ConvertAll(entries, entry => new Ultima1MondainLine(entry.X, entry.Y, ReadString(entry.Text))));
+        Ultima1MondainLine[] Lines(params (int X, int Y, int Text)[] entries) =>
+            Array.ConvertAll(entries, entry => new Ultima1MondainLine(entry.X, entry.Y, ReadString(entry.Text)));
     }
 }

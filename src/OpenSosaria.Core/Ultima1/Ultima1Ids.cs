@@ -106,6 +106,10 @@ internal static class Ultima1SettlementTile
 {
     internal const byte Floor = 1;
     internal const byte FirstWalkableMarker = 51;
+    internal const byte TownHealingOffering = 51;
+    internal const byte CastleAttributeOffering = 51;
+    internal const byte CastleWeaponOffering = 52;
+    internal const byte CastleFoodOffering = 53;
     internal const byte ArmourCounter = 54;
     internal const byte ArmourCache = 55;
     internal const byte FoodCounter = 56;

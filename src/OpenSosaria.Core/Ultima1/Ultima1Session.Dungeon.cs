@@ -12,8 +12,10 @@ public sealed partial class Ultima1Session
     {
         var (x, y) = Position;
         var now = clock.GetLocalNow();
-        var built = rules.DungeonFloors(Character.Seed, (x, y), depth, position,
-            new((byte)now.Hour, (byte)now.Minute, (byte)now.Second, (byte)(now.Millisecond / 10)));
+        var floorClock = new Ultima1DosClock((byte)now.Hour, (byte)now.Minute, (byte)now.Second,
+            (byte)(now.Millisecond / 10));
+        var built = rules.DungeonFloors?.Invoke(Character.Seed, (x, y), depth, position, floorClock) ??
+            Ultima1DungeonFloor.Build(Character.Seed, (x, y), depth, position, floorClock, rules.DungeonObstacles);
         var cells = built.Cells.ToArray();
         dungeonCreatureTypes = 0;
         foreach (var cell in cells)

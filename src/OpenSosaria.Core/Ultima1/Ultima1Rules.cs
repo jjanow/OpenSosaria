@@ -16,5 +16,6 @@ internal sealed record Ultima1Rules(
     internal Ultima1TextCatalogue? Text { get; init; }
     internal Func<Ultima1SpaceRules>? LoadSpace { get; init; }
     internal Func<Ultima1MondainRules>? LoadMondain { get; init; }
-    internal Ultima1DungeonFloorBuilder DungeonFloors { get; init; } = Ultima1DungeonFloor.Build;
+    internal IReadOnlyList<(int X, int Y)> DungeonObstacles { get; init; } = [];
+    internal Ultima1DungeonFloorBuilder? DungeonFloors { get; init; }
 }

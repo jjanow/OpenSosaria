@@ -29,14 +29,20 @@ internal sealed class Ultima1InventoryRules(Ultima1TextCatalogue text)
 
     internal Ultima1ReadyMenu ReadyMenu(Ultima1DosSave character, Ultima1EquipmentKind kind)
     {
-        var (table, count, quantity, _, prompt) = Equipment(character, kind);
+        var (_, _, _, _, prompt) = Equipment(character, kind);
+        return new(kind, text.Read(ReadyHeading), text.Read(prompt), Choices(character, kind, first: 0));
+    }
+
+    internal IReadOnlyList<Ultima1ReadyChoice> Choices(Ultima1DosSave character, Ultima1EquipmentKind kind, int first)
+    {
+        var (table, count, quantity, _, _) = Equipment(character, kind);
         var choices = new List<Ultima1ReadyChoice>();
-        for (var index = 0; index < count; index++)
+        for (var index = first; index < count; index++)
         {
             if (quantity(index) != 0)
                 choices.Add(new(index, (char)('a' + index), text.ReadName(table, index)));
         }
-        return new(kind, text.Read(ReadyHeading), text.Read(prompt), choices.AsReadOnly());
+        return choices.AsReadOnly();
     }
 
     internal (Ultima1DosSave Character, string Message) ReadyItem(Ultima1DosSave character,
