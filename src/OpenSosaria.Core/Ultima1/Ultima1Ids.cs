@@ -61,10 +61,17 @@ internal static class Ultima1Transport
 internal static class Ultima1Spell
 {
     internal const int Prayer = 0;
+    internal const int Open = 1;
+    internal const int Unlock = 2;
     internal const int MagicMissile = 3;
 
     /// <summary>Spell shops accept this spell's key without listing it.</summary>
     internal const int UnlistedInShops = 4;
+    internal const int LadderDown = 5;
+    internal const int LadderUp = 6;
+    internal const int Blink = 7;
+    internal const int Create = 8;
+    internal const int Destroy = 9;
     internal const int Kill = 10;
 }
 

@@ -118,37 +118,29 @@ public static class Ultima1DungeonFloor
         ArgumentOutOfRangeException.ThrowIfGreaterThan(depth, MaximumDepth);
 
         var geometry = new ushort[Side, Side];
-        var creature = new short[Side, Side];
         var fixture = new ushort[Side, Side];
-        var hitPoints = new ushort[Side, Side];
-        for (var x = 0; x < Side; x++)
-        {
-            for (var y = 0; y < Side; y++)
-                creature[x, y] = NoCreature;
-        }
 
-        var random = new Random(unchecked((ushort)(outside.X * 5 + outside.Y * 3 + depth * 17 + rosterSeed)));
-        BuildGeometry(geometry, depth, ref random);
+        var random = new Ultima1Random(unchecked((ushort)(outside.X * 5 + outside.Y * 3 + depth * 17 + rosterSeed)));
+        BuildGeometry(geometry, depth, random);
 
-        random = new Random(ClockSeed(clock));
-        PlaceContainers(geometry, fixture, depth, ref random);
+        random.SetEncounterState(ClockSeed(clock));
+        PlaceContainers(geometry, fixture, depth, random);
         PlaceLadders(geometry, depth);
-
-        Span<bool> usedTypes = stackalloc bool[CreatureTypesPerBand];
-        for (var placement = 0; placement < MonsterPlacements; placement++)
-            PlaceMonster(geometry, creature, fixture, hitPoints, depth, position, usedTypes, ref random);
 
         var cells = new Ultima1DungeonCell[Side * Side];
         for (var y = 0; y < Side; y++)
         {
             for (var x = 0; x < Side; x++)
-                cells[Side * y + x] = new(geometry[x, y], creature[x, y], fixture[x, y], hitPoints[x, y]);
+                cells[Side * y + x] = new(geometry[x, y], NoCreature, fixture[x, y], 0);
         }
 
-        return new(cells, random.State);
+        var usedTypes = 0;
+        for (var placement = 0; placement < MonsterPlacements; placement++)
+            PlaceMonster(cells, depth, position, ref usedTypes, random);
+        return new(cells, random.EncounterState);
     }
 
-    private static void BuildGeometry(ushort[,] geometry, int depth, ref Random random)
+    private static void BuildGeometry(ushort[,] geometry, int depth, Ultima1Random random)
     {
         for (var i = 0; i < Side; i++)
         {
@@ -192,7 +184,7 @@ public static class Ultima1DungeonFloor
         return unchecked((ushort)(((mixed ^ ClockSeedScramble) & ClockSeedMask) + ClockSeedOffset));
     }
 
-    private static void PlaceContainers(ushort[,] geometry, ushort[,] fixture, int depth, ref Random random)
+    private static void PlaceContainers(ushort[,] geometry, ushort[,] fixture, int depth, Ultima1Random random)
     {
         for (var container = 0; container <= depth; container++)
         {
@@ -221,9 +213,8 @@ public static class Ultima1DungeonFloor
         }
     }
 
-    private static void PlaceMonster(
-        ushort[,] geometry, short[,] creature, ushort[,] fixture, ushort[,] hitPoints, int depth,
-        (int X, int Y) position, Span<bool> usedTypes, ref Random random)
+    internal static void PlaceMonster(Span<Ultima1DungeonCell> cells, int depth,
+        (int X, int Y) position, ref int usedTypes, Ultima1Random random)
     {
         var tries = 0;
         int x;
@@ -234,7 +225,8 @@ public static class Ultima1DungeonFloor
             y = random.Roll(0, 242) % 9 + 1;
 
             // A chest keeps creatures off its cell. A coffin does not.
-            if (creature[x, y] == NoCreature && !BlocksContents(geometry[x, y]) && fixture[x, y] != Chest)
+            var cell = cells[Side * y + x];
+            if (cell.CreatureIndex == NoCreature && !BlocksContents(cell.Geometry) && cell.Fixture != Chest)
                 break;
 
             tries++;
@@ -251,34 +243,17 @@ public static class Ultima1DungeonFloor
         {
             choice = random.Roll(0, 49) / 10;
         }
-        while (usedTypes[choice]);
+        while ((usedTypes & (1 << choice)) != 0);
 
-        usedTypes[choice] = true;
+        usedTypes |= 1 << choice;
         var type = (depth - 1) / 2 * CreatureTypesPerBand + choice;
-        creature[x, y] = (short)type;
-        hitPoints[x, y] = (ushort)(random.Roll(1, depth * depth + 1) + 10 + type);
+        ref var destination = ref cells[Side * y + x];
+        destination = destination with
+        {
+            CreatureIndex = (short)type,
+            HitPoints = (ushort)(random.Roll(1, depth * depth + 1) + 10 + type)
+        };
     }
 
     internal static bool BlocksContents(ushort geometry) => geometry is Wall or ConcealedDoor or ForceField;
-
-    /// <summary>The encounter generator, as far as floor construction uses it.</summary>
-    private struct Random(ushort seed)
-    {
-        public ushort State { get; private set; } = seed;
-
-        public int Roll(int minimum, int maximum)
-        {
-            var next = unchecked((ushort)(State + 0x9248));
-            State = (ushort)((next >> 3) | (next << 13));
-            var value = State & 0x3ff;
-            var span = Math.Min(maximum, 255) - minimum;
-
-            // DOS subtracts the span until the draw fits, so zero stays zero and a multiple yields the maximum.
-            // Every call above has a positive span; DOS would not return from a zero span and a nonzero draw.
-            if (value > span)
-                value = 1 + (value - 1) % span;
-
-            return (minimum + value) & 0xff;
-        }
-    }
 }

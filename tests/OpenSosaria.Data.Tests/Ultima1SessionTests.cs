@@ -1233,6 +1233,106 @@ public sealed class Ultima1SessionTests
             Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry).Depth));
     }
 
+    [Fact]
+    public void DungeonAttackUsesFacingAndCompletesTheQuestBeforeTheCreatureTurn()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x18, 35);
+        SetWord(slot, 0x1a, 50);
+        SetWord(slot, 0x2a, 1);
+        SetWord(slot, 0x3e, ushort.MaxValue);
+        var surface = StartDungeon(slot, (_, _, depth, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.DownLadder, -1, 0, 0);
+            if (depth != 3)
+                return;
+            cells[FloorIndex(1, 2)] = new(0, -1, Ultima1DungeonFloor.Coffin, 1);
+            cells[FloorIndex(1, 3)] = new(0, 9, 0, 30);
+        }), hitPoints: 100);
+
+        surface.Enter();
+        surface.TakeAction(Ultima1OutdoorCommand.Klimb);
+        surface.TakeAction(Ultima1OutdoorCommand.Klimb);
+        var attack = surface.Attack(OverworldAction.West);
+
+        Assert.Equal(Ultima1AttackOutcome.Killed, attack.Outcome);
+        Assert.Equal(((1, 2), (short)9), (attack.Dungeon!.Position!.Value, attack.Dungeon.CreatureIndex!.Value));
+        Assert.Equal((4u, (ushort)13, (ushort)18, (ushort)100), (surface.Turns, surface.Coin, surface.Experience,
+            surface.Character.HitPoints));
+        Assert.Empty(surface.LastDungeonAttacks);
+        Assert.Equal(1, surface.Character.CastleQuest(2));
+        var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+        Assert.Equal(36, dungeon.ExitHitPointAward);
+        Assert.True(dungeon.Floor.TryGetTerrain((1, 2), out var target));
+        Assert.Equal(new Ultima1DungeonCell(0, -1, Ultima1DungeonFloor.Coffin, 0), target);
+    }
+
+    [Fact]
+    public void DungeonDestroyOpensTheWayForPursuitOnTheSameTurn()
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x2c, Ultima1Spell.Destroy);
+        SetWord(slot, 0x80 + 2 * Ultima1Spell.Destroy, 1);
+        var surface = StartDungeon(slot, (_, _, _, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(1, 2)] = new(Ultima1DungeonFloor.ForceField, -1, 0, 7);
+            cells[FloorIndex(1, 3)] = new(0, 2, 0, 30);
+        }), hitPoints: 100);
+
+        surface.Enter();
+        surface.StartCast();
+
+        Assert.Null(surface.CastPrompt);
+        Assert.Equal(Ultima1CastOutcome.DestroyedField, surface.LastCastResult!.Outcome);
+        Assert.Equal(0, surface.Character.GetSpellQuantity(Ultima1Spell.Destroy));
+        Assert.Equal(2u, surface.Turns);
+        var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+        Assert.True(dungeon.Floor.TryGetTerrain((1, 2), out var target));
+        Assert.Equal(new Ultima1DungeonCell(0, 2, 0, 7), target);
+    }
+
+    [Fact]
+    public void DungeonPrayerMapsTheUnlistedRollToDownLadderWithoutSpendingCharges()
+    {
+        var surface = StartDungeon(MakeSlot(), (_, _, _, _, _) =>
+        {
+            var floor = TestFloor(cells => cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.UpLadder, -1, 0, 0));
+            return new(floor.Cells.ToArray(), 24);
+        }, hitPoints: 12);
+
+        surface.Enter();
+        surface.StartCast();
+
+        Assert.Null(surface.CastPrompt);
+        Assert.Equal(Ultima1CastOutcome.CreatedLadder, surface.LastCastResult!.Outcome);
+        Assert.Equal((2u, (ushort)12, (ushort)8), (surface.Turns, surface.Character.HitPoints, surface.Food));
+        Assert.Equal(0, surface.Character.GetSpellQuantity(Ultima1Spell.Prayer));
+        Assert.Equal(0, surface.Character.GetSpellQuantity(Ultima1Spell.LadderDown));
+        var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
+        Assert.True(dungeon.Floor.TryGetTerrain(dungeon.Position, out var tile));
+        Assert.Equal(Ultima1DungeonFloor.DownLadder, tile.Geometry);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(33)]
+    public void SettlementCastRefusesAndSpendsTheLocalTurnWithoutConsumingTheSpell(int landmark)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x2c, Ultima1Spell.Kill);
+        SetWord(slot, 0x80 + 2 * Ultima1Spell.Kill, 1);
+        var surface = StartSettlement(landmark, slot, ThroneSettlement(), []);
+        var turns = surface.Turns;
+
+        surface.StartCast();
+
+        Assert.IsType<Ultima1SettlementEntry>(surface.AreaEntry);
+        Assert.Null(surface.CastPrompt);
+        Assert.Equal(Ultima1CastOutcome.UnavailableHere, surface.LastCastResult!.Outcome);
+        Assert.Equal(turns + 1, surface.Turns);
+        Assert.Equal(1, surface.Character.GetSpellQuantity(Ultima1Spell.Kill));
+    }
+
     private static Ultima1Session StartDungeon(byte[] slot, Ultima1DungeonFloorBuilder floors, ushort hitPoints)
     {
         var data = new byte[0x3a23];

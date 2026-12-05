@@ -13,6 +13,8 @@ internal enum Ultima1Text
     // Magic.
     SpellExhausted, CastDirectionPromptPrefix, CastDirectionPromptSuffix, SpellDungeonOnly, CastInvalidDirection,
     MagicMissileCast, KillCast, SpellFailed, PrayerAnswered, PrayerRemovedMonster, PrayerNoEffect,
+    CastRefused, DungeonContainerOpened, DungeonCoffin, DungeonChest, DungeonLadderCreated,
+    DungeonBlinked, DungeonFieldCreated, DungeonFieldDestroyed,
 
     // Castle audiences and quests.
     AudienceTitle, AudienceNoThrone, AudienceGuardsAlerted, AudienceOfferLine1, AudienceOfferLine2,
@@ -29,6 +31,8 @@ internal enum Ultima1Text
     // Dungeon encounter feedback.
     DungeonAttackPrefix, DungeonAttackSuffix, DungeonHitPrefix, DungeonArmourDestroyed, DungeonFoodStolen,
     DungeonMentalAttack, DungeonWeaponStolen, DungeonWeaponVowelArticleEnding, DungeonMimic,
+    DungeonWeaponAttack, DungeonCreatureKilled, DungeonCreatureDestroyed, DungeonQuestCompleted,
+    DungeonTreasure, DungeonCopper, DungeonSilver, DungeonGold,
 
     // Get and Steal.
     GetInTown, NothingHere, CacheRefusedLine1, CacheRefusedLine2, CaughtStealing, FoundPrefix, FoundFoodUnit,
@@ -60,6 +64,7 @@ internal enum Ultima1Text
 internal enum Ultima1NameList
 {
     Weapons,
+    AttackWeapons,
     Races,
     Classes,
     Attributes,
@@ -75,7 +80,7 @@ internal enum Ultima1NameList
     /// <summary>Entry 0 is no direction, then west, east, north and south.</summary>
     Directions,
 
-    /// <summary>The rules read entry 0 only, for Prayer.</summary>
+    /// <summary>Indexed by readied spell.</summary>
     Incantations,
 
     /// <summary>The monsters named by the even-numbered castles' quests, in castle order.</summary>

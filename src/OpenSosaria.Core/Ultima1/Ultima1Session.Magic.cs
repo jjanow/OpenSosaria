@@ -12,7 +12,13 @@ public enum Ultima1CastOutcome
     RestoredHitPoints,
     RestoredFood,
     RemovedMonster,
-    NoEffect
+    NoEffect,
+    UnavailableHere,
+    OpenedContainer,
+    CreatedLadder,
+    Teleported,
+    CreatedField,
+    DestroyedField
 }
 
 public sealed record Ultima1CastPrompt(string SpellName, string Text);
@@ -32,17 +38,33 @@ public sealed partial class Ultima1Session
     /// <summary>Casts the readied spell or opens the direction prompt for a projectile spell.</summary>
     public void StartCast()
     {
-        BeginCommand();
+        if (settlement is not null)
+        {
+            BeginSettlementCommand();
+            var catalogue = RequireText();
+            FinishCast(new(Ultima1CastOutcome.UnavailableHere, "", catalogue.Read(CastRefused) + catalogue.Read(PrayerNoEffect)));
+            return;
+        }
+
+        var dungeon = AreaEntry as Ultima1DungeonEntry;
+        if (dungeon is null)
+            BeginCommand();
+        else
+            BeginDungeonCommand();
+
         var text = RequireText();
         var spell = Character.SpellIndex;
         if (spell >= Ultima1DosSave.SpellCount)
-            throw new InvalidDataException("The readied spell index has no outdoor rules.");
+            throw new InvalidDataException("The readied spell index has no rules.");
 
         LastCastResult = null;
         var name = text.ReadName(Ultima1NameList.Spells, spell);
         if (spell == Ultima1Spell.Prayer)
         {
-            CastPrayer(name, text);
+            if (dungeon is null)
+                CastPrayer(name, text);
+            else
+                CastInDungeon(dungeon, name, text, spell);
             return;
         }
 
@@ -54,7 +76,9 @@ public sealed partial class Ultima1Session
         }
 
         Character = Character.WithSpellQuantity(spell, (ushort)(quantity - 1));
-        if (spell is Ultima1Spell.MagicMissile or Ultima1Spell.Kill)
+        if (dungeon is not null)
+            CastInDungeon(dungeon, name, text, spell);
+        else if (spell is Ultima1Spell.MagicMissile or Ultima1Spell.Kill)
             CastPrompt = new(name, text.Read(CastDirectionPromptPrefix) + name + text.Read(CastDirectionPromptSuffix));
         else
             FinishCast(new(Ultima1CastOutcome.DungeonOnly, name, text.Read(SpellDungeonOnly)));
@@ -97,10 +121,11 @@ public sealed partial class Ultima1Session
         CastPrompt = null;
         LastCastResult = result;
         idlePolls = 0;
-        var player = session.State.Player;
+        var area = areas.ActiveArea;
+        var player = area.State.Player;
         if (restoredFood is ushort food)
             player = player with { Food = food };
-        session.TakeStationaryTurn(player);
+        area.TakeStationaryTurn(player);
         return result;
     }
 
