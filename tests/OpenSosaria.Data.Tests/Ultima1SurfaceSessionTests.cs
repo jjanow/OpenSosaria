@@ -940,6 +940,44 @@ public sealed class Ultima1SurfaceSessionTests
         Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
     }
 
+    [Theory]
+    [InlineData(42, 0, 75)]
+    [InlineData(ushort.MaxValue, 1, 32)]
+    public void DungeonHandoffPreservesTheSurfaceAndProvidesTheInitialEntryState(
+        ushort seed, ushort mount, ushort expectedFloorSeed)
+    {
+        var data = new byte[0x3718];
+        PutLandmark(data, 49, 2, 2, "Hollow");
+        var tiles = Enumerable.Repeat((byte)1, 25).ToArray();
+        tiles[6] = 0;
+        tiles[11] = 2;
+        var slot = MakeSlot();
+        SetPosition(slot, 2, 2);
+        SetWord(slot, 0x30, mount);
+        SetWord(slot, 0x32, seed);
+        SetWord(slot, 0xac, 26);
+        PutObject(slot, 0, (ushort)(10 + mount), x: 2, y: 2, hits: 0);
+        PutObject(slot, 1, 27, x: 3, y: 2, hits: 10);
+        var surface = Start(new(5, 5, tiles), slot, NoSpawns with { Locations = new(data) });
+        var objectsBeforeEntry = surface.CaptureCharacter().ReadSurfaceObjects();
+
+        var result = surface.Enter();
+
+        var entry = Assert.IsType<Ultima1DungeonEntry>(result.Area);
+        Assert.Same(entry, surface.AreaEntry);
+        Assert.Equal(new Ultima1Landmark(49, (2, 2), "Hollow"), entry.Landmark);
+        Assert.Equal(((1, 1), 1, OverworldAction.South, expectedFloorSeed),
+            (entry.Position, entry.Depth, entry.Facing, entry.FloorSeed));
+        Assert.Equal(new Ultima1NearbyTerrain(1, 6, 1), entry.NearbyTerrain);
+        Assert.Equal(((2, 2), 27u, (ushort)8, mount),
+            (surface.Position, surface.Turns, surface.Food, surface.TransportIndex));
+        Assert.Equal(objectsBeforeEntry, surface.CaptureCharacter().ReadSurfaceObjects());
+        Assert.Empty(surface.LastHostileAttacks);
+        Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.North));
+        Assert.Throws<InvalidOperationException>(() => surface.TrySaveAndQuit());
+        Assert.Equal(27u, surface.Turns);
+    }
+
     [Fact]
     public void SettlementTurnsUseLocalBlockingAndReturnToTheSuspendedMountedSurface()
     {
