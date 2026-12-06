@@ -6,6 +6,13 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-06, Ultima I chamber attributes.** The 1987 DOS retail remake uses Stamina to resolve
+  Mondain's melee evasion and Intelligence to check whether player spells succeed. OpenSosaria uses
+  Agility for evasion and Wisdom for casting reliability, as described by the IBM card. These rules are
+  always active.
+- **2026-12-06, Ultima I high-speed view change.** The 1987 DOS retail remake accepts a switch from front
+  to top view at any speed when the sector is clear. OpenSosaria triggers the manual's fatal collision
+  at speeds seven and eight after checking for enemy ships. This rule is always active.
 - **2026-12-05, Ultima I chamber damage at two Strength or Intelligence.** The 1987 DOS retail remake
   can stall when a weapon attack or Magic Missile requests a damage range from two through two.
   OpenSosaria uses the single possible roll of two and applies the ordinary weapon multiplier where relevant.

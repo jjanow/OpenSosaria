@@ -1,3 +1,4 @@
+using System.Resources;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenSosaria.Core;
@@ -13,6 +14,9 @@ internal static class Ultima1ModuleRules
     internal const string ChamberKey = "rule-table/base/chamber-rules";
     internal const string ChamberTextKey = "string-table/base/chamber-text";
     internal const string ShipPixelsPath = "packs/dos-retail/cgaspace-bin.bin";
+
+    private static readonly ResourceManager LegacyChamberText =
+        new("OpenSosaria.Data.Ultima1LegacyChamberText", typeof(Ultima1ModuleRules).Assembly);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -75,12 +79,14 @@ internal static class Ultima1ModuleRules
             map.WeaponRanges.Length != Ultima1DosSave.WeaponCount || map.GraphicsLengthBytes.Length != 5 ||
             !ValidPosition(map.Arrival) || !ValidPosition(map.MondainStart) ||
             text.AttackWeapons.Length != Ultima1DosSave.WeaponCount || text.Directions.Length != 5 ||
-            text.ArrivalPanels.Length != 4 || !HasEveryKey(text.Messages))
+            text.ArrivalPanels.Length != 4 || !HasEveryKey(text.Messages) ||
+            text.KillStrengthened is { Length: not 3 })
             throw new InvalidDataException("Invalid Ultima I final chamber tables.");
 
         return new(map.Chamber, map.GraphicsLengthBytes, map.Arrival.Coordinates, map.MondainStart.Coordinates,
             map.MondainHitPoints, map.WeaponRanges, text.AttackWeapons, text.Directions, id => text.Messages[id],
-            text.ArrivalPanels, text.DefeatPanel, text.GemIntact, text.GemGone);
+            text.ArrivalPanels, text.DefeatPanel, text.GemIntact, text.GemGone,
+            text.KillStrengthened ?? [LegacyChamberText.GetString(nameof(ChamberText.KillStrengthened))!]);
 
         static bool ValidPosition(Point position) =>
             position.X >= 0 && position.X < Ultima1MondainRules.Width &&
@@ -191,5 +197,9 @@ internal static class Ultima1ModuleRules
 
     internal sealed record ChamberText(
         Dictionary<Ultima1MondainText, string> Messages, string[] AttackWeapons, string[] Directions,
-        Ultima1MondainLine[][] ArrivalPanels, Ultima1MondainLine[] DefeatPanel, string[] GemIntact, string[] GemGone);
+        Ultima1MondainLine[][] ArrivalPanels, Ultima1MondainLine[] DefeatPanel, string[] GemIntact, string[] GemGone)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string[]? KillStrengthened { get; init; }
+    }
 }

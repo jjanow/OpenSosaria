@@ -668,7 +668,97 @@ public sealed class Ultima1SessionTests
         Assert.Throws<InvalidOperationException>(() => chamber.TakeAction(Ultima1MondainCommand.Pass));
     }
 
-    private static Ultima1Session BoardTimeMachine(ushort hp, (int X, int Y) arrival, short mondainHp)
+    [Theory]
+    [InlineData(2680, 0, 0, 4, 1000, true, true, 2000)]  // Roll 189 passes at 30 Wisdom with zero Intelligence.
+    [InlineData(2744, 99, 0, 4, 1000, true, false, 1000)] // Roll 190 fails even with high Intelligence.
+    [InlineData(6520, 0, 1, 4, 1000, true, true, 2000)]  // A Cleric passes on 249.
+    [InlineData(2680, 0, 0, 7, 1000, true, false, 1000)]
+    [InlineData(2680, 0, 0, 6, 14999, true, true, 29998)]
+    [InlineData(2680, 0, 0, 6, 15000, true, true, 15000)]
+    [InlineData(2680, 0, 0, 6, 15001, false, true, 15001)]
+    public void ChamberKillUsesWisdomAndTheRetailStrengtheningThreshold(ushort seed, ushort intelligence,
+        ushort characterClass, int distance, short initialHp, bool sound, bool succeeds, int expectedHp)
+    {
+        var surface = BoardTimeMachine(200, (15 - distance, 4), initialHp, slot =>
+        {
+            SetWord(slot, 0x12, characterClass);
+            SetWord(slot, 0x20, 30);
+            SetWord(slot, 0x22, intelligence);
+            SetWord(slot, 0x2c, Ultima1Spell.Kill);
+            SetWord(slot, 0x32, (ushort)(seed - Ultima1DosSave.ClockSeed(DateTimeOffset.UnixEpoch)));
+            SetWord(slot, 0x38, sound ? (ushort)1 : (ushort)0);
+            SetWord(slot, 0x80 + 2 * Ultima1Spell.Kill, 1);
+        });
+        var chamber = Assert.IsType<Ultima1MondainEncounter>(surface.Mondain);
+        for (var panel = 0; panel < 4; panel++)
+            chamber.Acknowledge();
+
+        chamber.TakeAction(Ultima1MondainCommand.Cast);
+
+        Assert.Equal(expectedHp, chamber.MondainHitPoints);
+        string[] expectedResponse = succeeds ? ["Line 1", "Line 2", "Line 3"] : ["SpellFailed"];
+        Assert.Equal(expectedResponse, chamber.Messages.Skip(1));
+        Assert.Equal(sound && succeeds, chamber.PlayKillSound);
+        Assert.Equal(sound && !succeeds, chamber.PlayRejectionSound);
+        Assert.Equal((0, 1, false), ((int)chamber.Character.GetSpellQuantity(Ultima1Spell.Kill),
+            chamber.Turns, chamber.MondainAwake));
+
+        chamber.TakeAction(Ultima1MondainCommand.Cast);
+        Assert.Contains("SpellExhausted", chamber.Messages);
+        Assert.False(chamber.PlayKillSound);
+        Assert.Equal(expectedHp, chamber.MondainHitPoints);
+    }
+
+    [Fact]
+    public void ChamberMissileUsesWisdomToCastAndIntelligenceForDamage()
+    {
+        var surface = BoardTimeMachine(200, (11, 4), 1000, slot =>
+        {
+            SetWord(slot, 0x20, 99);
+            SetWord(slot, 0x22, 10);
+            SetWord(slot, 0x2c, Ultima1Spell.MagicMissile);
+            SetWord(slot, 0x32, unchecked((ushort)(-Ultima1DosSave.ClockSeed(DateTimeOffset.UnixEpoch))));
+            SetWord(slot, 0x80 + 2 * Ultima1Spell.MagicMissile, 1);
+        });
+        var chamber = Assert.IsType<Ultima1MondainEncounter>(surface.Mondain);
+        for (var panel = 0; panel < 4; panel++)
+            chamber.Acknowledge();
+
+        chamber.TakeAction(Ultima1MondainCommand.Cast);
+        Assert.True(chamber.NeedsDirection);
+        chamber.ChooseDirection(OverworldAction.East);
+
+        Assert.Equal(994, chamber.MondainHitPoints);
+        Assert.Equal(0, chamber.Character.GetSpellQuantity(Ultima1Spell.MagicMissile));
+    }
+
+    [Theory]
+    [InlineData(115, 116, 0, 183)]
+    [InlineData(116, 115, 0, 200)]
+    [InlineData(116, 115, 1, 183)]
+    public void ChamberMeleeUsesAgilityAndArmourAtTheRetailThreshold(ushort agility, ushort stamina,
+        ushort armour, int expectedHp)
+    {
+        var surface = BoardTimeMachine(200, (14, 4), 1000, slot =>
+        {
+            SetWord(slot, 0x1a, agility);
+            SetWord(slot, 0x1c, stamina);
+            SetWord(slot, 0x2a, 1); // This fixture's weapon is out of range of the table, so it wakes Mondain without a damage roll.
+            SetWord(slot, 0x2e, armour);
+            SetWord(slot, 0x32, (ushort)(14718 - Ultima1DosSave.ClockSeed(DateTimeOffset.UnixEpoch)));
+        });
+        var chamber = Assert.IsType<Ultima1MondainEncounter>(surface.Mondain);
+        for (var panel = 0; panel < 4; panel++)
+            chamber.Acknowledge();
+
+        chamber.AttackShortcut(OverworldAction.East);
+
+        Assert.Contains("Melee", chamber.Messages);
+        Assert.Equal(expectedHp, chamber.Character.HitPoints);
+    }
+
+    private static Ultima1Session BoardTimeMachine(ushort hp, (int X, int Y) arrival, short mondainHp,
+        Action<byte[]>? prepare = null)
     {
         var slot = MakeSlot();
         SetPosition(slot, 1, 0);
@@ -679,6 +769,7 @@ public sealed class Ultima1SessionTests
         for (var offset = 0x4c; offset <= 0x52; offset += 2)
             SetWord(slot, offset, 1);
         PutObject(slot, 1, 18, x: 1, y: 0, hits: 0);
+        prepare?.Invoke(slot);
 
         const int height = Ultima1MondainEncounter.Height;
         var room = new byte[Ultima1MondainEncounter.Width * height];
@@ -687,10 +778,11 @@ public sealed class Ultima1SessionTests
         room[16 * height + 4] = room[15 * height + 3] = room[15 * height + 5] = 5;
         Ultima1MondainRules chamber = new(room, new byte[5], arrival, (15, 4), mondainHp,
             [3], ["Test weapon"], ["", "West", "East", "North", "South"], id => id.ToString(),
-            [[], [], [], []], [], [], []);
+            [[], [], [], []], [], [], [], ["Line 1", "Line 2", "Line 3"]);
         var rules = InventoryRules() with { LoadMondain = () => chamber };
         var surface = new Ultima1Session(new(3, 1, [1, 1, 1]), ReadSlot(slot),
-            _ => throw new InvalidOperationException("Time travel must not write the roster."), rules, default);
+            _ => throw new InvalidOperationException("Time travel must not write the roster."), rules, default,
+            clock: new DungeonClock { Time = DateTimeOffset.UnixEpoch });
         Assert.Equal(Ultima1BoardOutcome.TimeTravelTransferRequired, surface.Board());
         return surface;
     }
@@ -1376,6 +1468,33 @@ public sealed class Ultima1SessionTests
         Assert.Equal(remainingFood > 0, surface.IsAlive);
         if (remainingFood == 0)
             Assert.Throws<InvalidOperationException>(() => surface.TakeAction(OverworldAction.North));
+    }
+
+    [Theory]
+    [InlineData(5, 30)]   // Giant Spider
+    [InlineData(15, 230)] // Tangler
+    [InlineData(17, 237)] // Wandering Eyes
+    public void DungeonCreaturesAtDepthFiveDealOrdinaryDamageAndLeaveMovementAvailable(short creature, int damage)
+    {
+        var slot = MakeSlot();
+        SetWord(slot, 0x28, 100);
+        var surface = StartDungeon(slot, (_, _, depth, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.DownLadder, -1, 0, 0);
+            if (depth == 5)
+                cells[FloorIndex(2, 1)] = new(Ultima1DungeonFloor.Open, creature, 0, 30);
+        }), hitPoints: 999);
+        surface.Enter();
+        for (var depth = 1; depth < 5; depth++)
+            surface.TakeAction(Ultima1OutdoorCommand.Klimb);
+
+        var attack = Assert.Single(surface.LastDungeonAttacks);
+        Assert.Equal((creature, Ultima1DungeonAttackOutcome.Hit, damage),
+            (attack.CreatureIndex, attack.Outcome, attack.Damage));
+        Assert.Equal((999 - damage, 100), ((int)surface.Character.HitPoints, (int)surface.Food));
+        Assert.Equal(OverworldOutcome.Moved, surface.TakeAction(OverworldAction.North));
+        Assert.Equal((1, 2), Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry).Position);
+        Assert.Equal(100, surface.Food);
     }
 
     [Theory]

@@ -43,7 +43,9 @@ public sealed class Ultima1SpaceFlightTests
             flight.Poll();
         }
         Assert.NotNull(flight.Target);
+        flight.Press(Ultima1SpaceCommand.Speed8);
         Assert.Equal(Ultima1SpaceEvent.EnemyShipsRemain, flight.Press(Ultima1SpaceCommand.ChangeView));
+        Assert.Equal((Ultima1SpaceView.Front, Ultima1SpaceStage.Flight), (flight.View, flight.Stage));
         var sector = flight.SectorPosition;
         var before = flight.InspectSector(sector.X, sector.Y).Enemies;
 
@@ -52,6 +54,39 @@ public sealed class Ultima1SpaceFlightTests
         Assert.Equal((ushort)100, flight.Character.Experience);
         Assert.Equal(before - 1, flight.InspectSector(sector.X, sector.Y).Enemies);
         Assert.Equal((ushort)20, flight.Character.EnemyVesselsDestroyed);
+    }
+
+    [Fact]
+    public void FrontToTopAtSpeedSixRescalesDrift()
+    {
+        var flight = Flight();
+        flight.AdvanceLiftOff(180);
+        flight.Press(Ultima1SpaceCommand.ChangeView);
+        flight.Press(Ultima1SpaceCommand.Speed6);
+
+        Assert.Equal(Ultima1SpaceEvent.None, flight.Press(Ultima1SpaceCommand.ChangeView));
+        Assert.Equal((Ultima1SpaceView.Top, Ultima1SpaceStage.Flight, (-6, 0)),
+            (flight.View, flight.Stage, flight.Drift));
+    }
+
+    [Theory]
+    [InlineData(Ultima1SpaceCommand.Speed7)]
+    [InlineData(Ultima1SpaceCommand.Speed8)]
+    public void HighSpeedFrontToTopInAnEmptySectorReturnsADefeatedCharacter(Ultima1SpaceCommand speed)
+    {
+        var returned = new List<Ultima1DosSave>();
+        var flight = Flight(returned: returned.Add, kills: 19);
+        flight.AdvanceLiftOff(180);
+        flight.Press(Ultima1SpaceCommand.ChangeView);
+        flight.Press(speed);
+
+        Assert.Equal(Ultima1SpaceEvent.FatalViewCollision, flight.Press(Ultima1SpaceCommand.ChangeView));
+        Assert.Equal(Ultima1SpaceStage.Returned, flight.Stage);
+        Assert.Equal((0, 0), (flight.Ship.Fuel, flight.Ship.Shields));
+        var record = Assert.Single(returned);
+        Assert.Equal((0, 0, 0, 0, 6, 19), ((int)record.HitPoints, (int)record.Food,
+            (int)record.ShuttleFuel, (int)record.ShuttleShields, (int)record.TransportIndex,
+            (int)record.EnemyVesselsDestroyed));
     }
 
     [Fact]

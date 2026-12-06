@@ -89,7 +89,7 @@ public static class Ultima1DosImporter
 
         foreach (var (path, bytes) in ReadRuntimeResources(originals))
             output.Add(path, bytes);
-        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, "1.1.0",
+        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, "1.2.0",
             inputs.ToArray(), blocks.ToArray())));
         output.Add(PackPath, Json(new PackManifest("rules", ImageIndex, [])));
         output.Add(ManifestPath, Json(new ModuleManifest(1, Profile, "ultima1", Profile, "en",
@@ -129,7 +129,7 @@ public static class Ultima1DosImporter
         }
         if (hasRuntimeResources)
         {
-            foreach (var (path, bytes) in ReadRuntimeResources(originals))
+            foreach (var (path, bytes) in ReadRuntimeResources(originals, includeKillText: source.ImporterVersion != "1.1.0"))
             {
                 using var expected = JsonDocument.Parse(bytes);
                 if (!JsonElement.DeepEquals(expected.RootElement, files.ReadJson<JsonElement>(path)))
@@ -140,18 +140,19 @@ public static class Ultima1DosImporter
     }
 
     private static Dictionary<string, byte[]> ReadRuntimeResources(
-        Dictionary<string, (string Name, byte[] Bytes)> originals)
+        Dictionary<string, (string Name, byte[] Bytes)> originals, bool includeKillText = true)
     {
         var surface = Ultima1DosLayout.Decode(Image("out-exe"));
         var space = Ultima1DosSpaceLayout.Decode(Image("space-exe"));
         var chamber = Ultima1DosMondainLayout.Decode(Image("mondain-exe"));
+        var chamberText = includeKillText ? chamber.Text : chamber.Text with { KillStrengthened = null };
         return new(StringComparer.Ordinal)
         {
             [RuntimePath(SurfaceKey)] = Json(surface.Tables),
             [RuntimePath(SurfaceTextKey)] = Json(surface.Text),
             [RuntimePath(SpaceKey)] = Json(space),
             [RuntimePath(ChamberKey)] = Json(chamber.Tables),
-            [RuntimePath(ChamberTextKey)] = Json(chamber.Text)
+            [RuntimePath(ChamberTextKey)] = Json(chamberText)
         };
 
         ReadOnlySpan<byte> Image(string block) => originals[block].Bytes.AsSpan(MzHeaderLength);

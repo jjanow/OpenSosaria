@@ -7,6 +7,7 @@ public sealed partial class Ultima1MondainEncounter
 {
     private const byte TargetMarker = 2;
     private const int BatThreshold = 500;
+    private const int KillStrengtheningLimit = 15000;
     private const int WizardBehavior = 20;
     private const int FallenBehavior = 30;
     private const int BatBehavior = 40;
@@ -124,16 +125,21 @@ public sealed partial class Ultima1MondainEncounter
                 messages[^1] += Read(DirectionPrompt);
                 return true;
             case Ultima1Spell.Blink:
-                if (CanCast() is true)
+                if (CanCast())
                     Blink();
                 break;
             case Ultima1Spell.Kill:
-                if (CanCast() is true)
+                if (CanCast())
                 {
                     if (DistanceToMondain() >= 7)
                         Reject(SpellFailed);
                     else
-                        pendingDecisions.Add(Ultima1MondainDecision.KillSpell); // [U] Manual destroys the target; DOS strengthens it.
+                    {
+                        messages.AddRange(rules.KillStrengthened);
+                        if (MondainHitPoints < KillStrengtheningLimit)
+                            MondainHitPoints = unchecked((short)(MondainHitPoints * 2));
+                        PlayKillSound = Character.SoundEnabled;
+                    }
                 }
                 break;
             default:
@@ -143,27 +149,19 @@ public sealed partial class Ultima1MondainEncounter
         return false;
     }
 
-    private bool? CanCast()
+    private bool CanCast()
     {
         var roll = random.Roll(1, 249);
-        if (Character.ClassIndex == Ultima1Class.Cleric)
+        if (Character.ClassIndex == Ultima1Class.Cleric || roll < (short)Character.Wisdom + 160)
             return true;
 
-        var intelligence = roll < (short)Character.Intelligence + 160;
-        var wisdom = roll < (short)Character.Wisdom + 160;
-        if (intelligence != wisdom)
-        {
-            pendingDecisions.Add(Ultima1MondainDecision.CastingAttribute); // [U] DOS reads Intelligence; the reference card credits Wisdom.
-            return null;
-        }
-        if (!intelligence)
-            Reject(SpellFailed);
-        return intelligence;
+        Reject(SpellFailed);
+        return false;
     }
 
     private void CastDirected((int X, int Y) step)
     {
-        if (CanCast() is not true)
+        if (!CanCast())
             return;
 
         if (Character.SpellIndex == Ultima1Spell.MagicMissile)
@@ -382,14 +380,7 @@ public sealed partial class Ultima1MondainEncounter
         Say(Melee);
         var roll = random.Roll(1, 255);
         var armour = 185 + 8 * Character.ArmourIndex;
-        var staminaHit = roll <= 2 * (armour - (short)Character.Stamina / 2);
-        var agilityHit = roll <= 2 * (armour - (short)Character.Agility / 2);
-        if (staminaHit != agilityHit)
-        {
-            pendingDecisions.Add(Ultima1MondainDecision.MeleeEvasion); // [U] The check can differ above the ordinary attribute cap.
-            return;
-        }
-        if (staminaHit)
+        if (roll <= 2 * (armour - (short)Character.Agility / 2))
             HurtPlayer((short)Character.HitPoints / 32 + random.Roll(1, 20), HitPlayer);
         else
             Say(Missed);

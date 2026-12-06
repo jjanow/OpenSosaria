@@ -54,7 +54,10 @@ internal static class Ultima1DosMondainLayout
             Enum.GetValues<Ultima1MondainText>().ToDictionary(id => id, id => ReadString(TextOffsets[(int)id])),
             ReadNames(AttackNames, Ultima1DosSave.WeaponCount), ReadNames(Directions, 5),
             panels, Lines((5, 6, 0x509), (5, 7, 0x527), (5, 12, 0x541)),
-            Strings(0x3cf, 0x3db, 0x3f9), Strings(0x37a, 0x396, 0x3b4));
+            Strings(0x3cf, 0x3db, 0x3f9), Strings(0x37a, 0x396, 0x3b4))
+        {
+            KillStrengthened = Strings(0x2c8, 0x2db, 0x2ef)
+        };
         return (tables, text);
 
         ushort ReadWord(int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));

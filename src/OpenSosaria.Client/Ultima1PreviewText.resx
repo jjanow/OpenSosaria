@@ -182,7 +182,7 @@
   <data name="SpaceEventNoSpaceSuit" xml:space="preserve"><value>Docking requires a space suit.</value></data>
   <data name="SpaceEventCannotPayDockingFee" xml:space="preserve"><value>Insufficient coin for the docking fee.</value></data>
   <data name="SpaceEventEnemyShipsRemain" xml:space="preserve"><value>Clear the hostile vessels before returning to top view.</value></data>
-  <data name="SpaceEventHighSpeedViewDecisionPending" xml:space="preserve"><value>Reduce speed before changing views.</value></data>
+  <data name="SpaceEventFatalViewCollision" xml:space="preserve"><value>A high-speed collision destroyed the ship.</value></data>
   <data name="SpaceEventSectorChanged" xml:space="preserve"><value>Entered a new sector.</value></data>
   <data name="SpaceEventMissed" xml:space="preserve"><value>Shot missed.</value></data>
   <data name="SpaceEventEnemyDestroyed" xml:space="preserve"><value>Enemy vessel destroyed.</value></data>

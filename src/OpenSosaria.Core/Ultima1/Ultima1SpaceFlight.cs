@@ -14,7 +14,7 @@ public enum Ultima1SpaceCommand
 public enum Ultima1SpaceEvent
 {
     None, NotEnoughFuel, Drifting, WrongView, Docked, WrongBerth, NoSpaceSuit, CannotPayDockingFee,
-    EnemyShipsRemain, HighSpeedViewDecisionPending, SectorChanged, Missed, EnemyDestroyed, SpaceAce,
+    EnemyShipsRemain, FatalViewCollision, SectorChanged, Missed, EnemyDestroyed, SpaceAce,
     ShieldHit, Collision, ShieldsDepleted, Incinerated, Landed, ViewBlockedAtBerth
 }
 
@@ -37,6 +37,7 @@ public sealed partial class Ultima1SpaceFlight
     private const int LaunchTicks = 18;
     private const int IdlePollLimit = 1500;
     private const int MaximumSpeed = 8;
+    private const int FatalViewChangeSpeed = 7;
     private static readonly (int X, int Y) HomeSector = (3, 3);
     private static readonly (int X, int Y) HomePlanet = (60, 75);
     private static readonly (int X, int Y) Arrival = (260, 90);
@@ -290,10 +291,9 @@ public sealed partial class Ultima1SpaceFlight
             LastEvent = Ultima1SpaceEvent.EnemyShipsRemain;
             return;
         }
-        if (Speed == MaximumSpeed)
+        if (Speed >= FatalViewChangeSpeed)
         {
-            // [U] The manual and the observed retail change at maximum speed disagree.
-            LastEvent = Ultima1SpaceEvent.HighSpeedViewDecisionPending;
+            Return(Ultima1SpaceEvent.FatalViewCollision, Character.WithShuttleSupplies(0, 0).WithOverlayDefeat());
             return;
         }
 

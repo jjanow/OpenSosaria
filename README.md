@@ -40,16 +40,15 @@ Headless sessions can load startup text and start character creation and the ope
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
 
-**The Ultima I Client preview covers startup, the DOS roster, outdoor travel, towns, castles, dungeons,
-spaceflight, the time machine, and the final encounter and ending.** The importer reads the 25 files
-of the 1987 retail DOS remake.
+**Ultima I is playable from startup through the ending in the development Client.** The importer
+reads the 25 files of the 1987 retail DOS remake.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
 ### Run the Ultima I preview
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
 If you imported Ultima I before the importer added the headless rule resources, reimport into a new
-directory and keep your existing roster.
+directory and keep your existing roster. A fresh import also supplies the original chamber response to Kill.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import ultima1-dos ultima1-module

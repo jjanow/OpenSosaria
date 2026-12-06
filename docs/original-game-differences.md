@@ -6,6 +6,14 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-06, Ultima I chamber evasion and casting.** The 1987 DOS retail remake uses Stamina to
+  resolve Mondain's melee evasion and Intelligence for the player's casting reliability. OpenSosaria
+  uses Agility and Wisdom, respectively. Clerics pass the casting check and Magic Missile uses
+  Intelligence for damage. These rules are always active.
+- **2026-12-06, Ultima I high-speed view change.** The 1987 DOS retail remake accepts a switch from front
+  to top view at any speed in a sector clear of enemies. OpenSosaria triggers a fatal collision at speeds
+  seven and eight in a clear sector and returns the character to the surface for resurrection.
+  This rule is always active.
 - **2026-12-05, Ultima I dungeon and overlay presentation.** The 1987 DOS retail remake shows
   wireframe dungeon figures, sprite-based space views and a keyboard-driven ending. The Client uses
   a wireframe with labeled fixtures and creatures, a sector plot and cockpit, and the player's

@@ -16,7 +16,7 @@ internal sealed record Ultima1MondainRules(
     byte[] Chamber, byte[] GraphicsLengthBytes, (int X, int Y) Arrival, (int X, int Y) MondainStart, short MondainHitPoints,
     ushort[] WeaponRanges, string[] AttackWeapons, string[] Directions, Func<Ultima1MondainText, string> ReadText,
     IReadOnlyList<IReadOnlyList<Ultima1MondainLine>> ArrivalPanels, IReadOnlyList<Ultima1MondainLine> DefeatPanel,
-    IReadOnlyList<string> GemIntact, IReadOnlyList<string> GemGone)
+    IReadOnlyList<string> GemIntact, IReadOnlyList<string> GemGone, IReadOnlyList<string> KillStrengthened)
 {
     internal const int Width = 19;
     internal const int Height = 9;

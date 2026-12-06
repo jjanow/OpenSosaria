@@ -11,8 +11,6 @@ public enum Ultima1MondainCommand
     Open, Quit, Steal, Transact, Unlock, View, Exit, Unrecognized
 }
 
-public enum Ultima1MondainDecision { KillSpell, CastingAttribute, MeleeEvasion }
-
 /// <summary>The time-machine arrival, chamber commands, and ending for an imported Ultima I character.</summary>
 public sealed partial class Ultima1MondainEncounter
 {
@@ -40,7 +38,6 @@ public sealed partial class Ultima1MondainEncounter
     private readonly byte[] chamber;
     private readonly byte[] graphicsLengthBytes;
     private readonly List<string> messages = [];
-    private readonly List<Ultima1MondainDecision> pendingDecisions = [];
     private Queue<Ultima1ZtatsPage>? ztatsPages;
     private int idlePolls;
     private int sceneTicks;
@@ -74,7 +71,6 @@ public sealed partial class Ultima1MondainEncounter
         MondainPosition = rules.MondainStart;
         MondainHitPoints = rules.MondainHitPoints;
         Messages = messages.AsReadOnly();
-        PendingDecisions = pendingDecisions.AsReadOnly();
     }
 
     public const int Width = Ultima1MondainRules.Width;
@@ -92,8 +88,8 @@ public sealed partial class Ultima1MondainEncounter
     public bool HasWon => Stage is Ultima1MondainStage.Victory or Ultima1MondainStage.EndingImage or Ultima1MondainStage.Complete;
     public int Turns { get; private set; }
     public bool PlayRejectionSound { get; private set; }
+    public bool PlayKillSound { get; private set; }
     public IReadOnlyList<string> Messages { get; }
-    public IReadOnlyList<Ultima1MondainDecision> PendingDecisions { get; }
     public bool NeedsDirection => directionCommand is not null;
     public string? ReadyCategoryPrompt { get; private set; }
     public Ultima1ReadyMenu? ReadyMenu { get; private set; }
@@ -332,8 +328,8 @@ public sealed partial class Ultima1MondainEncounter
     {
         idlePolls = 0;
         messages.Clear();
-        pendingDecisions.Clear();
         PlayRejectionSound = false;
+        PlayKillSound = false;
     }
 
     private void FinishTurn()

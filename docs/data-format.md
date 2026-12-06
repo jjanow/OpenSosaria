@@ -189,7 +189,7 @@ both map keys. Its headless session also reads these indexed resources:
 | `string-table/base/surface-text` | Named messages, indexed names and groups of lines. |
 | `rule-table/base/space-rules` | Berth offsets, targeting bounds, and decoded space obstacle masks. |
 | `rule-table/base/chamber-rules` | Chamber map, starting positions, enemy HP, weapon ranges and graphics length suffix. |
-| `string-table/base/chamber-text` | Named chamber messages, indexed names and positioned text panels. |
+| `string-table/base/chamber-text` | Named chamber messages, indexed names and positioned text panels. Imports from 1.2.0 include the three-line Kill response. Earlier runtime modules use a built-in message with the same meaning. |
 
 Ship collision checks also read the imported CGA space sprite pixels. Verification compares the runtime
 resources against the supplied program files. For headless play with a module imported before these
