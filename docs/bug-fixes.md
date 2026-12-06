@@ -40,6 +40,12 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-05, Ultima I spaceflight inventory.** Ztats in flight showed only the flight summary.
+  It now opens the character's inventory and attributes alongside the summary, and holds flight
+  until all pages are acknowledged.
+- **2026-12-05, Ultima I flight view at a berth.** Changing views while docked reported a fuel and
+  shield refill without changing either counter. The Client now reports that the ship must leave
+  the berth before changing views.
 - **2026-12-05, Ultima I settlement command dispatch.** Shared commands such as Noise and
   Fire now resolve in the active settlement and spend a local turn. Their surface-only dispatch
   previously raised an error when issued in a town or castle.

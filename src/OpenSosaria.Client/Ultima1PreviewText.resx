@@ -177,6 +177,7 @@
   <data name="SpaceEventDrifting" xml:space="preserve"><value>Out of fuel. The ship is drifting.</value></data>
   <data name="SpaceEventWrongView" xml:space="preserve"><value>Change to front view to use that command.</value></data>
   <data name="SpaceEventDocked" xml:space="preserve"><value>Docked. Fuel and shields replenished.</value></data>
+  <data name="SpaceEventViewBlockedAtBerth" xml:space="preserve"><value>Leave the berth before changing views.</value></data>
   <data name="SpaceEventWrongBerth" xml:space="preserve"><value>That berth has no vessel.</value></data>
   <data name="SpaceEventNoSpaceSuit" xml:space="preserve"><value>Docking requires a space suit.</value></data>
   <data name="SpaceEventCannotPayDockingFee" xml:space="preserve"><value>Insufficient coin for the docking fee.</value></data>

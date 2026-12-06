@@ -15,7 +15,7 @@ public enum Ultima1SpaceEvent
 {
     None, NotEnoughFuel, Drifting, WrongView, Docked, WrongBerth, NoSpaceSuit, CannotPayDockingFee,
     EnemyShipsRemain, HighSpeedViewDecisionPending, SectorChanged, Missed, EnemyDestroyed, SpaceAce,
-    ShieldHit, Collision, ShieldsDepleted, Incinerated, Landed
+    ShieldHit, Collision, ShieldsDepleted, Incinerated, Landed, ViewBlockedAtBerth
 }
 
 public readonly record struct Ultima1SpaceVessel(Ultima1SpaceShip Ship, Ultima1SpaceHeading Heading,
@@ -43,6 +43,7 @@ public sealed partial class Ultima1SpaceFlight
     private static readonly (int X, int Y) ReticleCenter = (159, 79);
 
     private readonly Ultima1SpaceRules rules;
+    private readonly Ultima1InventoryRules inventory;
     private readonly TimeProvider clock;
     private readonly Action<Ultima1DosSave> returnToSurface;
     private readonly Sector[,] sectors = new Sector[SectorCount, SectorCount];
@@ -54,12 +55,14 @@ public sealed partial class Ultima1SpaceFlight
     private int liftOffTicks;
     private int idlePolls;
     private int enemyTimer;
+    private Queue<Ultima1ZtatsPage>? ztatsPages;
 
     internal Ultima1SpaceFlight(Ultima1DosSave character, Ultima1SpaceRules rules,
-        TimeProvider clock, Action<Ultima1DosSave> returnToSurface)
+        Ultima1InventoryRules inventory, TimeProvider clock, Action<Ultima1DosSave> returnToSurface)
     {
         Character = character;
         this.rules = rules;
+        this.inventory = inventory;
         this.clock = clock;
         this.returnToSurface = returnToSurface;
         random = new(unchecked((ushort)((short)character.Seed * 3 / 2)));
@@ -93,6 +96,7 @@ public sealed partial class Ultima1SpaceFlight
     public int Speed { get; private set; } = 5;
     public int Countdown => Stage == Ultima1SpaceStage.LiftOff ? 10 - liftOffTicks / LaunchTicks : 0;
     public Ultima1SpaceVessel Ship => player.Snapshot();
+    public Ultima1ZtatsPage? ZtatsPage => ztatsPages?.Peek();
     public bool IsSpaceAce => (short)Character.EnemyVesselsDestroyed >= 20;
 
     private Sector CurrentSector => sectors[SectorPosition.X, SectorPosition.Y];
@@ -145,7 +149,13 @@ public sealed partial class Ultima1SpaceFlight
             case Ultima1SpaceStage.LiftOff:
                 StartFlight();
                 break;
+            case Ultima1SpaceStage.Status when command != Ultima1SpaceCommand.Center:
+                break;
+            case Ultima1SpaceStage.Status when ztatsPages!.Count > 1:
+                ztatsPages.Dequeue();
+                break;
             case Ultima1SpaceStage.SectorScan or Ultima1SpaceStage.Status:
+                ztatsPages = null;
                 Stage = Ultima1SpaceStage.Flight;
                 if (View == Ultima1SpaceView.Front)
                     SeedStars();
@@ -199,6 +209,7 @@ public sealed partial class Ultima1SpaceFlight
                 Stage = Ultima1SpaceStage.SectorScan;
                 break;
             case Ultima1SpaceCommand.Status:
+                ztatsPages = inventory.Ztats(Character, Character.Coin, Character.Experience, Character.TransportIndex);
                 Stage = Ultima1SpaceStage.Status;
                 break;
             case Ultima1SpaceCommand.ToggleSound:
@@ -259,7 +270,7 @@ public sealed partial class Ultima1SpaceFlight
         if (View == Ultima1SpaceView.Top)
         {
             if (AlignedBerth(player) is not null)
-                LastEvent = Ultima1SpaceEvent.Docked;
+                LastEvent = Ultima1SpaceEvent.ViewBlockedAtBerth;
             else if (player.Fuel == 0)
                 LastEvent = Ultima1SpaceEvent.NotEnoughFuel;
             else

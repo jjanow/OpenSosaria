@@ -29,7 +29,7 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
     internal bool IsHandoff => session.OverlayTransfer is not null && session.Space is null && session.Mondain is null;
     internal bool IsCommand => session.IsAlive && !IsHandoff && Prompt is null;
     internal object? Prompt => session.Space is { } space
-        ? space.Stage == Ultima1SpaceStage.Flight ? null : space.Stage
+        ? (object?)space.ZtatsPage ?? (space.Stage == Ultima1SpaceStage.Flight ? null : (object)space.Stage)
         : session.Mondain is { } mondain
             ? (object?)mondain.ZtatsPage ?? mondain.ReadyMenu ?? (object?)mondain.ReadyCategoryPrompt ??
                 (mondain.NeedsDirection ? typeof(Ultima1MondainCommand) :
@@ -39,7 +39,7 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
         session.TradePrompt ?? (object?)session.CastleAudiencePrompt;
     internal bool Aiming => aim != '\0' || session.CastPrompt is not null || session.Mondain?.NeedsDirection == true;
     internal bool UsesDirections => IsCommand || Aiming || session.Space?.Stage == Ultima1SpaceStage.ShipChoice;
-    internal Ultima1ZtatsPage? ZtatsPage => session.Mondain?.ZtatsPage ?? session.ZtatsPage;
+    internal Ultima1ZtatsPage? ZtatsPage => session.Space?.ZtatsPage ?? session.Mondain?.ZtatsPage ?? session.ZtatsPage;
     internal object? PromptContext => Prompt switch
     {
         Ultima1ZtatsPage page => page,
@@ -85,6 +85,8 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
 
     internal IReadOnlyList<Ultima1Choice> Choices()
     {
+        if (ZtatsPage is { } ztats)
+            return [new('\r', ztats.MoreLabel is null ? Ui("Return") : Ui("NextPage"))];
         if (session.Space is { } space)
             return SpaceChoices(space);
         if (session.Mondain is { Stage: not Ultima1MondainStage.Chamber } mondain)
@@ -95,8 +97,6 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
             return [new('w', Ui("Weapon")), new('a', Ui("Armour")), new('s', Ui("Spell")), new('\x1b', Ui("Cancel"))];
         if ((session.Mondain?.ReadyMenu ?? session.ReadyMenu) is { } ready)
             return [.. ready.Choices.Select(item => new Ultima1Choice(item.Letter, item.Name)), new('\x1b', Ui("KeepEquipment"))];
-        if (ZtatsPage is { } ztats)
-            return [new('\r', ztats.MoreLabel is null ? Ui("Return") : Ui("NextPage"))];
         if (session.DropPrompt is { } drop)
             return drop.Stage switch
             {

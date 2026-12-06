@@ -57,6 +57,9 @@ internal sealed partial class Ultima1SurfaceClient
 
     private void InputSpace(Ultima1SpaceFlight flight, char key, OverworldAction? direction)
     {
+        if (flight.Stage == Ultima1SpaceStage.Status && key is not ('\r' or ' '))
+            return;
+
         var command = direction switch
         {
             OverworldAction.North => Ultima1SpaceCommand.Up,
@@ -76,7 +79,7 @@ internal sealed partial class Ultima1SurfaceClient
         if (command is null && flight.Stage == Ultima1SpaceStage.Flight)
             return;
 
-        // Any key dismisses a paused flight panel or skips the launch countdown.
+        // Inventory accepts Return or Space. The other panels accept any key.
         if (command is not null || key != '\0')
         {
             SpaceEvent = Ultima1SpaceEvent.None;

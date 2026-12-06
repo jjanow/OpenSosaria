@@ -22,19 +22,26 @@ internal sealed partial class Ultima1Game
         };
         Header(Ui(heading), flight.Character.Name);
         var plot = new Rectangle(Margin, MapTop, MapWidth, MapHeight);
-        view.Frame(plot, SpaceBackground);
         var vessel = flight.Ship;
+        var flightLine = Ui("FlightReadout", Ui(vessel.Ship.ToString()), vessel.Fuel, vessel.Shields,
+            flight.SectorPosition.X + 1, flight.SectorPosition.Y + 1);
+        if (flight.ZtatsPage is not null)
+        {
+            DrawMessages(play.PromptLines(), new(Margin, MapTop, MapWidth, 506), changedPage, fromTop: true);
+            view.Text(flightLine, Margin + 11, 648, Brass);
+            DrawOptions(play.Choices());
+            DrawFlightStatus(flight, new(Sidebar, 213, SidebarWidth, 186));
+            return;
+        }
+
+        view.Frame(plot, SpaceBackground);
         if (flight.Stage == Ultima1SpaceStage.SectorScan)
             DrawSectorScan(flight, plot);
         else if (flight.Stage == Ultima1SpaceStage.LiftOff)
             view.Text(Ui("Countdown", flight.Countdown), plot.X + 24, plot.Center.Y, Brass, title: true);
-        else if (flight.Stage == Ultima1SpaceStage.Status)
-            DrawFlightStatus(flight, plot);
         else
             DrawFlightPlot(flight, plot);
 
-        var flightLine = Ui("FlightReadout", Ui(vessel.Ship.ToString()), vessel.Fuel, vessel.Shields,
-            flight.SectorPosition.X + 1, flight.SectorPosition.Y + 1);
         view.Text(flightLine, Margin + 11, 448, Brass);
         string? prompt = flight.Stage == Ultima1SpaceStage.ShipChoice ? Ui("ChooseBerth") : null;
         var lines = new[] { play.SpaceEvent == Ultima1SpaceEvent.None ? null : Ui("SpaceEvent" + play.SpaceEvent), prompt };
@@ -140,6 +147,7 @@ internal sealed partial class Ultima1Game
 
     private void DrawFlightStatus(Ultima1SpaceFlight flight, Rectangle plot)
     {
+        view.Frame(plot, Panel);
         string[] lines =
         [
             Ui("EnemiesDestroyed", flight.Character.EnemyVesselsDestroyed),
@@ -149,7 +157,7 @@ internal sealed partial class Ultima1Game
             Ui("FlightDrift", flight.Drift.X, flight.Drift.Y)
         ];
         for (var line = 0; line < lines.Length; line++)
-            view.Text(lines[line], plot.X + 22, plot.Y + 46 + line * 29);
+            view.Text(lines[line], plot.X + 12, plot.Y + 29 + line * 29);
     }
 
     private void DrawMondain(Ultima1SurfaceClient play, Ultima1MondainEncounter encounter, bool changedPage)

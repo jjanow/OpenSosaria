@@ -69,6 +69,30 @@ public sealed class Ultima1SpaceFlightTests
     }
 
     [Fact]
+    public void ViewChangeAtBerthDoesNotReportARefillOrChangeSupplies()
+    {
+        var flight = Flight(coin: 500, armour: 4);
+        flight.AdvanceLiftOff(180);
+        flight.Press(Ultima1SpaceCommand.Left);
+        flight.Press(Ultima1SpaceCommand.Up);
+        for (var step = 0; step < 9; step++)
+            flight.Poll();
+        flight.Press(Ultima1SpaceCommand.Down);
+        flight.Press(Ultima1SpaceCommand.Right);
+        flight.Press(Ultima1SpaceCommand.Up);
+        for (var step = 0; step < 60; step++)
+            flight.Poll();
+
+        Assert.Equal(Ultima1SpaceEvent.Docked, flight.LastEvent);
+        Assert.Equal(Ultima1SpaceStage.ShipChoice, flight.Stage);
+        flight.Press(Ultima1SpaceCommand.Right);
+        Assert.Equal(Ultima1SpaceEvent.Collision, flight.Press(Ultima1SpaceCommand.Up));
+
+        Assert.Equal(Ultima1SpaceEvent.ViewBlockedAtBerth, flight.Press(Ultima1SpaceCommand.ChangeView));
+        Assert.Equal((Ultima1SpaceView.Top, 1000, 745), (flight.View, flight.Ship.Fuel, flight.Ship.Shields));
+    }
+
+    [Fact]
     public void ExhaustedShieldsReturnTheCharacterForSurfaceResurrection()
     {
         Ultima1DosSave? returned = null;
@@ -82,23 +106,67 @@ public sealed class Ultima1SpaceFlightTests
             (returned.HitPoints, returned.Food, returned.ShuttleFuel, returned.ShuttleShields, returned.TransportIndex));
     }
 
+    [Fact]
+    public void FlightInventoryPausesDriftAndAdvancesOnlyOnAcknowledgment()
+    {
+        var flight = Flight(coin: 500, stocked: true);
+        flight.AdvanceLiftOff(180);
+        flight.Press(Ultima1SpaceCommand.Up);
+        flight.Press(Ultima1SpaceCommand.Status);
+
+        var ship = flight.Ship;
+        var first = Assert.IsType<Ultima1ZtatsPage>(flight.ZtatsPage);
+        Assert.Equal("ZtatsHeading", first.Heading);
+        Assert.Contains(first.Entries, entry => entry == new Ultima1ZtatsEntry("ZtatsGold", 5));
+        Assert.NotNull(first.MoreLabel);
+        flight.Poll();
+        flight.Press(Ultima1SpaceCommand.Fire);
+        Assert.Same(first, flight.ZtatsPage);
+        Assert.Equal(ship, flight.Ship);
+
+        flight.Press(Ultima1SpaceCommand.Center);
+        Assert.Null(Assert.IsType<Ultima1ZtatsPage>(flight.ZtatsPage).MoreLabel);
+        Assert.Equal(Ultima1SpaceStage.Status, flight.Stage);
+        flight.Press(Ultima1SpaceCommand.Center);
+        Assert.Null(flight.ZtatsPage);
+        Assert.Equal(Ultima1SpaceStage.Flight, flight.Stage);
+        Assert.Equal(ship, flight.Ship);
+        flight.Poll();
+        Assert.NotEqual(ship.Position, flight.Ship.Position);
+    }
+
     private static Ultima1SpaceFlight Flight(ushort fuel = 1000, ushort shields = 1000, ushort kills = 0,
-        Action<Ultima1DosSave>? returned = null)
+        Action<Ultima1DosSave>? returned = null, ushort coin = 0, ushort armour = 0, bool stocked = false)
     {
         var bytes = new byte[Ultima1DosSave.RecordLength];
         bytes[0] = (byte)'A';
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x16), 100);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x24), coin);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x28), 10);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x2e), armour);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x30), 6);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0xa6), kills);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0xb0), fuel);
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0xb2), shields);
+        if (stocked)
+        {
+            for (var offset = 0x56; offset < 0x96; offset += 2)
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(offset), 1);
+        }
         using var stream = new MemoryStream(bytes);
         var placeholder = new Ultima1SpaceShape(1, 1, [0]);
-        var rules = new Ultima1SpaceRules(new (int, int)[4, 3],
+        var berths = new (int, int)[,]
+        {
+            { (-15, 0), (-15, 0), (-15, 0) },
+            { (0, 0), (0, 0), (0, 0) },
+            { (0, -15), (0, -15), (0, -15) },
+            { (0, 15), (0, 15), (0, 15) }
+        };
+        var rules = new Ultima1SpaceRules(berths,
             Enumerable.Repeat(new Ultima1SpaceAimBounds(-320, 320, -200, 200), 7).ToArray(),
             placeholder, placeholder, placeholder, new byte[12 * 4 * 32 * 19]);
-        return new(Ultima1DosSave.Read(stream), rules, new FixedClock(),
+        var text = new Ultima1TextCatalogue(id => id.ToString(), (list, index) => $"{list} {index}", (_, _) => []);
+        return new(Ultima1DosSave.Read(stream), rules, new Ultima1InventoryRules(text), new FixedClock(),
             returned ?? (_ => throw new InvalidOperationException("Unexpected return to the surface.")));
     }
 

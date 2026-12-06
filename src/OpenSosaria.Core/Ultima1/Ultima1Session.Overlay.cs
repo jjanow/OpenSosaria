@@ -68,7 +68,7 @@ public sealed partial class Ultima1Session
         Character = CaptureCharacter();
         OverlayTransfer = new(overlay, Character);
         if (spaceRules is not null)
-            Space = new(Character, spaceRules, clock, ReturnToSurface);
+            Space = new(Character, spaceRules, RequireInventory(), clock, ReturnToSurface);
         if (mondainRules is not null)
             Mondain = new(Character, mondainRules, RequireInventory(), RequireText(), clock.GetLocalNow(),
                 ReturnFromTimeMachineDefeat);
