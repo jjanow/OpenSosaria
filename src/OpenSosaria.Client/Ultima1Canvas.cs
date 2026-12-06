@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using OpenSosaria.Core;
 using OpenSosaria.Data;
 using SkiaSharp;
 
@@ -9,6 +10,7 @@ internal sealed class Ultima1Canvas : IDisposable
 {
     internal const int Width = 1008;
     internal const int Height = 664;
+    private const int SurfacePlayerFrame = 10;
     internal static readonly SKColor Ink = new(239, 234, 216);
     internal static readonly SKColor Muted = new(174, 183, 176);
     internal static readonly SKColor Brass = new(232, 189, 109);
@@ -34,6 +36,8 @@ internal sealed class Ultima1Canvas : IDisposable
     private readonly SKImage castle;
     private readonly SKImage overworld;
     private readonly SKImage settlement;
+    private readonly SKImage chamber;
+    private readonly SKImage ending;
 
     internal Ultima1Canvas(GraphicsDevice device, Ultima1DosArt art)
     {
@@ -44,6 +48,8 @@ internal sealed class Ultima1Canvas : IDisposable
         castle = LoadArt(art.Castle);
         overworld = LoadArt(art.Overworld);
         settlement = LoadArt(art.Settlement);
+        chamber = LoadArt(art.Chamber);
+        ending = LoadArt(art.Ending);
     }
 
     internal void Clear() => canvas.Clear(Background);
@@ -64,6 +70,18 @@ internal sealed class Ultima1Canvas : IDisposable
     {
         paint.Color = color;
         canvas.DrawRect(Bounds(bounds), paint);
+    }
+
+    internal void Line(float x1, float y1, float x2, float y2, SKColor color)
+    {
+        paint.Color = color;
+        canvas.DrawLine(x1, y1, x2, y2, paint);
+    }
+
+    internal void Disc(Point center, float radius, SKColor color)
+    {
+        paint.Color = color;
+        canvas.DrawCircle(center.X, center.Y, radius, paint);
     }
 
     internal void Frame(Rectangle bounds, SKColor color)
@@ -90,9 +108,22 @@ internal sealed class Ultima1Canvas : IDisposable
     internal void Castle(Rectangle bounds) =>
         canvas.DrawImage(castle, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
 
-    internal void Tile(ushort frame, Rectangle bounds, bool indoors)
+    internal void Ending(Rectangle bounds) =>
+        canvas.DrawImage(ending, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
+
+    internal void ChamberTile(int frame, Rectangle bounds)
     {
-        var atlas = indoors ? settlement : overworld;
+        if (frame == Ultima1MondainEncounter.PlayerFrame)
+            DrawTile(overworld, SurfacePlayerFrame, bounds);
+        else if (frame > 0)
+            DrawTile(chamber, frame - 1, bounds);
+    }
+
+    internal void Tile(ushort frame, Rectangle bounds, bool indoors) =>
+        DrawTile(indoors ? settlement : overworld, frame, bounds);
+
+    private void DrawTile(SKImage atlas, int frame, Rectangle bounds)
+    {
         var size = atlas.Width;
         if (frame >= atlas.Height / size)
             return;
@@ -123,6 +154,8 @@ internal sealed class Ultima1Canvas : IDisposable
 
     public void Dispose()
     {
+        ending.Dispose();
+        chamber.Dispose();
         settlement.Dispose();
         overworld.Dispose();
         castle.Dispose();

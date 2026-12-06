@@ -5,7 +5,7 @@ namespace OpenSosaria.Client;
 
 internal readonly record struct Ultima1Choice(char Key, string Label);
 
-internal sealed class Ultima1SurfaceClient(Ultima1Session session)
+internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
 {
     private const int PollInterval = 3;
     private const int AimPollLimit = 1500;
@@ -26,18 +26,30 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
 
     internal Ultima1Session Session => session;
     internal IReadOnlyList<string> Messages => messages;
-    internal bool IsHandoff => session.AreaEntry is Ultima1DungeonEntry || session.OverlayTransfer is not null;
+    internal bool IsHandoff => session.OverlayTransfer is not null && session.Space is null && session.Mondain is null;
     internal bool IsCommand => session.IsAlive && !IsHandoff && Prompt is null;
-    internal object? Prompt => aim != '\0' ? aim : (object?)session.CastPrompt ?? session.ReadyCategoryPrompt ??
+    internal object? Prompt => session.Space is { } space
+        ? space.Stage == Ultima1SpaceStage.Flight ? null : space.Stage
+        : session.Mondain is { } mondain
+            ? (object?)mondain.ZtatsPage ?? mondain.ReadyMenu ?? (object?)mondain.ReadyCategoryPrompt ??
+                (mondain.NeedsDirection ? typeof(Ultima1MondainCommand) :
+                    mondain.Stage == Ultima1MondainStage.Chamber ? null : (object)mondain.Stage)
+            : aim != '\0' ? aim : (object?)session.CastPrompt ?? session.ReadyCategoryPrompt ??
         (object?)session.ReadyMenu ?? session.ZtatsPage ?? (object?)session.DropPrompt ??
         session.TradePrompt ?? (object?)session.CastleAudiencePrompt;
-    internal bool Aiming => aim != '\0' || session.CastPrompt is not null;
+    internal bool Aiming => aim != '\0' || session.CastPrompt is not null || session.Mondain?.NeedsDirection == true;
+    internal bool UsesDirections => IsCommand || Aiming || session.Space?.Stage == Ultima1SpaceStage.ShipChoice;
+    internal Ultima1ZtatsPage? ZtatsPage => session.Mondain?.ZtatsPage ?? session.ZtatsPage;
     internal object? PromptContext => Prompt switch
     {
         Ultima1ZtatsPage page => page,
         Ultima1DropPrompt drop => drop.Stage,
         Ultima1TradePrompt trade => trade.Stage,
         Ultima1CastleAudiencePrompt audience => audience.Stage,
+        Ultima1SpaceStage stage => stage,
+        Ultima1MondainStage stage => stage,
+        Type type => type,
+        char command => command,
         object prompt => prompt.GetType(),
         _ => null
     };
@@ -48,17 +60,19 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
             return [aim == 'a' ? Ui("AttackDirection") : Ui("FireDirection")];
         if (session.CastPrompt is { } cast)
             return [cast.Text];
-        if (session.ReadyCategoryPrompt is { } category)
+        if ((session.Mondain?.ReadyCategoryPrompt ?? session.ReadyCategoryPrompt) is { } category)
             return [category];
-        if (session.ReadyMenu is { } ready)
+        if ((session.Mondain?.ReadyMenu ?? session.ReadyMenu) is { } ready)
             return [ready.Heading, ready.Prompt];
-        if (session.ZtatsPage is { } ztats)
+        if (ZtatsPage is { } ztats)
         {
             return [.. new[] { ztats.Heading, ztats.PlayerLine, ztats.Description }.OfType<string>(),
                 .. ztats.Entries.Select(row => row.IsEquipped
                     ? $"{row.Name}  {row.Quantity}  ·  {Ui("Equipped")}" : $"{row.Name}  {row.Quantity}"),
                 ztats.MoreLabel ?? ztats.ContinuePrompt];
         }
+        if (session.Mondain?.NeedsDirection == true)
+            return session.Mondain.Messages;
         if (session.DropPrompt is { } drop)
             return drop.Stage == Ultima1DropStage.Pence ? [.. drop.Lines, drop.AmountInput + "▏"] : drop.Lines;
         if (session.TradePrompt is { } trade)
@@ -71,13 +85,17 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
 
     internal IReadOnlyList<Ultima1Choice> Choices()
     {
+        if (session.Space is { } space)
+            return SpaceChoices(space);
+        if (session.Mondain is { Stage: not Ultima1MondainStage.Chamber } mondain)
+            return MondainSceneChoices(mondain.Stage);
         if (Aiming)
             return [new('\x1b', Ui("Cancel"))];
-        if (session.ReadyCategoryPrompt is not null)
+        if ((session.Mondain?.ReadyCategoryPrompt ?? session.ReadyCategoryPrompt) is not null)
             return [new('w', Ui("Weapon")), new('a', Ui("Armour")), new('s', Ui("Spell")), new('\x1b', Ui("Cancel"))];
-        if (session.ReadyMenu is { } ready)
+        if ((session.Mondain?.ReadyMenu ?? session.ReadyMenu) is { } ready)
             return [.. ready.Choices.Select(item => new Ultima1Choice(item.Letter, item.Name)), new('\x1b', Ui("KeepEquipment"))];
-        if (session.ZtatsPage is { } ztats)
+        if (ZtatsPage is { } ztats)
             return [new('\r', ztats.MoreLabel is null ? Ui("Return") : Ui("NextPage"))];
         if (session.DropPrompt is { } drop)
             return drop.Stage switch
@@ -111,6 +129,10 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
     {
         if (IsHandoff)
             return false;
+        if (session.Space is { } space)
+            return AdvanceSpace(space, ticks);
+        if (session.Mondain is { } mondain)
+            return AdvanceMondain(mondain, ticks);
         if (!session.IsAlive)
         {
             session.AdvanceResurrection(ticks);
@@ -151,6 +173,16 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
             return;
 
         key = char.ToLowerInvariant(key);
+        if (session.Space is { } space)
+        {
+            InputSpace(space, key, direction);
+            return;
+        }
+        if (session.Mondain is { } mondain)
+        {
+            InputMondain(mondain, key, direction);
+            return;
+        }
         if (aim != '\0')
         {
             var fire = aim == 'f';
@@ -161,11 +193,7 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
             Report(session.ChooseCastDirection(direction).Text);
         else if (session.ReadyCategoryPrompt is not null)
         {
-            session.ChooseReadyCategory(key switch
-            {
-                'w' => Ultima1EquipmentKind.Weapon, 'a' => Ultima1EquipmentKind.Armour,
-                's' => Ultima1EquipmentKind.Spell, _ => null
-            });
+            session.ChooseReadyCategory(EquipmentCategory(key));
             if (session.ReadyMenu is null)
                 Report(session.LastReadyMessage);
         }
@@ -209,13 +237,14 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
 
     private void Command(char key)
     {
-        var indoors = session.AreaEntry is Ultima1SettlementEntry;
+        var indoors = session.AreaEntry is not null;
+        var dungeon = session.AreaEntry is Ultima1DungeonEntry;
         switch (key)
         {
             case ' ':
                 Move(OverworldAction.Wait);
                 break;
-            case 'a' when session.CanAimWeapon:
+            case 'a' when !dungeon && session.CanAimWeapon:
             case 'f' when session.CanAimVehicle:
                 aim = key;
                 aimPolls = 0;
@@ -232,6 +261,7 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
             case '4': Report(Describe(session.Attack(OverworldAction.West))); break;
             case '6': Report(Describe(session.Attack(OverworldAction.East))); break;
             case 'b' when !indoors:
+                SpaceEvent = Ultima1SpaceEvent.None;
                 Report(session.Board() switch
                 {
                     Ultima1BoardOutcome.AlreadyMounted => Ui("AlreadyAboard"),
@@ -267,7 +297,7 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
             case 'r':
                 session.StartReady();
                 break;
-            case 'u' when indoors:
+            case 'u' when session.AreaEntry is Ultima1SettlementEntry:
                 Report(session.UnlockSettlementCell() switch
                 {
                     Ultima1SettlementUnlockOutcome.NoLock => Ui("NoLock"),
@@ -307,13 +337,14 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
     private void Move(OverworldAction movement)
     {
         var result = session.TakeAction(movement);
+        var label = Ui(DirectionLabel(movement));
         var message = result switch
         {
             OverworldOutcome.Waited => Ui("Pass"),
-            OverworldOutcome.Occupied => Ui("Occupied", Ui(movement.ToString())),
-            OverworldOutcome.ImpassableTerrain or OverworldOutcome.MapBoundary => Ui("Blocked", Ui(movement.ToString())),
-            OverworldOutcome.Exited => Ui("LeftSettlement", Ui(movement.ToString())),
-            _ => Ui(movement.ToString())
+            OverworldOutcome.Occupied => Ui("Occupied", label),
+            OverworldOutcome.ImpassableTerrain or OverworldOutcome.MapBoundary => Ui("Blocked", label),
+            OverworldOutcome.Exited => Ui("LeftSettlement", label),
+            _ => label
         };
         if (result == OverworldOutcome.Exited && session.LastSettlementRescue is { } rescue)
         {
@@ -333,13 +364,22 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
             return;
         reportedTurn = session.Turns;
         messages.AddRange(session.LastSettlementMessages);
+        foreach (var attack in session.LastDungeonAttacks)
+            messages.AddRange(attack.Lines);
         foreach (var attack in session.LastHostileAttacks)
             messages.Add(attack.ReachedPlayer ? Ui("MonsterDamage", attack.Damage) : Ui("MonsterMissed"));
     }
 
     private static char PromptKey(char key) => key == '\0' ? '\x1b' : key;
 
-    private static string Describe(Ultima1AttackResult result) => result.Outcome switch
+    internal string DirectionLabel(OverworldAction action) => session.AreaEntry is Ultima1DungeonEntry ? action switch
+    {
+        OverworldAction.North => "Forward", OverworldAction.South => "TurnAround",
+        OverworldAction.West => "TurnLeft", OverworldAction.East => "TurnRight",
+        _ => action.ToString()
+    } : session.Space is { } space ? SpaceDirectionLabel(space, action) : action.ToString();
+
+    private static string Describe(Ultima1AttackResult result) => result.Dungeon?.Text ?? (result.Outcome switch
     {
         Ultima1AttackOutcome.UnavailableWeapon => Ui("WeaponUnavailable"),
         Ultima1AttackOutcome.UnavailableVehicle => Ui("FireRefusal"),
@@ -349,7 +389,7 @@ internal sealed class Ultima1SurfaceClient(Ultima1Session session)
         Ultima1AttackOutcome.Hit => Ui("AttackHit", result.Damage),
         Ultima1AttackOutcome.Killed => Ui("AttackKilled", result.Damage),
         _ => throw new ArgumentOutOfRangeException(nameof(result))
-    };
+    });
 
     private static Ultima1Choice[] QuantityChoices() =>
         [.. "1234567890".Select(digit => new Ultima1Choice(digit, digit.ToString())),

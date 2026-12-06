@@ -5,8 +5,9 @@ namespace OpenSosaria.Data;
 
 public sealed record Ultima1IndexedArt(int Width, int Height, int Frames, ReadOnlyMemory<byte> Pixels);
 
-/// <summary>The title plate and surface sprites imported from the player's DOS files.</summary>
-public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt Overworld, Ultima1IndexedArt Settlement)
+/// <summary>The title, map and ending art imported from the player's DOS files.</summary>
+public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt Overworld, Ultima1IndexedArt Settlement,
+    Ultima1IndexedArt Chamber, Ultima1IndexedArt Ending)
 {
     private const string PackId = "dos-retail";
     private const string Prefix = "packs/" + PackId + "/";
@@ -27,14 +28,16 @@ public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt O
             return ReadJson(packFile, "presentation pack", pack =>
             {
                 var resources = new ModuleResources(root, ReadResourceIndex(pack), Prefix);
-                return new Ultima1DosArt(ReadArt("castle-16", 320, 200, 1),
-                    ReadArt("egatiles-bin", 16, 16, 52), ReadArt("egatown-bin", 8, 8, 51));
+                return new Ultima1DosArt(ReadArt("image/dos/castle-16", 320, 200, 1),
+                    ReadArt("image/dos/egatiles-bin", 16, 16, 52), ReadArt("image/dos/egatown-bin", 8, 8, 51),
+                    ReadArt("image/dos/egamond-bin", 16, 16, 19),
+                    ReadArt(OpenSosaria.Core.Ultima1MondainEncounter.EndingImageResource, 320, 168, 1, mask: true));
 
-                Ultima1IndexedArt ReadArt(string id, int width, int height, int frames) =>
-                    resources.Read("image/dos/" + id, image =>
+                Ultima1IndexedArt ReadArt(string id, int width, int height, int frames, bool mask = false) =>
+                    resources.Read(id, image =>
                     {
                         ValidateFields(image, "indexed image", "encoding", "width", "height", "frames", "variants", "data");
-                        if (ReadString(image, "encoding") != "indexed8" || !Is("width", width) ||
+                        if (ReadString(image, "encoding") != (mask ? "mask8" : "indexed8") || !Is("width", width) ||
                             !Is("height", height) || !Is("frames", frames) || !Is("variants", 1))
                             throw new InvalidDataException($"Invalid indexed image dimensions or encoding for '{id}'.");
 
@@ -43,8 +46,11 @@ public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt O
                         if (input.Length != pixels.Length)
                             throw new InvalidDataException($"Invalid pixel count for '{id}'.");
                         input.ReadExactly(pixels);
-                        if (pixels.Any(pixel => pixel > 15))
+                        if (pixels.Any(pixel => pixel > (mask ? 1 : 15)))
                             throw new InvalidDataException($"Invalid palette index in '{id}'.");
+                        if (mask)
+                            for (var i = 0; i < pixels.Length; i++)
+                                pixels[i] *= 15;
                         return new Ultima1IndexedArt(width, height, frames, pixels);
 
                         bool Is(string name, int expected) =>

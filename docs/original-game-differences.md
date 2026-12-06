@@ -6,6 +6,11 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-05, Ultima I dungeon and overlay presentation.** The 1987 DOS retail remake shows
+  wireframe dungeon figures, sprite-based space views and a keyboard-driven ending. The Client uses
+  a wireframe with labeled fixtures and creatures, a sector plot and cockpit, and the player's
+  imported chamber and ending artwork. Each screen accepts on-screen, keyboard and gamepad input.
+  The final panel stays open until you close the Client. This layout applies throughout the preview.
 - **2026-12-05, Ultima I startup and surface preview.** The 1987 DOS retail remake uses a timed
   text and graphics introduction, a keyboard roster and a command prompt below the tile display.
   The Client uses the imported DOS castle plate and EGA tiles in a window with selectable roster,

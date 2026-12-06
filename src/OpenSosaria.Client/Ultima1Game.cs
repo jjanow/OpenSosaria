@@ -10,10 +10,9 @@ namespace OpenSosaria.Client;
 internal sealed partial class Ultima1Game : Game
 {
     private static readonly TimeSpan DosTick = TimeSpan.FromTicks(549_254);
-    private static readonly (OverworldAction Direction, string Label)[] Directions =
+    private static readonly OverworldAction[] Directions =
     [
-        (OverworldAction.North, Ui("North")), (OverworldAction.South, Ui("South")),
-        (OverworldAction.West, Ui("West")), (OverworldAction.East, Ui("East"))
+        OverworldAction.North, OverworldAction.South, OverworldAction.West, OverworldAction.East
     ];
 
     private readonly Ultima1Startup startup;
@@ -151,7 +150,12 @@ internal sealed partial class Ultima1Game : Game
             Send('\r');
             return;
         }
-        if (surface is { } play && (play.IsCommand || play.Aiming))
+        if (surface?.Session.Mondain?.Stage == Ultima1MondainStage.Complete && action == StartupAction.Exit)
+        {
+            Exit();
+            return;
+        }
+        if (surface is { UsesDirections: true } play)
         {
             if (gamepad && play.IsCommand && action == StartupAction.Options)
             {
@@ -176,8 +180,12 @@ internal sealed partial class Ultima1Game : Game
             {
                 Send(action switch
                 {
+                    StartupAction.Confirm when play.Session.Space is not null => 'v',
+                    StartupAction.Confirm when play.Session.Mondain is not null => 'g',
+                    StartupAction.Confirm when play.Session.AreaEntry is Ultima1DungeonEntry => 'k',
                     StartupAction.Confirm => 'e', StartupAction.Erase => ' ',
-                    StartupAction.Statistics => 'z', _ => 'a'
+                    StartupAction.Statistics => 'z',
+                    _ => play.Session.Space is null ? 'a' : 'f'
                 });
                 return;
             }
@@ -203,6 +211,11 @@ internal sealed partial class Ultima1Game : Game
         if (Direction(action) is { } selection && (gamepad || surface is null))
         {
             Select(selection);
+            return;
+        }
+        if (surface?.Session.Space is not null && Direction(action) is { } flightDirection)
+        {
+            Move(flightDirection);
             return;
         }
         switch (action)

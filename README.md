@@ -40,9 +40,9 @@ Headless sessions can load startup text and start character creation and the ope
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
 
-**The Ultima I Client preview covers startup, the DOS roster, outdoor travel, towns and castles.** The importer
-reads the 25 files of the 1987 retail DOS remake. The headless engine also covers dungeons, spaceflight,
-the time machine, and the final encounter and ending. Those Client screens are in development.
+**The Ultima I Client preview covers startup, the DOS roster, outdoor travel, towns, castles, dungeons,
+spaceflight, the time machine, and the final encounter and ending.** The importer reads the 25 files
+of the 1987 retail DOS remake.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
 ### Run the Ultima I preview
@@ -63,6 +63,8 @@ On a gamepad, use the D-pad and A to select options, including the on-screen nam
 Move with arrow keys, the D-pad, or the on-screen directions. Press E or gamepad A to enter
 a location. Press Space or gamepad B to pass. Press Start on a gamepad to select from the
 command panel. Q or **Save and quit** outdoors writes the selected slot and returns to the roster.
+In a dungeon, Up steps forward, Left and Right turn, and Down turns around. K or gamepad A climbs
+the ladder underfoot. In space, use V or gamepad A to change views and I to turn on the sector scan.
 
 ### Run Akalabeth
 

@@ -26,7 +26,8 @@ internal sealed partial class Ultima1Game
         pointerOnly.Clear();
         columns = 1;
         var currentPage = surface is { } play
-            ? (object)(play.IsHandoff, play.Session.IsAlive, play.PromptContext)
+            ? (object)(play.Session.OverlayTransfer?.Destination, play.Session.Space?.View,
+                play.Session.AreaEntry?.GetType(), play.Session.IsAlive, play.PromptContext)
             : (startup.Stage, startup.Creation?.Step);
         var changedPage = !Equals(page, currentPage);
         if (changedPage)
@@ -34,6 +35,7 @@ internal sealed partial class Ultima1Game
             page = currentPage;
             scroll = 0;
             focus = 0;
+            commandPicker = false;
         }
 
         view.Clear();
@@ -242,6 +244,16 @@ internal sealed partial class Ultima1Game
     private void DrawSurface(Ultima1SurfaceClient play, bool changedPage)
     {
         var session = play.Session;
+        if (session.Space is { } space)
+        {
+            DrawSpace(play, space, changedPage);
+            return;
+        }
+        if (session.Mondain is { } mondain)
+        {
+            DrawMondain(play, mondain, changedPage);
+            return;
+        }
         var title = session.AreaEntry?.Landmark.Name ?? Ui("Overworld");
         Header(title, session.Character.Name);
         if (play.IsHandoff)
@@ -253,7 +265,7 @@ internal sealed partial class Ultima1Game
             return;
         }
 
-        if (session.ZtatsPage is not null)
+        if (play.ZtatsPage is not null)
         {
             var choices = play.Choices();
             var ztats = new Rectangle(Margin, MapTop, MapWidth, 506);
@@ -263,6 +275,32 @@ internal sealed partial class Ultima1Game
         }
 
         var mapBox = new Rectangle(Margin, MapTop, MapWidth, MapHeight);
+        if (session.IsAlive && session.AreaEntry is Ultima1DungeonEntry dungeon)
+            DrawDungeon(dungeon, session, mapBox);
+        else
+            DrawSurfaceMap(play, session, mapBox);
+
+        DrawStatus(session.Character.HitPoints, session.Food, session.Experience, session.Coin);
+        var messageBox = new Rectangle(Margin, 473, MapWidth, 153);
+        if (session.Resurrection is { } resurrection)
+        {
+            DrawMessages(new[] { resurrection.DeathNotice, resurrection.ResurrectionNotice }.OfType<string>(),
+                messageBox, changedPage, fromTop: true);
+        }
+        else
+            DrawPlayMessages(play, messageBox, changedPage);
+
+        DrawOptions(play.Choices());
+        if (play.UsesDirections)
+            DrawDirectionButtons();
+    }
+
+    private void DrawPlayMessages(Ultima1SurfaceClient play, Rectangle box, bool changedPage) =>
+        DrawMessages(play.Prompt is null ? play.Messages : play.PromptLines(), box, changedPage,
+            fromTop: play.Prompt is not null);
+
+    private void DrawSurfaceMap(Ultima1SurfaceClient play, Ultima1Session session, Rectangle mapBox)
+    {
         var settlement = session.IsAlive ? session.CaptureSettlementViewport() : null;
         var map = settlement ?? session.CaptureViewport();
         var size = MapWidth / map.Width;
@@ -274,35 +312,20 @@ internal sealed partial class Ultima1Game
                 view.Tile(frame, new(mapBox.X + x * size, mapBox.Y + y * size, size, size), settlement is not null);
         }
 
-        if (play.IsCommand || play.Aiming)
+        if (play.UsesDirections)
         {
             var center = settlement is null ? (X: map.Width / 2, Y: map.Height / 2) : session.CurrentSettlement!.Position;
             AddMapDirections(mapBox, center, size, map.Width, map.Height);
         }
 
-        DrawStatus(session);
-        var messageBox = new Rectangle(Margin, 473, MapWidth, 153);
-        if (session.Resurrection is { } resurrection)
-        {
-            DrawMessages(new[] { resurrection.DeathNotice, resurrection.ResurrectionNotice }.OfType<string>(),
-                messageBox, changedPage, fromTop: true);
-        }
-        else if (play.Prompt is not null)
-            DrawMessages(play.PromptLines(), messageBox, changedPage, fromTop: true);
-        else
-            DrawMessages(play.Messages, messageBox, changedPage, fromTop: false);
-
-        DrawOptions(play.Choices());
-        if (play.IsCommand || play.Aiming)
-            DrawDirectionButtons();
     }
 
-    private void DrawStatus(Ultima1Session session)
+    private void DrawStatus(ushort hits, ushort food, ushort experience, ushort coin)
     {
         (string Label, ushort Value)[] counters =
         [
-            (Ui("Hits"), session.Character.HitPoints), (Ui("Food"), session.Food),
-            (Ui("Experience"), session.Experience), (Ui("Coin"), session.Coin)
+            (Ui("Hits"), hits), (Ui("Food"), food),
+            (Ui("Experience"), experience), (Ui("Coin"), coin)
         ];
         var width = MapWidth / counters.Length;
         for (var i = 0; i < counters.Length; i++)
@@ -331,26 +354,35 @@ internal sealed partial class Ultima1Game
                 showFocus: !main || commandPicker);
         if (main)
         {
-            view.Text(pad ? Ui("PadCommandHelp") : Ui("KeyboardCommandHelp"),
+            view.Text(pad ? Ui("PadCommandHelp") :
+                surface.Session.Space is not null ? Ui("SpaceKeyboardHelp") : Ui("KeyboardCommandHelp"),
                 Sidebar, 548, Muted);
         }
     }
 
     private void DrawDirectionButtons()
     {
-        if (surface!.IsCommand)
-            view.Text(pad ? Ui("PadMoveHelp") : Ui("Move"), Sidebar, 576, Muted);
-        var y = surface.Aiming ? 157 : 585;
+        var play = surface!;
+        if (play.IsCommand)
+        {
+            var hint = play.Session.Space is not null ? "PadSpaceHelp" :
+                play.Session.Mondain is not null ? "PadChamberHelp" :
+                play.Session.AreaEntry is Ultima1DungeonEntry ? "PadDungeonHelp" : "PadMoveHelp";
+            view.Text(pad ? Ui(hint) : Ui("Move"), Sidebar, 576, Muted);
+        }
+        var y = play.IsCommand ? 585 : 157;
         for (var i = 0; i < Directions.Length; i++)
         {
-            var (direction, label) = Directions[i];
-            Add(new(Sidebar + i % 2 * 112, y + i / 2 * 32, 106, 28), label, () => Move(direction), pointer: true);
+            var direction = Directions[i];
+            var width = SidebarWidth / 2;
+            Add(new(Sidebar + i % 2 * width, y + i / 2 * 32, width - 5, 28),
+                Ui(play.DirectionLabel(direction)), () => Move(direction), pointer: true);
         }
     }
 
     private void AddMapDirections(Rectangle box, (int X, int Y) center, int size, int width, int height)
     {
-        foreach (var (direction, _) in Directions)
+        foreach (var direction in Directions)
         {
             var (dx, dy) = direction switch
             {
@@ -395,7 +427,7 @@ internal sealed partial class Ultima1Game
         view.Text(heading, Margin, 92, title: true);
         if (pad && surface?.IsCommand != true && startup.Creation?.Step is not
             (Ultima1CreationStep.Name or Ultima1CreationStep.Attributes))
-            view.Text(Ui("PadChoiceHelp"), Sidebar, 92, Muted);
+            view.Text(Ui(surface?.UsesDirections == true ? "PadDirectionHelp" : "PadChoiceHelp"), Sidebar, 92, Muted);
     }
 
     private void AddChoice(Ultima1Choice choice, Rectangle bounds, bool showFocus = true) =>

@@ -29,7 +29,7 @@ public readonly record struct Ultima1SpaceTarget((int X, int Y) Position, int Ap
 /// <summary>Headless space travel over a chart generated from the departing character's seed.</summary>
 public sealed partial class Ultima1SpaceFlight
 {
-    private const int SectorCount = 7;
+    public const int SectorCount = 7;
     private const int ShipsPerSector = 4;
     private const int DockingFee = 500;
     private const int VacuumSafeArmour = 4;
@@ -88,6 +88,8 @@ public sealed partial class Ultima1SpaceFlight
     public (int X, int Y) Drift { get; private set; }
     public (int X, int Y) Reticle { get; private set; } = ReticleCenter;
     public Ultima1SpaceTarget? Target { get; private set; }
+    public (int X, int Y)? PlanetPosition => SectorPosition == HomeSector ? HomePlanet : null;
+    public ReadOnlySpan<(int X, int Y)> StarOffsets => stars;
     public int Speed { get; private set; } = 5;
     public int Countdown => Stage == Ultima1SpaceStage.LiftOff ? 10 - liftOffTicks / LaunchTicks : 0;
     public Ultima1SpaceVessel Ship => player.Snapshot();

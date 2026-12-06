@@ -34,6 +34,8 @@ public sealed partial class Ultima1Session
 
     public IReadOnlyList<Ultima1DungeonAttack> LastDungeonAttacks { get; }
 
+    public string DungeonCreatureName(short creature) => ReadDungeonCreatureName(RequireText(), creature);
+
     private ushort AdvanceDungeonEncounters(Ultima1DungeonEntry dungeon, ushort food)
     {
         Span<Ultima1DungeonCell> cells = stackalloc Ultima1DungeonCell[Side * Side];

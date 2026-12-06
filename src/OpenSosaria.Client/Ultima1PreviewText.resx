@@ -131,4 +131,64 @@
   <data name="West" xml:space="preserve"><value>West</value></data>
   <data name="WrongKey" xml:space="preserve"><value>The key does not fit.</value></data>
   <data name="Ztats" xml:space="preserve"><value>Ztats</value></data>
+  <data name="Forward" xml:space="preserve"><value>Forward</value></data>
+  <data name="TurnLeft" xml:space="preserve"><value>Turn left</value></data>
+  <data name="TurnRight" xml:space="preserve"><value>Turn right</value></data>
+  <data name="TurnAround" xml:space="preserve"><value>Turn around</value></data>
+  <data name="DungeonDepth" xml:space="preserve"><value>Depth {0}  ·  Facing {1}</value></data>
+  <data name="ForceField" xml:space="preserve"><value>Force field</value></data>
+  <data name="Chest" xml:space="preserve"><value>Chest</value></data>
+  <data name="Coffin" xml:space="preserve"><value>Coffin</value></data>
+  <data name="UpLadder" xml:space="preserve"><value>Up ladder</value></data>
+  <data name="DownLadder" xml:space="preserve"><value>Down ladder</value></data>
+  <data name="PadDungeonHelp" xml:space="preserve"><value>D-pad steers  ·  A climbs  ·  B passes</value></data>
+  <data name="PadDirectionHelp" xml:space="preserve"><value>D-pad chooses a direction</value></data>
+  <data name="PadSpaceHelp" xml:space="preserve"><value>D-pad steers  ·  A changes view</value></data>
+  <data name="PadChamberHelp" xml:space="preserve"><value>D-pad moves  ·  A gets  ·  B passes</value></data>
+  <data name="SpaceKeyboardHelp" xml:space="preserve"><value>Arrows steer  ·  Space centers the aim</value></data>
+  <data name="Launch" xml:space="preserve"><value>Launch</value></data>
+  <data name="SectorScan" xml:space="preserve"><value>Sector scan</value></data>
+  <data name="FlightStatus" xml:space="preserve"><value>Flight status</value></data>
+  <data name="FrontView" xml:space="preserve"><value>Front view</value></data>
+  <data name="TopView" xml:space="preserve"><value>Top view</value></data>
+  <data name="CenterReticle" xml:space="preserve"><value>Center aim</value></data>
+  <data name="Countdown" xml:space="preserve"><value>Launch in {0}</value></data>
+  <data name="SetSpeed" xml:space="preserve"><value>Speed {0}</value></data>
+  <data name="ChooseBerth" xml:space="preserve"><value>Choose an occupied berth with a direction.</value></data>
+  <data name="Shuttle" xml:space="preserve"><value>Shuttle</value></data>
+  <data name="LargeFighter" xml:space="preserve"><value>Large fighter</value></data>
+  <data name="SmallFighter" xml:space="preserve"><value>Small fighter</value></data>
+  <data name="FlightReadout" xml:space="preserve"><value>{0}  ·  Fuel {1}  ·  Shields {2}  ·  Sector {3}, {4}</value></data>
+  <data name="Planet" xml:space="preserve"><value>Home planet</value></data>
+  <data name="Star" xml:space="preserve"><value>Star</value></data>
+  <data name="Station" xml:space="preserve"><value>Station</value></data>
+  <data name="ScanLegend" xml:space="preserve"><value>Numbers show hostile vessels.&#10;□  Station&#10;●  Star&#10;·   Empty&#10;Gold border  ·  Current sector</value></data>
+  <data name="EnemiesDestroyed" xml:space="preserve"><value>Vessels destroyed  ·  {0}</value></data>
+  <data name="SpaceRank" xml:space="preserve"><value>Rank  ·  {0}</value></data>
+  <data name="SpaceAce" xml:space="preserve"><value>Space Ace</value></data>
+  <data name="Pilot" xml:space="preserve"><value>Pilot</value></data>
+  <data name="FlightDrift" xml:space="preserve"><value>Drift  ·  {0}, {1}</value></data>
+  <data name="Thrust" xml:space="preserve"><value>Thrust</value></data>
+  <data name="Retro" xml:space="preserve"><value>Reverse thrust</value></data>
+  <data name="TimeTravel" xml:space="preserve"><value>Time travel</value></data>
+  <data name="Chamber" xml:space="preserve"><value>The chamber</value></data>
+  <data name="Ending" xml:space="preserve"><value>Ending</value></data>
+  <data name="SpaceEventNotEnoughFuel" xml:space="preserve"><value>Insufficient fuel.</value></data>
+  <data name="SpaceEventDrifting" xml:space="preserve"><value>Out of fuel. The ship is drifting.</value></data>
+  <data name="SpaceEventWrongView" xml:space="preserve"><value>Change to front view to use that command.</value></data>
+  <data name="SpaceEventDocked" xml:space="preserve"><value>Docked. Fuel and shields replenished.</value></data>
+  <data name="SpaceEventWrongBerth" xml:space="preserve"><value>That berth has no vessel.</value></data>
+  <data name="SpaceEventNoSpaceSuit" xml:space="preserve"><value>Docking requires a space suit.</value></data>
+  <data name="SpaceEventCannotPayDockingFee" xml:space="preserve"><value>Insufficient coin for the docking fee.</value></data>
+  <data name="SpaceEventEnemyShipsRemain" xml:space="preserve"><value>Clear the hostile vessels before returning to top view.</value></data>
+  <data name="SpaceEventHighSpeedViewDecisionPending" xml:space="preserve"><value>Reduce speed before changing views.</value></data>
+  <data name="SpaceEventSectorChanged" xml:space="preserve"><value>Entered a new sector.</value></data>
+  <data name="SpaceEventMissed" xml:space="preserve"><value>Shot missed.</value></data>
+  <data name="SpaceEventEnemyDestroyed" xml:space="preserve"><value>Enemy vessel destroyed.</value></data>
+  <data name="SpaceEventSpaceAce" xml:space="preserve"><value>Enemy vessel destroyed. Space Ace.</value></data>
+  <data name="SpaceEventShieldHit" xml:space="preserve"><value>Enemy fire hit the shields.</value></data>
+  <data name="SpaceEventCollision" xml:space="preserve"><value>Collision. Shields damaged.</value></data>
+  <data name="SpaceEventShieldsDepleted" xml:space="preserve"><value>Shields depleted.</value></data>
+  <data name="SpaceEventIncinerated" xml:space="preserve"><value>The ship burned up.</value></data>
+  <data name="SpaceEventLanded" xml:space="preserve"><value>The shuttle returned to the surface.</value></data>
 </root>

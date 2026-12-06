@@ -24,7 +24,7 @@ public sealed partial class Ultima1MondainEncounter
     private const byte Gem = 6;
     private const byte BatFrame = 11;
     private const byte Lightning = 14;
-    private const byte Player = 20;
+    public const byte PlayerFrame = 20;
     private const int IdlePollLimit = 1500;
     private const int VictoryNoticeTicks = 10;
     private const int VictoryPollLimit = 9998;
@@ -384,7 +384,7 @@ public sealed partial class Ultima1MondainEncounter
     private void MovePlayer((int X, int Y) next)
     {
         chamber[Index(Position)] = Empty;
-        chamber[Index(next)] = Player;
+        chamber[Index(next)] = PlayerFrame;
         Position = next;
     }
 
