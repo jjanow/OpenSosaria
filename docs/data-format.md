@@ -153,6 +153,13 @@ character creation session. An optional `--character-rom <file>` supplies the Cl
 2,048-byte Apple II Plus character-generator ROM. The ROM is read at launch and stays outside
 the D13 module and its reconstruction metadata.
 
+Fresh Ultima I DOS imports index `sound/dos/speaker-cues` in the DOS presentation pack.
+Each named cue lists speaker half-period lengths in 4,772,727 Hz reference PC clocks.
+An optional `iigs-vitesse` pack binds indexed startup plates and sampled effects from the
+player's extracted Vitesse resource fork. Each plate has its own sixteen-color RGB palette.
+The `pcm-u8-mono` payloads contain unsigned samples at the declared `sampleRate`. The importer
+retains the fork in its own source set for byte-for-byte verification.
+
 Fresh Akalabeth imports also expose castle, combat and memorial string tables, the statistics
 prompt in the shop table, and the starvation warning in the command table. Display routines
 supply live values and place the text. Older modules can use Client fallback dialogue.

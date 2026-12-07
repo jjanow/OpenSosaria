@@ -5,7 +5,7 @@ namespace OpenSosaria.Client;
 
 internal readonly record struct Ultima1Choice(char Key, string Label);
 
-internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
+internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Action<Ultima1SoundCue> playCue)
 {
     private const int PollInterval = 3;
     private const int AimPollLimit = 1500;
@@ -187,7 +187,7 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
         {
             var fire = aim == 'f';
             aim = '\0';
-            Report(Describe(fire ? session.Fire(direction) : session.Attack(direction)));
+            ReportAttack(fire ? session.Fire(direction) : session.Attack(direction));
         }
         else if (session.CastPrompt is not null)
             Report(session.ChooseCastDirection(direction).Text);
@@ -215,7 +215,7 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
         {
             session.EnterDropKey(PromptKey(key));
             if (session.DropPrompt is null)
-                Report(session.LastDropResult?.Text);
+                ReportCommand(session.LastDropResult);
         }
         else if (session.TradePrompt is not null)
         {
@@ -227,7 +227,11 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
         {
             session.EnterCastleAudienceKey(PromptKey(key));
             if (session.CastleAudiencePrompt is null)
+            {
+                if (session.LastCastleAudienceResult?.PlayRejectionSound == true)
+                    playCue(Ultima1SoundCue.Rejection);
                 Report(session.LastCastleAudienceResult?.Lines ?? []);
+            }
         }
         else if (direction is { } movement)
             Move(movement);
@@ -251,15 +255,15 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
                 pollTicks = 0;
                 break;
             case 'a':
-                Report(Describe(session.Attack()));
+                ReportAttack(session.Attack());
                 break;
             case 'f':
-                Report(Describe(session.Fire(null)));
+                ReportAttack(session.Fire(null));
                 break;
-            case '8': Report(Describe(session.Attack(OverworldAction.North))); break;
-            case '2': Report(Describe(session.Attack(OverworldAction.South))); break;
-            case '4': Report(Describe(session.Attack(OverworldAction.West))); break;
-            case '6': Report(Describe(session.Attack(OverworldAction.East))); break;
+            case '8': ReportAttack(session.Attack(OverworldAction.North)); break;
+            case '2': ReportAttack(session.Attack(OverworldAction.South)); break;
+            case '4': ReportAttack(session.Attack(OverworldAction.West)); break;
+            case '6': ReportAttack(session.Attack(OverworldAction.East)); break;
             case 'b' when !indoors:
                 SpaceEvent = Ultima1SpaceEvent.None;
                 Report(session.Board() switch
@@ -292,7 +296,12 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
                 break;
             case 'q':
                 if (!session.TrySaveAndQuit())
-                    Report(session.LastSaveRefusal?.Text ?? session.SaveError?.Message);
+                {
+                    if (session.LastSaveRefusal is { } refusal)
+                        ReportCommand(refusal);
+                    else
+                        Report(session.SaveError?.Message);
+                }
                 break;
             case 'r':
                 session.StartReady();
@@ -329,14 +338,29 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
                 };
                 var response = session.TakeAction(command);
                 if (Prompt is null)
-                    Report(response.Text);
+                    ReportCommand(response);
                 break;
         }
+    }
+
+    private void ReportCommand(Ultima1OutdoorResponse? response)
+    {
+        if (response is { PlayRejectionSound: true })
+            playCue(Ultima1SoundCue.Rejection);
+        if (response is { PlayTrapSound: true })
+            playCue(Ultima1SoundCue.Trap);
+        if (response is { PlayDonationSound: true })
+            playCue(Ultima1SoundCue.Donation);
+        Report(response?.Text);
     }
 
     private void Move(OverworldAction movement)
     {
         var result = session.TakeAction(movement);
+        if (result is OverworldOutcome.ImpassableTerrain or OverworldOutcome.MapBoundary &&
+            session.AreaEntry is not Ultima1DungeonEntry && session.Character.SoundEnabled)
+            playCue(Ultima1SoundCue.BlockedMove);
+
         var label = Ui(DirectionLabel(movement));
         var message = result switch
         {
@@ -363,6 +387,9 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
         if (reportedTurn == session.Turns)
             return;
         reportedTurn = session.Turns;
+        if (session.Character.SoundEnabled && (session.LastDungeonAttacks.Any(attack => attack.Damage > 0) ||
+            session.LastHostileAttacks.Any(attack => attack.Damage > 0)))
+            playCue(Ultima1SoundCue.PlayerDamaged);
         messages.AddRange(session.LastSettlementMessages);
         foreach (var attack in session.LastDungeonAttacks)
             messages.AddRange(attack.Lines);
@@ -379,17 +406,23 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session)
         _ => action.ToString()
     } : session.Space is { } space ? SpaceDirectionLabel(space, action) : action.ToString();
 
-    private static string Describe(Ultima1AttackResult result) => result.Dungeon?.Text ?? (result.Outcome switch
+    private void ReportAttack(Ultima1AttackResult result)
     {
-        Ultima1AttackOutcome.UnavailableWeapon => Ui("WeaponUnavailable"),
-        Ultima1AttackOutcome.UnavailableVehicle => Ui("FireRefusal"),
-        Ultima1AttackOutcome.InvalidDirection => Ui("AttackCancelled"),
-        Ultima1AttackOutcome.NoTarget => Ui("NoTarget"),
-        Ultima1AttackOutcome.Missed => Ui("AttackMissed"),
-        Ultima1AttackOutcome.Hit => Ui("AttackHit", result.Damage),
-        Ultima1AttackOutcome.Killed => Ui("AttackKilled", result.Damage),
-        _ => throw new ArgumentOutOfRangeException(nameof(result))
-    });
+        if (result.Outcome == Ultima1AttackOutcome.Missed && session.Character.SoundEnabled)
+            playCue(Ultima1SoundCue.AttackMissed);
+
+        Report(result.Dungeon?.Text ?? (result.Outcome switch
+        {
+            Ultima1AttackOutcome.UnavailableWeapon => Ui("WeaponUnavailable"),
+            Ultima1AttackOutcome.UnavailableVehicle => Ui("FireRefusal"),
+            Ultima1AttackOutcome.InvalidDirection => Ui("AttackCancelled"),
+            Ultima1AttackOutcome.NoTarget => Ui("NoTarget"),
+            Ultima1AttackOutcome.Missed => Ui("AttackMissed"),
+            Ultima1AttackOutcome.Hit => Ui("AttackHit", result.Damage),
+            Ultima1AttackOutcome.Killed => Ui("AttackKilled", result.Damage),
+            _ => throw new ArgumentOutOfRangeException(nameof(result))
+        }));
+    }
 
     private static Ultima1Choice[] QuantityChoices() =>
         [.. "1234567890".Select(digit => new Ultima1Choice(digit, digit.ToString())),

@@ -175,7 +175,11 @@ internal sealed partial class Ultima1SurfaceClient
             });
 
         if (mondain.Turns != turns)
+        {
+            if (mondain.PlayKillSound)
+                playCue(Ultima1SoundCue.ChamberKill);
             Report(mondain.Messages);
+        }
     }
 
     private static Ultima1EquipmentKind? EquipmentCategory(char key) => key switch

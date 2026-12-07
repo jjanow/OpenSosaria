@@ -52,15 +52,20 @@ internal static class Program
             return 0;
         }
 
-        if (args is ["--preview-ultima1", var modulePath, var rosterPath] &&
+        if (args is ["--preview-ultima1", var modulePath, var rosterPath, ..] &&
+            (args.Length == 3 || args is [_, _, _, "--dos-presentation"]) &&
             !string.IsNullOrWhiteSpace(modulePath) && !string.IsNullOrWhiteSpace(rosterPath))
         {
             try
             {
                 var startup = Ultima1Startup.Load(modulePath, rosterPath);
                 var art = Ultima1DosArt.Load(modulePath);
+                var iigs = args.Length == 3 ? Ultima1IigsPresentation.Load(modulePath) : null;
+                var audio = iigs is null ? null : new Ultima1IigsPlayback(iigs.ReadSamples());
+                if (iigs is not null)
+                    art = art with { Iigs = iigs.ReadArt() };
                 Directory.CreateDirectory(rosterPath);
-                using var game = new Ultima1Game(startup, art);
+                using var game = new Ultima1Game(startup, art, audio is null ? null : audio.GetSample);
                 game.Run();
                 return 0;
             }
@@ -73,7 +78,7 @@ internal static class Program
 
         Console.Error.WriteLine(
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
-            "--preview-ultima1 <module-directory> <roster-directory>]");
+            "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation]]");
         return 2;
     }
 }

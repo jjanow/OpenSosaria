@@ -61,7 +61,8 @@ internal sealed partial class Ultima1Game
             Ultima1StartupStage.Castle => (Ui("GameTitle"), Ui("Subtitle")),
             _ => (Ui("GameTitle"), Ui("Credits"))
         };
-        var hasCastle = startup.Stage == Ultima1StartupStage.Castle;
+        var hasCastle = startup.Stage == Ultima1StartupStage.Castle ||
+            (art.Iigs is not null && startup.Stage < Ultima1StartupStage.Transition);
         var artX = Width - Margin - 640;
         var titleY = hasCastle ? 260 : 266;
         view.Text(title, hasCastle ? Margin : 266, titleY, title: true);
@@ -71,7 +72,7 @@ internal sealed partial class Ultima1Game
         if (hasCastle)
         {
             view.Frame(new(artX - 1, 116, 642, 402), Panel);
-            view.Castle(new(artX, 117, 640, 400));
+            view.AttractArt(startup.Stage, new(artX, 117, 640, 400));
         }
         if (startup.Stage != Ultima1StartupStage.Transition)
             Add(new(hasCastle ? Margin : 266, titleY + 76, 216, 42), Ui("Continue"), () => Send('\r'),

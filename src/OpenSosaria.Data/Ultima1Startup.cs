@@ -70,6 +70,8 @@ public sealed class Ultima1Startup
 
     public Ultima1CharacterLabels ReadCharacterLabels() => Ultima1ModuleRules.ReadCharacterLabels(resources);
 
+    public Ultima1DosAudio? ReadDosAudio() => Ultima1DosAudio.Load(moduleDirectory);
+
     public bool IsSlotOccupied(int slot) => slot is >= 1 and <= SlotCount && slotPaths[slot - 1] is not null;
 
     /// <summary>Returns to the roster after a successful outdoor save.</summary>

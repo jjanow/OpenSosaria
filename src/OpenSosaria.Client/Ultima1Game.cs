@@ -18,6 +18,7 @@ internal sealed partial class Ultima1Game : Game
     private readonly Ultima1Startup startup;
     private readonly Ultima1DosArt art;
     private readonly Ultima1CharacterLabels labels;
+    private readonly Ultima1SoundPlayer sound;
     private readonly StartupControls controls = new();
     private readonly List<Button> buttons = [];
     private readonly List<Button> pointerOnly = [];
@@ -36,11 +37,13 @@ internal sealed partial class Ultima1Game : Game
     private bool dirty = true;
     private bool showAllocationCue;
 
-    internal Ultima1Game(Ultima1Startup startup, Ultima1DosArt art)
+    internal Ultima1Game(Ultima1Startup startup, Ultima1DosArt art,
+        Func<Ultima1SoundCue, Ultima1SoundSample?>? presentationAudio = null)
     {
         this.startup = startup;
         this.art = art;
         labels = startup.ReadCharacterLabels();
+        sound = new(presentationAudio ?? new PcSpeaker(startup.ReadDosAudio()).GetSample);
         _ = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = Ultima1Canvas.Width,
@@ -98,6 +101,7 @@ internal sealed partial class Ultima1Game : Game
 
     protected override void UnloadContent()
     {
+        sound.Dispose();
         sprites?.Dispose();
         view?.Dispose();
         base.UnloadContent();
@@ -263,14 +267,17 @@ internal sealed partial class Ultima1Game : Game
             ' ' => ConsoleKey.Spacebar, _ => 0
         }, false, false, false));
         if (startup.AllocationCue)
+        {
             showAllocationCue = true;
+            sound.Play(Ultima1SoundCue.Allocation);
+        }
         if (previous != startup.Creation?.Step)
         {
             showAllocationCue = false;
             alphabetPage = 0;
         }
         if (startup.Stage == Ultima1StartupStage.Overworld)
-            surface = new(startup.StartSession());
+            surface = new(startup.StartSession(), sound.Play);
     }
 
     private void Move(OverworldAction direction)

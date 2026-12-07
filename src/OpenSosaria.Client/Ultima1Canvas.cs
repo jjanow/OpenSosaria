@@ -24,6 +24,8 @@ internal sealed class Ultima1Canvas : IDisposable
         new(85, 85, 85), new(85, 85, 255), new(85, 255, 85), new(85, 255, 255),
         new(255, 85, 85), new(255, 85, 255), new(255, 255, 85), new(255, 255, 255)
     ];
+    private static readonly SKColor[] CgaSprites =
+        [SKColors.Transparent, new(85, 255, 255), new(255, 85, 255), SKColors.White];
 
     private readonly Texture2D texture;
     private readonly SKBitmap bitmap = new(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
@@ -38,6 +40,14 @@ internal sealed class Ultima1Canvas : IDisposable
     private readonly SKImage settlement;
     private readonly SKImage chamber;
     private readonly SKImage ending;
+    private readonly SKImage? ships;
+    private readonly SKImage? fighters;
+    private readonly SKImage? planet;
+    private readonly SKImage? star;
+    private readonly SKImage? station;
+    private readonly SKImage? iigsPublisher;
+    private readonly SKImage? iigsTitle;
+    private readonly SKImage? iigsCredits;
 
     internal Ultima1Canvas(GraphicsDevice device, Ultima1DosArt art)
     {
@@ -50,6 +60,20 @@ internal sealed class Ultima1Canvas : IDisposable
         settlement = LoadArt(art.Settlement);
         chamber = LoadArt(art.Chamber);
         ending = LoadArt(art.Ending);
+        if (art.Iigs is { } iigs)
+        {
+            iigsPublisher = LoadArt(iigs.Publisher);
+            iigsTitle = LoadArt(iigs.Title);
+            iigsCredits = LoadArt(iigs.Credits);
+        }
+        if (art.Flight is { } flight)
+        {
+            ships = LoadArt(flight.Ships, CgaSprites);
+            fighters = LoadArt(flight.Fighters, CgaSprites);
+            planet = LoadArt(flight.Planet, CgaSprites);
+            star = LoadArt(flight.Star, CgaSprites);
+            station = LoadArt(flight.Station, CgaSprites);
+        }
     }
 
     internal void Clear() => canvas.Clear(Background);
@@ -105,8 +129,17 @@ internal sealed class Ultima1Canvas : IDisposable
         Text(label, x, bounds.Center.Y + 5, enabled ? Ink : Muted);
     }
 
-    internal void Castle(Rectangle bounds) =>
-        canvas.DrawImage(castle, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
+    internal void AttractArt(Ultima1StartupStage stage, Rectangle bounds)
+    {
+        var image = stage switch
+        {
+            Ultima1StartupStage.Copyright or Ultima1StartupStage.Publisher => iigsPublisher,
+            Ultima1StartupStage.Credits => iigsCredits,
+            _ => iigsTitle ?? castle
+        };
+        if (image is not null)
+            canvas.DrawImage(image, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
+    }
 
     internal void Ending(Rectangle bounds) =>
         canvas.DrawImage(ending, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
@@ -121,6 +154,26 @@ internal sealed class Ultima1Canvas : IDisposable
 
     internal void Tile(ushort frame, Rectangle bounds, bool indoors) =>
         DrawTile(indoors ? settlement : overworld, frame, bounds);
+
+    internal void FlightShip(Ultima1SpaceVessel vessel, Point origin, int scale) =>
+        DrawAtlasFrame(ships!, Ultima1DosFlightArt.ShipFrame(vessel), Ultima1DosFlightArt.SpriteHeight, origin, scale);
+
+    internal void FlightTarget(Ultima1SpaceTarget target, Point origin, int scale) =>
+        DrawAtlasFrame(fighters!, Ultima1DosFlightArt.FighterFrame(target), Ultima1DosFlightArt.SpriteHeight, origin, scale);
+
+    internal void FlightPlanet(Point origin, int scale) => DrawFlightLandmark(planet!, origin, scale);
+
+    internal void FlightStar(Point origin, int scale) => DrawFlightLandmark(star!, origin, scale);
+
+    internal void FlightStation(Point origin, int scale) => DrawFlightLandmark(station!, origin, scale);
+
+    private void DrawFlightLandmark(SKImage image, Point origin, int scale) =>
+        DrawAtlasFrame(image, 0, image.Height, origin, scale);
+
+    private void DrawAtlasFrame(SKImage image, int frame, int height, Point origin, int scale) =>
+        canvas.DrawImage(image, new SKRect(0, frame * height, image.Width, (frame + 1) * height),
+            Bounds(new Rectangle(origin.X, origin.Y, image.Width * scale, height * scale)),
+            new SKSamplingOptions(SKFilterMode.Nearest));
 
     private void DrawTile(SKImage atlas, int frame, Rectangle bounds)
     {
@@ -154,6 +207,14 @@ internal sealed class Ultima1Canvas : IDisposable
 
     public void Dispose()
     {
+        iigsCredits?.Dispose();
+        iigsTitle?.Dispose();
+        iigsPublisher?.Dispose();
+        station?.Dispose();
+        star?.Dispose();
+        planet?.Dispose();
+        fighters?.Dispose();
+        ships?.Dispose();
         ending.Dispose();
         chamber.Dispose();
         settlement.Dispose();
@@ -169,10 +230,13 @@ internal sealed class Ultima1Canvas : IDisposable
         texture.Dispose();
     }
 
-    private static SKImage LoadArt(Ultima1IndexedArt art)
+    private static SKImage LoadArt(Ultima1IndexedArt art, SKColor[]? palette = null)
     {
+        palette ??= art.Palette is { } rgb
+            ? rgb.Select(color => new SKColor(color | 0xff00_0000)).ToArray()
+            : EgaPalette;
         using var source = new SKBitmap(art.Width, art.Height * art.Frames);
-        source.Pixels = art.Pixels.Span.ToArray().Select(pixel => EgaPalette[pixel]).ToArray();
+        source.Pixels = art.Pixels.Span.ToArray().Select(pixel => palette[pixel]).ToArray();
         return SKImage.FromBitmap(source);
     }
 

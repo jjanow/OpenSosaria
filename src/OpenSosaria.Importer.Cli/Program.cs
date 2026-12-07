@@ -11,12 +11,13 @@ internal static class Program
             Console.WriteLine("OpenSosaria importer");
             Console.WriteLine("  import <retail-akalabeth.d13> <empty-module-directory>");
             Console.WriteLine("  verify <retail-akalabeth.d13> <module-directory>");
-            Console.WriteLine("  import <ultima1-dos-program-directory> <empty-module-directory>");
-            Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory>");
+            Console.WriteLine("  import <ultima1-dos-program-directory> <empty-module-directory> [--iigs-resource-fork <file>]");
+            Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory> [--iigs-resource-fork <file>]");
             return 0;
         }
 
-        if (args is not ["import" or "verify", var input, var module])
+        if (args is not ["import" or "verify", var input, var module, ..] ||
+            (args.Length != 3 && args is not [_, _, _, "--iigs-resource-fork", _]))
         {
             Console.Error.WriteLine("Expected an import or verify command. Run with --help for usage.");
             return 2;
@@ -25,11 +26,15 @@ internal static class Program
         try
         {
             var isDosFolder = Directory.Exists(input);
+            var resourceFork = args.Length == 5 ? args[4] : null;
+            if (resourceFork is not null && !isDosFolder)
+                throw new InvalidDataException("The Apple IIGS presentation pack requires the Ultima I DOS rules files.");
+
             if (args[0] == "import")
             {
                 if (isDosFolder)
                 {
-                    Ultima1DosImporter.Import(input, module);
+                    Ultima1DosImporter.Import(input, module, resourceFork);
                     Console.WriteLine($"Imported retail Ultima I DOS files into '{module}'.");
                 }
                 else
@@ -41,12 +46,14 @@ internal static class Program
             else
             {
                 var blocks = isDosFolder
-                    ? Ultima1DosImporter.Verify(input, module).Select(block => (block.Id, block.Length, block.ContainsOpaqueRanges))
-                    : AkalabethRetailImporter.Verify(input, module).Select(block => (block.Id, block.Length, block.ContainsOpaqueRanges));
+                    ? Ultima1DosImporter.Verify(input, module, resourceFork)
+                        .Select(block => (block.SourceSet, block.Id, block.Length, block.ContainsOpaqueRanges))
+                    : AkalabethRetailImporter.Verify(input, module)
+                        .Select(block => (SourceSet: "rules", block.Id, block.Length, block.ContainsOpaqueRanges));
                 foreach (var block in blocks)
                 {
                     var opaque = block.ContainsOpaqueRanges ? " (contains opaque ranges)" : "";
-                    Console.WriteLine($"rules/{block.Id}: verified {block.Length} bytes{opaque}");
+                    Console.WriteLine($"{block.SourceSet}/{block.Id}: verified {block.Length} bytes{opaque}");
                 }
             }
             return 0;

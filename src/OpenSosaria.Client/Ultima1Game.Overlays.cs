@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using OpenSosaria.Core;
+using OpenSosaria.Data;
 using SkiaSharp;
 using static OpenSosaria.Client.Ultima1Canvas;
 using static OpenSosaria.Client.Ultima1PreviewText;
@@ -10,6 +11,9 @@ internal sealed partial class Ultima1Game
 {
     private static readonly SKColor SpaceBackground = new(10, 18, 23);
     private static readonly SKColor Contact = new(224, 129, 104);
+    private const int FlightScale = 2;
+    private const int FlightWidth = 320 * FlightScale;
+    private const int FlightHeight = 152 * FlightScale;
 
     private void DrawSpace(Ultima1SurfaceClient play, Ultima1SpaceFlight flight, bool changedPage)
     {
@@ -21,7 +25,7 @@ internal sealed partial class Ultima1Game
             _ => flight.View == Ultima1SpaceView.Front ? "FrontView" : "TopView"
         };
         Header(Ui(heading), flight.Character.Name);
-        var plot = new Rectangle(Margin, MapTop, MapWidth, MapHeight);
+        var plot = new Rectangle((Sidebar - FlightWidth) / 2, MapTop, FlightWidth, FlightHeight);
         var vessel = flight.Ship;
         var flightLine = Ui("FlightReadout", Ui(vessel.Ship.ToString()), vessel.Fuel, vessel.Shields,
             flight.SectorPosition.X + 1, flight.SectorPosition.Y + 1);
@@ -64,64 +68,41 @@ internal sealed partial class Ultima1Game
                     view.Disc(Project((x, y)), 1.5f, Muted);
             }
             if (flight.Target is { } target)
-            {
-                var point = Project(target.Position);
-                var size = 3 + target.Appearance * 2;
-                Outline(new(point.X - size, point.Y - size, size * 2, size * 2), Contact);
-            }
+                view.FlightTarget(target, SpriteOrigin(target.Position), FlightScale);
             view.Line(reticle.X - 13, reticle.Y, reticle.X + 13, reticle.Y, Brass);
             view.Line(reticle.X, reticle.Y - 13, reticle.X, reticle.Y + 13, Brass);
             view.Text(Ui("SetSpeed", flight.Speed), plot.X + 12, plot.Y + 23, Brass);
             return;
         }
 
-        for (var col = 1; col < 8; col++)
-        {
-            var x = plot.Left + plot.Width * col / 8;
-            view.Line(x, plot.Top + 1, x, plot.Bottom - 1, Panel);
-        }
-        for (var row = 1; row < 4; row++)
-        {
-            var y = plot.Top + plot.Height * row / 4;
-            view.Line(plot.Left + 1, y, plot.Right - 1, y, Panel);
-        }
+        var images = art.Flight ?? throw new InvalidDataException("Missing Ultima I flight artwork.");
         var (column, rowIndex) = flight.SectorPosition;
         var sector = flight.InspectSector(column, rowIndex);
         if (flight.PlanetPosition is { } planet)
-            Landmark(planet, Ui("Planet"), new SKColor(94, 159, 174), 17);
+            view.FlightPlanet(Project(planet), FlightScale);
         if (sector.Star is { } star)
-            Landmark(star, Ui("Star"), Brass, 15);
+            view.FlightStar(Project(star), FlightScale);
         if (sector.Station is { } station)
-        {
-            var position = Project(station);
-            Outline(new(position.X - 15, position.Y - 12, 30, 24), Muted);
-            view.Text(Ui("Station"), position.X + 22, position.Y + 5, Muted);
-        }
+            view.FlightStation(Project(station), FlightScale);
         foreach (var ship in sector.Vessels)
-            DrawVessel(ship, ship == flight.Ship ? Brass : Muted);
+            view.FlightShip(ship, SpriteOrigin(ship.Position), FlightScale);
+        Label(flight.PlanetPosition, "Planet", images.Planet);
+        Label(sector.Star, "Star", images.Star);
+        Label(sector.Station, "Station", images.Station);
 
         Point Project((int X, int Y) point) =>
-            new(plot.X + point.X * plot.Width / 320, plot.Y + point.Y * plot.Height / 144);
+            new(plot.X + point.X * FlightScale, plot.Y + point.Y * FlightScale);
 
-        void Landmark((int X, int Y) item, string name, SKColor color, int size)
-        {
-            var position = Project(item);
-            view.Disc(position, size, color);
-            view.Text(name, position.X + size + 7, position.Y + 5, color);
-        }
+        Point SpriteOrigin((int X, int Y) point) =>
+            Project((point.X - point.X % Ultima1DosFlightArt.Alignment, point.Y));
 
-        void DrawVessel(Ultima1SpaceVessel ship, SKColor color)
+        void Label((int X, int Y)? item, string name, Ultima1IndexedArt image)
         {
-            var position = Project(ship.Position);
-            var (dx, dy) = ship.Heading switch
+            if (item is { } coordinates)
             {
-                Ultima1SpaceHeading.Left => (-1, 0), Ultima1SpaceHeading.Right => (1, 0),
-                Ultima1SpaceHeading.Up => (0, -1), _ => (0, 1)
-            };
-            var nose = new Point(position.X + dx * 11, position.Y + dy * 11);
-            view.Line(position.X - dy * 6, position.Y + dx * 6, nose.X, nose.Y, color);
-            view.Line(position.X + dy * 6, position.Y - dx * 6, nose.X, nose.Y, color);
-            view.Line(position.X - dy * 6, position.Y + dx * 6, position.X + dy * 6, position.Y - dx * 6, color);
+                var position = Project(coordinates);
+                view.Text(Ui(name), position.X + image.Width * FlightScale + 7, position.Y + 15, Muted);
+            }
         }
     }
 

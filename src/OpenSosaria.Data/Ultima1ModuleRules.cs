@@ -42,11 +42,7 @@ internal static class Ultima1ModuleRules
 
     private static Ultima1SpaceRules ReadSpace(ModuleResources resources, string moduleDirectory)
     {
-        var space = resources.Read(SpaceKey, Decode<SpaceTables>);
-        if (space.BerthOffsets.Length != 4 || space.BerthOffsets.Any(port => port is not { Length: 3 }) ||
-            space.AimBounds.Length != 7 || !ValidShape(space.Planet, 21, 18) ||
-            !ValidShape(space.Star, 19, 18) || !ValidShape(space.Station, 20, 20))
-            throw new InvalidDataException("Invalid Ultima I space tables.");
+        var space = ReadSpaceTables(resources);
 
         var berths = new (int, int)[4, 3];
         for (var port = 0; port < space.BerthOffsets.Length; port++)
@@ -65,6 +61,16 @@ internal static class Ultima1ModuleRules
             throw new InvalidDataException("Invalid Ultima I space ship pixels.");
 
         return new(berths, space.AimBounds, space.Planet, space.Star, space.Station, pixels);
+    }
+
+    internal static SpaceTables ReadSpaceTables(ModuleResources resources)
+    {
+        var space = resources.Read(SpaceKey, Decode<SpaceTables>);
+        if (space.BerthOffsets.Length != 4 || space.BerthOffsets.Any(port => port is not { Length: 3 }) ||
+            space.AimBounds.Length != 7 || !ValidShape(space.Planet, 21, 18) ||
+            !ValidShape(space.Star, 19, 18) || !ValidShape(space.Station, 20, 20))
+            throw new InvalidDataException("Invalid Ultima I space tables.");
+        return space;
 
         static bool ValidShape(Ultima1SpaceShape shape, int width, int height) =>
             shape.Width == width && shape.Height == height && shape.Pixels.Length == width * height &&
