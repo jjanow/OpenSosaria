@@ -68,3 +68,9 @@ Thumbs.db
 /import/
 /import.tmp/
 /imported/
+
+# AI assistant config and memory stays local, never committed.
+.claude/
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
