@@ -14,7 +14,8 @@ public static class Ultima1DosImporter
     private const string Profile = "ultima1-dos-retail";
     private const string Adapter = "ultima1-dos-retail-files-v1";
     private const string Release = "origin-1987-retail";
-    private const string AudioImporterVersion = "1.3.0";
+    private const string AudioImporterVersion = "1.4.0";
+    private const string LegacyAudioImporterVersion = "1.3.0";
     private const string PackId = "dos-retail";
     private const string PackDirectory = "packs/" + PackId + "/";
     private const string PackPath = PackDirectory + "pack.json";
@@ -158,8 +159,9 @@ public static class Ultima1DosImporter
                     throw new InvalidDataException($"Ultima I runtime resource '{path}' differs from the DOS input files.");
             }
         }
-        if (hasAudio && !JsonElement.DeepEquals(JsonValue(ReadDosAudio(originals)),
-                files.ReadJson<JsonElement>(Ultima1DosAudio.ResourcePath)))
+        // Importer 1.3.0 cues are superseded; reimport to replace them.
+        if (hasAudio && source.ImporterVersion == AudioImporterVersion &&
+            !JsonElement.DeepEquals(JsonValue(ReadDosAudio(originals)), files.ReadJson<JsonElement>(Ultima1DosAudio.ResourcePath)))
             throw new InvalidDataException("Ultima I DOS speaker cues differ from the DOS input files.");
         if (iigsResourceFork is not null)
             results.Add(new(Ultima1IigsPack.ForkBlock, Ultima1IigsPack.Verify(iigsResourceFork, files), true)
@@ -167,9 +169,12 @@ public static class Ultima1DosImporter
         return results;
     }
 
-    private static Ultima1DosAudio ReadDosAudio(Dictionary<string, (string Name, byte[] Bytes)> originals) =>
-        Ultima1DosSpeaker.Decode(originals["gen-exe"].Bytes.AsSpan(MzHeaderLength),
-            originals["out-exe"].Bytes.AsSpan(MzHeaderLength), originals["mondain-exe"].Bytes.AsSpan(MzHeaderLength));
+    private static Ultima1DosAudio ReadDosAudio(Dictionary<string, (string Name, byte[] Bytes)> originals)
+    {
+        return Ultima1DosSpeaker.Decode(Image("gen-exe"), Image("out-exe"), Image("space-exe"), Image("mondain-exe"));
+
+        ReadOnlySpan<byte> Image(string block) => originals[block].Bytes.AsSpan(MzHeaderLength);
+    }
 
     private static Dictionary<string, byte[]> ReadRuntimeResources(
         Dictionary<string, (string Name, byte[] Bytes)> originals, bool includeKillText = true)
@@ -257,7 +262,7 @@ public static class Ultima1DosImporter
             throw new InvalidDataException("Expected the 1987 Ultima I DOS retail source set.");
         if (!hasRuntimeResources && source.ImporterVersion != "1.0.0")
             throw new InvalidDataException("The Ultima I DOS module is missing its runtime resource index.");
-        if ((source.ImporterVersion == AudioImporterVersion) != hasAudio)
+        if ((source.ImporterVersion is AudioImporterVersion or LegacyAudioImporterVersion) != hasAudio)
             throw new InvalidDataException("The Ultima I DOS speaker cues do not match the importer version.");
 
         for (var i = 0; i < Inputs.Length; i++)

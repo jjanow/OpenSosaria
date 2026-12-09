@@ -306,11 +306,16 @@ internal sealed partial class Ultima1Game
         var map = settlement ?? session.CaptureViewport();
         var size = MapWidth / map.Width;
         view.Frame(new(mapBox.Left - 1, mapBox.Top - 1, mapBox.Width + 2, mapBox.Height + 2), Panel);
+        if (!DrawIigsMap(session, settlement is not null, map, mapBox, size))
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
         {
-            if (map.TryGetTerrain((x, y), out var frame))
-                view.Tile(frame, new(mapBox.X + x * size, mapBox.Y + y * size, size, size), settlement is not null);
+            if (!map.TryGetTerrain((x, y), out var frame))
+                continue;
+            if (settlement is null)
+                frame = Ultima1DosSurfaceAnimation.Frame(frame, play.AnimationPolls, Random.Shared.Next(2) == 1);
+            view.Tile(frame, new(mapBox.X + x * size, mapBox.Y + y * size, size, size), settlement is not null,
+                Ultima1DosSurfaceAnimation.WaterShift(play.WaterScrolls));
         }
 
         if (play.UsesDirections)

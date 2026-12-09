@@ -155,8 +155,8 @@ internal sealed partial class Ultima1Game
         DrawOptions(play.Choices());
         if (scene is Ultima1MondainStage.EndingImage or Ultima1MondainStage.Complete)
         {
-            view.Ending(new(Margin, MapTop, 640, 336));
-            DrawText(string.Join("\n", encounter.SceneLines.Select(line => line.Text)), Margin, 495, MapWidth);
+            var textTop = DrawIigsEnding() ?? DrawDosEnding();
+            DrawText(string.Join("\n", encounter.SceneLines.Select(line => line.Text)), Margin, textTop, MapWidth);
             if (scene == Ultima1MondainStage.Complete)
                 Add(new(Sidebar + 24, 157, 240, 42), Ui("ClosePreview"), Exit, pad ? null : Ui("EscapeKey"));
             return;

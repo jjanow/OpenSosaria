@@ -154,9 +154,17 @@ character creation session. An optional `--character-rom <file>` supplies the Cl
 the D13 module and its reconstruction metadata.
 
 Fresh Ultima I DOS imports index `sound/dos/speaker-cues` in the DOS presentation pack.
-Each named cue lists speaker half-period lengths in 4,772,727 Hz reference PC clocks.
+Its `cues` array holds ten speaker routines in the programs' cue-number order. Each lists
+half-period lengths in 4,772,727 Hz reference PC clocks.
 An optional `iigs-vitesse` pack binds indexed startup plates and sampled effects from the
 player's extracted Vitesse resource fork. Each plate has its own sixteen-color RGB palette.
+`surface-tiles` holds the 48 surface tiles followed by fifteen water phases and three waving-flag
+frames. `settlement-cells` holds the 352 8×8 text and settlement cells. `ending` and `ending-text`
+share one picture under the two palettes of the ending fade. `flight-sprites` stores 48 sprites in
+22×20 cells with a `sizes` array of each sprite's width and height. The binding of DOS frames to
+these tiles is in the [Vitesse presentation spec](re/ultima1/iigs-presentation.md#tile-atlas).
+`title-music` names the packed title sequence, a 64 KiB sound RAM image and each instrument's key
+ranges. The [Vitesse audio spec](re/ultima1/iigs-audio.md#music) describes the format.
 The `pcm-u8-mono` payloads contain unsigned samples at the declared `sampleRate`. The importer
 retains the fork in its own source set for byte-for-byte verification.
 

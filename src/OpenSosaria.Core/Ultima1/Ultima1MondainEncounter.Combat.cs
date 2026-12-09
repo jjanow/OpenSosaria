@@ -60,6 +60,7 @@ public sealed partial class Ultima1MondainEncounter
         {
             messages.Add(label + Read(UnavailableWeapon));
             PlayRejectionSound = Character.SoundEnabled;
+            Sound(Ultima1ChamberSound.Refusal);
             return false;
         }
         messages.Add(label + Read(DirectionPrompt));
@@ -70,11 +71,12 @@ public sealed partial class Ultima1MondainEncounter
     {
         var weapon = Character.WeaponIndex;
         var damage = random.RollChamberDamage(unchecked((ushort)((short)Character.Strength + 3 * weapon)));
-        Shoot(step, rules.WeaponRanges[weapon], (short)Character.Agility + 50, damage);
+        Shoot(step, rules.WeaponRanges[weapon], (short)Character.Agility + 50, damage, Ultima1ChamberSound.Swing);
     }
 
-    private void Shoot((int X, int Y) step, int range, int accuracy, int damage)
+    private void Shoot((int X, int Y) step, int range, int accuracy, int damage, Ultima1ChamberSound launch)
     {
+        Sound(launch);
         var (x, y) = Position;
         for (var distance = 0; distance < range; distance++)
         {
@@ -90,6 +92,7 @@ public sealed partial class Ultima1MondainEncounter
                 {
                     MondainHitPoints = unchecked((short)(MondainHitPoints - damage));
                     messages.Add(Read(HitMondain) + damage.ToString(CultureInfo.InvariantCulture) + Read(Damage));
+                    Sound(Ultima1ChamberSound.MondainHit);
                     return;
                 }
                 break;
@@ -105,7 +108,7 @@ public sealed partial class Ultima1MondainEncounter
         var spell = Character.SpellIndex;
         if (spell >= Ultima1DosSave.SpellCount)
         {
-            Reject(SpellFailed);
+            Reject(SpellFailed, Ultima1ChamberSound.Fizzle);
             return false;
         }
 
@@ -113,7 +116,7 @@ public sealed partial class Ultima1MondainEncounter
         var charges = Character.GetSpellQuantity(spell);
         if (charges == 0)
         {
-            Reject(SpellExhausted);
+            Reject(SpellExhausted, Ultima1ChamberSound.Fizzle);
             return false;
         }
         if (spell != Ultima1Spell.Prayer)
@@ -132,18 +135,19 @@ public sealed partial class Ultima1MondainEncounter
                 if (CanCast())
                 {
                     if (DistanceToMondain() >= 7)
-                        Reject(SpellFailed);
+                        Reject(SpellFailed, Ultima1ChamberSound.Fizzle);
                     else
                     {
                         messages.AddRange(rules.KillStrengthened);
                         if (MondainHitPoints < KillStrengtheningLimit)
                             MondainHitPoints = unchecked((short)(MondainHitPoints * 2));
                         PlayKillSound = Character.SoundEnabled;
+                        Sound(Ultima1ChamberSound.Magic);
                     }
                 }
                 break;
             default:
-                Reject(SpellFailed);
+                Reject(SpellFailed, Ultima1ChamberSound.Fizzle);
                 break;
         }
         return false;
@@ -155,7 +159,7 @@ public sealed partial class Ultima1MondainEncounter
         if (Character.ClassIndex == Ultima1Class.Cleric || roll < (short)Character.Wisdom + 160)
             return true;
 
-        Reject(SpellFailed);
+        Reject(SpellFailed, Ultima1ChamberSound.Fizzle);
         return false;
     }
 
@@ -167,7 +171,7 @@ public sealed partial class Ultima1MondainEncounter
         if (Character.SpellIndex == Ultima1Spell.MagicMissile)
         {
             if (DistanceToMondain() >= 7)
-                Reject(SpellFailed);
+                Reject(SpellFailed, Ultima1ChamberSound.Fizzle);
             else
             {
                 var damage = random.RollChamberDamage(Character.Intelligence);
@@ -178,7 +182,7 @@ public sealed partial class Ultima1MondainEncounter
                     Ultima1Weapon.Staff or Ultima1Weapon.Triangle => damage * 3,
                     _ => damage
                 };
-                Shoot(step, 5, 500, damage);
+                Shoot(step, 5, 500, damage, Ultima1ChamberSound.Magic);
             }
             return;
         }
@@ -194,11 +198,12 @@ public sealed partial class Ultima1MondainEncounter
         };
         if (replacement is not { } value)
         {
-            Reject(SpellFailed);
+            Reject(SpellFailed, Ultima1ChamberSound.Fizzle);
             return;
         }
         WriteSpellCell(index, value);
         Say(SpellDone);
+        Sound(Ultima1ChamberSound.Magic);
     }
 
     private int ReadSpellCell(int index)
@@ -258,7 +263,7 @@ public sealed partial class Ultima1MondainEncounter
     {
         if (!chamber.Contains(Empty))
         {
-            Reject(SpellFailed);
+            Reject(SpellFailed, Ultima1ChamberSound.Fizzle);
             return;
         }
 
@@ -270,6 +275,7 @@ public sealed partial class Ultima1MondainEncounter
         while (Tile(target) != Empty);
         MovePlayer(target);
         Say(SpellDone);
+        Sound(Ultima1ChamberSound.Magic);
     }
 
     private void UpdateMondain()
@@ -378,6 +384,7 @@ public sealed partial class Ultima1MondainEncounter
     private void EnemyMelee()
     {
         Say(Melee);
+        Sound(Ultima1ChamberSound.MondainAttacks);
         var roll = random.Roll(1, 255);
         var armour = 185 + 8 * Character.ArmourIndex;
         if (roll <= 2 * (armour - (short)Character.Agility / 2))
@@ -390,6 +397,7 @@ public sealed partial class Ultima1MondainEncounter
     {
         var spell = random.Roll(1, 238) % 3;
         messages.Add(Read(EnemyCast) + Read(spell switch { 0 => EnemyMissile, 1 => MindBlaster, _ => PsionicShock }));
+        Sound(Ultima1ChamberSound.Magic);
         if (spell == 0)
         {
             if (random.Roll(1, 255) < 2 * (195 - (short)Character.Wisdom - (short)Character.Intelligence / 2))

@@ -3,6 +3,9 @@ using static OpenSosaria.Core.Ultima1MondainText;
 
 namespace OpenSosaria.Core;
 
+/// <summary>The chamber events at which the DOS program sounds the speaker (docs/re/ultima1/dos-speaker.md).</summary>
+public enum Ultima1ChamberSound { Refusal, Step, Blocked, Hurt, Swing, MondainHit, MondainAttacks, Magic, Fizzle }
+
 public enum Ultima1MondainStage { Arrival, Chamber, Victory, EndingImage, Complete, Defeat, Returned }
 
 public enum Ultima1MondainCommand
@@ -38,6 +41,7 @@ public sealed partial class Ultima1MondainEncounter
     private readonly byte[] chamber;
     private readonly byte[] graphicsLengthBytes;
     private readonly List<string> messages = [];
+    private readonly List<Ultima1ChamberSound> sounds = [];
     private Queue<Ultima1ZtatsPage>? ztatsPages;
     private int idlePolls;
     private int sceneTicks;
@@ -89,6 +93,8 @@ public sealed partial class Ultima1MondainEncounter
     public int Turns { get; private set; }
     public bool PlayRejectionSound { get; private set; }
     public bool PlayKillSound { get; private set; }
+    /// <summary>The DOS program's speaker cues for the last command, in order; empty while sound is off.</summary>
+    public IReadOnlyList<Ultima1ChamberSound> Sounds => sounds;
     public IReadOnlyList<string> Messages { get; }
     public bool NeedsDirection => directionCommand is not null;
     public string? ReadyCategoryPrompt { get; private set; }
@@ -222,12 +228,18 @@ public sealed partial class Ultima1MondainEncounter
         {
             messages.Add(DirectionName(action));
             MovePlayer(next);
+            Sound(Ultima1ChamberSound.Step);
         }
         else if (Inside(next) && next != MondainPosition && Tile(next) == TimeMachine)
-            Reject(Blocked);
+        {
+            Say(Blocked);
+            PlayRejectionSound = Character.SoundEnabled;
+            Sound(Ultima1ChamberSound.Blocked);
+        }
         else
         {
             var damage = Math.Max(1, (short)Character.HitPoints / 10);
+            Sound(Ultima1ChamberSound.Blocked);
             HurtPlayer(damage, Burned);
             PlayRejectionSound = Character.SoundEnabled;
         }
@@ -330,6 +342,7 @@ public sealed partial class Ultima1MondainEncounter
         messages.Clear();
         PlayRejectionSound = false;
         PlayKillSound = false;
+        sounds.Clear();
     }
 
     private void FinishTurn()
@@ -342,6 +355,7 @@ public sealed partial class Ultima1MondainEncounter
             mondainForm = FallenFrame;
             mondainFrameOffset = 0;
             Character = Character.WithSoundEnabled(true);
+            Sound(Ultima1ChamberSound.Magic);
             Stage = Ultima1MondainStage.Victory;
             return;
         }
@@ -361,6 +375,7 @@ public sealed partial class Ultima1MondainEncounter
         {
             messages.Add(Read(Get) + Read(GemMissing));
             PlayRejectionSound = Character.SoundEnabled;
+            Sound(Ultima1ChamberSound.Refusal);
             return;
         }
 
@@ -453,15 +468,23 @@ public sealed partial class Ultima1MondainEncounter
     private string Read(Ultima1MondainText id) => rules.ReadText(id);
     private void Say(Ultima1MondainText id) => messages.Add(Read(id));
 
-    private void Reject(Ultima1MondainText id)
+    private void Reject(Ultima1MondainText id, Ultima1ChamberSound sound = Ultima1ChamberSound.Refusal)
     {
         Say(id);
         PlayRejectionSound = Character.SoundEnabled;
+        Sound(sound);
+    }
+
+    private void Sound(Ultima1ChamberSound sound)
+    {
+        if (Character.SoundEnabled)
+            sounds.Add(sound);
     }
 
     private void HurtPlayer(int damage, Ultima1MondainText prefix)
     {
         messages.Add(Read(prefix) + damage.ToString(CultureInfo.InvariantCulture) + Read(Damage));
+        Sound(Ultima1ChamberSound.Hurt);
         Character = Character.WithHitPoints((ushort)Math.Max(0, (short)Character.HitPoints - damage));
     }
 

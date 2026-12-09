@@ -84,10 +84,12 @@ internal sealed partial class Ultima1Game : Game
             dirty |= previous != startup.Stage || hadPublisherCaption != startup.ShowsPublisherCaption;
         }
         else if (IsActive)
-            dirty |= surface.Advance(ticks);
+            dirty |= surface.Advance(ticks) | AdvanceIigsAnimation(gameTime.ElapsedGameTime);
 
         if (dirty)
             Refresh();
+        sound.Update();
+        UpdateIigsMusic();
         base.Update(gameTime);
     }
 
@@ -102,6 +104,7 @@ internal sealed partial class Ultima1Game : Game
     protected override void UnloadContent()
     {
         sound.Dispose();
+        DisposeIigsMusic();
         sprites?.Dispose();
         view?.Dispose();
         base.UnloadContent();

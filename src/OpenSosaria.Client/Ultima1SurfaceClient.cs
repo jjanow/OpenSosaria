@@ -136,6 +136,7 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
         if (!session.IsAlive)
         {
             session.AdvanceResurrection(ticks);
+            CueLife();
             return ticks != 0;
         }
 
@@ -154,6 +155,12 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
                 continue;
             }
 
+            if (IsCommand && session.AreaEntry is null)
+            {
+                AnimationPolls++;
+                WaterScrolls++;
+                changed = true;
+            }
             var ready = session.ReadyCategoryPrompt is not null;
             var cast = session.CastPrompt is not null;
             if (session.PollIdle())
@@ -187,10 +194,14 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
         {
             var fire = aim == 'f';
             aim = '\0';
-            ReportAttack(fire ? session.Fire(direction) : session.Attack(direction));
+            ReportAttack(fire ? session.Fire(direction) : session.Attack(direction), fire);
         }
         else if (session.CastPrompt is not null)
-            Report(session.ChooseCastDirection(direction).Text);
+        {
+            var cast = session.ChooseCastDirection(direction);
+            CueCast(cast);
+            Report(cast.Text);
+        }
         else if (session.ReadyCategoryPrompt is not null)
         {
             session.ChooseReadyCategory(EquipmentCategory(key));
@@ -258,7 +269,7 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
                 ReportAttack(session.Attack());
                 break;
             case 'f':
-                ReportAttack(session.Fire(null));
+                ReportAttack(session.Fire(null), vehicle: true);
                 break;
             case '8': ReportAttack(session.Attack(OverworldAction.North)); break;
             case '2': ReportAttack(session.Attack(OverworldAction.South)); break;
@@ -281,13 +292,19 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
             case 'c':
                 session.StartCast();
                 if (session.CastPrompt is null)
+                {
+                    CueCast(session.LastCastResult);
                     Report(session.LastCastResult?.Text);
+                }
                 break;
             case 'e' when !indoors:
                 var enter = session.Enter();
                 if (enter.Signpost is { } signpost)
+                {
+                    CueSignpost(signpost);
                     Report([.. signpost.Inscription,
                         .. (signpost.RewardName is { } name ? new[] { $"+{signpost.Amount} {name}" } : Array.Empty<string>())]);
+                }
                 else
                     Report(enter.Landmark is { } site ? Ui("SiteEntered", site.Name) : Ui("NoEntrance"));
                 break;
@@ -358,8 +375,9 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
     {
         var result = session.TakeAction(movement);
         if (result is OverworldOutcome.ImpassableTerrain or OverworldOutcome.MapBoundary &&
-            session.AreaEntry is not Ultima1DungeonEntry && session.Character.SoundEnabled)
+            session.AreaEntry is null && session.Character.SoundEnabled)
             playCue(Ultima1SoundCue.BlockedMove);
+        CueMove(movement, result);
 
         var label = Ui(DirectionLabel(movement));
         var message = result switch
@@ -384,12 +402,13 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
     private void Report(IEnumerable<string?> lines)
     {
         messages.AddRange(lines.OfType<string>().Where(line => !string.IsNullOrWhiteSpace(line)));
+        PlayResultCues();
         if (reportedTurn == session.Turns)
             return;
         reportedTurn = session.Turns;
-        if (session.Character.SoundEnabled && (session.LastDungeonAttacks.Any(attack => attack.Damage > 0) ||
-            session.LastHostileAttacks.Any(attack => attack.Damage > 0)))
-            playCue(Ultima1SoundCue.PlayerDamaged);
+        AdvanceAnimation();
+        CueTurnAttacks();
+        CueLife();
         messages.AddRange(session.LastSettlementMessages);
         foreach (var attack in session.LastDungeonAttacks)
             messages.AddRange(attack.Lines);
@@ -406,10 +425,13 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
         _ => action.ToString()
     } : session.Space is { } space ? SpaceDirectionLabel(space, action) : action.ToString();
 
-    private void ReportAttack(Ultima1AttackResult result)
+    private void ReportAttack(Ultima1AttackResult result, bool vehicle = false)
     {
+        CueAttack(result, vehicle);
         if (result.Outcome == Ultima1AttackOutcome.Missed && session.Character.SoundEnabled)
             playCue(Ultima1SoundCue.AttackMissed);
+        else if (result.Outcome is Ultima1AttackOutcome.Hit or Ultima1AttackOutcome.Killed && session.Character.SoundEnabled)
+            playCue(Ultima1SoundCue.AttackHit);
 
         Report(result.Dungeon?.Text ?? (result.Outcome switch
         {

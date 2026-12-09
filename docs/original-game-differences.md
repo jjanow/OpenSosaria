@@ -6,6 +6,12 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-08, Ultima I idle creature flicker.** While waiting for a command, the 1987 DOS retail
+  remake flickers outdoor creatures using the game's own random numbers, so later combat and
+  encounter rolls depend on how long the player waits. OpenSosaria flickers them with a separate
+  random source and leaves the game's rolls untouched.
+- **2026-12-08, Ultima I DOS speaker cues.** The 1987 DOS retail remake stops the game while each
+  speaker sound plays. OpenSosaria keeps the game responsive and plays the cues one after another.
 - **2026-12-06, Ultima I chamber evasion and casting.** The 1987 DOS retail remake uses Stamina to
   resolve Mondain's melee evasion and Intelligence for the player's casting reliability. OpenSosaria
   uses Agility and Wisdom, respectively. Clerics pass the casting check and Magic Missile uses

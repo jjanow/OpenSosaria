@@ -85,6 +85,28 @@ public sealed class Ultima1SessionTests
     }
 
     [Fact]
+    public void GroundViewportShowsTheTerrainUnderObjectsInTheSameGrid()
+    {
+        var slot = MakeSlot();
+        SetPosition(slot, 0, 0);
+        PutObject(slot, 1, 27, x: 21, y: 0, hits: 10);
+        var tiles = Enumerable.Repeat((byte)1, 22 * 11).ToArray();
+        tiles[0 * 22 + 21] = 0;
+        tiles[7 * 22 + 13] = 7;
+        var surface = Start(new(22, 11, tiles), slot);
+
+        var objects = surface.CaptureViewport();
+        var ground = surface.CaptureGroundViewport();
+
+        Assert.Equal((objects.Width, objects.Height), (ground.Width, ground.Height));
+        Assert.True(objects.TryGetTerrain((8, 4), out var creature));
+        Assert.True(ground.TryGetTerrain((8, 4), out var water));
+        Assert.True(ground.TryGetTerrain((9, 4), out var underPlayer));
+        Assert.True(ground.TryGetTerrain((0, 0), out var dungeon));
+        Assert.Equal((27, 0, 1, 9), ((int)creature, (int)water, (int)underPlayer, (int)dungeon));
+    }
+
+    [Fact]
     public void IdleDeadlineUsesTheCommonTurnAndRestartsAfterAnExplicitCommand()
     {
         var slot = MakeSlot();
@@ -700,13 +722,40 @@ public sealed class Ultima1SessionTests
         Assert.Equal(expectedResponse, chamber.Messages.Skip(1));
         Assert.Equal(sound && succeeds, chamber.PlayKillSound);
         Assert.Equal(sound && !succeeds, chamber.PlayRejectionSound);
+        Assert.Equal(sound ? [succeeds ? Ultima1ChamberSound.Magic : Ultima1ChamberSound.Fizzle] : [], chamber.Sounds);
         Assert.Equal((0, 1, false), ((int)chamber.Character.GetSpellQuantity(Ultima1Spell.Kill),
             chamber.Turns, chamber.MondainAwake));
 
         chamber.TakeAction(Ultima1MondainCommand.Cast);
         Assert.Contains("SpellExhausted", chamber.Messages);
         Assert.False(chamber.PlayKillSound);
+        Assert.Equal(sound ? [Ultima1ChamberSound.Fizzle] : [], chamber.Sounds);
         Assert.Equal(expectedHp, chamber.MondainHitPoints);
+    }
+
+    [Theory]
+    [InlineData(OverworldAction.West)]
+    [InlineData(OverworldAction.East)]
+    [InlineData(OverworldAction.North)]
+    [InlineData(OverworldAction.South)]
+    public void ChamberStepsAndLavaSoundTheirDosCues(OverworldAction direction)
+    {
+        var surface = BoardTimeMachine(200, (8, 4), 1000, slot => SetWord(slot, 0x38, 1));
+        var chamber = Assert.IsType<Ultima1MondainEncounter>(surface.Mondain);
+        for (var panel = 0; panel < 4; panel++)
+            chamber.Acknowledge();
+        var start = chamber.Position;
+        var hitPoints = chamber.Character.HitPoints;
+
+        chamber.TakeAction(direction);
+
+        Ultima1ChamberSound[] expected = chamber.Position != start ? [Ultima1ChamberSound.Step]
+            : chamber.Character.HitPoints < hitPoints ? [Ultima1ChamberSound.Blocked, Ultima1ChamberSound.Hurt]
+            : [Ultima1ChamberSound.Blocked];
+        Assert.Equal(expected, chamber.Sounds.Take(expected.Length));
+
+        chamber.TakeAction(Ultima1MondainCommand.Board);
+        Assert.Equal([Ultima1ChamberSound.Refusal], chamber.Sounds.Take(1));
     }
 
     [Fact]

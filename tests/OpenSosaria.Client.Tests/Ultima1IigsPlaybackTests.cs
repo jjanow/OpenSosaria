@@ -38,4 +38,33 @@ public class Ultima1IigsPlaybackTests
         Assert.Equal(10000, trap.SampleRate);
         Assert.Equal(new byte[] { 0, 0, 0, 1 }, trap.Pcm);
     }
+
+    [Theory]
+    [InlineData((int)Ultima1SoundCue.GuardAttack, 1u)]
+    [InlineData((int)Ultima1SoundCue.Rejection, 2u)]
+    [InlineData((int)Ultima1SoundCue.SpellFailed, 2u)]
+    [InlineData((int)Ultima1SoundCue.BlockedMove, 3u)]
+    [InlineData((int)Ultima1SoundCue.Collision, 4u)]
+    [InlineData((int)Ultima1SoundCue.Thrust, 5u)]
+    [InlineData((int)Ultima1SoundCue.Landed, 5u)]
+    [InlineData((int)Ultima1SoundCue.AttackMissed, 7u)]
+    [InlineData((int)Ultima1SoundCue.SpellCast, 8u)]
+    [InlineData((int)Ultima1SoundCue.AttackHit, 9u)]
+    [InlineData((int)Ultima1SoundCue.ShipHit, 9u)]
+    [InlineData((int)Ultima1SoundCue.Docked, 11u)]
+    [InlineData((int)Ultima1SoundCue.ShipFired, 12u)]
+    [InlineData((int)Ultima1SoundCue.EnemyDestroyed, 14u)]
+    [InlineData((int)Ultima1SoundCue.Incinerated, 14u)]
+    [InlineData((int)Ultima1SoundCue.HyperJump, 15u)]
+    [InlineData((int)Ultima1SoundCue.ChamberKill, 16u)]
+    [InlineData((int)Ultima1SoundCue.QuestCompleted, 18u)]
+    public void EachCueUsesTheSampleTheOriginalPlaysForThatEvent(int cueValue, uint sample)
+    {
+        var cue = (Ultima1SoundCue)cueValue;
+        var samples = Enumerable.Range(1, 18).ToDictionary(id => (uint)id,
+            id => new Ultima1IigsSample(8000 + id * 100, new byte[] { 128 }));
+        var playback = new Ultima1IigsPlayback(samples);
+
+        Assert.Equal(8000 + (int)sample * 100, Assert.IsType<Ultima1SoundSample>(playback.GetSample(cue)).SampleRate);
+    }
 }

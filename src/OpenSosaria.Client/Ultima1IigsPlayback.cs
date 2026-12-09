@@ -5,10 +5,21 @@ namespace OpenSosaria.Client;
 
 internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsSample> samples)
 {
-    private const uint Rejection = 2;
+    // Resource IDs of the Vitesse sampled effects (iigs-audio.md, sample bindings).
+    private const uint Attacked = 1;
+    private const uint Failure = 2;
     private const uint BlockedMovement = 3;
-    private const uint AttackMiss = 7;
-    private const uint Damage = 9;
+    private const uint Crunch = 4;
+    private const uint Engine = 5;
+    private const uint Miss = 7;
+    private const uint Magic = 8;
+    private const uint Hit = 9;
+    private const uint Docking = 11;
+    private const uint ShipWeapon = 12;
+    private const uint Explosion = 14;
+    private const uint LightSpeed = 15;
+    private const uint MondainSlain = 16;
+    private const uint QuestFanfare = 18;
     private const int MinimumSampleRate = 8000;
     private const int MaximumSampleRate = 48000;
     private readonly Dictionary<uint, Ultima1SoundSample> converted = [];
@@ -17,10 +28,21 @@ internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsS
     {
         uint id = cue switch
         {
-            Ultima1SoundCue.Rejection => Rejection,
+            Ultima1SoundCue.Rejection or Ultima1SoundCue.SpellFailed => Failure,
             Ultima1SoundCue.BlockedMove => BlockedMovement,
-            Ultima1SoundCue.AttackMissed => AttackMiss,
-            Ultima1SoundCue.Trap or Ultima1SoundCue.PlayerDamaged => Damage,
+            Ultima1SoundCue.AttackMissed => Miss,
+            Ultima1SoundCue.Trap or Ultima1SoundCue.PlayerDamaged or Ultima1SoundCue.AttackHit or
+                Ultima1SoundCue.ShipHit => Hit,
+            Ultima1SoundCue.GuardAttack => Attacked,
+            Ultima1SoundCue.SpellCast => Magic,
+            Ultima1SoundCue.QuestCompleted => QuestFanfare,
+            Ultima1SoundCue.ChamberKill => MondainSlain,
+            Ultima1SoundCue.ShipFired => ShipWeapon,
+            Ultima1SoundCue.Thrust or Ultima1SoundCue.Landed => Engine,
+            Ultima1SoundCue.Docked => Docking,
+            Ultima1SoundCue.EnemyDestroyed or Ultima1SoundCue.Incinerated => Explosion,
+            Ultima1SoundCue.Collision => Crunch,
+            Ultima1SoundCue.HyperJump => LightSpeed,
             _ => 0
         };
         if (!samples.TryGetValue(id, out var sample))

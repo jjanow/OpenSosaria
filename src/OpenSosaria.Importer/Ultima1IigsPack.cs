@@ -27,6 +27,14 @@ internal static class Ultima1IigsPack
         AddImage(PublisherSlot, art.Publisher);
         AddImage(TitleSlot, art.Title);
         AddImage(CreditsSlot, art.Credits);
+        AddImage(AssociationSlot, art.Association);
+        AddImage(SurfaceSlot, art.Surface);
+        AddImage(SettlementSlot, art.Settlement);
+        AddImage(EndingSlot, art.Ending);
+        AddImage(EndingTextSlot, art.Ending with { Palette = art.EndingFade }, PackDirectory + EndingSlot + ".bin");
+        AddImage(DeathSlot, art.Death);
+        AddFlight(art.Flight, art.FlightSizes);
+        AddMusic(TitleMusicSlot, Ultima1IigsMusic.DecodeTitle(fork));
         for (uint id = 1; id <= SampleCount; id++)
         {
             var slot = SampleSlot(id);
@@ -43,11 +51,29 @@ internal static class Ultima1IigsPack
             "ultima1-iigs-resource-fork-v1", "1.0.0", [new("UltimaI.resource", ForkBlock)],
             [new(ForkBlock, bytes.Length, hash, [new("raw", bytes.Length, Path: ForkPath)])])));
 
-        void AddImage(string slot, Ultima1IigsGraphics.Image image)
+        void AddImage(string slot, Ultima1IigsGraphics.Image image, string? sharedData = null)
         {
-            var dataPath = PackDirectory + slot + ".bin";
+            var dataPath = sharedData ?? PackDirectory + slot + ".bin";
             Add("image", slot, Json(new ImageData(ImageEncoding, image.Width, image.Height, image.Frames,
                 image.Palette, dataPath)));
+            if (sharedData is null)
+                output.Add(dataPath, image.Pixels);
+        }
+
+        void AddMusic(string slot, Ultima1IigsMusic.Song song)
+        {
+            var sequencePath = PackDirectory + slot + "-sequence.bin";
+            var ramPath = PackDirectory + slot + "-waves.bin";
+            Add("music", slot, Json(new MusicData(MusicEncoding, sequencePath, ramPath, song.Instruments)));
+            output.Add(sequencePath, song.Sequence);
+            output.Add(ramPath, song.DocRam);
+        }
+
+        void AddFlight(Ultima1IigsGraphics.Image image, (int Width, int Height)[] sizes)
+        {
+            var dataPath = PackDirectory + FlightSlot + ".bin";
+            Add("image", FlightSlot, Json(new SpriteSheetData(ImageEncoding, image.Width, image.Height, image.Frames,
+                image.Palette, sizes.Select(size => new[] { size.Width, size.Height }).ToArray(), dataPath)));
             output.Add(dataPath, image.Pixels);
         }
 
@@ -92,6 +118,10 @@ internal static class Ultima1IigsPack
     }
 
     private sealed record SoundData(string Encoding, int SampleRate, string Data);
+    private sealed record MusicData(string Encoding, string Sequence, string Waves,
+        Ultima1IigsMusic.Instrument[] Instruments);
+    private sealed record SpriteSheetData(string Encoding, int Width, int Height, int Frames, uint[] Palette,
+        int[][] Sizes, string Data);
     private sealed record ImageData(string Encoding, int Width, int Height, int Frames, uint[] Palette, string Data);
     private sealed record PackManifest(string SourceSet, ResourceIndex[] Resources, Dictionary<string, string> Bindings);
 }

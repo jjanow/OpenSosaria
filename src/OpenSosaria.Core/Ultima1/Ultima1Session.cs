@@ -112,6 +112,8 @@ public sealed partial class Ultima1Session
     public Ultima1AreaEntry? AreaEntry { get; private set; }
     public bool CanAimWeapon => Character.WeaponIndex < rules.WeaponRanges.Length &&
         rules.WeaponRanges[Character.WeaponIndex] != 0;
+    /// <summary>On foot, on horseback or by cart: the outdoor moves the DOS program accompanies with a step.</summary>
+    public bool TravelsOverland => TransportIndex <= Ultima1Transport.Cart;
     public bool CanAimVehicle => AreaEntry is null && TransportIndex is Ultima1Transport.Frigate or Ultima1Transport.Aircar;
 
     public OverworldOutcome TakeAction(OverworldAction action)

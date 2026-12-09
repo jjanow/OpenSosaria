@@ -65,7 +65,11 @@ internal static class Program
                 if (iigs is not null)
                     art = art with { Iigs = iigs.ReadArt() };
                 Directory.CreateDirectory(rosterPath);
-                using var game = new Ultima1Game(startup, art, audio is null ? null : audio.GetSample);
+                var titleMusic = iigs?.ReadTitleMusic() is { } music ? Ultima1IigsMusicSynth.Render(music) : null;
+                using var game = new Ultima1Game(startup, art, audio is null ? null : audio.GetSample)
+                {
+                    IigsTitleMusic = titleMusic
+                };
                 game.Run();
                 return 0;
             }

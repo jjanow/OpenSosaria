@@ -47,6 +47,7 @@ internal sealed partial class Ultima1SurfaceClient
         {
             pollTicks -= PollInterval;
             flight.Poll();
+            CueSpace(flight, null, flight.LastEvent);
             RecordSpaceEvent(flight.LastEvent);
             changed = true;
         }
@@ -83,7 +84,10 @@ internal sealed partial class Ultima1SurfaceClient
         if (command is not null || key != '\0')
         {
             SpaceEvent = Ultima1SpaceEvent.None;
-            RecordSpaceEvent(flight.Press(command ?? Ultima1SpaceCommand.Center));
+            PlaySpaceCommandCue(flight, command);
+            var flightEvent = flight.Press(command ?? Ultima1SpaceCommand.Center);
+            CueSpace(flight, command, flightEvent);
+            RecordSpaceEvent(flightEvent);
         }
     }
 
@@ -92,6 +96,7 @@ internal sealed partial class Ultima1SurfaceClient
         if (flightEvent == Ultima1SpaceEvent.None)
             return;
         SpaceEvent = flightEvent;
+        PlaySpaceEventCue(flightEvent);
         if (session.Space is null)
             Report(Ui("SpaceEvent" + flightEvent));
     }
@@ -123,7 +128,10 @@ internal sealed partial class Ultima1SurfaceClient
             mondain.Poll();
         }
         if (mondain.Turns != turns)
+        {
+            CueChamber(mondain);
             Report(mondain.Messages);
+        }
         return stage != mondain.Stage || mondain.Stage is Ultima1MondainStage.Chamber;
     }
 
@@ -176,8 +184,7 @@ internal sealed partial class Ultima1SurfaceClient
 
         if (mondain.Turns != turns)
         {
-            if (mondain.PlayKillSound)
-                playCue(Ultima1SoundCue.ChamberKill);
+            CueChamber(mondain);
             Report(mondain.Messages);
         }
     }

@@ -47,6 +47,14 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-08, Client symbol glyphs.** The Ultima I Client drew arrows and the minus sign in its
+  prompts and buttons as empty boxes when the interface font lacked them. It now draws them from a
+  system font that has them.
+- **2026-12-08, Ultima I DOS speaker cues.** The DOS pack played the wrong speaker routine for four
+  cues: refusals and the attribute prompt used a long low buzz, the chest trap used the refusal tone,
+  and donations and the chamber Kill spell used the damage sweep. They now use the routines the 1987
+  DOS retail programs select: a short tone for refusals, the damage sweep for the trap and the magic
+  buzz for donations and Kill. Import the DOS files again to update older modules.
 - **2026-12-05, Ultima I spaceflight inventory.** Ztats in flight showed only the flight summary.
   It now opens the character's inventory and attributes alongside the summary, and holds flight
   until all pages are acknowledged.
