@@ -58,6 +58,7 @@ public sealed class PcSpeakerTests
             Ultima1SoundCue.SpellCast, Ultima1SoundCue.SpellFailed, Ultima1SoundCue.QuestCompleted,
             Ultima1SoundCue.ShipFired, Ultima1SoundCue.Thrust, Ultima1SoundCue.Docked, Ultima1SoundCue.EnemyDestroyed,
             Ultima1SoundCue.ShipHit, Ultima1SoundCue.Incinerated, Ultima1SoundCue.HyperJump, Ultima1SoundCue.Landed,
+            Ultima1SoundCue.PromptTimeout, Ultima1SoundCue.ContainerOpened, Ultima1SoundCue.CoffinAmbush,
         ];
         var silent = Enum.GetValues<Ultima1SoundCue>().Where(cue => PcSpeaker.Routine(cue) is null);
 
@@ -65,5 +66,20 @@ public sealed class PcSpeakerTests
         Assert.Equal(Ultima1DosSpeakerCue.Refusal, PcSpeaker.Routine(Ultima1SoundCue.SettlementBlocked));
         Assert.Equal(Ultima1DosSpeakerCue.Bump, PcSpeaker.Routine(Ultima1SoundCue.DungeonBlocked));
         Assert.Equal(Ultima1DosSpeakerCue.Frame, PcSpeaker.Routine(Ultima1SoundCue.SpaceFrame));
+        Assert.Equal(Ultima1DosSpeakerCue.Gunfire, PcSpeaker.Routine(Ultima1SoundCue.AlienFired));
+        Assert.Equal(Ultima1DosSpeakerCue.Magic, PcSpeaker.Routine(Ultima1SoundCue.DungeonQuest));
+        Assert.Equal(Ultima1DosSpeakerCue.Magic, PcSpeaker.Routine(Ultima1SoundCue.SignpostQuest));
+    }
+
+    [Fact]
+    public void ASpaceFrameClicksAtItsStartAndEnd()
+    {
+        var cues = Enumerable.Range(0, Ultima1DosAudio.CueCount)
+            .Select(index => Enumerable.Repeat(1000 + index, 4).ToArray()).ToArray();
+        var speaker = new PcSpeaker(new Ultima1DosAudio(cues));
+
+        var frame = speaker.GetSample(Ultima1SoundCue.SpaceFrame)!.Value.Pcm;
+        Assert.Equal(PcSpeaker.Synthesize([.. cues[(int)Ultima1DosSpeakerCue.Frame], .. cues[(int)Ultima1DosSpeakerCue.Frame]]),
+            frame);
     }
 }

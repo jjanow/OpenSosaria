@@ -47,6 +47,25 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-09, Ultima I sound cues.** The Vitesse pack played its spell-failure sample for refused
+  commands and its hit sample for chest traps, and a new sample cut off a hit that should follow the
+  one before it. Refusals now use the refusal sample, a chest trap the explosion, and hits wait as in
+  the Apple IIGS original. The DOS pack clicked in the top view of space, sounded only the first
+  click of each front-view frame and gave the outdoor Magic Missile and Kill no magic cue before the
+  shot. Top view is now silent, each frame clicks twice and both spells sound the magic cue first.
+  Town people's steps, landed guard blows, alien shots that miss, the light-speed jump's frames,
+  coffin ambushes, opened chests and doors, dungeon quest completions and prompt timeouts now sound
+  in the packs whose originals play them.
+- **2026-12-09, Ultima I DOS overlay presentation.** With the DOS pack, the Client drew the flight
+  planet and star in CGA colours, the flight views and chamber on its own dark panel colour, the cockpit
+  stars and reticle in its interface colours, and left the map showing when the character died. It now
+  uses the colours of the 1987 DOS retail EGA program, a black background, white single-pixel stars and
+  a three-pixel reticle, and the original's death skull over a cleared view (the skull needs a new
+  import).
+- **2026-12-09, Ultima I DOS castle colours.** The Client showed the imported DOS castle picture
+  through the default EGA colours, giving a magenta sky and a green and red castle. The 1987 DOS retail
+  title loads its own palette for that picture. Modules imported with the title resources now show the
+  castle in the original grey, blue and green; older modules need a new import.
 - **2026-12-08, Client symbol glyphs.** The Ultima I Client drew arrows and the minus sign in its
   prompts and buttons as empty boxes when the interface font lacked them. It now draws them from a
   system font that has them.

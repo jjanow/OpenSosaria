@@ -62,8 +62,13 @@ public sealed partial class Ultima1SpaceFlight
         if (Target is not { } target)
             return;
         var attack = random.Roll(1, 200);
-        if (jumping || attack >= 4 || target.Appearance == 0 || random.Roll(1, 255) >= 64)
+        if (jumping || attack >= 4 || target.Appearance == 0)
             return;
+        sounds.Add(Ultima1SpaceSound.AlienFired);
+        if (random.Roll(1, 255) >= 64)
+            return;
+
+        sounds.Add(Ultima1SpaceSound.ShieldHit);
 
         player.Shields = Math.Max(0, player.Shields - 321);
         if (player.Shields == 0)
@@ -110,6 +115,8 @@ public sealed partial class Ultima1SpaceFlight
 
     private void AdvanceStars()
     {
+        // The DOS frame routine clicks the speaker as it starts and as it ends.
+        sounds.Add(Ultima1SpaceSound.Frame);
         for (var i = 0; i < stars.Length; i++)
         {
             var (x, y) = stars[i];

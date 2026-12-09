@@ -18,7 +18,11 @@ public readonly record struct Ultima1AttackResult(Ultima1AttackOutcome Outcome, 
     public Ultima1DungeonStrike? Dungeon { get; init; }
 }
 
-public sealed record Ultima1DungeonStrike((int X, int Y)? Position, short? CreatureIndex, string Text);
+public sealed record Ultima1DungeonStrike((int X, int Y)? Position, short? CreatureIndex, string Text)
+{
+    /// <summary>The kill completed a castle's dungeon quest; DOS plays its magic cue after the notice.</summary>
+    public bool QuestCompleted { get; init; }
+}
 
 public sealed record Ultima1Resurrection(string? DeathNotice, string? ResurrectionNotice, bool SiteUnavailable);
 
@@ -43,6 +47,10 @@ public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejec
 {
     public bool PlayTrapSound { get; init; }
     public bool PlayDonationSound { get; init; }
+    /// <summary>A chest opened without springing its trap.</summary>
+    public bool ContainerOpened { get; init; }
+    /// <summary>Opening a coffin released a creature onto the cell ahead, or tried to.</summary>
+    public bool CoffinAmbush { get; init; }
 }
 
 /// <summary>Headless Ultima I play over the imported maps: the overworld, settlements and dungeons.</summary>

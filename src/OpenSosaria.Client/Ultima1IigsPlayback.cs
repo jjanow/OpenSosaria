@@ -14,11 +14,15 @@ internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsS
     private const uint Miss = 7;
     private const uint Magic = 8;
     private const uint Hit = 9;
+    private const uint EnemyFire = 6;
+    private const uint Opened = 10;
     private const uint Docking = 11;
     private const uint ShipWeapon = 12;
+    private const uint Refusal = 13;
     private const uint Explosion = 14;
     private const uint LightSpeed = 15;
     private const uint MondainSlain = 16;
+    private const uint CoffinAmbush = 17;
     private const uint QuestFanfare = 18;
     private const int MinimumSampleRate = 8000;
     private const int MaximumSampleRate = 48000;
@@ -28,21 +32,25 @@ internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsS
     {
         uint id = cue switch
         {
-            Ultima1SoundCue.Rejection or Ultima1SoundCue.SpellFailed => Failure,
-            Ultima1SoundCue.BlockedMove => BlockedMovement,
+            Ultima1SoundCue.Rejection => Refusal,
+            Ultima1SoundCue.SpellFailed => Failure,
+            Ultima1SoundCue.BlockedMove or Ultima1SoundCue.PromptTimeout => BlockedMovement,
             Ultima1SoundCue.AttackMissed => Miss,
-            Ultima1SoundCue.Trap or Ultima1SoundCue.PlayerDamaged or Ultima1SoundCue.AttackHit or
-                Ultima1SoundCue.ShipHit => Hit,
+            Ultima1SoundCue.PlayerDamaged or Ultima1SoundCue.AttackHit or Ultima1SoundCue.ShipHit => Hit,
             Ultima1SoundCue.GuardAttack => Attacked,
-            Ultima1SoundCue.SpellCast => Magic,
+            Ultima1SoundCue.SpellCast or Ultima1SoundCue.Donation or Ultima1SoundCue.Resurrection or
+                Ultima1SoundCue.Reward => Magic,
             Ultima1SoundCue.QuestCompleted => QuestFanfare,
             Ultima1SoundCue.ChamberKill => MondainSlain,
             Ultima1SoundCue.ShipFired => ShipWeapon,
+            Ultima1SoundCue.AlienFired => EnemyFire,
             Ultima1SoundCue.Thrust or Ultima1SoundCue.Landed => Engine,
             Ultima1SoundCue.Docked => Docking,
-            Ultima1SoundCue.EnemyDestroyed or Ultima1SoundCue.Incinerated => Explosion,
+            Ultima1SoundCue.Trap or Ultima1SoundCue.EnemyDestroyed or Ultima1SoundCue.Incinerated => Explosion,
             Ultima1SoundCue.Collision => Crunch,
             Ultima1SoundCue.HyperJump => LightSpeed,
+            Ultima1SoundCue.ContainerOpened => Opened,
+            Ultima1SoundCue.CoffinAmbush => CoffinAmbush,
             _ => 0
         };
         if (!samples.TryGetValue(id, out var sample))
@@ -53,8 +61,15 @@ internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsS
             converted.Add(id, sound);
         }
 
-        return sound;
+        return sound with { Queued = WaitsAround(cue) };
     }
+
+    /// <summary>Effects the original separates from their neighbours with a wait for the effect to finish
+    /// (iigs-audio.md, sample bindings): a hit dealt or received waits for the sample before it, and the
+    /// door, coffin and Mondain's death hold the next effect back.</summary>
+    private static bool WaitsAround(Ultima1SoundCue cue) => cue is Ultima1SoundCue.PlayerDamaged or
+        Ultima1SoundCue.AttackHit or Ultima1SoundCue.ShipHit or Ultima1SoundCue.ContainerOpened or
+        Ultima1SoundCue.CoffinAmbush or Ultima1SoundCue.ChamberKill;
 
     private static Ultima1SoundSample ConvertSample(Ultima1IigsSample sample)
     {

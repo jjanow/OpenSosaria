@@ -15,6 +15,13 @@ public sealed record Ultima1DosFlightArt(Ultima1IndexedArt Ships, Ultima1Indexed
     public const int Alignment = Ultima1SpaceRules.ShipVariants;
     public const int SpriteHeight = Ultima1SpaceRules.ShipHeight;
 
+    // EGA colours SPACE uses for the CGA indices of the obstacle shapes (planet 0524, star 0425, station 04ca):
+    // indexed by CGA colour 0-3, with -1 for indices the shape does not use.
+    public static readonly int[] EgaPlanetColors = [0, 1, 10, 7];
+    public static readonly int[] EgaStarColors = [0, -1, 12, 14];
+    // [?] The station uses run-time word 5ad4, white in the EGA capture.
+    public static readonly int[] EgaStationColors = [0, -1, -1, 15];
+
     public static int ShipFrame(Ultima1SpaceVessel vessel) =>
         ((int)vessel.Ship * Ultima1SpaceRules.Directions + (int)vessel.Heading) * Alignment +
         vessel.Position.X % Alignment;
@@ -31,7 +38,11 @@ public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt O
     private const string Prefix = "packs/" + PackId + "/";
 
     public Ultima1DosFlightArt? Flight { get; init; }
+    public Ultima1DosTitle? Title { get; init; }
+    public Ultima1IndexedArt? DeathSkull { get; init; }
     public Ultima1IigsArt? Iigs { get; init; }
+    /// <summary>The dungeon view tables and pictures; null for modules imported before they were added.</summary>
+    public Ultima1DosDungeonArt? Dungeon { get; init; }
 
     public static Ultima1DosArt Load(string directory)
     {
@@ -55,7 +66,14 @@ public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt O
                     ReadArt("image/dos/egamond-bin", 16, 16, 19),
                     ReadArt(Ultima1MondainEncounter.EndingImageResource, 320, 168, 1, mask: true))
                 {
-                    Flight = rules.Contains(Ultima1ModuleRules.SpaceKey) ? ReadFlight() : null
+                    Flight = rules.Contains(Ultima1ModuleRules.SpaceKey) ? ReadFlight() : null,
+                    Dungeon = resources.Contains(Ultima1DosDungeonArt.ResourceKey)
+                        ? resources.Read(Ultima1DosDungeonArt.ResourceKey, Ultima1DosDungeonArt.Read) : null,
+                    Title = Ultima1DosTitle.Load(resources, (id, width, height, frames) =>
+                        ReadArt(id, width, height, frames, mask: true)),
+                    DeathSkull = resources.Contains(Ultima1DosDeath.SkullKey)
+                        ? ReadArt(Ultima1DosDeath.SkullKey, Ultima1DosDeath.Width, Ultima1DosDeath.Height, 1, mask: true)
+                        : null
                 };
 
                 Ultima1DosFlightArt ReadFlight()

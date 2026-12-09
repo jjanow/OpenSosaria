@@ -27,11 +27,14 @@ public sealed record Ultima1IigsArt(Ultima1IndexedArt Publisher, Ultima1IndexedA
 
     /// <summary>Flight sprites, one 22x20 cell per frame, with each sprite's drawn size.</summary>
     public Ultima1IigsSpriteSheet? Flight { get; init; }
+
+    /// <summary>The dungeon palette and the creature, chest and coffin pictures, or null for an older pack.</summary>
+    public Ultima1IigsDungeonArt? Dungeon { get; init; }
 }
 
 public sealed record Ultima1IigsSpriteSheet(Ultima1IndexedArt Cells, IReadOnlyList<(int Width, int Height)> Sizes);
 
-public sealed class Ultima1IigsPresentation
+public sealed partial class Ultima1IigsPresentation
 {
     internal const string PackId = "iigs-vitesse";
     internal const string PackDirectory = "packs/" + PackId + "/";
@@ -49,8 +52,6 @@ public sealed class Ultima1IigsPresentation
     internal const string EndingTextSlot = "ending-text";
     internal const string DeathSlot = "death";
     internal const string FlightSlot = "flight-sprites";
-    internal const string TitleMusicSlot = "title-music";
-    internal const string MusicEncoding = "vitesse-midi-sequence-v1";
     private const int PaletteSize = 16;
     private const int MaximumSampleLength = 64 * 1024;
 
@@ -133,7 +134,8 @@ public sealed class Ultima1IigsPresentation
         Ending = ReadOptionalImage(EndingSlot, 320, 200, 1),
         EndingText = ReadOptionalImage(EndingTextSlot, 320, 200, 1),
         Death = bindings.ContainsKey(DeathSlot) ? ReadImage(DeathSlot, DeathWidth, DeathHeight, 1) : null,
-        Flight = bindings.ContainsKey(FlightSlot) ? ReadFlight() : null
+        Flight = bindings.ContainsKey(FlightSlot) ? ReadFlight() : null,
+        Dungeon = bindings.ContainsKey(DungeonSlot) ? ReadDungeon() : null
     };
 
     private const int DeathWidth = 62;
@@ -156,40 +158,6 @@ public sealed class Ultima1IigsPresentation
         return new Ultima1IigsSpriteSheet(ReadIndexed(sheet, FlightSlot, Ultima1IigsTiles.FlightCellWidth,
             Ultima1IigsTiles.FlightCellHeight, Ultima1IigsTiles.FlightSpriteCount), sizes);
     });
-
-    /// <summary>The title song, or null for a pack imported before music was decoded.</summary>
-    public Ultima1IigsMusic? ReadTitleMusic() => !bindings.ContainsKey(TitleMusicSlot) ? null :
-        resources.Read(GetBinding(TitleMusicSlot), music =>
-        {
-            ValidateFields(music, "Apple IIGS music", "encoding", "sequence", "waves", "instruments");
-            if (ReadString(music, "encoding") != MusicEncoding)
-                throw new InvalidDataException("Invalid Apple IIGS music encoding.");
-            var sequence = ReadPayload(music, "sequence", MaximumSequenceLength);
-            var waves = ReadPayload(music, "waves", WaveRamLength);
-            if (waves.Length != WaveRamLength)
-                throw new InvalidDataException("Invalid Apple IIGS wave memory.");
-            var instruments = RequiredProperty(music, "instruments", JsonValueKind.Array).EnumerateArray()
-                .Select(instrument => new Ultima1IigsInstrument(Int(instrument, "number", 0, 15),
-                    RequiredProperty(instrument, "keys", JsonValueKind.Array).EnumerateArray().Select(key =>
-                        new Ultima1IigsKey(Int(key, "topKey", 0, 127),
-                            RequiredProperty(key, "waves", JsonValueKind.Array).EnumerateArray().Select(wave =>
-                            {
-                                var address = Int(wave, "address", 0, WaveRamLength - 256);
-                                var size = Int(wave, "size", 256, 32768);
-                                if (address + size > WaveRamLength)
-                                    throw new InvalidDataException("Apple IIGS wave extends past wave memory.");
-                                return new Ultima1IigsWave(address, size, Int(wave, "volume", 0, 255),
-                                    Int(wave, "mode", 0, 255), Int(wave, "semitones", 0, 255), Int(wave, "sixtieths", 0, 255));
-                            }).ToArray())).ToArray())).ToArray();
-            return new Ultima1IigsMusic(Ultima1IigsMusic.ParseSequence(sequence), waves, instruments);
-        });
-
-    private const int MaximumSequenceLength = 64 * 1024;
-    private const int WaveRamLength = 64 * 1024;
-
-    private static int Int(JsonElement element, string field, int minimum, int maximum) =>
-        RequiredProperty(element, field, JsonValueKind.Number).TryGetInt32(out var value) && value >= minimum &&
-        value <= maximum ? value : throw new InvalidDataException($"Invalid Apple IIGS music field '{field}'.");
 
     private byte[] ReadPayload(JsonElement document, string field, int maximum)
     {

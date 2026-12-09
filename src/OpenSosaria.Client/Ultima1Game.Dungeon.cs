@@ -13,6 +13,8 @@ internal sealed partial class Ultima1Game
 
     private void DrawDungeon(Ultima1DungeonEntry dungeon, Ultima1Session session, Rectangle box)
     {
+        if (DrawDosDungeon(dungeon, session, box))
+            return;
         view.Frame(box, Panel);
         box.Inflate(-1, -1);
         view.Fill(box, new SKColor(15, 24, 26));

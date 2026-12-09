@@ -10,6 +10,8 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
     private const short Amplitude = 4096;
     // Death sounds the damage cue three times before the death notice.
     private const int DeathRepeats = 3;
+    // The space frame routine clicks as it starts and again as it ends.
+    private const int FrameClicks = 2;
 
     /// <summary>The library routine each Client cue uses, after docs/re/ultima1/dos-speaker.md.</summary>
     internal static Ultima1DosSpeakerCue? Routine(Ultima1SoundCue cue) => cue switch
@@ -23,10 +25,11 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
         Ultima1SoundCue.CreatureAttack => Ultima1DosSpeakerCue.Attacked,
         Ultima1SoundCue.Step => Ultima1DosSpeakerCue.Step,
         Ultima1SoundCue.Donation or Ultima1SoundCue.ChamberKill or Ultima1SoundCue.SpellSucceeded or
-            Ultima1SoundCue.Resurrection or Ultima1SoundCue.Reward => Ultima1DosSpeakerCue.Magic,
+            Ultima1SoundCue.Resurrection or Ultima1SoundCue.Reward or Ultima1SoundCue.DungeonQuest or
+            Ultima1SoundCue.SignpostQuest => Ultima1DosSpeakerCue.Magic,
         Ultima1SoundCue.SpellFizzled => Ultima1DosSpeakerCue.Fizzle,
         Ultima1SoundCue.Swing => Ultima1DosSpeakerCue.Swing,
-        Ultima1SoundCue.Gunfire => Ultima1DosSpeakerCue.Gunfire,
+        Ultima1SoundCue.Gunfire or Ultima1SoundCue.AlienFired => Ultima1DosSpeakerCue.Gunfire,
         Ultima1SoundCue.SpaceFrame => Ultima1DosSpeakerCue.Frame,
         _ => null
     };
@@ -36,8 +39,15 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
         if (audio is null || Routine(cue) is not { } routine)
             return null;
         var periods = audio[routine];
-        if (cue == Ultima1SoundCue.Death)
-            periods = [.. Enumerable.Repeat(periods, DeathRepeats).SelectMany(pattern => pattern)];
+        var repeats = cue switch
+        {
+            Ultima1SoundCue.Death => DeathRepeats,
+            // [?] The draw time between a frame's two clicks is not modelled; they sound back to back.
+            Ultima1SoundCue.SpaceFrame => FrameClicks,
+            _ => 1
+        };
+        if (repeats > 1)
+            periods = [.. Enumerable.Repeat(periods, repeats).SelectMany(pattern => pattern)];
         return new(Synthesize(periods), SampleRate) { Queued = true };
     }
 

@@ -27,7 +27,9 @@ internal sealed partial class Ultima1Game
         iigsRemainder -= TimeSpan.FromTicks(ticks * IigsTick.Ticks);
         var before = iigsTick;
         iigsTick += ticks;
-        var changed = before / Ultima1IigsTiles.FlagStepTicks != iigsTick / Ultima1IigsTiles.FlagStepTicks;
+        var changed = AdvanceIigsFlight(before);
+        changed |= before / Ultima1IigsTiles.FlagStepTicks != iigsTick / Ultima1IigsTiles.FlagStepTicks ||
+            IigsEndingStepChanged();
         if (before / Ultima1IigsTiles.CreatureStepTicks != iigsTick / Ultima1IigsTiles.CreatureStepTicks)
         {
             for (var i = 0; i < iigsCreatureFrames.Length; i++)
@@ -76,8 +78,8 @@ internal sealed partial class Ultima1Game
         return true;
     }
 
-    private const int IigsEndingRevealTicks = 180;
     private long? iigsEndingStart;
+    private int iigsEndingStep = -1;
 
     private int DrawDosEnding()
     {
@@ -85,57 +87,18 @@ internal sealed partial class Ultima1Game
         return 495;
     }
 
-    /// <summary>Shows the Vitesse ending picture, revealing its text after three seconds, and returns the text top.</summary>
+    /// <summary>Shows the Vitesse ending picture at its current fade step and returns the text top.</summary>
     private int? DrawIigsEnding()
     {
         if (!view.HasIigsEnding)
             return null;
         iigsEndingStart ??= iigsTick;
-        view.Ending(new(Margin, MapTop, 640, 400), iigsTick - iigsEndingStart >= IigsEndingRevealTicks);
+        iigsEndingStep = Ultima1IigsEnding.StepAt(iigsTick - iigsEndingStart.Value);
+        view.IigsEnding(new(Margin, MapTop, 640, 400), iigsEndingStep);
         return MapTop + 400 + 26;
     }
 
-    // The rendered Vitesse title song plays while the startup and roster screens are shown.
-    private SoundEffect? iigsTitleSong;
-    private SoundEffectInstance? iigsTitlePlayback;
-    private bool iigsMusicUnavailable;
-
-    /// <summary>One pass of the title song as signed 16-bit mono PCM, looped by the Client.</summary>
-    internal byte[]? IigsTitleMusic { get; init; }
-
-    private void UpdateIigsMusic()
-    {
-        if (IigsTitleMusic is null || iigsMusicUnavailable)
-            return;
-        try
-        {
-            if (surface is null)
-            {
-                iigsTitleSong ??= new(IigsTitleMusic, Ultima1IigsMusicSynth.SampleRate,
-                    AudioChannels.Mono);
-                if (iigsTitlePlayback is null)
-                {
-                    iigsTitlePlayback = iigsTitleSong.CreateInstance();
-                    iigsTitlePlayback.IsLooped = true;
-                    iigsTitlePlayback.Play();
-                }
-            }
-            else if (iigsTitlePlayback is not null)
-            {
-                iigsTitlePlayback.Stop();
-                iigsTitlePlayback.Dispose();
-                iigsTitlePlayback = null;
-            }
-        }
-        catch (NoAudioHardwareException)
-        {
-            iigsMusicUnavailable = true;
-        }
-    }
-
-    private void DisposeIigsMusic()
-    {
-        iigsTitlePlayback?.Dispose();
-        iigsTitleSong?.Dispose();
-    }
+    /// <summary>Whether the ending picture is on screen and its fade has moved to another step.</summary>
+    private bool IigsEndingStepChanged() => iigsEndingStart is { } start && iigsEndingStep >= 0 &&
+        iigsEndingStep != Ultima1IigsEnding.StepAt(iigsTick - start);
 }

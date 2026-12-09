@@ -76,12 +76,15 @@ internal sealed partial class Ultima1Game : Game
         clockRemainder += gameTime.ElapsedGameTime;
         var ticks = (int)(clockRemainder.Ticks / DosTick.Ticks);
         clockRemainder -= ticks * DosTick;
-        if (surface is null)
+        if (IigsAttract)
+            dirty |= AdvanceIigsAttract(gameTime.ElapsedGameTime);
+        else if (surface is null)
         {
             var previous = startup.Stage;
             var hadPublisherCaption = startup.ShowsPublisherCaption;
             startup.AdvanceTitle(ticks);
             dirty |= previous != startup.Stage || hadPublisherCaption != startup.ShowsPublisherCaption;
+            dirty |= AdvanceDosTitle();
         }
         else if (IsActive)
             dirty |= surface.Advance(ticks) | AdvanceIigsAnimation(gameTime.ElapsedGameTime);
@@ -251,7 +254,7 @@ internal sealed partial class Ultima1Game : Game
         if (surface is { } play)
         {
             commandPicker = false;
-            play.Input(key);
+            IigsFlightInput(() => play.Input(key));
             if (play.Session.HasQuit)
             {
                 startup.ReturnAfterQuit();
@@ -263,6 +266,11 @@ internal sealed partial class Ultima1Game : Game
         if (startup.Stage == Ultima1StartupStage.SaveError && key == '\r' ||
             startup.Stage == Ultima1StartupStage.LoadError && key == ' ')
             showAllocationCue = false;
+        if (IigsAttract)
+        {
+            EndIigsAttract();
+            return;
+        }
         var previous = startup.Creation?.Step;
         startup.Press(new ConsoleKeyInfo(key, key switch
         {
@@ -285,7 +293,7 @@ internal sealed partial class Ultima1Game : Game
 
     private void Move(OverworldAction direction)
     {
-        surface!.Input('\0', direction);
+        IigsFlightInput(() => surface!.Input('\0', direction));
         dirty = true;
     }
 

@@ -57,6 +57,54 @@ public sealed class Ultima1SpaceFlightTests
     }
 
     [Fact]
+    public void FrontViewFramesAndTheLightSpeedJumpReportTheirFrameClicks()
+    {
+        var flight = Flight();
+        flight.AdvanceLiftOff(180);
+        flight.Poll();
+        Assert.Empty(flight.LastSounds);
+
+        flight.Press(Ultima1SpaceCommand.ChangeView);
+        flight.Press(Ultima1SpaceCommand.Speed3);
+        flight.Poll();
+        Assert.Equal([Ultima1SpaceSound.Frame], flight.LastSounds);
+
+        // One flight frame, then six speed-up phases of 11 frames, 201 and 200 frames, and five slow-down phases.
+        Assert.Equal(Ultima1SpaceEvent.SectorChanged, flight.Press(Ultima1SpaceCommand.HyperJump));
+        Assert.Equal(1 + 6 * 11 + 201 + 200 + 5 * 11, flight.LastSounds.Count(sound => sound == Ultima1SpaceSound.Frame));
+    }
+
+    [Fact]
+    public void AlienShotsSoundBeforeTheirHitRollAndOnlyHitsDrainShields()
+    {
+        var flight = Flight();
+        flight.AdvanceLiftOff(180);
+        flight.Press(Ultima1SpaceCommand.ChangeView);
+        for (var jump = 0; jump < 6 && flight.Target is null; jump++)
+        {
+            flight.Press(Ultima1SpaceCommand.HyperJump);
+            flight.Poll();
+        }
+        Assert.NotNull(flight.Target);
+
+        var (shots, hits) = (0, 0);
+        for (var poll = 0; poll < 20_000 && flight.Stage == Ultima1SpaceStage.Flight && (shots == hits || hits == 0); poll++)
+        {
+            var shields = flight.Ship.Shields;
+            flight.Poll();
+            var sounds = flight.LastSounds;
+            Assert.Equal(Ultima1SpaceSound.Frame, sounds[0]);
+            var fired = sounds.Contains(Ultima1SpaceSound.AlienFired);
+            var hit = sounds.Contains(Ultima1SpaceSound.ShieldHit);
+            Assert.True(!hit || fired);
+            Assert.Equal(hit, flight.Ship.Shields < shields || flight.Stage != Ultima1SpaceStage.Flight);
+            shots += fired ? 1 : 0;
+            hits += hit ? 1 : 0;
+        }
+        Assert.True(hits > 0 && shots > hits, $"{shots} shots, {hits} hits");
+    }
+
+    [Fact]
     public void FrontToTopAtSpeedSixRescalesDrift()
     {
         var flight = Flight();

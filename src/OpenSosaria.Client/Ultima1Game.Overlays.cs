@@ -10,6 +10,9 @@ namespace OpenSosaria.Client;
 internal sealed partial class Ultima1Game
 {
     private static readonly SKColor SpaceBackground = new(10, 18, 23);
+
+    // The DOS flight views and chamber draw on black.
+    private SKColor OverlayBackground => art.Iigs is null ? SKColors.Black : SpaceBackground;
     private static readonly SKColor Contact = new(224, 129, 104);
     private const int FlightScale = 2;
     private const int FlightWidth = 320 * FlightScale;
@@ -38,7 +41,7 @@ internal sealed partial class Ultima1Game
             return;
         }
 
-        view.Frame(plot, SpaceBackground);
+        view.Frame(plot, OverlayBackground);
         if (flight.Stage == Ultima1SpaceStage.SectorScan)
             DrawSectorScan(flight, plot);
         else if (flight.Stage == Ultima1SpaceStage.LiftOff)
@@ -65,12 +68,28 @@ internal sealed partial class Ultima1Game
                 var x = flight.Reticle.X + dx;
                 var y = flight.Reticle.Y + dy;
                 if (x is > 20 and < 300 && y is > 20 and < 140)
-                    view.Disc(Project((x, y)), 1.5f, Muted);
+                {
+                    // The DOS cockpit plots each star as one white pixel.
+                    var dot = Project((x, y));
+                    if (art.Iigs is null)
+                        view.Fill(new(dot.X, dot.Y, FlightScale, FlightScale), SKColors.White);
+                    else
+                        view.Disc(dot, 1.5f, Muted);
+                }
             }
             if (flight.Target is { } target)
                 view.FlightTarget(target, SpriteOrigin(target.Position), FlightScale);
-            view.Line(reticle.X - 13, reticle.Y, reticle.X + 13, reticle.Y, Brass);
-            view.Line(reticle.X, reticle.Y - 13, reticle.X, reticle.Y + 13, Brass);
+            if (art.Iigs is null)
+            {
+                // The DOS reticle is a white plus three pixels across.
+                view.Fill(new(reticle.X - FlightScale, reticle.Y, FlightScale * 3, FlightScale), SKColors.White);
+                view.Fill(new(reticle.X, reticle.Y - FlightScale, FlightScale, FlightScale * 3), SKColors.White);
+            }
+            else
+            {
+                view.Line(reticle.X - 13, reticle.Y, reticle.X + 13, reticle.Y, Brass);
+                view.Line(reticle.X, reticle.Y - 13, reticle.X, reticle.Y + 13, Brass);
+            }
             view.Text(Ui("SetSpeed", flight.Speed), plot.X + 12, plot.Y + 23, Brass);
             return;
         }
@@ -81,11 +100,11 @@ internal sealed partial class Ultima1Game
         if (flight.PlanetPosition is { } planet)
             view.FlightPlanet(Project(planet), FlightScale);
         if (sector.Star is { } star)
-            view.FlightStar(Project(star), FlightScale);
+            view.FlightStar(Project(star), FlightScale, IigsStarPhase);
         if (sector.Station is { } station)
-            view.FlightStation(Project(station), FlightScale);
+            view.FlightStation(Project(station), FlightScale, IigsStationLit);
         foreach (var ship in sector.Vessels)
-            view.FlightShip(ship, SpriteOrigin(ship.Position), FlightScale);
+            view.FlightShip(ship, SpriteOrigin(ship.Position), FlightScale, IigsFlame(flight, ship));
         Label(flight.PlanetPosition, "Planet", images.Planet);
         Label(sector.Star, "Star", images.Star);
         Label(sector.Station, "Station", images.Station);
@@ -184,7 +203,7 @@ internal sealed partial class Ultima1Game
             return;
         }
 
-        view.Frame(panel, SpaceBackground);
+        view.Frame(panel, OverlayBackground);
         const int tile = 32;
         for (var row = 0; row < Ultima1MondainEncounter.Height; row++)
         for (var col = 0; col < Ultima1MondainEncounter.Width; col++)

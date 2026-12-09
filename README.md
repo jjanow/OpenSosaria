@@ -66,12 +66,14 @@ In a dungeon, Up steps forward, Left and Right turn, and Down turns around. K or
 the ladder underfoot. In space, use V or gamepad A to change views and I to turn on the sector scan.
 
 Fresh imports include the DOS speaker sounds for steps, blocked moves, refusals, combat, magic, traps,
-rewards, death, resurrection and flight, and the outdoor water and flag animation. Modules imported before
-this version play no DOS sounds until you import again. The flight view uses the imported DOS ship and
-landmark artwork.
+rewards, death, resurrection and flight, and the outdoor water and flag animation. They also include the DOS
+title's Origin logo, castle pennants and captions, the death skull, and the original line-drawn dungeon view with
+its creatures, ladders, doors and chests. The flight view uses the imported DOS ship and landmark artwork.
+Modules from an older importer still load, but show the earlier title and dungeon views until you import again.
 
-If you also own the Vitesse Apple IIGS edition, you can use its maps, town art, flight sprites, death and
-ending pictures, sampled sounds and title music with the DOS rules and roster. Extract `UltimaI` with CiderPress II's NAPS preservation mode.
+If you also own the Vitesse Apple IIGS edition, you can use its startup plates, maps, town art, flight sprites,
+dungeon view and creature pictures, death and ending pictures, sampled sounds and all nine songs with the DOS
+rules and roster. Extract `UltimaI` with CiderPress II's NAPS preservation mode.
 Pass the resulting resource fork (the filename ending in `#b3db02r`) to both the import and verify commands
 with `--iigs-resource-fork <file>`. Use a new module directory. Add `--dos-presentation` to the Client
 command to use the DOS title and speaker cues with that module.

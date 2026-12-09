@@ -9,11 +9,13 @@ using Index = OpenSosaria.Importer.RetailModuleFiles.Index;
 namespace OpenSosaria.Importer;
 
 /// <summary>Imports the file set of the 1987 DOS retail release of the Ultima I remake.</summary>
-public static class Ultima1DosImporter
+public static partial class Ultima1DosImporter
 {
     private const string Profile = "ultima1-dos-retail";
     private const string Adapter = "ultima1-dos-retail-files-v1";
     private const string Release = "origin-1987-retail";
+    private const string TitleImporterVersion = "1.6.0";
+    private const string DungeonImporterVersion = "1.5.0";
     private const string AudioImporterVersion = "1.4.0";
     private const string LegacyAudioImporterVersion = "1.3.0";
     private const string PackId = "dos-retail";
@@ -60,8 +62,11 @@ public static class Ultima1DosImporter
             .Select(key => new ResourceIndex(key, RuntimePath(key)))];
     private static readonly ResourceIndex[] ImageIndex = Inputs.Where(file => file.Image is not null)
         .Select(file => new ResourceIndex(file.ImageKey, file.ResourcePath)).ToArray();
-    private static readonly ResourceIndex[] PresentationIndex =
+    private static readonly ResourceIndex[] AudioIndex =
         [.. ImageIndex, new(Ultima1DosAudio.ResourceKey, Ultima1DosAudio.ResourcePath)];
+    private static readonly ResourceIndex[] DungeonIndex =
+        [.. AudioIndex, new(Ultima1DosDungeonArt.ResourceKey, Ultima1DosDungeonArt.ResourcePath)];
+    private static readonly ResourceIndex[] PresentationIndex = [.. DungeonIndex, .. TitleIndex];
 
     private static readonly Index DosPack = new(PackId, PackPath);
     private static readonly Index DosSource = new("rules", SourcePath);
@@ -100,7 +105,10 @@ public static class Ultima1DosImporter
         foreach (var (path, bytes) in ReadRuntimeResources(originals))
             output.Add(path, bytes);
         output.Add(Ultima1DosAudio.ResourcePath, Json(ReadDosAudio(originals)));
-        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, AudioImporterVersion,
+        output.Add(Ultima1DosDungeonArt.ResourcePath, Json(ReadDungeonView(originals)));
+        foreach (var (path, bytes) in ReadTitle(originals))
+            output.Add(path, bytes);
+        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, TitleImporterVersion,
             inputs.ToArray(), blocks.ToArray())));
         output.Add(PackPath, Json(new PackManifest("rules", PresentationIndex, [])));
         if (iigsResourceFork is not null)
@@ -116,7 +124,7 @@ public static class Ultima1DosImporter
     public static IReadOnlyDictionary<string, byte[]> Rebuild(string moduleDirectory)
     {
         var files = new RetailModuleFiles(moduleDirectory);
-        var source = ReadModule(files, out _, out _, out var hasIigs);
+        var source = ReadModule(files, out _, out _, out var hasIigs, out _);
         var rebuilt = Rebuild(files, source);
         if (hasIigs)
             rebuilt.Add(Ultima1IigsPack.ForkBlock, Ultima1IigsPack.Rebuild(files));
@@ -128,7 +136,8 @@ public static class Ultima1DosImporter
     {
         var originals = ReadInputs(inputDirectory);
         var files = new RetailModuleFiles(moduleDirectory);
-        var source = ReadModule(files, out var hasRuntimeResources, out var hasAudio, out var hasIigs);
+        var source = ReadModule(files, out var hasRuntimeResources, out var hasAudio, out var hasIigs, out var hasTitle);
+        var hasDungeon = source.ImporterVersion is DungeonImporterVersion or TitleImporterVersion;
         if (hasIigs && iigsResourceFork is null)
             throw new InvalidDataException("Supply the Vitesse resource fork used to create this module.");
         if (!hasIigs && iigsResourceFork is not null)
@@ -160,9 +169,14 @@ public static class Ultima1DosImporter
             }
         }
         // Importer 1.3.0 cues are superseded; reimport to replace them.
-        if (hasAudio && source.ImporterVersion == AudioImporterVersion &&
+        if (hasAudio && source.ImporterVersion is AudioImporterVersion or DungeonImporterVersion or TitleImporterVersion &&
             !JsonElement.DeepEquals(JsonValue(ReadDosAudio(originals)), files.ReadJson<JsonElement>(Ultima1DosAudio.ResourcePath)))
             throw new InvalidDataException("Ultima I DOS speaker cues differ from the DOS input files.");
+        if (hasDungeon && !JsonElement.DeepEquals(JsonValue(ReadDungeonView(originals)),
+                files.ReadJson<JsonElement>(Ultima1DosDungeonArt.ResourcePath)))
+            throw new InvalidDataException("The Ultima I DOS dungeon view tables differ from the DOS input files.");
+        if (hasTitle)
+            VerifyTitle(originals, files);
         if (iigsResourceFork is not null)
             results.Add(new(Ultima1IigsPack.ForkBlock, Ultima1IigsPack.Verify(iigsResourceFork, files), true)
                 { SourceSet = IigsSource.Id });
@@ -175,6 +189,9 @@ public static class Ultima1DosImporter
 
         ReadOnlySpan<byte> Image(string block) => originals[block].Bytes.AsSpan(MzHeaderLength);
     }
+
+    private static Ultima1DosDungeonArt ReadDungeonView(Dictionary<string, (string Name, byte[] Bytes)> originals) =>
+        Ultima1DosDungeonLines.Decode(originals["out-exe"].Bytes.AsSpan(MzHeaderLength));
 
     private static Dictionary<string, byte[]> ReadRuntimeResources(
         Dictionary<string, (string Name, byte[] Bytes)> originals, bool includeKillText = true)
@@ -236,7 +253,7 @@ public static class Ultima1DosImporter
     }
 
     private static SourceManifest ReadModule(RetailModuleFiles files, out bool hasRuntimeResources, out bool hasAudio,
-        out bool hasIigs)
+        out bool hasIigs, out bool hasTitle)
     {
         var module = files.ReadJson<ModuleManifest>(ManifestPath);
         hasRuntimeResources = module.Resources.SequenceEqual(RuntimeIndex);
@@ -252,7 +269,9 @@ public static class Ultima1DosImporter
             throw new InvalidDataException("Expected a version 1 Ultima I DOS retail module.");
 
         var pack = files.ReadJson<PackManifest>(PackPath);
-        hasAudio = pack.Resources.SequenceEqual(PresentationIndex);
+        hasTitle = pack.Resources.SequenceEqual(PresentationIndex);
+        var hasDungeon = hasTitle || pack.Resources.SequenceEqual(DungeonIndex);
+        hasAudio = hasDungeon || pack.Resources.SequenceEqual(AudioIndex);
         if (pack.SourceSet != "rules" || (!hasAudio && !pack.Resources.SequenceEqual(ImageIndex)) || pack.Bindings.Count != 0)
             throw new InvalidDataException("Unexpected Ultima I DOS presentation inventory.");
 
@@ -262,8 +281,12 @@ public static class Ultima1DosImporter
             throw new InvalidDataException("Expected the 1987 Ultima I DOS retail source set.");
         if (!hasRuntimeResources && source.ImporterVersion != "1.0.0")
             throw new InvalidDataException("The Ultima I DOS module is missing its runtime resource index.");
-        if ((source.ImporterVersion is AudioImporterVersion or LegacyAudioImporterVersion) != hasAudio)
+        if ((source.ImporterVersion is TitleImporterVersion or DungeonImporterVersion or AudioImporterVersion or LegacyAudioImporterVersion) != hasAudio)
             throw new InvalidDataException("The Ultima I DOS speaker cues do not match the importer version.");
+        if ((source.ImporterVersion is DungeonImporterVersion or TitleImporterVersion) != hasDungeon)
+            throw new InvalidDataException("The Ultima I DOS dungeon view does not match the importer version.");
+        if ((source.ImporterVersion == TitleImporterVersion) != hasTitle)
+            throw new InvalidDataException("The Ultima I DOS title art does not match the importer version.");
 
         for (var i = 0; i < Inputs.Length; i++)
         {

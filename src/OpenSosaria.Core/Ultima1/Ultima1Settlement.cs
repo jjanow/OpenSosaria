@@ -10,6 +10,11 @@ public sealed record Ultima1SettlementState((int X, int Y) Position, OverworldMa
 
 public sealed record Ultima1SettlementRescue(bool TimeMachineDisclosed, (int X, int Y)? TimeMachinePlaced);
 
+/// <summary>Sounds of one settlement turn, in the order the DOS town pass makes them.</summary>
+/// <remarks>Each moved person steps (cue 4); a guard's attack swings (cue 7) and a landed blow hurts (cue 2).
+/// See docs/re/ultima1/dos-speaker.md.</remarks>
+public enum Ultima1SettlementSound { PersonStep, GuardSwing, PlayerHurt }
+
 public enum Ultima1SettlementUnlockOutcome
 {
     NoLock,
@@ -34,6 +39,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
     private readonly Ultima1SettlementActor[] actors = entry.Actors.ToArray();
     private readonly List<string> messages = [];
     private readonly List<Ultima1SettlementActor> guardAttacks = [];
+    private readonly List<Ultima1SettlementSound> sounds = [];
     private OverworldMap<byte> layout = entry.Layout;
     private bool alerted;
     private bool hasKey;
@@ -47,6 +53,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
     internal int TavernDrinks { get; set; }
     internal IReadOnlyList<string> Messages => messages;
     internal IReadOnlyList<Ultima1SettlementActor> GuardAttacks => guardAttacks;
+    internal IReadOnlyList<Ultima1SettlementSound> Sounds => sounds;
 
     internal byte CounterAt((int X, int Y) position) => layout.TryGetTerrain(position, out var tile) ? tile : (byte)0;
 
@@ -112,6 +119,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
     {
         messages.Clear();
         guardAttacks.Clear();
+        sounds.Clear();
     }
 
     internal OverworldOutcome? MovementBlocker((int X, int Y) destination, (int X, int Y) player) =>
@@ -156,6 +164,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
 
             Say(Ultima1Text.GuardAttacks);
             guardAttacks.Add(guard);
+            sounds.Add(Ultima1SettlementSound.GuardSwing);
             // The 1981 Apple II town check gives a second chance to evade.
             var defence = random.RollFraction() * character.Agility + 4 * character.ArmourIndex;
             if (defence > (IsTown ? 30 : 40) || (IsTown && random.RollFraction() > 0.75))
@@ -167,6 +176,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
             var damage = random.Roll(2, 15 + character.HitPoints / 128);
             if (text is not null)
                 messages.Add(FormattableString.Invariant($"{text.Read(GuardHitPrefix)}{damage}{text.Read(DamageSuffix)}"));
+            sounds.Add(Ultima1SettlementSound.PlayerHurt);
             character = character.WithHitPoints((ushort)Math.Clamp(character.HitPoints - damage, 0, Ultima1World.CounterCap));
             if (character.HitPoints == 0)
                 break;
@@ -308,7 +318,10 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
         var destination = (X: actor.X + WanderOffset(), Y: actor.Y + WanderOffset());
         var frame = Probe(destination, player);
         if (frame == Open)
+        {
             actors[slot] = actor with { X = destination.X, Y = destination.Y };
+            sounds.Add(Ultima1SettlementSound.PersonStep);
+        }
         return frame;
     }
 
@@ -335,6 +348,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
                 return false;
 
             actors[slot] = actor with { X = destination.X, Y = destination.Y };
+            sounds.Add(Ultima1SettlementSound.PersonStep);
             return true;
         }
     }

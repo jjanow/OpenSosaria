@@ -165,6 +165,8 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
             var cast = session.CastPrompt is not null;
             if (session.PollIdle())
             {
+                if (SoundOn)
+                    playCue(Ultima1SoundCue.PromptTimeout);
                 Report(ready ? session.LastReadyMessage : cast ? session.LastCastResult?.Text : Ui("Pass"));
                 changed = true;
             }
@@ -324,7 +326,10 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
                 session.StartReady();
                 break;
             case 'u' when session.AreaEntry is Ultima1SettlementEntry:
-                Report(session.UnlockSettlementCell() switch
+                var unlock = session.UnlockSettlementCell();
+                if (unlock == Ultima1SettlementUnlockOutcome.Unlocked && SoundOn)
+                    playCue(Ultima1SoundCue.ContainerOpened);
+                Report(unlock switch
                 {
                     Ultima1SettlementUnlockOutcome.NoLock => Ui("NoLock"),
                     Ultima1SettlementUnlockOutcome.NoKey => Ui("NeedKey"),
@@ -368,6 +373,10 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
             playCue(Ultima1SoundCue.Trap);
         if (response is { PlayDonationSound: true })
             playCue(Ultima1SoundCue.Donation);
+        if (response is { ContainerOpened: true } && SoundOn)
+            playCue(Ultima1SoundCue.ContainerOpened);
+        if (response is { CoffinAmbush: true } && SoundOn)
+            playCue(Ultima1SoundCue.CoffinAmbush);
         Report(response?.Text);
     }
 

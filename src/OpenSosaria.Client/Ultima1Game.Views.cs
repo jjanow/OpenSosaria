@@ -53,6 +53,11 @@ internal sealed partial class Ultima1Game
 
     private void DrawAttract()
     {
+        if (IigsAttract)
+        {
+            DrawIigsAttract();
+            return;
+        }
         var (title, detail) = startup.Stage switch
         {
             Ultima1StartupStage.Copyright => (Ui("Publisher"), startup.ShowsPublisherCaption ? Ui("Presents") : ""),
@@ -61,18 +66,21 @@ internal sealed partial class Ultima1Game
             Ultima1StartupStage.Castle => (Ui("GameTitle"), Ui("Subtitle")),
             _ => (Ui("GameTitle"), Ui("Credits"))
         };
-        var hasCastle = startup.Stage == Ultima1StartupStage.Castle ||
+        var hasCastle = startup.Stage == Ultima1StartupStage.Castle || DosTitle is not null ||
             (art.Iigs is not null && startup.Stage < Ultima1StartupStage.Transition);
         var artX = Width - Margin - 640;
         var titleY = hasCastle ? 260 : 266;
         view.Text(title, hasCastle ? Margin : 266, titleY, title: true);
         view.Text(detail, hasCastle ? Margin : 266, titleY + 36, Brass);
         if (startup.Stage == Ultima1StartupStage.Transition)
-            view.Text(Ui("DosConversion"), 266, titleY + 64, Muted);
+            view.Text(Ui("DosConversion"), hasCastle ? Margin : 266, titleY + 64, Muted);
         if (hasCastle)
         {
             view.Frame(new(artX - 1, 116, 642, 402), Panel);
-            view.AttractArt(startup.Stage, new(artX, 117, 640, 400));
+            if (DosTitle is { } dosTitle)
+                DrawDosTitle(dosTitle, new(artX, 117, 640, 400));
+            else
+                view.AttractArt(startup.Stage, new(artX, 117, 640, 400));
         }
         if (startup.Stage != Ultima1StartupStage.Transition)
             Add(new(hasCastle ? Margin : 266, titleY + 76, 216, 42), Ui("Continue"), () => Send('\r'),
@@ -276,8 +284,12 @@ internal sealed partial class Ultima1Game
         }
 
         var mapBox = new Rectangle(Margin, MapTop, MapWidth, MapHeight);
+        dosDungeonSeen = [];
         if (session.IsAlive && session.AreaEntry is Ultima1DungeonEntry dungeon)
-            DrawDungeon(dungeon, session, mapBox);
+        {
+            if (!DrawIigsDungeon(dungeon, mapBox))
+                DrawDungeon(dungeon, session, mapBox);
+        }
         else
             DrawSurfaceMap(play, session, mapBox);
 
@@ -297,7 +309,7 @@ internal sealed partial class Ultima1Game
     }
 
     private void DrawPlayMessages(Ultima1SurfaceClient play, Rectangle box, bool changedPage) =>
-        DrawMessages(play.Prompt is null ? play.Messages : play.PromptLines(), box, changedPage,
+        DrawMessages(play.Prompt is null ? play.Messages.Concat(dosDungeonSeen) : play.PromptLines(), box, changedPage,
             fromTop: play.Prompt is not null);
 
     private void DrawSurfaceMap(Ultima1SurfaceClient play, Ultima1Session session, Rectangle mapBox)
@@ -306,7 +318,7 @@ internal sealed partial class Ultima1Game
         var map = settlement ?? session.CaptureViewport();
         var size = MapWidth / map.Width;
         view.Frame(new(mapBox.Left - 1, mapBox.Top - 1, mapBox.Width + 2, mapBox.Height + 2), Panel);
-        if (!DrawIigsMap(session, settlement is not null, map, mapBox, size))
+        if (!DrawIigsMap(session, settlement is not null, map, mapBox, size) && !DrawDosDeath(session, mapBox))
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
         {

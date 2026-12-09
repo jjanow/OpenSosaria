@@ -6,7 +6,7 @@ using SkiaSharp;
 
 namespace OpenSosaria.Client;
 
-internal sealed class Ultima1Canvas : IDisposable
+internal sealed partial class Ultima1Canvas : IDisposable
 {
     internal const int Width = 1008;
     internal const int Height = 664;
@@ -53,8 +53,6 @@ internal sealed class Ultima1Canvas : IDisposable
     private readonly SKImage? iigsCells;
     private readonly SKImage? iigsFlight;
     private readonly IReadOnlyList<(int Width, int Height)>? iigsFlightSizes;
-    private readonly SKImage? iigsEnding;
-    private readonly SKImage? iigsEndingText;
     private readonly SKImage? iigsDeath;
 
     internal Ultima1Canvas(GraphicsDevice device, Ultima1DosArt art)
@@ -85,21 +83,19 @@ internal sealed class Ultima1Canvas : IDisposable
                 iigsFlight = LoadArt(flightSprites.Cells, transparent: Ultima1IigsFlight.TransparentIndex);
                 iigsFlightSizes = flightSprites.Sizes;
             }
-            if (iigs is { Ending: { } endingArt, EndingText: { } endingText })
-            {
-                iigsEnding = LoadArt(endingArt);
-                iigsEndingText = LoadArt(endingText);
-            }
+            LoadIigsAnimations(iigs);
             if (iigs.Death is { } death)
                 iigsDeath = LoadArt(death);
+            iigsDungeon = iigs.Dungeon;
         }
         if (art.Flight is { } flight)
         {
             ships = LoadArt(flight.Ships, CgaSprites);
             fighters = LoadArt(flight.Fighters, CgaSprites);
-            planet = LoadArt(flight.Planet, CgaSprites);
-            star = LoadArt(flight.Star, CgaSprites);
-            station = LoadArt(flight.Station, CgaSprites);
+            var dos = art.Iigs is null;
+            planet = LoadArt(flight.Planet, dos ? EgaShapePalette(Ultima1DosFlightArt.EgaPlanetColors) : CgaSprites);
+            star = LoadArt(flight.Star, dos ? EgaShapePalette(Ultima1DosFlightArt.EgaStarColors) : CgaSprites);
+            station = LoadArt(flight.Station, dos ? EgaShapePalette(Ultima1DosFlightArt.EgaStationColors) : CgaSprites);
         }
     }
 
@@ -210,11 +206,8 @@ internal sealed class Ultima1Canvas : IDisposable
             canvas.DrawImage(image, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
     }
 
-    internal void Ending(Rectangle bounds, bool revealed = true) =>
-        canvas.DrawImage(iigsEnding is null ? ending : revealed ? iigsEndingText! : iigsEnding, Bounds(bounds),
-            new SKSamplingOptions(SKFilterMode.Nearest));
-
-    internal bool HasIigsEnding => iigsEnding is not null;
+    internal void Ending(Rectangle bounds) =>
+        canvas.DrawImage(ending, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
 
     /// <summary>Draws the Vitesse death picture at twice its size, centred on black in the map area.</summary>
     internal bool IigsDeath(Rectangle bounds)
@@ -255,6 +248,18 @@ internal sealed class Ultima1Canvas : IDisposable
             new SKRect(0, from, size, to), Bounds(target), new SKSamplingOptions(SKFilterMode.Nearest));
     }
 
+    /// <summary>Draws EGA colour indices scaled to the bounds with nearest-neighbour sampling.</summary>
+    internal void EgaPixels(ReadOnlySpan<byte> pixels, int width, int height, Rectangle bounds)
+    {
+        using var source = new SKBitmap(width, height);
+        var colours = new SKColor[pixels.Length];
+        for (var i = 0; i < colours.Length; i++)
+            colours[i] = EgaPalette[pixels[i] & 15];
+        source.Pixels = colours;
+        using var image = SKImage.FromBitmap(source);
+        canvas.DrawImage(image, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
+    }
+
     internal bool HasIigsMap => iigsSurface is not null && iigsCells is not null;
 
     internal void IigsSurfaceTile(int frame, Rectangle bounds, bool masked) =>
@@ -262,9 +267,9 @@ internal sealed class Ultima1Canvas : IDisposable
 
     internal void IigsCell(int cell, Rectangle bounds) => DrawTile(iigsCells!, cell, bounds);
 
-    internal void FlightShip(Ultima1SpaceVessel vessel, Point origin, int scale)
+    internal void FlightShip(Ultima1SpaceVessel vessel, Point origin, int scale, bool flame = false)
     {
-        if (!DrawIigsFlight(Ultima1IigsFlight.Ship(vessel.Ship, vessel.Heading), ships!.Width,
+        if (!DrawIigsFlight(Ultima1IigsFlight.Ship(vessel.Ship, vessel.Heading, flame), ships!.Width,
             Ultima1DosFlightArt.SpriteHeight, origin, scale))
             DrawAtlasFrame(ships!, Ultima1DosFlightArt.ShipFrame(vessel), Ultima1DosFlightArt.SpriteHeight, origin, scale);
     }
@@ -282,15 +287,18 @@ internal sealed class Ultima1Canvas : IDisposable
             DrawFlightLandmark(planet, origin, scale);
     }
 
-    internal void FlightStar(Point origin, int scale)
+    internal void FlightStar(Point origin, int scale, int phase = 0)
     {
-        if (!DrawIigsFlight(Ultima1IigsFlight.Star, star!.Width, star.Height, origin, scale))
+        if (!DrawIigsAnimated(iigsStarPulse, phase, Ultima1IigsFlight.Star, star!.Width, star.Height, origin, scale) &&
+            !DrawIigsFlight(Ultima1IigsFlight.Star, star.Width, star.Height, origin, scale))
             DrawFlightLandmark(star, origin, scale);
     }
 
-    internal void FlightStation(Point origin, int scale)
+    internal void FlightStation(Point origin, int scale, bool lit = false)
     {
-        if (!DrawIigsFlight(Ultima1IigsFlight.Station, station!.Width, station.Height, origin, scale))
+        if (!DrawIigsAnimated(iigsStationLights, lit ? 1 : 0, Ultima1IigsFlight.Station, station!.Width, station.Height,
+                origin, scale) &&
+            !DrawIigsFlight(Ultima1IigsFlight.Station, station.Width, station.Height, origin, scale))
             DrawFlightLandmark(station, origin, scale);
     }
 
@@ -349,8 +357,7 @@ internal sealed class Ultima1Canvas : IDisposable
     public void Dispose()
     {
         iigsDeath?.Dispose();
-        iigsEndingText?.Dispose();
-        iigsEnding?.Dispose();
+        DisposeIigsAnimations();
         iigsFlight?.Dispose();
         iigsCells?.Dispose();
         iigsSurfaceMasked?.Dispose();
@@ -368,6 +375,7 @@ internal sealed class Ultima1Canvas : IDisposable
         settlement.Dispose();
         overworld.Dispose();
         castle.Dispose();
+        dosCellFont?.Dispose();
         heading.Dispose();
         body.Dispose();
         paint.Dispose();

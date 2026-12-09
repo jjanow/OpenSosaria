@@ -30,14 +30,25 @@ public class Ultima1IigsMusicTests
     }
 
     [Fact]
-    public void KeyRangesChooseTheFirstTopKeyAtOrAboveTheNote()
+    public void WavelistsChooseTheFirstOfSevenTopKeysAtOrAboveTheNote()
     {
-        var low = new Ultima1IigsKey(72, [new(0xe000, 8192, 124, 3, 8, 25)]);
-        var high = new Ultima1IigsKey(127, [new(0xc000, 8192, 124, 3, 0, 0)]);
-        var instrument = new Ultima1IigsInstrument(2, [low, high]);
+        var silent = new Ultima1IigsWave(0, 0, 0, 3, 0, 0);
+        var envelope = new Ultima1IigsEnvelope(127, 31, 127, 31, 127, 31, 127, 31, 0, 31, 0, 31, 31, 0, 0, 0);
+        var keys = Enumerable.Range(0, Ultima1IigsInstrument.WavelistCount)
+            .Select(i => new Ultima1IigsKey(i switch { 0 => 72, 1 => 100, _ => 0 }, 0, 0, 0, silent, silent)).ToArray();
+        var instrument = new Ultima1IigsInstrument(2, new(envelope, keys), new(envelope, keys));
 
-        Assert.Same(low, instrument.KeyFor(72));
-        Assert.Same(high, instrument.KeyFor(73));
-        Assert.Equal(8 + 25 / 60.0, low.Waves[0].RelativePitch, 6);
+        Assert.Equal(0, instrument.KeyIndexFor(72));
+        Assert.Equal(1, instrument.KeyIndexFor(73));
+        Assert.Equal(7, instrument.KeyIndexFor(101));
+    }
+
+    [Fact]
+    public void PitchOffsetCountsOctavesSemitonesAndEvenFineSteps()
+    {
+        Assert.Equal(8 * 64 + 24, new Ultima1IigsWave(0xe000, 5, 124, 3, 8, 25).PitchOffset);
+        Assert.Equal(768 + 2, new Ultima1IigsWave(0x600, 1, 92, 4, 0, 2).PitchOffset);
+        Assert.Equal(-2 * 768 + 11 * 64 + 56, new Ultima1IigsWave(0x1000, 4, 124, 1, 11, 57).PitchOffset);
+        Assert.Equal(8192, new Ultima1IigsWave(0xe000, 5, 124, 3, 8, 25).Size);
     }
 }

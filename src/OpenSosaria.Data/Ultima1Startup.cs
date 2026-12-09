@@ -34,7 +34,10 @@ public sealed class Ultima1Startup
     private const string OverworldMapKey = "rule-table/base/overworld-map";
     private const string SettlementLayoutsKey = "rule-table/base/settlement-layouts";
     private const int SlotCount = 4;
-    private const int AttractCycleTicks = 50 + 75 + 75 + 300;
+    /// <summary>DOS ticks given to the logo dissolve, which the original runs without a timer. [~]</summary>
+    public const int LogoDissolveTicks = 28;
+    private const int PublisherTicks = LogoDissolveTicks + 50;
+    private const int AttractCycleTicks = PublisherTicks + 75 + 75 + 300;
     private readonly ModuleResources resources;
     private readonly string moduleDirectory;
     private readonly string rosterDirectory;
@@ -66,7 +69,13 @@ public sealed class Ultima1Startup
     public Ultima1Session? Session { get; private set; }
     public Exception? FileError { get; private set; }
     public bool AllocationCue { get; private set; }
-    public bool ShowsPublisherCaption => Stage == Ultima1StartupStage.Copyright && titleTicks >= 5;
+    public bool ShowsPublisherCaption => Stage == Ultima1StartupStage.Copyright && titleTicks >= LogoDissolveTicks + 5;
+
+    /// <summary>Ticks spent in the current attract or transition panel.</summary>
+    public int TitleTicks => Stage <= Ultima1StartupStage.Transition ? titleTicks : 0;
+
+    /// <summary>Whether the publisher logo is still dissolving in; a key now goes straight to the transition.</summary>
+    public bool DissolvingLogo => Stage == Ultima1StartupStage.Copyright && titleTicks < LogoDissolveTicks;
 
     public Ultima1CharacterLabels ReadCharacterLabels() => Ultima1ModuleRules.ReadCharacterLabels(resources);
 
@@ -204,7 +213,7 @@ public sealed class Ultima1Startup
 
             var duration = Stage switch
             {
-                Ultima1StartupStage.Copyright => 50,
+                Ultima1StartupStage.Copyright => PublisherTicks,
                 Ultima1StartupStage.Castle => 300,
                 Ultima1StartupStage.Transition => 60,
                 _ => 75
@@ -242,10 +251,10 @@ public sealed class Ultima1Startup
         var slot = choice - '1';
         switch (Stage)
         {
-            case Ultima1StartupStage.Copyright:
+            case Ultima1StartupStage.Copyright when !DissolvingLogo:
                 queuedTitleKey = true;
                 break;
-            case Ultima1StartupStage.Publisher or Ultima1StartupStage.Credits or Ultima1StartupStage.Castle:
+            case Ultima1StartupStage.Copyright or Ultima1StartupStage.Publisher or Ultima1StartupStage.Credits or Ultima1StartupStage.Castle:
                 Stage = Ultima1StartupStage.Transition;
                 titleTicks = 0;
                 break;

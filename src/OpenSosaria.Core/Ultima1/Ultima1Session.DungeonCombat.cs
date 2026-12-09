@@ -90,7 +90,8 @@ public sealed partial class Ultima1Session
 
         var name = ReadDungeonCreatureName(text, creature);
         var verb = text.Read(damage == DungeonKillDamage ? DungeonCreatureDestroyed : DungeonCreatureKilled);
-        var message = hit + name + verb + CompleteDungeonQuest(creature, text) + "\n" +
+        var quest = CompleteDungeonQuest(creature, text);
+        var message = hit + name + verb + quest + "\n" +
             AwardDungeonCoin(random.Roll(2, 3 * dungeon.Depth + 10 + creature), text);
         var experience = random.Roll(2, dungeon.Depth * dungeon.Depth + 10);
         var totalExperience = unchecked((short)(Experience + experience));
@@ -105,10 +106,14 @@ public sealed partial class Ultima1Session
             Floor = new(Side, Side, cells),
             ExitHitPointAward = unchecked((ushort)(dungeon.ExitHitPointAward + 2 * experience))
         };
-        return new(Ultima1AttackOutcome.Killed, Damage: damage) { Dungeon = new(target, creature, message) };
+        return new(Ultima1AttackOutcome.Killed, Damage: damage)
+        {
+            Dungeon = new(target, creature, message) { QuestCompleted = quest is not null }
+        };
     }
 
-    private string CompleteDungeonQuest(short creature, Ultima1TextCatalogue text)
+    /// <summary>Marks the castle's quest done for its dungeon creature; null when the kill completes none.</summary>
+    private string? CompleteDungeonQuest(short creature, Ultima1TextCatalogue text)
     {
         var castle = creature switch
         {
@@ -119,7 +124,7 @@ public sealed partial class Ultima1Session
             _ => 0
         };
         if (castle == 0 || Character.CastleQuest(castle) != -1)
-            return "";
+            return null;
 
         Character = Character.WithCastleQuest(castle, 1);
         return "\n" + text.Read(DungeonQuestCompleted);

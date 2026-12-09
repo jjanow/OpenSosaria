@@ -16,6 +16,8 @@ public sealed partial class Ultima1Session
     public Ultima1SettlementState? CurrentSettlement => settlement?.Capture(areas.ActiveArea.State.Position);
     public IReadOnlyList<string> LastSettlementMessages => settlement?.Messages.ToArray() ?? [];
     public IReadOnlyList<Ultima1SettlementActor> LastGuardAttacks => settlement?.GuardAttacks.ToArray() ?? [];
+    /// <summary>The settlement pass's sounds in the last command: people's steps, then guard swings and landed blows.</summary>
+    public IReadOnlyList<Ultima1SettlementSound> LastSettlementSounds => settlement?.Sounds.ToArray() ?? [];
     public Ultima1SettlementRescue? LastSettlementRescue { get; private set; }
 
     /// <summary>Copies the entire settlement in draw order, including residents and the player.</summary>

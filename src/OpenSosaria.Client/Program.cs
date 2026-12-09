@@ -30,6 +30,9 @@ internal static class Program
             }
         }
 
+        if (args is ["--render-iigs-music", var musicModule, var songName, var secondsText, var wavePath])
+            return Ultima1IigsMusicRender.Run(musicModule, songName, secondsText, wavePath);
+
         if (args is ["--preview-title", _, ..] &&
             (args.Length == 2 || args is [_, _, "--character-rom", var romPath] && !string.IsNullOrWhiteSpace(romPath)) &&
             !string.IsNullOrWhiteSpace(args[1]))
@@ -65,10 +68,9 @@ internal static class Program
                 if (iigs is not null)
                     art = art with { Iigs = iigs.ReadArt() };
                 Directory.CreateDirectory(rosterPath);
-                var titleMusic = iigs?.ReadTitleMusic() is { } music ? Ultima1IigsMusicSynth.Render(music) : null;
                 using var game = new Ultima1Game(startup, art, audio is null ? null : audio.GetSample)
                 {
-                    IigsTitleMusic = titleMusic
+                    IigsMusic = iigs is null ? null : iigs.ReadMusic
                 };
                 game.Run();
                 return 0;

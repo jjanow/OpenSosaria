@@ -68,7 +68,7 @@ public sealed partial class Ultima1Session
             ChangeDungeonCell(dungeon, ahead, ambusher);
         }
 
-        return new(heading, false);
+        return new(heading, false) { CoffinAmbush = true };
     }
 
     private Ultima1OutdoorResponse UnlockDungeonChest(Ultima1DungeonEntry dungeon, Ultima1DungeonCell player,
@@ -85,7 +85,7 @@ public sealed partial class Ultima1Session
             return new(heading + "\n" + text.Read(DungeonChestTrap), false) { PlayTrapSound = Character.SoundEnabled };
         }
 
-        return new(heading + "\n" + LootDungeonContainer(dungeon, player, text), false);
+        return new(heading + "\n" + LootDungeonContainer(dungeon, player, text), false) { ContainerOpened = true };
     }
 
     private string LootDungeonContainer(Ultima1DungeonEntry dungeon, Ultima1DungeonCell cell, Ultima1TextCatalogue text)

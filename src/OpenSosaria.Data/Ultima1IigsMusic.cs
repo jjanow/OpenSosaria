@@ -1,24 +1,57 @@
+using System.Text.Json.Serialization;
+
 namespace OpenSosaria.Data;
 
 public enum Ultima1IigsMusicEventKind { NoteOff, NoteOn, Control, Restart }
+
+/// <summary>The nine Vitesse songs, numbered as in the program's song table (iigs-audio.md, songs).</summary>
+public enum Ultima1IigsSong { Title, Ending, Outdoors, Castles, Towns, Dungeons, Space, SpaceBattle, Chamber }
 
 /// <summary>One sequence event at its heartbeat tick (60 per second) from the start of the song.</summary>
 public readonly record struct Ultima1IigsMusicEvent(long Tick, Ultima1IigsMusicEventKind Kind, int Channel, int Note,
     int Value);
 
-/// <summary>One of a key range's two oscillators: a looped table in sound RAM and its tuning.</summary>
-public sealed record Ultima1IigsWave(int Address, int Size, int Volume, int Mode, int Semitones, int Sixtieths)
+/// <summary>One oscillator of a wavelist: a wave in sound RAM, its volume and its tuning (MIDI Synth wavelist).</summary>
+public sealed record Ultima1IigsWave(int Address, int SizeCode, int Volume, int Octave, int Semitone, int Fine)
 {
-    /// <summary>The pitch offset in semitones. [?] The sixtieths unit is inferred from the waves' tuning.</summary>
-    public double RelativePitch => Semitones + Sixtieths / 60.0;
+    public const int NormalOctave = 3;
+
+    [JsonIgnore]
+    public int Size => 256 << SizeCode;
+
+    /// <summary>The tuning offset in 1/64 semitones. Only the even part of the fine value counts.</summary>
+    [JsonIgnore]
+    public int PitchOffset => (Octave - NormalOctave) * 12 * 64 + Semitone * 64 + (Fine & 0x3e);
 }
 
-public sealed record Ultima1IigsKey(int TopKey, IReadOnlyList<Ultima1IigsWave> Waves);
+/// <summary>A wavelist: the note range's top key, the oscillator configuration, channel bits, detune and two oscillators.</summary>
+public sealed record Ultima1IigsKey(int TopKey, int Config, int Channel, int Detune, Ultima1IigsWave A, Ultima1IigsWave B);
 
-public sealed record Ultima1IigsInstrument(int Number, IReadOnlyList<Ultima1IigsKey> Keys)
+/// <summary>
+/// A generator's envelope record: levels 0–127 and rates 0–31 for attack, decay 1, decay 2, sustain (with the decay 3
+/// rate), release 1 and release 2, the release 3 rate, and the decay gain, velocity gain and pitch bend range.
+/// </summary>
+public sealed record Ultima1IigsEnvelope(int AttackLevel, int AttackRate, int Decay1Level, int Decay1Rate,
+    int Decay2Level, int Decay2Rate, int SustainLevel, int Decay3Rate, int Release1Level, int Release1Rate,
+    int Release2Level, int Release2Rate, int Release3Rate, int DecayGain, int VelocityGain, int PitchBendRange);
+
+public sealed record Ultima1IigsGenerator(Ultima1IigsEnvelope Envelope, IReadOnlyList<Ultima1IigsKey> Keys);
+
+public sealed record Ultima1IigsInstrument(int Number, Ultima1IigsGenerator First, Ultima1IigsGenerator Second)
 {
-    /// <summary>The key range that plays a MIDI note: the first whose top key is at or above it.</summary>
-    public Ultima1IigsKey KeyFor(int note) => Keys.FirstOrDefault(key => note <= key.TopKey) ?? Keys[^1];
+    public const int WavelistCount = 8;
+
+    /// <summary>
+    /// The wavelist that plays a note: the first of generator 1's first seven whose top key is at or above it, else
+    /// the eighth. Generator 2 uses the same wavelist number.
+    /// </summary>
+    public int KeyIndexFor(int note)
+    {
+        for (var i = 0; i < WavelistCount - 1; i++)
+            if (First.Keys[i].TopKey >= note)
+                return i;
+        return WavelistCount - 1;
+    }
 }
 
 public sealed record Ultima1IigsMusic(IReadOnlyList<Ultima1IigsMusicEvent> Events, ReadOnlyMemory<byte> Waves,

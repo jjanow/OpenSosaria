@@ -137,8 +137,9 @@ public static class Ultima1IigsFlight
         } + (thrust ? ThrustOffset : 0);
 
     /// <summary>
-    /// The cockpit view's enemy sprite. Vitesse has eight sizes chosen by its own range; the DOS rules have
-    /// seven approach steps, so step N uses size N + 1. [?] The original range-to-step relation is unchecked.
+    /// The cockpit view's enemy sprite. Vitesse has eight sizes chosen by its own range model, which has no
+    /// DOS counterpart; the DOS rules have seven approach stages, and stage N uses size N + 1, the size whose
+    /// width is closest to that stage's DOS hit width.
     /// </summary>
     public static int Target(int appearance) => Math.Clamp(appearance + 1, FarthestTarget, NearestTarget);
 }

@@ -31,17 +31,26 @@ public class Ultima1IigsPlaybackTests
             [9] = new(10000, new byte[] { 128, 129 })
         });
 
-        var trap = Assert.IsType<Ultima1SoundSample>(playback.GetSample(Ultima1SoundCue.Trap));
+        var hit = Assert.IsType<Ultima1SoundSample>(playback.GetSample(Ultima1SoundCue.AttackHit));
         var damaged = Assert.IsType<Ultima1SoundSample>(playback.GetSample(Ultima1SoundCue.PlayerDamaged));
 
-        Assert.Same(trap.Pcm, damaged.Pcm);
-        Assert.Equal(10000, trap.SampleRate);
-        Assert.Equal(new byte[] { 0, 0, 0, 1 }, trap.Pcm);
+        Assert.Same(hit.Pcm, damaged.Pcm);
+        Assert.Equal(10000, hit.SampleRate);
+        Assert.Equal(new byte[] { 0, 0, 0, 1 }, hit.Pcm);
     }
 
     [Theory]
     [InlineData((int)Ultima1SoundCue.GuardAttack, 1u)]
-    [InlineData((int)Ultima1SoundCue.Rejection, 2u)]
+    [InlineData((int)Ultima1SoundCue.Rejection, 13u)]
+    [InlineData((int)Ultima1SoundCue.PromptTimeout, 3u)]
+    [InlineData((int)Ultima1SoundCue.AlienFired, 6u)]
+    [InlineData((int)Ultima1SoundCue.Donation, 8u)]
+    [InlineData((int)Ultima1SoundCue.Resurrection, 8u)]
+    [InlineData((int)Ultima1SoundCue.Reward, 8u)]
+    [InlineData((int)Ultima1SoundCue.PlayerDamaged, 9u)]
+    [InlineData((int)Ultima1SoundCue.ContainerOpened, 10u)]
+    [InlineData((int)Ultima1SoundCue.Trap, 14u)]
+    [InlineData((int)Ultima1SoundCue.CoffinAmbush, 17u)]
     [InlineData((int)Ultima1SoundCue.SpellFailed, 2u)]
     [InlineData((int)Ultima1SoundCue.BlockedMove, 3u)]
     [InlineData((int)Ultima1SoundCue.Collision, 4u)]
@@ -66,5 +75,21 @@ public class Ultima1IigsPlaybackTests
         var playback = new Ultima1IigsPlayback(samples);
 
         Assert.Equal(8000 + (int)sample * 100, Assert.IsType<Ultima1SoundSample>(playback.GetSample(cue)).SampleRate);
+    }
+
+    [Fact]
+    public void EffectsTheOriginalWaitsAroundAreQueued()
+    {
+        var samples = Enumerable.Range(1, 18).ToDictionary(id => (uint)id,
+            id => new Ultima1IigsSample(8000, new byte[] { 128 }));
+        var playback = new Ultima1IigsPlayback(samples);
+
+        Assert.True(playback.GetSample(Ultima1SoundCue.PlayerDamaged)!.Value.Queued);
+        Assert.True(playback.GetSample(Ultima1SoundCue.CoffinAmbush)!.Value.Queued);
+        Assert.True(playback.GetSample(Ultima1SoundCue.AttackHit)!.Value.Queued);
+        Assert.False(playback.GetSample(Ultima1SoundCue.AttackMissed)!.Value.Queued);
+        Assert.False(playback.GetSample(Ultima1SoundCue.GuardAttack)!.Value.Queued);
+        Assert.Null(playback.GetSample(Ultima1SoundCue.DungeonQuest));
+        Assert.Null(playback.GetSample(Ultima1SoundCue.SignpostQuest));
     }
 }

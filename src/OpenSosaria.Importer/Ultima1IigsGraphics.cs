@@ -225,9 +225,12 @@ internal static class Ultima1IigsGraphics
         return pixels;
     }
 
-    private static uint[] ReadPalette(Apple2GsResourceFork fork, uint paletteId)
+    internal static uint[] ReadPalette(Apple2GsResourceFork fork, uint paletteId) =>
+        DecodePalette(fork.Read(ArtType, paletteId).Span);
+
+    /// <summary>Sixteen little-endian words of four-bit red, green and blue, as 24-bit RGB.</summary>
+    internal static uint[] DecodePalette(ReadOnlySpan<byte> palette)
     {
-        var palette = fork.Read(ArtType, paletteId).Span;
         if (palette.Length != PaletteLength)
             throw new InvalidDataException("Invalid Vitesse palette.");
         var colors = new uint[16];

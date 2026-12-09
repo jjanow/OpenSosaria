@@ -7,8 +7,11 @@ internal sealed partial class Ultima1SurfaceClient
 {
     private Ultima1CastResult? cuedCast;
     private Ultima1CastleAudienceResult? cuedAudience;
-    private long cuedGuardTurn = -1;
     private Ultima1SpaceCommand? lastSpaceCommand;
+    private bool shieldHitCued;
+
+    /// <summary>The flight command of the last key the flight accepted, or null for other keys.</summary>
+    internal Ultima1SpaceCommand? LastSpaceCommand => lastSpaceCommand;
 
     private void PlayResultCues()
     {
@@ -31,12 +34,6 @@ internal sealed partial class Ultima1SurfaceClient
             if (audience.Outcome == Ultima1CastleAudienceOutcome.QuestRewarded)
                 playCue(Ultima1SoundCue.QuestCompleted);
         }
-
-        if (session.LastGuardAttacks.Count > 0 && cuedGuardTurn != session.Turns)
-        {
-            cuedGuardTurn = session.Turns;
-            playCue(Ultima1SoundCue.GuardAttack);
-        }
     }
 
     private void PlaySpaceCommandCue(Ultima1SpaceFlight flight, Ultima1SpaceCommand? command)
@@ -52,13 +49,16 @@ internal sealed partial class Ultima1SurfaceClient
 
     private void PlaySpaceEventCue(Ultima1SpaceEvent flightEvent)
     {
+        var hitCued = shieldHitCued;
+        shieldHitCued = false;
         if (session.Space is { Character.SoundEnabled: false })
             return;
         Ultima1SoundCue? cue = flightEvent switch
         {
             Ultima1SpaceEvent.Docked => Ultima1SoundCue.Docked,
             Ultima1SpaceEvent.EnemyDestroyed => Ultima1SoundCue.EnemyDestroyed,
-            Ultima1SpaceEvent.ShieldHit or Ultima1SpaceEvent.ShieldsDepleted => Ultima1SoundCue.ShipHit,
+            // Drained shields at launch; a drain in flight is cued with the alien hit that caused it.
+            Ultima1SpaceEvent.ShieldsDepleted when !hitCued => Ultima1SoundCue.ShipHit,
             Ultima1SpaceEvent.Collision or Ultima1SpaceEvent.FatalViewCollision => Ultima1SoundCue.Collision,
             Ultima1SpaceEvent.Incinerated => Ultima1SoundCue.Incinerated,
             Ultima1SpaceEvent.Landed => Ultima1SoundCue.Landed,

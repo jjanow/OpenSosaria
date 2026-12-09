@@ -6,6 +6,28 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-09, Ultima I prompt timeout and light-speed sounds.** The Apple IIGS Vitesse remake gives up on a
+  prompt after five seconds and plays its blocked-move sample. OpenSosaria keeps the DOS rules base's
+  own prompt deadline and plays that sample when it passes. In the DOS pack, the jump to light speed clicks its
+  frames one per flight frame after the jump, because the Client does not show the jump animation.
+- **2026-12-09, Ultima I dungeon view with the Apple IIGS pack.** With the Vitesse pack selected,
+  the Client draws dungeons with the 1994 Apple IIGS edition's corridor lines and creature, chest and
+  coffin pictures, but over the 1987 DOS retail remake's floor. That floor has no trapdoor cells, so the
+  view never shows one. The Client keeps its depth and facing line above the view. The original prints those
+  and the name of what it sees in its own text areas. Without the pack, or with a pack imported
+  before this change, the DOS presentation remains.
+- **2026-12-09, Ultima I Vitesse music envelopes.** The 1994 Apple IIGS Vitesse edition plays its songs
+  through Apple's MIDI Synth tool, whose envelope steps are tool constants. OpenSosaria derives each step
+  from the sweep times Apple's MIDI Synth reference publishes, which differ from the tool's steps by up to
+  about 4%. For notes below 36, where the tool's decay-gain lookup reads past its table, no extra decay
+  step is added. With decay gain 1 the tool also adds none there; the one other instrument that plays such
+  notes already decays instantly. The Client plays
+  the songs in mono as a stock IIGS does. These rules are always active.
+- **2026-12-09, Ultima I DOS title.** The 1987 DOS retail remake shows a title screen while it
+  loads the castle picture, dissolves the publisher logo in as fast as the processor allows and prints
+  its captions in the display adapter's font. OpenSosaria skips the loading screen, spreads the
+  dissolve over 28 timer ticks (about 1.5 seconds), draws the captions in its own monospaced font in
+  the same text cells, and picks the castle pennant frames with its own random numbers.
 - **2026-12-08, Ultima I idle creature flicker.** While waiting for a command, the 1987 DOS retail
   remake flickers outdoor creatures using the game's own random numbers, so later combat and
   encounter rolls depend on how long the player waits. OpenSosaria flickers them with a separate

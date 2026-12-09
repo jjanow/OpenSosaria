@@ -11,6 +11,46 @@ public sealed class Ultima1StartupTests : IDisposable
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("opensosaria-ultima1-startup-");
 
     [Fact]
+    public void KeyDuringLogoDissolveGoesStraightToTransition()
+    {
+        var startup = OpenTitle();
+        startup.AdvanceTitle(Ultima1Startup.LogoDissolveTicks - 1);
+        Assert.True(startup.DissolvingLogo);
+        Press(startup, ConsoleKey.Enter);
+        Assert.Equal(Ultima1StartupStage.Transition, startup.Stage);
+        startup.AdvanceTitle(60);
+        Assert.Equal(Ultima1StartupStage.Menu, startup.Stage);
+    }
+
+    [Fact]
+    public void KeyAfterDissolveWaitsForThePublisherPanelToEnd()
+    {
+        var startup = OpenTitle();
+        startup.AdvanceTitle(Ultima1Startup.LogoDissolveTicks + 4);
+        Assert.False(startup.DissolvingLogo);
+        Assert.False(startup.ShowsPublisherCaption);
+        startup.AdvanceTitle(1);
+        Assert.True(startup.ShowsPublisherCaption);
+        Press(startup, ConsoleKey.Enter);
+        Assert.Equal(Ultima1StartupStage.Copyright, startup.Stage);
+        startup.AdvanceTitle(44);
+        Assert.Equal(Ultima1StartupStage.Copyright, startup.Stage);
+        startup.AdvanceTitle(1);
+        Assert.Equal(Ultima1StartupStage.Transition, startup.Stage);
+    }
+
+    [Fact]
+    public void AttractCycleReturnsToTheDissolveAfterTheCastle()
+    {
+        var startup = OpenTitle();
+        startup.AdvanceTitle(Ultima1Startup.LogoDissolveTicks + 50 + 75 + 75);
+        Assert.Equal(Ultima1StartupStage.Castle, startup.Stage);
+        startup.AdvanceTitle(300);
+        Assert.Equal(Ultima1StartupStage.Copyright, startup.Stage);
+        Assert.True(startup.DissolvingLogo);
+    }
+
+    [Fact]
     public void EmptyRosterCanReturnToMenuOrCreateAndContinueInSlotOne()
     {
         var startup = OpenMenu();
@@ -191,6 +231,15 @@ public sealed class Ultima1StartupTests : IDisposable
     {
         using var slot = File.OpenRead(SlotPath(fileName));
         return Ultima1DosSave.Read(slot);
+    }
+
+    private Ultima1Startup OpenTitle()
+    {
+        Directory.CreateDirectory(RosterPath);
+        var module = Path.Combine(root.FullName, "module");
+        if (!Directory.Exists(module))
+            WriteModule(module);
+        return Ultima1Startup.Load(module, RosterPath, Clock);
     }
 
     private Ultima1Startup OpenMenu()

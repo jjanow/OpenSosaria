@@ -1617,6 +1617,7 @@ public sealed class Ultima1SessionTests
 
         Assert.Equal(Ultima1AttackOutcome.Killed, attack.Outcome);
         Assert.Equal(((1, 2), (short)9), (attack.Dungeon!.Position!.Value, attack.Dungeon.CreatureIndex!.Value));
+        Assert.True(attack.Dungeon.QuestCompleted);
         Assert.Equal((4u, (ushort)13, (ushort)18, (ushort)100), (surface.Turns, surface.Coin, surface.Experience,
             surface.Character.HitPoints));
         Assert.Empty(surface.LastDungeonAttacks);
@@ -1687,7 +1688,7 @@ public sealed class Ultima1SessionTests
         }), hitPoints: 100);
         surface.Enter();
 
-        surface.TakeAction(Ultima1OutdoorCommand.Open);
+        Assert.True(surface.TakeAction(Ultima1OutdoorCommand.Open).CoffinAmbush);
 
         var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
         Assert.Equal((short)4, Assert.Single(surface.LastDungeonAttacks).CreatureIndex);
@@ -1720,6 +1721,8 @@ public sealed class Ultima1SessionTests
         var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
         Assert.Equal(3u, surface.Turns);
         Assert.Equal(sound && trapped, response.PlayTrapSound);
+        Assert.Equal(!trapped, response.ContainerOpened);
+        Assert.False(response.CoffinAmbush);
         Assert.False(response.PlayRejectionSound);
         Assert.Equal(!trapped, surface.IsAlive);
         Assert.Equal(!trapped, surface.Coin > 0);
@@ -1967,6 +1970,7 @@ public sealed class Ultima1SessionTests
 
         surface.TakeAction(OverworldAction.Wait);
 
+        Assert.Empty(surface.LastSettlementSounds);
         Assert.Equal(new Ultima1SettlementActor(19, 20, 17, 1), surface.CurrentSettlement!.Actors[0]);
         Assert.Equal(2, surface.CaptureCharacter().GetWeaponQuantity(15));
         Assert.Equal(2, surface.CaptureCharacter().GetWeaponQuantity(14));
@@ -1989,6 +1993,10 @@ public sealed class Ultima1SessionTests
         Assert.Equal(new Ultima1SettlementActor(-1, 127, 17, 1), state.Actors[0]);
         Assert.Equal(new Ultima1SettlementActor(17, 22, 14, 500), state.Actors[2]);
         Assert.Equal(new[] { state.Actors[1], state.Actors[3] }, surface.LastGuardAttacks);
+        Assert.Equal(
+            [Ultima1SettlementSound.PersonStep, Ultima1SettlementSound.GuardSwing, Ultima1SettlementSound.PlayerHurt,
+                Ultima1SettlementSound.GuardSwing],
+            surface.LastSettlementSounds);
         Assert.Equal(3, surface.Character.HitPoints);
         Assert.Equal(1, surface.Experience);
         Assert.Equal(2u, surface.Turns);
@@ -2006,6 +2014,7 @@ public sealed class Ultima1SessionTests
         Assert.Equal(Ultima1AttackOutcome.Killed, surface.Attack(OverworldAction.East).Outcome);
 
         Assert.Single(surface.LastGuardAttacks);
+        Assert.Equal([Ultima1SettlementSound.GuardSwing], surface.LastSettlementSounds);
         Assert.Equal(12, surface.Character.HitPoints);
     }
 

@@ -18,6 +18,11 @@ public enum Ultima1SpaceEvent
     ShieldHit, Collision, ShieldsDepleted, Incinerated, Landed, ViewBlockedAtBerth
 }
 
+/// <summary>Sounds of one flight step, in the order the DOS program makes them (docs/re/ultima1/dos-speaker.md).</summary>
+/// <remarks>A front-view frame clicks at its start and end; an alien that shoots fires before its hit roll.
+/// The jump to light speed draws all its frames in one command. Command cues follow these.</remarks>
+public enum Ultima1SpaceSound { Frame, AlienFired, ShieldHit }
+
 public readonly record struct Ultima1SpaceVessel(Ultima1SpaceShip Ship, Ultima1SpaceHeading Heading,
     (int X, int Y) Position, int Fuel, int Shields);
 
@@ -50,6 +55,7 @@ public sealed partial class Ultima1SpaceFlight
     private readonly Sector[,] sectors = new Sector[SectorCount, SectorCount];
     private readonly Ultima1Random random;
     private readonly (int X, int Y)[] stars = new (int X, int Y)[40];
+    private readonly List<Ultima1SpaceSound> sounds = [];
     private Vessel player;
     private (int X, int Y) reticleStep;
     private int originalSpeed;
@@ -88,6 +94,8 @@ public sealed partial class Ultima1SpaceFlight
     public Ultima1SpaceStage Stage { get; private set; }
     public Ultima1SpaceView View { get; private set; }
     public Ultima1SpaceEvent LastEvent { get; private set; }
+    /// <summary>The flight sounds of the last poll or key, before the command's own cues.</summary>
+    public IReadOnlyList<Ultima1SpaceSound> LastSounds => sounds.ToArray();
     public (int X, int Y) SectorPosition { get; private set; } = HomeSector;
     public (int X, int Y) Drift { get; private set; }
     public (int X, int Y) Reticle { get; private set; } = ReticleCenter;
@@ -130,6 +138,7 @@ public sealed partial class Ultima1SpaceFlight
         if (Stage != Ultima1SpaceStage.Flight)
             return;
         LastEvent = Ultima1SpaceEvent.None;
+        sounds.Clear();
         StepFlight();
         if (Stage == Ultima1SpaceStage.Flight && ++idlePolls == IdlePollLimit)
         {
@@ -145,6 +154,7 @@ public sealed partial class Ultima1SpaceFlight
             throw new ArgumentOutOfRangeException(nameof(command));
 
         LastEvent = Ultima1SpaceEvent.None;
+        sounds.Clear();
         switch (Stage)
         {
             case Ultima1SpaceStage.LiftOff:
