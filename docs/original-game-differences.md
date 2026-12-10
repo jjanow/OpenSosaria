@@ -6,6 +6,18 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-09, Ultima I DOS text glyphs in the chamber notices and ending.** The 1987 DOS retail remake
+  prints the time-machine panels, the defeat and victory notices and the restart line in the display
+  adapter's 8 by 8 ROM font, which is not part of the game files. With the DOS pack the Client prints the
+  same characters in the same text cells and colours with a monospace face fitted to each cell, and draws
+  its own diamond for the gem marks. Everything around the text matches the original.
+- **2026-12-09, Ultima I flight messages and labels.** The 1987 DOS retail remake keeps every line in its
+  message window during flight (the board line, the countdown, the lift-off line, then each event) and uses
+  abbreviated counter labels. With the DOS pack the Client prints the countdown, the lift-off line and the
+  shield-drained line as the original does (read from the player's `SPACE.EXE`, importer 1.8.0), but its flight
+  panel shows only the current event, its own wording for the other flight events, and its own counter labels
+  (Shields, Fuel, Experience, Coin). The Vitesse pack keeps the Client's lift-off and shields-depleted wording.
+
 - **2026-12-09, Ultima I prompt timeout and light-speed sounds.** The Apple IIGS Vitesse remake gives up on a
   prompt after five seconds and plays its blocked-move sample. OpenSosaria keeps the DOS rules base's
   own prompt deadline and plays that sample when it passes. In the DOS pack, the jump to light speed clicks its
@@ -17,12 +29,10 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   and the name of what it sees in its own text areas. Without the pack, or with a pack imported
   before this change, the DOS presentation remains.
 - **2026-12-09, Ultima I Vitesse music envelopes.** The 1994 Apple IIGS Vitesse edition plays its songs
-  through Apple's MIDI Synth tool, whose envelope steps are tool constants. OpenSosaria derives each step
-  from the sweep times Apple's MIDI Synth reference publishes, which differ from the tool's steps by up to
-  about 4%. For notes below 36, where the tool's decay-gain lookup reads past its table, no extra decay
-  step is added. With decay gain 1 the tool also adds none there; the one other instrument that plays such
-  notes already decays instantly. The Client plays
-  the songs in mono as a stock IIGS does. These rules are always active.
+  through Apple's MIDI Synth tool, and OpenSosaria uses the tool's own envelope steps. For notes below 36,
+  where the tool's decay-gain lookup reads past its table, no extra decay step is added. With decay gain 1
+  the tool also adds none there; the one other instrument that plays such notes already decays instantly.
+  The Client plays the songs in mono as a stock IIGS does. These rules are always active.
 - **2026-12-09, Ultima I DOS title.** The 1987 DOS retail remake shows a title screen while it
   loads the castle picture, dissolves the publisher logo in as fast as the processor allows and prints
   its captions in the display adapter's font. OpenSosaria skips the loading screen, spreads the

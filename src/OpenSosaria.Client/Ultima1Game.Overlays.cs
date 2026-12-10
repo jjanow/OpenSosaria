@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Xna.Framework;
 using OpenSosaria.Core;
 using OpenSosaria.Data;
@@ -41,7 +42,7 @@ internal sealed partial class Ultima1Game
             return;
         }
 
-        view.Frame(plot, OverlayBackground);
+        view.Frame(Outside(plot), OverlayBackground);
         if (flight.Stage == Ultima1SpaceStage.SectorScan)
             DrawSectorScan(flight, plot);
         else if (flight.Stage == Ultima1SpaceStage.LiftOff)
@@ -49,14 +50,38 @@ internal sealed partial class Ultima1Game
         else
             DrawFlightPlot(flight, plot);
 
-        view.Text(flightLine, Margin + 11, 448, Brass);
+        if (art.Iigs is null)
+            DrawDosFlightStatus(flight);
+        else
+            view.Text(flightLine, Margin + 11, 448, Brass);
         string? prompt = flight.Stage == Ultima1SpaceStage.ShipChoice ? Ui("ChooseBerth") : null;
-        var lines = new[] { play.SpaceEvent == Ultima1SpaceEvent.None ? null : Ui("SpaceEvent" + play.SpaceEvent), prompt };
+        var countdown = flight.Stage == Ultima1SpaceStage.LiftOff ? play.CountdownLine(flight.Countdown) : null;
+        var lines = new[] { countdown, play.SpaceEventLine(play.SpaceEvent), prompt };
         DrawMessages(lines.OfType<string>(), new(Margin, 473, MapWidth, 153), changedPage, fromTop: true);
         DrawOptions(play.Choices());
         if (play.UsesDirections)
             DrawDirectionButtons();
     }
+
+    /// <summary>
+    /// The DOS flight status: SPACE prints shields (06fb) and fuel (0682) in place of hits and food, light red below
+    /// 100, beside experience and coin. The vessel and sector move to the sidebar.
+    /// </summary>
+    private void DrawDosFlightStatus(Ultima1SpaceFlight flight)
+    {
+        var vessel = flight.Ship;
+        var character = flight.Character;
+        DrawCounters([
+            (Ui("Shields"), unchecked((ushort)vessel.Shields), true), (Ui("Fuel"), unchecked((ushort)vessel.Fuel), true),
+            (Ui("Experience"), character.Experience, false), (Ui("Coin"), character.Coin, false)
+        ], FlightStatusTop, FlightStatusHeight);
+        view.Text(Ui("FlightPosition", Ui(vessel.Ship.ToString()), flight.SectorPosition.X + 1,
+            flight.SectorPosition.Y + 1), Sidebar, 118, Brass);
+    }
+
+    // Below the 304-pixel flight plot and its frame, above the message panel.
+    private const int FlightStatusTop = MapTop + FlightHeight + 5;
+    private const int FlightStatusHeight = 36;
 
     private void DrawFlightPlot(Ultima1SpaceFlight flight, Rectangle plot)
     {
@@ -174,14 +199,26 @@ internal sealed partial class Ultima1Game
         DrawOptions(play.Choices());
         if (scene is Ultima1MondainStage.EndingImage or Ultima1MondainStage.Complete)
         {
-            var textTop = DrawIigsEnding() ?? DrawDosEnding();
-            DrawText(string.Join("\n", encounter.SceneLines.Select(line => line.Text)), Margin, textTop, MapWidth);
+            if (art.Iigs is null)
+                DrawDosEnding(encounter.SceneLines);
+            else
+            {
+                // A Vitesse pack without its own ending shows the DOS picture in the Client layout.
+                var textTop = DrawIigsEnding() ?? DrawDosEndingPicture();
+                DrawText(string.Join("\n", encounter.SceneLines.Select(line => line.Text)), Margin, textTop, MapWidth);
+            }
             if (scene == Ultima1MondainStage.Complete)
                 Add(new(Sidebar + 24, 157, 240, 42), Ui("ClosePreview"), Exit, pad ? null : Ui("EscapeKey"));
             return;
         }
 
         var panel = new Rectangle(Margin, MapTop, MapWidth, MapHeight);
+        if (art.Iigs is null && play.ZtatsPage is null &&
+            scene is Ultima1MondainStage.Arrival or Ultima1MondainStage.Defeat or Ultima1MondainStage.Victory)
+        {
+            DrawDosChamberNotice(play, encounter, panel, changedPage);
+            return;
+        }
         if (scene is Ultima1MondainStage.Arrival or Ultima1MondainStage.Defeat)
         {
             var lines = encounter.SceneLines.Select(line => line.Text).ToList();
@@ -203,13 +240,7 @@ internal sealed partial class Ultima1Game
             return;
         }
 
-        view.Frame(panel, OverlayBackground);
-        const int tile = 32;
-        for (var row = 0; row < Ultima1MondainEncounter.Height; row++)
-        for (var col = 0; col < Ultima1MondainEncounter.Width; col++)
-            if (encounter.TryGetFrame((col, row), out var frame))
-                view.ChamberTile(frame, new(panel.X + col * tile, panel.Y + row * tile, tile, tile));
-
+        DrawChamber(encounter, panel);
         DrawStatus(character.HitPoints, character.Food, character.Experience, character.Coin);
         var messageBox = new Rectangle(Margin, 473, MapWidth, 153);
         if (scene == Ultima1MondainStage.Victory)
@@ -219,4 +250,61 @@ internal sealed partial class Ultima1Game
         if (play.UsesDirections)
             DrawDirectionButtons();
     }
+
+    // The frame sits one pixel outside the 608 by 288 view, as for the outdoor map, so it never covers art.
+    private void DrawChamber(Ultima1MondainEncounter encounter, Rectangle panel)
+    {
+        view.Frame(Outside(panel), OverlayBackground);
+        const int tile = 32;
+        for (var row = 0; row < Ultima1MondainEncounter.Height; row++)
+        for (var col = 0; col < Ultima1MondainEncounter.Width; col++)
+            if (encounter.TryGetFrame((col, row), out var frame))
+                view.ChamberTile(frame, new(panel.X + col * tile, panel.Y + row * tile, tile, tile));
+    }
+
+    /// <summary>
+    /// The DOS time-machine panels, defeat and victory notices: MONDAIN clears a box over what the view shows
+    /// (the outdoor map before the chamber, the chamber after) and prints each line at its text cell.
+    /// </summary>
+    private void DrawDosChamberNotice(Ultima1SurfaceClient play, Ultima1MondainEncounter encounter, Rectangle panel,
+        bool changedPage)
+    {
+        var arrival = encounter.Stage == Ultima1MondainStage.Arrival;
+        if (arrival)
+            DrawSurfaceMap(play, play.Session, panel);
+        else
+            DrawChamber(encounter, panel);
+
+        var (screen, scale) = DosScreen(panel);
+        view.DosTextBox(screen, scale, arrival ? Ultima1DosChamberScreen.PanelBox : Ultima1DosChamberScreen.NoticeBox,
+            Ultima1DosChamberScreen.OutlineColor);
+        foreach (var line in encounter.SceneLines)
+            view.DosCells(screen, scale, line.Column, line.Row, line.Text, Ultima1DosChamberScreen.TextColor);
+        if (encounter.ShowArrivalGems)
+            for (var gem = 0; gem < Ultima1DosChamberScreen.GemColors.Length; gem++)
+                view.DosDiamond(screen, scale, Ultima1DosChamberScreen.GemColumn(gem), Ultima1DosChamberScreen.GemRow,
+                    Ultima1DosChamberScreen.GemColors[gem]);
+
+        var character = encounter.Character;
+        DrawStatus(character.HitPoints, character.Food, character.Experience, character.Coin);
+        var messageBox = new Rectangle(Margin, 473, MapWidth, 153);
+        // The original keeps the command lines (and the defeat announcement) in its message window under the box.
+        if (encounter.ContinuePrompt is { } prompt)
+            DrawMessages([.. play.Messages, prompt], messageBox, changedPage, fromTop: false);
+        else
+            DrawMessages(play.Messages, messageBox, changedPage, fromTop: false);
+    }
+
+    /// <summary>The Client position of the DOS screen's top-left pixel when the view (8, 8) fills the panel.</summary>
+    internal static (Point Screen, int Scale) DosScreen(Rectangle view)
+    {
+        var scale = view.Width / DosViewWidth;
+        return (new(view.X - DosViewLeft * scale, view.Y - DosViewTop * scale), scale);
+    }
+
+    private const int DosViewLeft = 8;
+    private const int DosViewTop = 8;
+    private const int DosViewWidth = 304;
+
+    internal static Rectangle Outside(Rectangle art) => new(art.X - 1, art.Y - 1, art.Width + 2, art.Height + 2);
 }

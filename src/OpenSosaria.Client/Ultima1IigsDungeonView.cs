@@ -20,15 +20,17 @@ internal sealed class Ultima1IigsDungeonView
 
     private readonly byte[] screen;
     private readonly Func<int, int, Ultima1IigsDungeonCell> read;
+    private readonly Ultima1IigsDungeonRows rows;
     private readonly IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures;
     private int penX, penY;
     private byte colour = LineColour;
 
     private Ultima1IigsDungeonView(byte[] screen, Func<int, int, Ultima1IigsDungeonCell> read,
-        IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures)
+        Ultima1IigsDungeonRows rows, IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures)
     {
         this.screen = screen;
         this.read = read;
+        this.rows = rows;
         this.pictures = pictures;
     }
 
@@ -37,14 +39,16 @@ internal sealed class Ultima1IigsDungeonView
 
     /// <summary>
     /// Draws the view from <paramref name="x"/>, <paramref name="y"/> facing (<paramref name="dx"/>,
-    /// <paramref name="dy"/>) into <paramref name="screen"/>, which the caller has cleared.
+    /// <paramref name="dy"/>) into <paramref name="screen"/>, which the caller has cleared, using the
+    /// imported feature <paramref name="rows"/>.
     /// </summary>
     internal static Ultima1IigsDungeonView Draw(byte[] screen, Func<int, int, Ultima1IigsDungeonCell> read,
-        int x, int y, int dx, int dy, IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures)
+        int x, int y, int dx, int dy, Ultima1IigsDungeonRows rows,
+        IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures)
     {
         if (screen.Length != ScreenWidth * ScreenHeight)
             throw new ArgumentException("The view draws into a full 320x200 screen.", nameof(screen));
-        var view = new Ultima1IigsDungeonView(screen, read, pictures);
+        var view = new Ultima1IigsDungeonView(screen, read, rows, pictures);
         view.DrawCorridor(x, y, dx, dy);
         return view;
     }
@@ -103,9 +107,9 @@ internal sealed class Ultima1IigsDungeonView
                 if (IsWallFace(right))
                     SideWall(d, WallRight);
                 if (left == Door)
-                    SideDoor(d, x => x);
+                    SideDoor(d, rows.DoorNear, rows.DoorFar);
                 if (right == Door)
-                    SideDoor(d, Mirror);
+                    SideDoor(d, rows.DoorNearRight, rows.DoorFarRight);
                 if (!IsWallFace(left))
                     SideOpening(d, WallLeft, IsWallFace(At(d + 1).Code));
                 if (!IsWallFace(right))
@@ -184,21 +188,21 @@ internal sealed class Ultima1IigsDungeonView
         Line(side(d), WallBottom(d + 1));
     }
 
-    private void SideDoor(int d, Func<int, int> side)
+    private void SideDoor(int d, Func<int, int> near, Func<int, int> far)
     {
-        Move(side(DoorNear(d)), NearFloor(d));
-        Line(side(DoorNear(d)), WallTop(d + 1));
-        Line(side(DoorFar(d)), DoorTop(d));
-        Line(side(DoorFar(d)), FarFloor(d));
+        Move(near(d), rows.NearFloor(d));
+        Line(near(d), WallTop(d + 1));
+        Line(far(d), rows.DoorTop(d));
+        Line(far(d), rows.FarFloor(d));
     }
 
     private void FloorHole(int d, Func<int, int> level)
     {
-        Move(Inset(d), level(NearFloor(d)));
-        Line(DoorFar(d + 1), level(FarFloor(d)));
-        Line(Mirror(DoorFar(d + 1)), level(FarFloor(d)));
-        Line(Mirror(Inset(d)), level(NearFloor(d)));
-        Line(Inset(d), level(NearFloor(d)));
+        Move(rows.Inset(d), level(rows.NearFloor(d)));
+        Line(rows.DoorFar(d + 1), level(rows.FarFloor(d)));
+        Line(rows.DoorFarRight(d + 1), level(rows.FarFloor(d)));
+        Line(rows.InsetRight(d), level(rows.NearFloor(d)));
+        Line(rows.Inset(d), level(rows.NearFloor(d)));
     }
 
     // Facing east or west the ladder is seen edge on, as one upright at the centre.
@@ -206,16 +210,16 @@ internal sealed class Ultima1IigsDungeonView
     {
         if (edgeOn)
         {
-            Move(ViewCentre, NearFloor(d));
-            Line(ViewCentre, Flip(NearFloor(d)));
+            Move(ViewCentre, rows.NearFloor(d));
+            Line(ViewCentre, Flip(rows.NearFloor(d)));
             return;
         }
 
-        int left = DoorFar(d + 2), right = Mirror(DoorFar(d + 2));
-        Move(left, NearFloor(d));
-        Line(left, Flip(NearFloor(d)));
-        Move(right, NearFloor(d));
-        Line(right, Flip(NearFloor(d)));
+        int left = rows.DoorFar(d + 2), right = rows.DoorFarRight(d + 2);
+        Move(left, rows.NearFloor(d));
+        Line(left, Flip(rows.NearFloor(d)));
+        Move(right, rows.NearFloor(d));
+        Line(right, Flip(rows.NearFloor(d)));
         var rung = (Step(d) >> 2) + WallTop(d);
         for (var i = 0; i < LadderRungs; i++)
         {
@@ -228,12 +232,12 @@ internal sealed class Ultima1IigsDungeonView
     private void Field(int d)
     {
         colour = ForceFieldColour;
-        var bar = DoorTop(d) - (Step(d) >> 2);
+        var bar = rows.DoorTop(d) - (Step(d) >> 2);
         for (var i = 0; i < FieldBars; i++)
         {
             bar += Step(d);
-            Move(DoorNear(d), bar);
-            Line(Mirror(DoorNear(d)), bar);
+            Move(rows.DoorNear(d), bar);
+            Line(rows.DoorNearRight(d), bar);
         }
         colour = LineColour;
     }

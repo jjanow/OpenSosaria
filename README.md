@@ -28,7 +28,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**Akalabeth is the playable game in [OpenSosaria v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).**
+**[OpenSosaria v1.1.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.1.0) plays Akalabeth and Ultima I.**
+Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
 class selection, the opening shop, overworld movement, town shopping, first-person dungeon exploration
@@ -40,15 +41,15 @@ Headless sessions can load startup text and start character creation and the ope
 module. Headless tests also cover surface turns, dungeon generation and combat, and the castle audience
 through knighthood.
 
-**Ultima I is playable from startup through the ending in the development Client.** The importer
-reads the 25 files of the 1987 retail DOS remake.
+**Ultima I plays from startup through the ending**, with the rules of the 1987 retail DOS remake. The importer
+reads its 25 files. The DOS presentation is the default; the Apple IIGS Vitesse presentation is optional.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
-### Run the Ultima I preview
+### Run Ultima I
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
-If you imported Ultima I before the importer added the headless rule resources, reimport into a new
-directory and keep your existing roster. A fresh import also supplies the original chamber response to Kill.
+If you imported Ultima I with a development build, import again into a new directory and keep your
+existing roster: v1.1.0 imports carry the IBM PC/XT speaker timing and the flight text.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import ultima1-dos ultima1-module
@@ -74,13 +75,15 @@ Modules from an older importer still load, but show the earlier title and dungeo
 If you also own the Vitesse Apple IIGS edition, you can use its startup plates, maps, town art, flight sprites,
 dungeon view and creature pictures, death and ending pictures, sampled sounds and all nine songs with the DOS
 rules and roster. Extract `UltimaI` with CiderPress II's NAPS preservation mode.
-Pass the resulting resource fork (the filename ending in `#b3db02r`) to both the import and verify commands
-with `--iigs-resource-fork <file>`. Use a new module directory. Add `--dos-presentation` to the Client
+Pass the resulting resource fork (the filename ending in `#b3db02r`) with `--iigs-resource-fork <file>`, followed
+by the program file (the data fork, ending in `#b3db02`) with `--iigs-program <file>`, to both the import and
+verify commands. Use a new module directory. A module made with only the resource fork keeps the DOS dungeon
+view until you import again with both files. Add `--dos-presentation` to the Client
 command to use the DOS title and speaker cues with that module.
 
 ### Run Akalabeth
 
-Download the v1.0.0 source archive and [build with the .NET 10 SDK](#build-and-test). Import your D13 into
+Download the latest release's source archive and [build with the .NET 10 SDK](#build-and-test). Import your D13 into
 a new or empty directory. The verifier rebuilds the disk and its file payloads from the module and compares
 each block with your image.
 

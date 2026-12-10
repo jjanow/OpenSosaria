@@ -63,6 +63,22 @@ public sealed class Ultima1DosTitleTests
         Assert.Equal(2, pixels.Sum(pixel => pixel));
     }
 
+    [Theory]
+    [InlineData(-5, 12)]
+    [InlineData(0, 12)]
+    [InlineData(99, 12)]
+    [InlineData(100, 11)]
+    [InlineData(9999, 11)]
+    public void DrawsHitsAndFoodBelowOneHundredInLightRed(short value, int color) =>
+        Assert.Equal(color, Ultima1DosStatus.HitsOrFoodColor(value));
+
+    [Fact]
+    public void DrawsTheSkullAndStationInWhite()
+    {
+        Assert.Equal(15, Ultima1DosDeath.Color);
+        Assert.Equal(15, Ultima1DosFlightArt.EgaStationColors[3]);
+    }
+
     private static Ultima1DosTitle MakeTitle((byte[] Logo, byte[] Pennants, Ultima1DosTitlePanels Panels) decoded) =>
         new(new(Ultima1DosTitle.LogoWidth, Ultima1DosTitle.LogoHeight, 1, decoded.Logo),
             new(7, 7, 3, decoded.Pennants), decoded.Panels);

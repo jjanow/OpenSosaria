@@ -81,11 +81,29 @@ internal sealed partial class Ultima1Game
     private long? iigsEndingStart;
     private int iigsEndingStep = -1;
 
-    private int DrawDosEnding()
+    /// <summary>
+    /// The DOS ending owns the whole screen (MONDAIN 1f31 clears 320 by 200): NIF.BIN fills the top 168 rows and
+    /// the restart line follows at its text cell. Drawn at twice its size left of the sidebar.
+    /// </summary>
+    private void DrawDosEnding(IReadOnlyList<Ultima1MondainLine> lines)
+    {
+        var screen = DosEndingScreen;
+        view.Fill(screen, SkiaSharp.SKColors.Black);
+        view.Ending(new(screen.X, screen.Y, screen.Width, view.EndingHeight * DosEndingScale));
+        foreach (var line in lines)
+            view.DosCells(screen.Location, DosEndingScale, line.Column, line.Row, line.Text,
+                Ultima1DosChamberScreen.TextColor);
+    }
+
+    private int DrawDosEndingPicture()
     {
         view.Ending(new(Margin, MapTop, 640, 336));
         return 495;
     }
+
+    private const int DosEndingScale = 2;
+    internal static readonly Rectangle DosEndingScreen =
+        new((Sidebar - 320 * DosEndingScale) / 2, MapTop, 320 * DosEndingScale, 200 * DosEndingScale);
 
     /// <summary>Shows the Vitesse ending picture at its current fade step and returns the text top.</summary>
     private int? DrawIigsEnding()

@@ -17,5 +17,5 @@ public sealed class Ultima1SoundPlayerTests
     [InlineData(false, false, false, 1, true)]
     public void NewSamplesWaitOrReplaceAsTheirQueueFlagsSay(bool queued, bool currentQueued, bool playing, int waiting,
         bool waits) =>
-        Assert.Equal(waits, Ultima1SoundPlayer.Waits(queued, currentQueued, playing, waiting));
+        Assert.Equal(waits, Ultima1CueQueue<int>.Waits(queued, currentQueued, playing, waiting));
 }

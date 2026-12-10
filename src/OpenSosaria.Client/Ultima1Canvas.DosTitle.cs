@@ -56,25 +56,71 @@ internal sealed partial class Ultima1Canvas
             canvas.DrawImage(image, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
         }
 
-        // The original prints through the adapter's ROM font; each character keeps its text cell here.
         var scale = bounds.Width / ScreenWidth;
+        foreach (var line in lines)
+            DosCells(bounds.Location, scale, line.Column, line.Row, line.Text, line.Color);
+    }
+
+    /// <summary>
+    /// Prints text in the DOS 40 by 25 text cells of a screen whose top-left pixel is at <paramref name="screen"/>.
+    /// The original prints through the adapter's ROM font, which is not in the player's files, so each character
+    /// keeps its cell here in a stretched monospace face.
+    /// </summary>
+    internal void DosCells(Point screen, int scale, int column, int row, string text, int color)
+    {
         if (dosCellFont is null)
         {
             // Stretch a monospace face so each glyph fills its cell, as the adapter's 8 by 8 font does.
             dosCellFont = new(SKTypeface.FromFamilyName("monospace", SKFontStyle.Bold), CellSize * scale + 3);
             dosCellFont.ScaleX = (CellSize - 1) * scale / dosCellFont.MeasureText("M");
         }
-        foreach (var line in lines)
+        paint.Color = EgaPalette[color];
+        var cell = CellSize * scale;
+        for (var i = 0; i < text.Length; i++)
         {
-            paint.Color = EgaPalette[line.Color];
-            for (var i = 0; i < line.Text.Length; i++)
-            {
-                var x = bounds.X + (line.Column + i) * CellSize * scale + CellSize * scale / 2;
-                var baseline = bounds.Y + (line.Row + 1) * CellSize * scale - 3;
-                canvas.DrawText(line.Text[i].ToString(), x, baseline, SKTextAlign.Center, dosCellFont, paint);
-            }
+            var left = screen.X + (column + i) * cell;
+            var top = screen.Y + row * cell;
+            // The adapter's glyphs never leave their cell; clip the stand-in face's ascenders and descenders.
+            canvas.Save();
+            canvas.ClipRect(new SKRect(left, top, left + cell, top + cell));
+            canvas.DrawText(text[i].ToString(), left + cell / 2, top + cell - 3, SKTextAlign.Center, dosCellFont, paint);
+            canvas.Restore();
         }
     }
+
+    /// <summary>Draws a filled diamond in one DOS text cell, standing in for the adapter's character 4.</summary>
+    internal void DosDiamond(Point screen, int scale, int column, int row, int color)
+    {
+        var cell = CellSize * scale;
+        var (left, top) = (screen.X + column * cell, screen.Y + row * cell);
+        using var path = new SKPath();
+        path.MoveTo(left + cell / 2f, top);
+        path.LineTo(left + cell - scale, top + cell / 2f - scale / 2f);
+        path.LineTo(left + cell / 2f, top + cell - scale);
+        path.LineTo(left, top + cell / 2f - scale / 2f);
+        path.Close();
+        paint.Color = EgaPalette[color];
+        canvas.Save();
+        canvas.ClipRect(new SKRect(left, top, left + cell, top + cell));
+        canvas.DrawPath(path, paint);
+        canvas.Restore();
+    }
+
+    /// <summary>Clears a DOS text box to black and draws its one-pixel outline, at the screen's scale.</summary>
+    internal void DosTextBox(Point screen, int scale, Ultima1DosTextBox box, int outlineColor)
+    {
+        Fill(DosScreenRect(screen, scale, box.Cleared), SKColors.Black);
+        var outline = DosScreenRect(screen, scale, box.Outline);
+        paint.Color = EgaPalette[outlineColor];
+        canvas.DrawRect(outline.X, outline.Y, outline.Width, scale, paint);
+        canvas.DrawRect(outline.X, outline.Bottom - scale, outline.Width, scale, paint);
+        canvas.DrawRect(outline.X, outline.Y, scale, outline.Height, paint);
+        canvas.DrawRect(outline.Right - scale, outline.Y, scale, outline.Height, paint);
+    }
+
+    /// <summary>The Client rectangle covering an inclusive DOS screen rectangle.</summary>
+    internal static Rectangle DosScreenRect(Point screen, int scale, Ultima1DosScreenRect rect) =>
+        new(screen.X + rect.Left * scale, screen.Y + rect.Top * scale, rect.Width * scale, rect.Height * scale);
 
     private void DrawDissolvedLogo(Ultima1DosTitle title, byte[] screen, int steps)
     {

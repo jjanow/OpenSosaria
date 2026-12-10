@@ -24,6 +24,7 @@ internal sealed partial class Ultima1Canvas : IDisposable
         new(85, 85, 85), new(85, 85, 255), new(85, 255, 85), new(85, 255, 255),
         new(255, 85, 85), new(255, 85, 255), new(255, 255, 85), new(255, 255, 255)
     ];
+    internal static SKColor Ega(int index) => EgaPalette[index];
     private static readonly SKColor[] CgaSprites =
         [SKColors.Transparent, new(85, 255, 255), new(255, 85, 255), SKColors.White];
 
@@ -205,6 +206,8 @@ internal sealed partial class Ultima1Canvas : IDisposable
         if (image is not null)
             canvas.DrawImage(image, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));
     }
+
+    internal int EndingHeight => ending.Height;
 
     internal void Ending(Rectangle bounds) =>
         canvas.DrawImage(ending, Bounds(bounds), new SKSamplingOptions(SKFilterMode.Nearest));

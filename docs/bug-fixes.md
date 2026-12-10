@@ -47,6 +47,32 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-09, Ultima I chamber, time machine and ending layout.** The chamber view's frame covered the
+  outermost pixels of the art, in both packs; it now sits one pixel outside, as for the outdoor map. With the DOS
+  pack, the four time-machine panels, the defeat notice and the victory announcement listed their lines in the
+  Client's message panel. They now appear as in the 1987 DOS retail remake: a black box with a blue outline over
+  the outdoor map or the chamber, each line light cyan at its original text position, with the coloured gem marks
+  under R, G, B and W. The ending now fills a 640 by 400 screen with the picture and the restart line at its
+  original position, beside the sidebar instead of under it.
+- **2026-12-09, Ultima I flight status with the DOS pack.** Flight showed a one-line readout. It now shows
+  shields, fuel, experience and coin as the DOS remake does, shields and fuel in light red below 100. The
+  countdown and a lift-off line stay in the message log in both packs, and with the DOS pack the death and
+  resurrection notices follow the earlier lines instead of replacing them.
+
+- **2026-12-09, Ultima I DOS lift-off and space death.** With the DOS pack the Client printed its own
+  lift-off line and added its own shields-depleted line when a flight ended for lack of shields, and the death
+  screen that followed labelled the zeroed counters Hits and Food. The 1987 DOS retail remake prints its own
+  lift-off line, says nothing when its launch check finds no shields, prints a shield-drained line before the
+  other shield deaths, and keeps its shield and fuel labels until resurrection ends. The DOS pack now does the
+  same, with the two lines and the countdown separator read from the player's `SPACE.EXE`. Import the DOS files
+  again (importer 1.8.0) to get the original lines; older modules keep the Client's wording. The Vitesse pack is
+  unchanged.
+- **2026-12-09, Ultima I DOS speaker pace.** The DOS pack timed the speaker routines' byte delay loops
+  by the 8086 instruction table. Steps, hits, creature attacks, swings, spells, gunfire and space
+  frames therefore played about a quarter shorter and higher than on the IBM PC/XT, the machine whose
+  pace the DOS pack follows. Importer 1.7.0 times those loops at 25.5 clocks per count, measured on an
+  emulated 4.77 MHz XT running the 1987 DOS retail programs. Refusals, bumps and failed spells were already at XT pace. Import the DOS
+  files again to update older modules.
 - **2026-12-09, Ultima I sound cues.** The Vitesse pack played its spell-failure sample for refused
   commands and its hit sample for chest traps, and a new sample cut off a hit that should follow the
   one before it. Refusals now use the refusal sample, a chest trap the explosion, and hits wait as in

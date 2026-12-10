@@ -293,12 +293,17 @@ internal sealed partial class Ultima1Game
         else
             DrawSurfaceMap(play, session, mapBox);
 
-        DrawStatus(session.Character.HitPoints, session.Food, session.Experience, session.Coin);
+        DrawStatus(session.Character.HitPoints, session.Food, session.Experience, session.Coin,
+            flightLabels: art.Iigs is null && play.ShowsFlightStatusLabels);
         var messageBox = new Rectangle(Margin, 473, MapWidth, 153);
         if (session.Resurrection is { } resurrection)
         {
-            DrawMessages(new[] { resurrection.DeathNotice, resurrection.ResurrectionNotice }.OfType<string>(),
-                messageBox, changedPage, fromTop: true);
+            var notices = new[] { resurrection.DeathNotice, resurrection.ResurrectionNotice }.OfType<string>();
+            // The DOS message window scrolls the notices in under the lines before them (such as a lift-off).
+            if (art.Iigs is null)
+                DrawMessages([.. play.Messages, .. notices], messageBox, changedPage, fromTop: false);
+            else
+                DrawMessages(notices, messageBox, changedPage, fromTop: true);
         }
         else
             DrawPlayMessages(play, messageBox, changedPage);
@@ -317,7 +322,7 @@ internal sealed partial class Ultima1Game
         var settlement = session.IsAlive ? session.CaptureSettlementViewport() : null;
         var map = settlement ?? session.CaptureViewport();
         var size = MapWidth / map.Width;
-        view.Frame(new(mapBox.Left - 1, mapBox.Top - 1, mapBox.Width + 2, mapBox.Height + 2), Panel);
+        view.Frame(Outside(mapBox), Panel);
         if (!DrawIigsMap(session, settlement is not null, map, mapBox, size) && !DrawDosDeath(session, mapBox))
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
@@ -338,23 +343,35 @@ internal sealed partial class Ultima1Game
 
     }
 
-    private void DrawStatus(ushort hits, ushort food, ushort experience, ushort coin)
+    /// <summary>
+    /// The four status counters. With <paramref name="flightLabels"/> the hits and food rows keep the shield and
+    /// fuel labels SPACE printed, as after a death in flight (OUT's death routine does not redraw the labels).
+    /// </summary>
+    private void DrawStatus(ushort hits, ushort food, ushort experience, ushort coin, bool flightLabels = false) =>
+        DrawCounters([
+            (flightLabels ? Ui("Shields") : Ui("Hits"), hits, true), (flightLabels ? Ui("Fuel") : Ui("Food"), food, true),
+            (Ui("Experience"), experience, false), (Ui("Coin"), coin, false)
+        ], 420, 42);
+
+    private void DrawCounters((string Label, ushort Value, bool LowWarning)[] counters, int top, int height)
     {
-        (string Label, ushort Value)[] counters =
-        [
-            (Ui("Hits"), hits), (Ui("Food"), food),
-            (Ui("Experience"), experience), (Ui("Coin"), coin)
-        ];
+        var dos = art.Iigs is null;
         var width = MapWidth / counters.Length;
         for (var i = 0; i < counters.Length; i++)
         {
-            var bounds = new Rectangle(Margin + i * width, 420, width, 42);
+            var bounds = new Rectangle(Margin + i * width, top, width, height);
             view.Frame(bounds, Panel);
-            view.Text(counters[i].Label, bounds.X + 10, bounds.Y + 26, Muted);
+            var baseline = bounds.Y + height / 2 + 5;
+            view.Text(counters[i].Label, bounds.X + 10, baseline, Muted);
             var number = unchecked((short)counters[i].Value).ToString();
-            view.Text(number, bounds.Right - 10 - view.Measure(number), bounds.Y + 26, Brass);
+            view.Text(number, bounds.Right - 10 - view.Measure(number), baseline,
+                dos ? Ultima1Canvas.Ega(DosCounterColor(counters[i].Value, counters[i].LowWarning)) : Brass);
         }
     }
+
+    // The DOS programs draw hits and food below 100 in the low colour and every other counter in the normal one.
+    internal static int DosCounterColor(ushort value, bool lowWarning) =>
+        lowWarning ? Ultima1DosStatus.HitsOrFoodColor(unchecked((short)value)) : Ultima1DosStatus.NormalColor;
 
     private void DrawOptions(IReadOnlyList<Ultima1Choice> choices)
     {

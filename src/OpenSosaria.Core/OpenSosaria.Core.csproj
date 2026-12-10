@@ -3,5 +3,7 @@
     <InternalsVisibleTo Include="OpenSosaria.Data" />
     <InternalsVisibleTo Include="OpenSosaria.Core.Tests" />
     <InternalsVisibleTo Include="OpenSosaria.Data.Tests" />
+    <!-- Client session tests build a Core session directly, as Core.Tests do. -->
+    <InternalsVisibleTo Include="OpenSosaria.Client.Tests" />
   </ItemGroup>
 </Project>

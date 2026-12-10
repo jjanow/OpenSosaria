@@ -127,6 +127,8 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
 
     internal bool Advance(int ticks)
     {
+        if (session.IsAlive)
+            flightDeath = false;
         if (IsHandoff)
             return false;
         if (session.Space is { } space)

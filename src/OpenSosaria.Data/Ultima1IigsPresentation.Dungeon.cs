@@ -7,6 +7,17 @@ public sealed partial class Ultima1IigsPresentation
 {
     internal const string DungeonSlot = "dungeon-sprites";
     internal const string DungeonEncoding = "indexed8-untouched255";
+    internal const string DungeonRowsSlot = "dungeon-rows";
+    internal const string DungeonRowsDoorNear = "doorNear";
+    internal const string DungeonRowsDoorFar = "doorFar";
+    internal const string DungeonRowsInset = "inset";
+    internal const string DungeonRowsNearFloor = "nearFloor";
+    internal const string DungeonRowsFarFloor = "farFloor";
+    internal const string DungeonRowsDoorTop = "doorTop";
+    internal const string DungeonRowsDoorNearRight = "doorNearRight";
+    internal const string DungeonRowsDoorFarRight = "doorFarRight";
+    internal const string DungeonRowsInsetRight = "insetRight";
+    private const int MaximumRowLength = 16;
     private const int MaximumColour = 0xff_ffff;
 
     private Ultima1IigsDungeonArt ReadDungeon() => resources.Read(GetBinding(DungeonSlot), art =>
@@ -44,7 +55,29 @@ public sealed partial class Ultima1IigsPresentation
                 offset += width * height;
             }
         }
-        return new Ultima1IigsDungeonArt(palette, spritePalettes, frames);
+        return new Ultima1IigsDungeonArt(palette, spritePalettes, frames, ReadDungeonRows());
+    });
+
+    private Ultima1IigsDungeonRows ReadDungeonRows() => resources.Read(GetBinding(DungeonRowsSlot), rows =>
+    {
+        ValidateFields(rows, "Apple IIGS dungeon rows", DungeonRowsDoorNear, DungeonRowsDoorFar, DungeonRowsInset,
+            DungeonRowsNearFloor, DungeonRowsFarFloor, DungeonRowsDoorTop, DungeonRowsDoorNearRight,
+            DungeonRowsDoorFarRight, DungeonRowsInsetRight);
+        return new Ultima1IigsDungeonRows(X(DungeonRowsDoorNear), X(DungeonRowsDoorFar), X(DungeonRowsInset),
+            Y(DungeonRowsNearFloor), Y(DungeonRowsFarFloor), Y(DungeonRowsDoorTop), X(DungeonRowsDoorNearRight),
+            X(DungeonRowsDoorFarRight), X(DungeonRowsInsetRight));
+
+        int[] X(string name) => Row(name, Ultima1IigsDungeon.ViewRight);
+        int[] Y(string name) => Row(name, Ultima1IigsDungeon.ViewBottom);
+        int[] Row(string name, int maximum)
+        {
+            var row = RequiredProperty(rows, name, JsonValueKind.Array);
+            if (row.GetArrayLength() is 0 or > MaximumRowLength)
+                throw new InvalidDataException("Invalid Apple IIGS dungeon row length.");
+            return row.EnumerateArray().Select(value => value.ValueKind == JsonValueKind.Number &&
+                value.TryGetInt32(out var v) && v >= 0 && v <= maximum ? v :
+                throw new InvalidDataException("Invalid Apple IIGS dungeon row value.")).ToArray();
+        }
     });
 
     private static uint[] ReadColours(JsonElement palette)

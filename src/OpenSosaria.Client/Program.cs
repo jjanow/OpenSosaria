@@ -1,3 +1,4 @@
+using System.Globalization;
 using OpenSosaria.Data;
 
 namespace OpenSosaria.Client;
@@ -56,14 +57,14 @@ internal static class Program
         }
 
         if (args is ["--preview-ultima1", var modulePath, var rosterPath, ..] &&
-            (args.Length == 3 || args is [_, _, _, "--dos-presentation"]) &&
+            TryReadPreviewOptions(args.AsSpan(3), out var dosPresentation, out var clock) &&
             !string.IsNullOrWhiteSpace(modulePath) && !string.IsNullOrWhiteSpace(rosterPath))
         {
             try
             {
-                var startup = Ultima1Startup.Load(modulePath, rosterPath);
+                var startup = Ultima1Startup.Load(modulePath, rosterPath, clock);
                 var art = Ultima1DosArt.Load(modulePath);
-                var iigs = args.Length == 3 ? Ultima1IigsPresentation.Load(modulePath) : null;
+                var iigs = dosPresentation ? null : Ultima1IigsPresentation.Load(modulePath);
                 var audio = iigs is null ? null : new Ultima1IigsPlayback(iigs.ReadSamples());
                 if (iigs is not null)
                     art = art with { Iigs = iigs.ReadArt() };
@@ -84,7 +85,37 @@ internal static class Program
 
         Console.Error.WriteLine(
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
-            "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation]]");
+            "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh]]");
         return 2;
+    }
+
+    // --clock freezes the local time the session reads, so the clock-seeded dungeon contents can be repeated in
+    // screen checks against an original whose clock helper is patched to the same value.
+    internal static bool TryReadPreviewOptions(ReadOnlySpan<string> options, out bool dosPresentation,
+        out TimeProvider? clock)
+    {
+        dosPresentation = false;
+        clock = null;
+        for (var i = 0; i < options.Length; i++)
+        {
+            if (options[i] == "--dos-presentation" && !dosPresentation)
+                dosPresentation = true;
+            else if (options[i] == "--clock" && clock is null && i + 1 < options.Length &&
+                     TimeSpan.TryParseExact(options[i + 1], @"hh\:mm\:ss\.ff", CultureInfo.InvariantCulture, out var time))
+            {
+                clock = new FixedClock(time);
+                i++;
+            }
+            else
+                return false;
+        }
+        return true;
+    }
+
+    private sealed class FixedClock(TimeSpan time) : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override DateTimeOffset GetUtcNow() => new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero) + time;
     }
 }

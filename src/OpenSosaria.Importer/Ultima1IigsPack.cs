@@ -9,16 +9,22 @@ internal static class Ultima1IigsPack
 {
     internal const string SourceManifestPath = "sources/" + PackId + "/source.json";
     internal const string ForkBlock = "ultima-i-resource-fork";
+    internal const string ProgramBlock = "ultima-i-program";
     private const string ForkPath = "sources/" + PackId + "/" + ForkBlock + ".bin";
+    private const string ProgramPath = "sources/" + PackId + "/" + ProgramBlock + ".bin";
+    private const string Adapter = "ultima1-iigs-forks-v1";
+    // 1.1.0 reads the dungeon feature rows from the program file (the data fork) and retains it.
+    private const string ImporterVersion = "1.1.0";
     private const int MaximumForkLength = 800 * 1024;
 
-    internal static void Export(string resourceFork, Dictionary<string, byte[]> output)
+    internal static void Export(string resourceFork, string programFile, Dictionary<string, byte[]> output)
     {
         using var input = File.OpenRead(resourceFork);
         if (input.Length is <= 0 or > MaximumForkLength)
             throw new InvalidDataException("Expected the extracted Vitesse UltimaI resource fork.");
         var bytes = new byte[input.Length];
         input.ReadExactly(bytes);
+        var program = ReadProgram(programFile);
 
         var fork = new Apple2GsResourceFork(bytes);
         var index = new List<ResourceIndex>();
@@ -35,8 +41,9 @@ internal static class Ultima1IigsPack
         AddImage(DeathSlot, art.Death);
         AddFlight(art.Flight, art.FlightSizes);
         AddDungeon(Ultima1IigsDungeonSprites.Decode(fork));
+        AddDungeonRows(Ultima1IigsProgram.ReadDungeonRows(program));
         var bandWaves = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var song in Ultima1IigsMusic.DecodeSongs(fork))
+        foreach (var song in Ultima1IigsMusic.DecodeSongs(fork, program))
             AddMusic(MusicSlot(song.Id), song);
         for (uint id = 1; id <= SampleCount; id++)
         {
@@ -49,10 +56,10 @@ internal static class Ultima1IigsPack
 
         output.Add(PackPath, Json(new PackManifest(PackId, index.ToArray(), bindings)));
         output.Add(ForkPath, bytes);
-        var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
-        output.Add(SourceManifestPath, Json(new SourceManifest("apple-iigs", "vitesse-1994",
-            "ultima1-iigs-resource-fork-v1", "1.0.0", [new("UltimaI.resource", ForkBlock)],
-            [new(ForkBlock, bytes.Length, hash, [new("raw", bytes.Length, Path: ForkPath)])])));
+        output.Add(ProgramPath, program);
+        output.Add(SourceManifestPath, Json(new SourceManifest("apple-iigs", "vitesse-1994", Adapter, ImporterVersion,
+            [new("UltimaI.resource", ForkBlock), new("UltimaI", ProgramBlock)],
+            [RawBlock(ForkBlock, bytes, ForkPath), RawBlock(ProgramBlock, program, ProgramPath)])));
 
         void AddImage(string slot, Ultima1IigsGraphics.Image image, string? sharedData = null)
         {
@@ -95,6 +102,20 @@ internal static class Ultima1IigsPack
             output.Add(dataPath, frames.SelectMany(frame => frame.Pixels).ToArray());
         }
 
+        void AddDungeonRows(Ultima1IigsDungeonRows rows) => Add("table", DungeonRowsSlot, Json(
+            new Dictionary<string, IReadOnlyList<int>>
+            {
+                [DungeonRowsDoorNear] = rows.DoorNearRow,
+                [DungeonRowsDoorFar] = rows.DoorFarRow,
+                [DungeonRowsInset] = rows.InsetRow,
+                [DungeonRowsNearFloor] = rows.NearFloorRow,
+                [DungeonRowsFarFloor] = rows.FarFloorRow,
+                [DungeonRowsDoorTop] = rows.DoorTopRow,
+                [DungeonRowsDoorNearRight] = rows.DoorNearRightRow,
+                [DungeonRowsDoorFarRight] = rows.DoorFarRightRow,
+                [DungeonRowsInsetRight] = rows.InsetRightRow
+            }));
+
         void Add(string kind, string slot, byte[] metadata)
         {
             var key = $"{kind}/iigs/{slot}";
@@ -105,10 +126,28 @@ internal static class Ultima1IigsPack
         }
     }
 
-    internal static int Verify(string resourceFork, RetailModuleFiles files)
+    private static Block RawBlock(string id, byte[] bytes, string path) =>
+        new(id, bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes)), [new("raw", bytes.Length, Path: path)]);
+
+    private static byte[] ReadProgram(string programFile)
     {
+        using var input = File.OpenRead(programFile);
+        if (input.Length != Ultima1IigsProgram.Length)
+            throw new InvalidDataException($"Expected the {Ultima1IigsProgram.Length}-byte Vitesse UltimaI data fork.");
+        var bytes = new byte[input.Length];
+        input.ReadExactly(bytes);
+        return bytes;
+    }
+
+    /// <summary>Compares every pack file and retained fork with a fresh export; returns the verified blocks.</summary>
+    internal static IReadOnlyList<(string Block, int Length)> Verify(string resourceFork, string programFile,
+        RetailModuleFiles files)
+    {
+        if (files.ReadJson<SourceManifest>(SourceManifestPath).ImporterVersion != ImporterVersion)
+            throw new InvalidDataException(
+                "This module's Apple IIGS pack predates the Vitesse program file import; import it again.");
         var expected = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        Export(resourceFork, expected);
+        Export(resourceFork, programFile, expected);
         foreach (var (path, bytes) in expected)
         {
             using var file = files.Open(path);
@@ -119,20 +158,29 @@ internal static class Ultima1IigsPack
             if (!bytes.AsSpan().SequenceEqual(actual))
                 throw Mismatch(path);
         }
-        return expected[ForkPath].Length;
+        return [(ForkBlock, expected[ForkPath].Length), (ProgramBlock, expected[ProgramPath].Length)];
 
         static InvalidDataException Mismatch(string path) =>
-            new($"Apple IIGS resource '{path}' differs from the supplied Vitesse fork.");
+            new($"Apple IIGS resource '{path}' differs from the supplied Vitesse files.");
     }
 
-    internal static byte[] Rebuild(RetailModuleFiles files)
+    /// <summary>Rebuilds the retained forks; a pack from before importer 1.1.0 holds only the resource fork.</summary>
+    internal static IEnumerable<(string Block, byte[] Bytes)> Rebuild(RetailModuleFiles files)
     {
-        using var input = files.Open(ForkPath);
-        if (input.Length is <= 0 or > MaximumForkLength)
-            throw new InvalidDataException("Invalid retained Vitesse resource fork length.");
-        var bytes = new byte[input.Length];
-        input.ReadExactly(bytes);
-        return bytes;
+        yield return (ForkBlock, Read(ForkPath, 1, MaximumForkLength, "resource fork"));
+        if (files.ReadJson<SourceManifest>(SourceManifestPath).ImporterVersion == ImporterVersion)
+            yield return (ProgramBlock, Read(ProgramPath, Ultima1IigsProgram.Length, Ultima1IigsProgram.Length,
+                "data fork"));
+
+        byte[] Read(string path, int minimum, int maximum, string name)
+        {
+            using var input = files.Open(path);
+            if (input.Length < minimum || input.Length > maximum)
+                throw new InvalidDataException($"Invalid retained Vitesse {name} length.");
+            var bytes = new byte[input.Length];
+            input.ReadExactly(bytes);
+            return bytes;
+        }
     }
 
     private sealed record SoundData(string Encoding, int SampleRate, string Data);

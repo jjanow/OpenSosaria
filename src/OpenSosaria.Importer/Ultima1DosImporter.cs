@@ -14,6 +14,10 @@ public static partial class Ultima1DosImporter
     private const string Profile = "ultima1-dos-retail";
     private const string Adapter = "ultima1-dos-retail-files-v1";
     private const string Release = "origin-1987-retail";
+    // 1.8.0 adds SPACE's lift-off, countdown separator and shield-drained lines to the space rules.
+    private const string SpaceTextImporterVersion = "1.8.0";
+    // 1.7.0 times the byte delay loops of the speaker cues at IBM XT pace; earlier versions used the 8086 table.
+    private const string XtSpeakerImporterVersion = "1.7.0";
     private const string TitleImporterVersion = "1.6.0";
     private const string DungeonImporterVersion = "1.5.0";
     private const string AudioImporterVersion = "1.4.0";
@@ -73,8 +77,14 @@ public static partial class Ultima1DosImporter
     private static readonly Index IigsPack = new(Ultima1IigsPresentation.PackId, Ultima1IigsPresentation.PackPath);
     private static readonly Index IigsSource = new(Ultima1IigsPresentation.PackId, Ultima1IigsPack.SourceManifestPath);
 
-    public static void Import(string inputDirectory, string moduleDirectory, string? iigsResourceFork = null)
+    /// <summary>
+    /// Imports the DOS program directory, and with both Vitesse forks (<paramref name="iigsResourceFork"/> and the
+    /// program file <paramref name="iigsProgram"/>) the Apple IIGS presentation pack.
+    /// </summary>
+    public static void Import(string inputDirectory, string moduleDirectory, string? iigsResourceFork = null,
+        string? iigsProgram = null)
     {
+        RequireBothForks(iigsResourceFork, iigsProgram);
         var originals = ReadInputs(inputDirectory);
         var output = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var blocks = new List<Block>(Inputs.Length);
@@ -104,15 +114,15 @@ public static partial class Ultima1DosImporter
 
         foreach (var (path, bytes) in ReadRuntimeResources(originals))
             output.Add(path, bytes);
-        output.Add(Ultima1DosAudio.ResourcePath, Json(ReadDosAudio(originals)));
+        output.Add(Ultima1DosAudio.ResourcePath, Json(ReadDosAudio(originals, Ultima1DosSpeakerTiming.IbmXt)));
         output.Add(Ultima1DosDungeonArt.ResourcePath, Json(ReadDungeonView(originals)));
         foreach (var (path, bytes) in ReadTitle(originals))
             output.Add(path, bytes);
-        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, TitleImporterVersion,
+        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, SpaceTextImporterVersion,
             inputs.ToArray(), blocks.ToArray())));
         output.Add(PackPath, Json(new PackManifest("rules", PresentationIndex, [])));
         if (iigsResourceFork is not null)
-            Ultima1IigsPack.Export(iigsResourceFork, output);
+            Ultima1IigsPack.Export(iigsResourceFork, iigsProgram!, output);
         output.Add(ManifestPath, Json(new ModuleManifest(1, Profile, "ultima1", Profile, "en",
             RuntimeIndex, iigsResourceFork is null ? [DosPack] : [DosPack, IigsPack],
             iigsResourceFork is null ? [DosSource] : [DosSource, IigsSource],
@@ -127,19 +137,23 @@ public static partial class Ultima1DosImporter
         var source = ReadModule(files, out _, out _, out var hasIigs, out _);
         var rebuilt = Rebuild(files, source);
         if (hasIigs)
-            rebuilt.Add(Ultima1IigsPack.ForkBlock, Ultima1IigsPack.Rebuild(files));
+        {
+            foreach (var (block, bytes) in Ultima1IigsPack.Rebuild(files))
+                rebuilt.Add(block, bytes);
+        }
         return rebuilt;
     }
 
     public static IReadOnlyList<BlockVerification> Verify(string inputDirectory, string moduleDirectory,
-        string? iigsResourceFork = null)
+        string? iigsResourceFork = null, string? iigsProgram = null)
     {
+        RequireBothForks(iigsResourceFork, iigsProgram);
         var originals = ReadInputs(inputDirectory);
         var files = new RetailModuleFiles(moduleDirectory);
         var source = ReadModule(files, out var hasRuntimeResources, out var hasAudio, out var hasIigs, out var hasTitle);
-        var hasDungeon = source.ImporterVersion is DungeonImporterVersion or TitleImporterVersion;
+        var hasDungeon = HasDungeon(source.ImporterVersion);
         if (hasIigs && iigsResourceFork is null)
-            throw new InvalidDataException("Supply the Vitesse resource fork used to create this module.");
+            throw new InvalidDataException("Supply the Vitesse resource fork and program file used to create this module.");
         if (!hasIigs && iigsResourceFork is not null)
             throw new InvalidDataException("The module does not contain an Apple IIGS presentation pack.");
         var rebuilt = Rebuild(files, source);
@@ -161,16 +175,19 @@ public static partial class Ultima1DosImporter
         }
         if (hasRuntimeResources)
         {
-            foreach (var (path, bytes) in ReadRuntimeResources(originals, includeKillText: source.ImporterVersion != "1.1.0"))
+            foreach (var (path, bytes) in ReadRuntimeResources(originals, includeKillText: source.ImporterVersion != "1.1.0",
+                includeSpaceText: HasSpaceText(source.ImporterVersion)))
             {
                 using var expected = JsonDocument.Parse(bytes);
                 if (!JsonElement.DeepEquals(expected.RootElement, files.ReadJson<JsonElement>(path)))
                     throw new InvalidDataException($"Ultima I runtime resource '{path}' differs from the DOS input files.");
             }
         }
-        // Importer 1.3.0 cues are superseded; reimport to replace them.
-        if (hasAudio && source.ImporterVersion is AudioImporterVersion or DungeonImporterVersion or TitleImporterVersion &&
-            !JsonElement.DeepEquals(JsonValue(ReadDosAudio(originals)), files.ReadJson<JsonElement>(Ultima1DosAudio.ResourcePath)))
+        // Importer 1.3.0 cues are superseded; reimport to replace them. 1.4.0 to 1.6.0 verify against the 8086 timing
+        // they were made with, and keep playing at that pace until the files are imported again.
+        if (hasAudio && SpeakerTiming(source.ImporterVersion) is { } timing &&
+            !JsonElement.DeepEquals(JsonValue(ReadDosAudio(originals, timing)),
+                files.ReadJson<JsonElement>(Ultima1DosAudio.ResourcePath)))
             throw new InvalidDataException("Ultima I DOS speaker cues differ from the DOS input files.");
         if (hasDungeon && !JsonElement.DeepEquals(JsonValue(ReadDungeonView(originals)),
                 files.ReadJson<JsonElement>(Ultima1DosDungeonArt.ResourcePath)))
@@ -178,14 +195,45 @@ public static partial class Ultima1DosImporter
         if (hasTitle)
             VerifyTitle(originals, files);
         if (iigsResourceFork is not null)
-            results.Add(new(Ultima1IigsPack.ForkBlock, Ultima1IigsPack.Verify(iigsResourceFork, files), true)
-                { SourceSet = IigsSource.Id });
+        {
+            foreach (var (block, length) in Ultima1IigsPack.Verify(iigsResourceFork, iigsProgram!, files))
+                results.Add(new(block, length, true) { SourceSet = IigsSource.Id });
+        }
         return results;
     }
 
-    private static Ultima1DosAudio ReadDosAudio(Dictionary<string, (string Name, byte[] Bytes)> originals)
+    private static void RequireBothForks(string? resourceFork, string? program)
     {
-        return Ultima1DosSpeaker.Decode(Image("gen-exe"), Image("out-exe"), Image("space-exe"), Image("mondain-exe"));
+        if ((resourceFork is null) != (program is null))
+            throw new ArgumentException("The Apple IIGS pack needs both the Vitesse resource fork and its program file.");
+    }
+
+    private static bool HasAudio(string version) =>
+        version is SpaceTextImporterVersion or XtSpeakerImporterVersion or TitleImporterVersion or DungeonImporterVersion or AudioImporterVersion or
+            LegacyAudioImporterVersion;
+
+    private static bool HasDungeon(string version) =>
+        version is SpaceTextImporterVersion or XtSpeakerImporterVersion or TitleImporterVersion or DungeonImporterVersion;
+
+    private static bool HasTitle(string version) =>
+        version is SpaceTextImporterVersion or XtSpeakerImporterVersion or TitleImporterVersion;
+
+    /// <summary>Whether a module's space rules carry SPACE's message lines (importer 1.8.0 on).</summary>
+    internal static bool HasSpaceText(string version) => version is SpaceTextImporterVersion;
+
+    /// <summary>The machine timing a module's speaker cues were made with; null for the superseded 1.3.0 cues.</summary>
+    internal static Ultima1DosSpeakerTiming? SpeakerTiming(string version) => version switch
+    {
+        SpaceTextImporterVersion or XtSpeakerImporterVersion => Ultima1DosSpeakerTiming.IbmXt,
+        TitleImporterVersion or DungeonImporterVersion or AudioImporterVersion => Ultima1DosSpeakerTiming.Intel8086,
+        _ => null
+    };
+
+    private static Ultima1DosAudio ReadDosAudio(Dictionary<string, (string Name, byte[] Bytes)> originals,
+        Ultima1DosSpeakerTiming timing)
+    {
+        return Ultima1DosSpeaker.Decode(Image("gen-exe"), Image("out-exe"), Image("space-exe"), Image("mondain-exe"),
+            timing);
 
         ReadOnlySpan<byte> Image(string block) => originals[block].Bytes.AsSpan(MzHeaderLength);
     }
@@ -194,10 +242,12 @@ public static partial class Ultima1DosImporter
         Ultima1DosDungeonLines.Decode(originals["out-exe"].Bytes.AsSpan(MzHeaderLength));
 
     private static Dictionary<string, byte[]> ReadRuntimeResources(
-        Dictionary<string, (string Name, byte[] Bytes)> originals, bool includeKillText = true)
+        Dictionary<string, (string Name, byte[] Bytes)> originals, bool includeKillText = true,
+        bool includeSpaceText = true)
     {
         var surface = Ultima1DosLayout.Decode(Image("out-exe"));
-        var space = Ultima1DosSpaceLayout.Decode(Image("space-exe"));
+        var decoded = Ultima1DosSpaceLayout.Decode(Image("space-exe"));
+        var space = includeSpaceText ? decoded : decoded with { Text = null };
         var chamber = Ultima1DosMondainLayout.Decode(Image("mondain-exe"));
         var chamberText = includeKillText ? chamber.Text : chamber.Text with { KillStrengthened = null };
         return new(StringComparer.Ordinal)
@@ -281,11 +331,11 @@ public static partial class Ultima1DosImporter
             throw new InvalidDataException("Expected the 1987 Ultima I DOS retail source set.");
         if (!hasRuntimeResources && source.ImporterVersion != "1.0.0")
             throw new InvalidDataException("The Ultima I DOS module is missing its runtime resource index.");
-        if ((source.ImporterVersion is TitleImporterVersion or DungeonImporterVersion or AudioImporterVersion or LegacyAudioImporterVersion) != hasAudio)
+        if (HasAudio(source.ImporterVersion) != hasAudio)
             throw new InvalidDataException("The Ultima I DOS speaker cues do not match the importer version.");
-        if ((source.ImporterVersion is DungeonImporterVersion or TitleImporterVersion) != hasDungeon)
+        if (HasDungeon(source.ImporterVersion) != hasDungeon)
             throw new InvalidDataException("The Ultima I DOS dungeon view does not match the importer version.");
-        if ((source.ImporterVersion == TitleImporterVersion) != hasTitle)
+        if (HasTitle(source.ImporterVersion) != hasTitle)
             throw new InvalidDataException("The Ultima I DOS title art does not match the importer version.");
 
         for (var i = 0; i < Inputs.Length; i++)

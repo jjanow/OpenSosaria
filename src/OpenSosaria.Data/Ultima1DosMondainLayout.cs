@@ -91,3 +91,38 @@ internal static class Ultima1DosMondainLayout
             Array.ConvertAll(entries, entry => new Ultima1MondainLine(entry.X, entry.Y, ReadString(entry.Text)));
     }
 }
+
+/// <summary>An inclusive rectangle in the DOS 320 by 200 screen's pixels.</summary>
+public readonly record struct Ultima1DosScreenRect(int Left, int Top, int Right, int Bottom)
+{
+    public int Width => Right - Left + 1;
+    public int Height => Bottom - Top + 1;
+}
+
+/// <summary>A DOS text box drawn over the view: an area cleared to black and a one-pixel outline inside it.</summary>
+public readonly record struct Ultima1DosTextBox(Ultima1DosScreenRect Cleared, Ultima1DosScreenRect Outline);
+
+/// <summary>
+/// How MONDAIN.EXE boxes its narrative text over the map (load offsets). Text uses the 40 by 25 cells of the
+/// adapter's 8 by 8 font, so a line at column c and row r starts at pixel (8c, 8r).
+/// </summary>
+public static class Ultima1DosChamberScreen
+{
+    /// <summary>The four time-machine panels (047d clears, 0423 outlines).</summary>
+    public static readonly Ultima1DosTextBox PanelBox = new(new(22, 15, 300, 143), new(25, 18, 297, 140));
+    /// <summary>The defeat and victory notices (0518 clears, 04be outlines).</summary>
+    public static readonly Ultima1DosTextBox NoticeBox = new(new(31, 23, 287, 127), new(34, 26, 284, 124));
+    public const int CellSize = 8;
+    /// <summary>Colour word 2042, which the video setup (3f58) sets to 1 on EGA and Tandy: the box outline.</summary>
+    public const int OutlineColor = 1;
+    /// <summary>Colour word 2046, set to 11 on EGA and Tandy: every narrative line and the restart line.</summary>
+    public const int TextColor = Ultima1DosStatus.NormalColor;
+    /// <summary>The craft panel's gem marks (1b9b), the adapter's diamond (character 4), sit on this text row.</summary>
+    public const int GemRow = 7;
+    public const int FirstGemColumn = 12;
+    public const int GemColumnStep = 5;
+    /// <summary>Red, green, blue and white gems in EGA and Tandy colours.</summary>
+    public static readonly int[] GemColors = [12, 10, 9, 15];
+
+    public static int GemColumn(int gem) => FirstGemColumn + gem * GemColumnStep;
+}

@@ -17,10 +17,15 @@ internal static class Ultima1DosSpaceLayout
     private const int StarPixels = 0x022e;
     private const int StationPixels = 0x04da;
     private const int PlanetPixels = 0x07fa;
+    // Text printed by the countdown (3a4e) and by the three shield-drain deaths (16d3, 31d7, 350a).
+    private const int ShieldDrainedText = 0x0c0f;
+    private const int CountdownSeparator = 0x0f5a;
+    private const int LiftedOffText = 0x0f5d;
+    private const int TextEnd = 0x0f73;
 
     internal static SpaceTables Decode(ReadOnlySpan<byte> loadImage)
     {
-        var data = loadImage.Slice(DataOffset, BerthRows + 24).ToArray();
+        var data = loadImage.Slice(DataOffset, TextEnd).ToArray();
 
         var berths = new Point[4][];
         for (var port = 0; port < berths.Length; port++)
@@ -44,7 +49,18 @@ internal static class Ultima1DosSpaceLayout
         return new(berths, aims,
             ReadShape(PlanetPixels, 21, 18, [0, 1, 1, 2, 3]),
             ReadShape(StarPixels, 19, 18, [0, 3, 2]),
-            ReadShape(StationPixels, 20, 20, [0, 3]));
+            ReadShape(StationPixels, 20, 20, [0, 3]))
+        {
+            Text = new(ReadString(LiftedOffText), ReadString(CountdownSeparator), ReadString(ShieldDrainedText))
+        };
+
+        string ReadString(int offset)
+        {
+            var length = data.AsSpan(offset).IndexOf((byte)0);
+            if (length < 0)
+                throw new InvalidDataException("An Ultima I space string has no terminator.");
+            return Ultima1CharacterCreation.NameEncoding.GetString(data.AsSpan(offset, length));
+        }
 
         short ReadWord(int offset) => BinaryPrimitives.ReadInt16LittleEndian(data.AsSpan(offset));
 

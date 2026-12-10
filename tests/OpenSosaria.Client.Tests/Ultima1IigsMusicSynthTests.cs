@@ -23,6 +23,8 @@ public class Ultima1IigsMusicSynthTests
         // Note 69 with no offset: step 2208 is block 5, position 288 of the top-octave table.
         Assert.Equal(1098, Ultima1IigsMusicSynth.Frequency(69 * 64));
         Assert.InRange(Ultima1IigsMusicSynth.Frequency(69 * 64) - 2 * Ultima1IigsMusicSynth.Frequency(57 * 64), 0, 1);
+        // Note 60 tuned up 18/64: table entry 9 is 21247 in the tool, one below the smooth curve, so block 5 gives 663.
+        Assert.Equal(663, Ultima1IigsMusicSynth.Frequency(60 * 64 + 18));
         Assert.Equal(0, Ultima1IigsMusicSynth.Resolution(1));
         Assert.Equal(5, Ultima1IigsMusicSynth.Resolution(5));
     }
@@ -46,6 +48,17 @@ public class Ultima1IigsMusicSynthTests
         Assert.Equal(4, Ultima1IigsMusicSynth.DecayGainSteps(48));
         Assert.Equal(70, Ultima1IigsMusicSynth.DecayGainSteps(127));
         Assert.Equal(32767, Ultima1IigsMusicSynth.RateStep(31));
+    }
+
+    [Fact]
+    public void EnvelopeRatesUseTheToolsOwnSteps()
+    {
+        // Spot values of MIDI Synth's step table: the slowest rate, a middle one and the two fastest.
+        Assert.Equal(12, Ultima1IigsMusicSynth.RateStep(0));
+        Assert.Equal(303, Ultima1IigsMusicSynth.RateStep(15));
+        Assert.Equal(16383, Ultima1IigsMusicSynth.RateStep(30));
+        var steps = Enumerable.Range(0, 32).Select(Ultima1IigsMusicSynth.RateStep).ToArray();
+        Assert.True(steps.Zip(steps.Skip(1)).All(pair => pair.First < pair.Second));
     }
 
     [Fact]

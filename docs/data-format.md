@@ -157,7 +157,8 @@ Fresh Ultima I DOS imports index `sound/dos/speaker-cues` in the DOS presentatio
 Its `cues` array holds ten speaker routines in the programs' cue-number order. Each lists
 half-period lengths in 4,772,727 Hz reference PC clocks.
 An optional `iigs-vitesse` pack binds indexed startup plates and sampled effects from the
-player's extracted Vitesse resource fork. Each plate has its own sixteen-color RGB palette.
+player's extracted Vitesse resource fork, and the dungeon feature rows from its program file
+(the data fork). Each plate has its own sixteen-color RGB palette.
 `surface-tiles` holds the 48 surface tiles followed by fifteen water phases and three waving-flag
 frames. `settlement-cells` holds the 352 8×8 text and settlement cells. `ending` and `ending-text`
 share one picture under the two palettes of the ending fade. `flight-sprites` stores 48 sprites in
@@ -165,8 +166,13 @@ share one picture under the two palettes of the ending fade. `flight-sprites` st
 these tiles is in the [Vitesse presentation spec](re/ultima1/iigs-presentation.md#tile-atlas).
 `title-music` names the packed title sequence, a 64 KiB sound RAM image and each instrument's key
 ranges. The [Vitesse audio spec](re/ultima1/iigs-audio.md#music) describes the format.
-The `pcm-u8-mono` payloads contain unsigned samples at the declared `sampleRate`. The importer
-retains the fork in its own source set for byte-for-byte verification.
+The `pcm-u8-mono` payloads contain unsigned samples at the declared `sampleRate`.
+`table/iigs/dungeon-rows` holds nine arrays of viewport coordinates indexed by distance: `doorNear`,
+`doorFar`, `inset`, `nearFloor`, `farFloor`, `doorTop`, and the right-hand x rows `doorNearRight`,
+`doorFarRight` and `insetRight` (the [dungeon view spec](re/ultima1/iigs-presentation.md#projection-rows)
+lists them). The importer retains both forks in its own source set (adapter `ultima1-iigs-forks-v1`,
+importer version 1.1.0) for byte-for-byte verification. A pack from importer 1.0.0 has no rows and no
+data fork: it still loads with the DOS dungeon view, and verifying it asks for a new import.
 
 Fresh Akalabeth imports also expose castle, combat and memorial string tables, the statistics
 prompt in the shop table, and the starvation warning in the command table. Display routines
@@ -202,7 +208,7 @@ both map keys. Its headless session also reads these indexed resources:
 | --- | --- |
 | `rule-table/base/surface-rules` | Outdoor, settlement and dungeon tables, including the dungeon obstacle coordinates. |
 | `string-table/base/surface-text` | Named messages, indexed names and groups of lines. |
-| `rule-table/base/space-rules` | Berth offsets, targeting bounds, and decoded space obstacle masks. |
+| `rule-table/base/space-rules` | Berth offsets, targeting bounds, and decoded space obstacle masks. Imports from 1.8.0 add `text`: `liftedOff`, `countdownSeparator` and `shieldDrained`, the flight lines the DOS pack prints. Earlier modules omit it and the Client keeps its own wording. |
 | `rule-table/base/chamber-rules` | Chamber map, starting positions, enemy HP, weapon ranges and graphics length suffix. |
 | `string-table/base/chamber-text` | Named chamber messages, indexed names and positioned text panels. Imports from 1.2.0 include the three-line Kill response. Earlier runtime modules use a built-in message with the same meaning. |
 

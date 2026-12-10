@@ -19,8 +19,8 @@ public sealed record Ultima1DosFlightArt(Ultima1IndexedArt Ships, Ultima1Indexed
     // indexed by CGA colour 0-3, with -1 for indices the shape does not use.
     public static readonly int[] EgaPlanetColors = [0, 1, 10, 7];
     public static readonly int[] EgaStarColors = [0, -1, 12, 14];
-    // [?] The station uses run-time word 5ad4, white in the EGA capture.
-    public static readonly int[] EgaStationColors = [0, -1, -1, 15];
+    // The station is drawn in colour word 5ad4, which SPACE's video setup (5f5e) sets to 15 on EGA and Tandy.
+    public static readonly int[] EgaStationColors = [0, -1, -1, Ultima1DosStatus.HighlightColor];
 
     public static int ShipFrame(Ultima1SpaceVessel vessel) =>
         ((int)vessel.Ship * Ultima1SpaceRules.Directions + (int)vessel.Heading) * Alignment +
@@ -28,6 +28,31 @@ public sealed record Ultima1DosFlightArt(Ultima1IndexedArt Ships, Ultima1Indexed
 
     public static int FighterFrame(Ultima1SpaceTarget target) =>
         target.Appearance * Alignment + target.Position.X % Alignment;
+}
+
+/// <summary>
+/// Lines SPACE prints in the message window, read from its data segment (docs/re/ultima1/space-flight.md): the
+/// lift-off line after the countdown (3a4e), the separator after each countdown number but the last, and the
+/// line before a death from drained shields (16d3, 31d7, 350a).
+/// </summary>
+public sealed record Ultima1DosSpaceText(string LiftedOff, string CountdownSeparator, string ShieldDrained);
+
+/// <summary>
+/// Colours of the DOS status counters. Each program's video setup (OUT b2ae, SPACE 5f5e, MONDAIN and GEN alike)
+/// fills four colour words; on EGA and Tandy they are 15 (skull, station), 1, 12 (low counters) and 11 (counters).
+/// </summary>
+public static class Ultima1DosStatus
+{
+    /// <summary>Colour word one (OUT 3a70, SPACE 5ad4): the death skull and the space station.</summary>
+    public const int HighlightColor = 15;
+    /// <summary>Colour word three (OUT 3a74): hits and food below <see cref="LowBelow"/>.</summary>
+    public const int LowColor = 12;
+    /// <summary>Colour word four (OUT 3a76): every other counter value, and experience and coin always.</summary>
+    public const int NormalColor = 11;
+    /// <summary>Hits and food are low when the signed value is below this (OUT bc8f, bcfa).</summary>
+    public const int LowBelow = 100;
+
+    public static int HitsOrFoodColor(short value) => value < LowBelow ? LowColor : NormalColor;
 }
 
 /// <summary>The title, map, flight and ending art imported from the player's DOS files.</summary>
@@ -38,6 +63,8 @@ public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt O
     private const string Prefix = "packs/" + PackId + "/";
 
     public Ultima1DosFlightArt? Flight { get; init; }
+    /// <summary>The flight message lines; null for modules imported before importer 1.8.0.</summary>
+    public Ultima1DosSpaceText? FlightText { get; init; }
     public Ultima1DosTitle? Title { get; init; }
     public Ultima1IndexedArt? DeathSkull { get; init; }
     public Ultima1IigsArt? Iigs { get; init; }
@@ -61,12 +88,14 @@ public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt O
             {
                 var resources = new ModuleResources(root, ReadResourceIndex(pack), Prefix);
                 var rules = new ModuleResources(root, ReadResourceIndex(manifest));
+                var space = rules.Contains(Ultima1ModuleRules.SpaceKey) ? Ultima1ModuleRules.ReadSpaceTables(rules) : null;
                 return new Ultima1DosArt(ReadArt("image/dos/castle-16", 320, 200, 1),
                     ReadArt("image/dos/egatiles-bin", 16, 16, 52), ReadArt("image/dos/egatown-bin", 8, 8, 51),
                     ReadArt("image/dos/egamond-bin", 16, 16, 19),
                     ReadArt(Ultima1MondainEncounter.EndingImageResource, 320, 168, 1, mask: true))
                 {
-                    Flight = rules.Contains(Ultima1ModuleRules.SpaceKey) ? ReadFlight() : null,
+                    Flight = space is null ? null : ReadFlight(space),
+                    FlightText = space?.Text,
                     Dungeon = resources.Contains(Ultima1DosDungeonArt.ResourceKey)
                         ? resources.Read(Ultima1DosDungeonArt.ResourceKey, Ultima1DosDungeonArt.Read) : null,
                     Title = Ultima1DosTitle.Load(resources, (id, width, height, frames) =>
@@ -76,15 +105,12 @@ public sealed record Ultima1DosArt(Ultima1IndexedArt Castle, Ultima1IndexedArt O
                         : null
                 };
 
-                Ultima1DosFlightArt ReadFlight()
-                {
-                    var space = Ultima1ModuleRules.ReadSpaceTables(rules);
-                    return new(ReadArt("image/dos/cgaspace-bin", Ultima1SpaceRules.ShipWidth,
+                Ultima1DosFlightArt ReadFlight(Ultima1ModuleRules.SpaceTables space) =>
+                    new(ReadArt("image/dos/cgaspace-bin", Ultima1SpaceRules.ShipWidth,
                             Ultima1DosFlightArt.SpriteHeight, 12, variants: Ultima1DosFlightArt.Alignment, maxIndex: 3),
                         ReadArt("image/dos/cgafight-bin", 24, Ultima1DosFlightArt.SpriteHeight, 7,
                             variants: Ultima1DosFlightArt.Alignment,
                             maxIndex: 3), ToArt(space.Planet), ToArt(space.Star), ToArt(space.Station));
-                }
 
                 Ultima1IndexedArt ReadArt(string id, int width, int height, int frames, bool mask = false,
                     int variants = 1, int maxIndex = 15) =>

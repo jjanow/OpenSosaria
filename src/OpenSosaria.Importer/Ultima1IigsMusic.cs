@@ -8,25 +8,6 @@ internal static class Ultima1IigsMusic
 {
     private const ushort ArtType = 1;
 
-    // The program's song table (data fork offset b7f6) pairs each song's sequence with an instrument list. The table
-    // lives in the data fork, which the importer does not read, so its contents are named here.
-    private static readonly (uint Resource, int Number)[] FullBand = [(0x27, 2), (0x2d, 3), (0x2c, 6)];
-    private static readonly (uint Resource, int Number)[] CastleBand = [(0x27, 0)];
-    private static readonly (uint Resource, int Number)[] TownBand = [(0x27, 2), (0x27, 9)];
-    private static readonly (uint Resource, int Number)[] DungeonBand = [(0x26, 2)];
-
-    internal static readonly IReadOnlyList<(Ultima1IigsSong Song, uint Sequence, (uint Resource, int Number)[] Band)> Songs =
-    [
-        (Ultima1IigsSong.Title, 0x2a, FullBand),
-        (Ultima1IigsSong.Ending, 0x31, FullBand),
-        (Ultima1IigsSong.Outdoors, 0x29, FullBand),
-        (Ultima1IigsSong.Castles, 0x28, CastleBand),
-        (Ultima1IigsSong.Towns, 0x2b, TownBand),
-        (Ultima1IigsSong.Dungeons, 0x25, DungeonBand),
-        (Ultima1IigsSong.Space, 0x2f, FullBand),
-        (Ultima1IigsSong.SpaceBattle, 0x2e, FullBand),
-        (Ultima1IigsSong.Chamber, 0x30, FullBand)
-    ];
 
     private const int DocRamLength = 0x10000;
     private const int InstrumentRecordLength = 0x120;
@@ -42,7 +23,9 @@ internal static class Ultima1IigsMusic
     internal sealed record Song(Ultima1IigsSong Id, byte[] Sequence, string Band, byte[] DocRam,
         Ultima1IigsInstrument[] Instruments);
 
-    internal static Song[] DecodeSongs(Apple2GsResourceFork fork) => Songs.Select(entry =>
+    /// <summary>Decodes every song the program's song table lists (see <see cref="Ultima1IigsProgram.ReadSongs"/>).</summary>
+    internal static Song[] DecodeSongs(Apple2GsResourceFork fork, byte[] program) =>
+        Ultima1IigsProgram.ReadSongs(program).Select(entry =>
     {
         var sequence = Ultima1IigsGraphics.Unpack(fork.Read(ArtType, entry.Sequence).Span);
         var ram = new byte[DocRamLength];

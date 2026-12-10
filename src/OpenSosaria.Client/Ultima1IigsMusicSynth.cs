@@ -15,14 +15,12 @@ internal sealed class Ultima1IigsMusicSynth
     private const double SamplesPerHeartbeat = ChipRate / Ultima1IigsMusic.TicksPerSecond;
     // The timer oscillator: frequency 1000 through a 256-byte table at resolution 0 wraps every 131.072 samples.
     private const double SamplesPerTimerRun = 256.0 * 512 / 1000;
-    private const double TimerRunsPerSecond = ChipRate / SamplesPerTimerRun;
 
     private const int VoiceCount = 7;
     private const int StartAge = 64;
     private const int LevelShift = 8;
     private const int StartLevel = 24 << LevelShift;
     private const int EndLevel = StartLevel;
-    private const int MaximumLevel = 127 << LevelShift;
     private const int MaximumStep = 0x7fff;
     private const int ChannelVolume = 127;
     private const int SilentSample = 128;
@@ -33,25 +31,46 @@ internal sealed class Ultima1IigsMusicSynth
     private const int PitchUnitsPerSemitone = 64;
     private const int FrequencySteps = 384;
     private const int FrequencyBlocks = 10;
-    private const double TopFrequencyBase = 20905.12;
 
-    // Full-scale (0 to 127) sweep time of each envelope rate, from rate 31 down to 0, as the MIDI Synth ERS publishes.
-    // [U] The tool's own per-run steps differ from these by up to about 4%.
-    private static readonly double[] FullScaleSeconds =
+    // MIDI Synth's envelope step per timer run for each rate 0-31, in 1/256 level units: the tool's own table
+    // (Tool035 from the synthLAB disk, main segment offset 236e, stored from rate 31 down to 0). Each step is
+    // 32767 / (200 x the ERS sweep time), rounded down, so the tool assumes a 200 Hz timer (iigs-audio.md, envelope).
+    private static readonly int[] RateSteps =
     [
-        0.00, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.09, 0.12, 0.16, 0.18, 0.23, 0.28, 0.32, 0.43,
-        0.54, 0.64, 0.82, 1.02, 1.26, 1.56, 1.93, 2.39, 2.96, 3.66, 4.52, 5.59, 6.92, 8.55, 10.53, 13.08
+        12, 15, 19, 23, 29, 36, 44, 55, 68, 84, 105, 130, 160, 199, 255, 303,
+        381, 511, 585, 712, 910, 1023, 1365, 1820, 2047, 2730, 3276, 4095, 5461, 8191, 16383, MaximumStep
     ];
 
-    private static readonly int[] RateSteps = Enumerable.Range(0, 32).Select(rate =>
-    {
-        var seconds = FullScaleSeconds[31 - rate];
-        return seconds == 0 ? MaximumStep
-            : (int)Math.Min(MaximumStep, Math.Round(MaximumLevel / (seconds * TimerRunsPerSecond)));
-    }).ToArray();
-
-    private static readonly int[] FrequencyBase = Enumerable.Range(0, FrequencySteps)
-        .Select(step => (int)Math.Round(TopFrequencyBase * Math.Pow(2, step / (double)FrequencySteps))).ToArray();
+    // MIDI Synth's pitch table: the top octave's frequency register for each 1/32 semitone, from C up (Tool035
+    // from the synthLAB disk, main segment offset 4ce6). The tool shifts it right by one to ten places to build the
+    // lower octaves (iigs-audio.md, pitch). Each entry is within one of 20,905.12 x 2^(step / 384).
+    private static readonly int[] FrequencyBase =
+    [
+        20905, 20943, 20981, 21018, 21056, 21094, 21133, 21171, 21209, 21247, 21286, 21324, 21363, 21401, 21440, 21479,
+        21518, 21556, 21595, 21634, 21673, 21713, 21752, 21791, 21831, 21870, 21909, 21949, 21989, 22028, 22068, 22108,
+        22148, 22188, 22228, 22268, 22309, 22349, 22389, 22430, 22470, 22511, 22551, 22592, 22633, 22674, 22715, 22756,
+        22797, 22838, 22880, 22921, 22962, 23004, 23045, 23087, 23129, 23170, 23212, 23254, 23296, 23338, 23381, 23423,
+        23465, 23507, 23550, 23593, 23635, 23678, 23721, 23763, 23806, 23849, 23893, 23936, 23979, 24022, 24066, 24109,
+        24153, 24196, 24240, 24284, 24328, 24372, 24416, 24460, 24504, 24548, 24593, 24637, 24682, 24726, 24771, 24816,
+        24860, 24905, 24950, 24995, 25041, 25086, 25131, 25177, 25222, 25268, 25313, 25359, 25405, 25451, 25497, 25543,
+        25589, 25635, 25681, 25728, 25774, 25821, 25868, 25914, 25961, 26008, 26055, 26102, 26149, 26196, 26244, 26291,
+        26339, 26386, 26434, 26482, 26530, 26578, 26626, 26674, 26722, 26770, 26818, 26867, 26915, 26964, 27013, 27062,
+        27111, 27160, 27209, 27258, 27307, 27356, 27406, 27455, 27505, 27555, 27604, 27654, 27704, 27754, 27804, 27855,
+        27905, 27955, 28006, 28056, 28107, 28158, 28209, 28260, 28311, 28362, 28413, 28465, 28516, 28568, 28619, 28671,
+        28723, 28775, 28827, 28879, 28931, 28983, 29035, 29088, 29140, 29193, 29246, 29299, 29352, 29405, 29458, 29511,
+        29564, 29618, 29671, 29725, 29779, 29832, 29886, 29940, 29994, 30049, 30103, 30157, 30212, 30266, 30321, 30376,
+        30431, 30486, 30541, 30596, 30651, 30707, 30762, 30818, 30873, 30929, 30985, 31041, 31097, 31153, 31209, 31266,
+        31322, 31379, 31436, 31492, 31549, 31606, 31663, 31721, 31778, 31835, 31893, 31950, 32008, 32066, 32124, 32182,
+        32240, 32298, 32357, 32415, 32474, 32532, 32591, 32650, 32709, 32768, 32827, 32887, 32946, 33006, 33065, 33125,
+        33185, 33245, 33305, 33365, 33425, 33486, 33546, 33607, 33668, 33728, 33789, 33850, 33912, 33973, 34034, 34096,
+        34157, 34219, 34281, 34343, 34405, 34467, 34529, 34592, 34654, 34717, 34779, 34842, 34905, 34968, 35031, 35095,
+        35158, 35222, 35285, 35349, 35413, 35477, 35541, 35605, 35670, 35734, 35799, 35863, 35928, 35993, 36058, 36123,
+        36188, 36254, 36319, 36385, 36451, 36516, 36582, 36649, 36715, 36781, 36848, 36914, 36981, 37048, 37115, 37182,
+        37249, 37316, 37384, 37451, 37519, 37587, 37654, 37722, 37791, 37859, 37927, 37996, 38064, 38133, 38202, 38271,
+        38340, 38410, 38479, 38548, 38618, 38688, 38758, 38828, 38898, 38968, 39039, 39109, 39180, 39251, 39322, 39393,
+        39464, 39535, 39606, 39678, 39750, 39822, 39894, 39966, 40038, 40110, 40183, 40255, 40328, 40401, 40474, 40547,
+        40620, 40694, 40767, 40841, 40915, 40988, 41062, 41137, 41211, 41285, 41360, 41435, 41510, 41585, 41660, 41735
+    ];
 
     private enum OscillatorMode { Loop, OneShot, Swap }
 

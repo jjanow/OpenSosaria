@@ -1,4 +1,5 @@
 using OpenSosaria.Core;
+using OpenSosaria.Data;
 using static OpenSosaria.Client.Ultima1PreviewText;
 
 namespace OpenSosaria.Client;
@@ -13,6 +14,22 @@ internal sealed partial class Ultima1SurfaceClient
     ];
 
     internal Ultima1SpaceEvent SpaceEvent { get; private set; }
+
+    /// <summary>True when the DOS presentation pack is active: flight messages and status follow SPACE.</summary>
+    internal bool DosPresentation { get; init; }
+
+    /// <summary>SPACE's own lines from the module (DOS pack, importer 1.8.0 on); null keeps the Client's wording.</summary>
+    internal Ultima1DosSpaceText? DosFlightText { get; init; }
+
+    /// <summary>
+    /// After a death in flight the DOS status rows keep SPACE's Shld and Fuel labels over the zeroed hits and food
+    /// until resurrection ends: OUT redraws the labels (bdfb) only after its death routine (c47c) returns.
+    /// </summary>
+    internal bool ShowsFlightStatusLabels => DosPresentation && flightDeath && !session.IsAlive;
+
+    // The flight ended on the call that ended lift-off: SPACE's launch check (3ade) found no shields.
+    private bool launchDeath;
+    private bool flightDeath;
 
     private static IReadOnlyList<Ultima1Choice> SpaceChoices(Ultima1SpaceFlight flight) => flight.Stage switch
     {
@@ -37,6 +54,7 @@ internal sealed partial class Ultima1SurfaceClient
         {
             var countdown = flight.Countdown;
             flight.AdvanceLiftOff(ticks);
+            ReportLiftOff(flight, countdown, ranOut: true);
             RecordSpaceEvent(flight.LastEvent);
             return flight.Countdown != countdown;
         }
@@ -85,11 +103,51 @@ internal sealed partial class Ultima1SurfaceClient
         {
             SpaceEvent = Ultima1SpaceEvent.None;
             PlaySpaceCommandCue(flight, command);
+            var countdown = flight.Countdown;
             var flightEvent = flight.Press(command ?? Ultima1SpaceCommand.Center);
+            ReportLiftOff(flight, countdown);
             CueSpace(flight, command, flightEvent);
             RecordSpaceEvent(flightEvent);
         }
     }
+
+    // SPACE 3a4e prints the countdown on one message line and then the lift-off line; both stay in the log.
+    private void ReportLiftOff(Ultima1SpaceFlight flight, int lastShown, bool ranOut = false)
+    {
+        launchDeath = false;
+        if (lastShown == 0 || flight.Stage == Ultima1SpaceStage.LiftOff)
+            return;
+        // A countdown that runs out ends on one.
+        messages.AddRange([CountdownLine(ranOut ? 1 : lastShown), DosFlightText?.LiftedOff ?? Ui("LiftedOff")]);
+        launchDeath = flight.Stage == Ultima1SpaceStage.Returned;
+    }
+
+    /// <summary>The countdown line for the last number shown, with SPACE's separator when the module has it.</summary>
+    internal string CountdownLine(int lastShown) =>
+        CountdownLine(lastShown, DosFlightText?.CountdownSeparator ?? DefaultCountdownSeparator);
+
+    internal const string DefaultCountdownSeparator = "..";
+
+    /// <summary>
+    /// The countdown as SPACE prints it from ten down to the last number shown, each followed by the separator
+    /// except the final one; a key that skips the countdown leaves the separator after the number it interrupted.
+    /// </summary>
+    internal static string CountdownLine(int lastShown, string separator) =>
+        string.Concat(Enumerable.Range(lastShown, 11 - lastShown).Reverse()
+            .Select(number => number == 1 ? "1" : number + separator));
+
+    /// <summary>
+    /// The message line for a flight event, or null when none is printed. With the DOS pack, SPACE prints nothing
+    /// when the launch check finds no shields (3ade) and its shield-drained line before the other shield deaths
+    /// (16d3, 31d7, 350a).
+    /// </summary>
+    internal string? SpaceEventLine(Ultima1SpaceEvent flightEvent) => flightEvent switch
+    {
+        Ultima1SpaceEvent.None => null,
+        Ultima1SpaceEvent.ShieldsDepleted when DosPresentation && launchDeath => null,
+        Ultima1SpaceEvent.ShieldsDepleted when DosFlightText is { } text => text.ShieldDrained,
+        _ => Ui("SpaceEvent" + flightEvent)
+    };
 
     private void RecordSpaceEvent(Ultima1SpaceEvent flightEvent)
     {
@@ -97,8 +155,11 @@ internal sealed partial class Ultima1SurfaceClient
             return;
         SpaceEvent = flightEvent;
         PlaySpaceEventCue(flightEvent);
-        if (session.Space is null)
-            Report(Ui("SpaceEvent" + flightEvent));
+        if (session.Space is not null)
+            return;
+        flightDeath = !session.IsAlive;
+        if (SpaceEventLine(flightEvent) is { } line)
+            Report(line);
     }
 
     private static string SpaceDirectionLabel(Ultima1SpaceFlight space, OverworldAction action)

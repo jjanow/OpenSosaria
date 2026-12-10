@@ -153,11 +153,15 @@
   <data name="TopView" xml:space="preserve"><value>Top view</value></data>
   <data name="CenterReticle" xml:space="preserve"><value>Center aim</value></data>
   <data name="Countdown" xml:space="preserve"><value>Launch in {0}</value></data>
+  <data name="LiftedOff" xml:space="preserve"><value>The shuttle has left the surface.</value></data>
   <data name="SetSpeed" xml:space="preserve"><value>Speed {0}</value></data>
   <data name="ChooseBerth" xml:space="preserve"><value>Choose an occupied berth with a direction.</value></data>
   <data name="Shuttle" xml:space="preserve"><value>Shuttle</value></data>
   <data name="LargeFighter" xml:space="preserve"><value>Large fighter</value></data>
   <data name="SmallFighter" xml:space="preserve"><value>Small fighter</value></data>
+  <data name="FlightPosition" xml:space="preserve"><value>{0}  ·  Sector {1}, {2}</value></data>
+  <data name="Shields" xml:space="preserve"><value>Shields</value></data>
+  <data name="Fuel" xml:space="preserve"><value>Fuel</value></data>
   <data name="FlightReadout" xml:space="preserve"><value>{0}  ·  Fuel {1}  ·  Shields {2}  ·  Sector {3}, {4}</value></data>
   <data name="Planet" xml:space="preserve"><value>Home planet</value></data>
   <data name="Star" xml:space="preserve"><value>Star</value></data>

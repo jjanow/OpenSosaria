@@ -6,9 +6,27 @@ namespace OpenSosaria.Importer.Tests;
 public sealed class Ultima1DosSpeakerTests
 {
     [Fact]
-    public void ConvertsEachRoutineShapeToClockIntervals()
+    public void ConvertsEachRoutineShapeToXtClockIntervals()
     {
-        var cues = Ultima1DosSpeaker.Library(TestLibrary());
+        var cues = Ultima1DosSpeaker.Library(TestLibrary(), Ultima1DosSpeakerTiming.IbmXt);
+
+        // Word delays keep the 8086 table's pace; byte delays cost 25.5 clocks per count, rounded half away from zero.
+        Assert.Equal([203, 203, 199], cues[Ultima1DosSpeakerCue.Bump]);
+        Assert.Equal([223, 219], cues[Ultima1DosSpeakerCue.Refusal]);
+        Assert.Equal([165, 293, 29], cues[Ultima1DosSpeakerCue.Hit]);
+        Assert.Equal([165, 29], cues[Ultima1DosSpeakerCue.Attacked]);
+        Assert.Equal([165, 29], cues[Ultima1DosSpeakerCue.Step]);
+        Assert.Equal([6524, 6616, 6549, 43], cues[Ultima1DosSpeakerCue.Magic]);
+        Assert.Equal([59, 41, 29], cues[Ultima1DosSpeakerCue.Fizzle]);
+        Assert.Equal([6524, 114, 6549, 43], cues[Ultima1DosSpeakerCue.Swing]);
+        Assert.Equal([6496, 6521, 6543], cues[Ultima1DosSpeakerCue.Gunfire]);
+        Assert.Equal([318, 446, 29], cues[Ultima1DosSpeakerCue.Frame]);
+    }
+
+    [Fact]
+    public void ConvertsEachRoutineShapeTo8086ClockIntervals()
+    {
+        var cues = Ultima1DosSpeaker.Library(TestLibrary(), Ultima1DosSpeakerTiming.Intel8086);
 
         Assert.Equal([203, 203, 199], cues[Ultima1DosSpeakerCue.Bump]);
         Assert.Equal([223, 219], cues[Ultima1DosSpeakerCue.Refusal]);
@@ -22,6 +40,24 @@ public sealed class Ultima1DosSpeakerTests
         Assert.Equal([217, 312, 29], cues[Ultima1DosSpeakerCue.Frame]);
     }
 
+    [Theory]
+    [InlineData("1.8.0", "xt")]
+    [InlineData("1.7.0", "xt")]
+    [InlineData("1.6.0", "8086")]
+    [InlineData("1.5.0", "8086")]
+    [InlineData("1.4.0", "8086")]
+    [InlineData("1.3.0", null)]
+    public void VerifiesEachModuleAgainstTheTimingItWasImportedWith(string version, string? machine)
+    {
+        var expected = machine switch
+        {
+            "xt" => Ultima1DosSpeakerTiming.IbmXt,
+            "8086" => Ultima1DosSpeakerTiming.Intel8086,
+            _ => null
+        };
+        Assert.Same(expected, Ultima1DosImporter.SpeakerTiming(version));
+    }
+
     [Fact]
     public void RequiresTheSameLibraryInEveryProgram()
     {
@@ -30,11 +66,12 @@ public sealed class Ultima1DosSpeakerTests
         var space = Program(Ultima1DosSpeaker.SpaceLibrary);
         var chamber = Program(Ultima1DosSpeaker.ChamberLibrary);
 
-        var cues = Ultima1DosSpeaker.Decode(generator, surface, space, chamber);
+        var cues = Ultima1DosSpeaker.Decode(generator, surface, space, chamber, Ultima1DosSpeakerTiming.IbmXt);
         Assert.Equal([59, 41, 29], cues[Ultima1DosSpeakerCue.Fizzle]);
 
         chamber[Ultima1DosSpeaker.ChamberLibrary + 0x71] = 4;
-        Assert.Throws<InvalidDataException>(() => Ultima1DosSpeaker.Decode(generator, surface, space, chamber));
+        Assert.Throws<InvalidDataException>(() =>
+            Ultima1DosSpeaker.Decode(generator, surface, space, chamber, Ultima1DosSpeakerTiming.IbmXt));
     }
 
     [Fact]
@@ -42,7 +79,7 @@ public sealed class Ultima1DosSpeakerTests
     {
         var library = TestLibrary();
         SetWord(library, 0x06, 513);
-        Assert.Throws<InvalidDataException>(() => Ultima1DosSpeaker.Library(library));
+        Assert.Throws<InvalidDataException>(() => Ultima1DosSpeaker.Library(library, Ultima1DosSpeakerTiming.IbmXt));
     }
 
     private static byte[] Program(int libraryStart)

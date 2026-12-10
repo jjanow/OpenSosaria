@@ -26,7 +26,7 @@ internal sealed partial class Ultima1Canvas
             return false;
         Array.Clear(iigsDungeonScreen);
         var drawn = Ultima1IigsDungeonView.Draw(iigsDungeonScreen, read, position.X, position.Y, facing.X, facing.Y,
-            iigsDungeon.Frames);
+            iigsDungeon.Rows, iigsDungeon.Frames);
         var palette = (drawn.Palette < 0 ? iigsDungeon.Palette : iigsDungeon.SpritePalettes[drawn.Palette])
             .Select(colour => new SKColor(colour | 0xff00_0000)).ToArray();
 

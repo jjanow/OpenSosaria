@@ -11,13 +11,13 @@ internal static class Program
             Console.WriteLine("OpenSosaria importer");
             Console.WriteLine("  import <retail-akalabeth.d13> <empty-module-directory>");
             Console.WriteLine("  verify <retail-akalabeth.d13> <module-directory>");
-            Console.WriteLine("  import <ultima1-dos-program-directory> <empty-module-directory> [--iigs-resource-fork <file>]");
-            Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory> [--iigs-resource-fork <file>]");
+            Console.WriteLine("  import <ultima1-dos-program-directory> <empty-module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
+            Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
             return 0;
         }
 
         if (args is not ["import" or "verify", var input, var module, ..] ||
-            (args.Length != 3 && args is not [_, _, _, "--iigs-resource-fork", _]))
+            (args.Length != 3 && args is not [_, _, _, "--iigs-resource-fork", _, "--iigs-program", _]))
         {
             Console.Error.WriteLine("Expected an import or verify command. Run with --help for usage.");
             return 2;
@@ -26,7 +26,8 @@ internal static class Program
         try
         {
             var isDosFolder = Directory.Exists(input);
-            var resourceFork = args.Length == 5 ? args[4] : null;
+            var resourceFork = args.Length == 7 ? args[4] : null;
+            var program = args.Length == 7 ? args[6] : null;
             if (resourceFork is not null && !isDosFolder)
                 throw new InvalidDataException("The Apple IIGS presentation pack requires the Ultima I DOS rules files.");
 
@@ -34,7 +35,7 @@ internal static class Program
             {
                 if (isDosFolder)
                 {
-                    Ultima1DosImporter.Import(input, module, resourceFork);
+                    Ultima1DosImporter.Import(input, module, resourceFork, program);
                     Console.WriteLine($"Imported retail Ultima I DOS files into '{module}'.");
                 }
                 else
@@ -46,7 +47,7 @@ internal static class Program
             else
             {
                 var blocks = isDosFolder
-                    ? Ultima1DosImporter.Verify(input, module, resourceFork)
+                    ? Ultima1DosImporter.Verify(input, module, resourceFork, program)
                         .Select(block => (block.SourceSet, block.Id, block.Length, block.ContainsOpaqueRanges))
                     : AkalabethRetailImporter.Verify(input, module)
                         .Select(block => (SourceSet: "rules", block.Id, block.Length, block.ContainsOpaqueRanges));

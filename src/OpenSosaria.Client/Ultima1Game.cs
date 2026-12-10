@@ -288,7 +288,11 @@ internal sealed partial class Ultima1Game : Game
             alphabetPage = 0;
         }
         if (startup.Stage == Ultima1StartupStage.Overworld)
-            surface = new(startup.StartSession(), sound.Play);
+            surface = new(startup.StartSession(), sound.Play)
+            {
+                DosPresentation = art.Iigs is null,
+                DosFlightText = art.Iigs is null ? art.FlightText : null
+            };
     }
 
     private void Move(OverworldAction direction)

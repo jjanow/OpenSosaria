@@ -15,14 +15,65 @@ internal readonly record struct Ultima1SoundSample(byte[] Pcm, int SampleRate)
     internal bool Queued { get; init; }
 }
 
-internal sealed class Ultima1SoundPlayer(Func<Ultima1SoundCue, Ultima1SoundSample?> getSample) : IDisposable
+/// <summary>Decides when each sample starts, apart from the audio device, so the order can be tested headless.</summary>
+/// <param name="start">Starts a sample at once, replacing the one playing.</param>
+/// <param name="playing">Whether the last started sample is still playing.</param>
+internal sealed class Ultima1CueQueue<T>(Action<T> start, Func<bool> playing)
 {
-    private const int QueueLimit = 16;
-    private readonly Dictionary<Ultima1SoundCue, (SoundEffect Effect, bool Queued)?> effects = [];
-    private readonly Queue<(SoundEffect Effect, bool Queued)> pending = [];
-    private SoundEffectInstance? current;
+    private const int Limit = 16;
+    private readonly Queue<(T Sample, bool Queued)> pending = [];
     private bool currentQueued;
+
+    internal int Waiting => pending.Count;
+
+    /// <summary>Starts the sample now, or holds it until those before it have played.</summary>
+    internal void Play(T sample, bool queued)
+    {
+        if (Waits(queued, currentQueued, playing(), pending.Count))
+        {
+            if (pending.Count < Limit)
+                pending.Enqueue((sample, queued));
+            return;
+        }
+        pending.Clear();
+        Begin(sample, queued);
+    }
+
+    /// <summary>Starts the next waiting sample once the current one has finished.</summary>
+    internal void Update()
+    {
+        if (pending.Count == 0 || playing())
+            return;
+        var (sample, queued) = pending.Dequeue();
+        Begin(sample, queued);
+    }
+
+    /// <summary>Whether a new sample waits instead of replacing the one playing. Anything waits behind samples
+    /// already waiting. A queued sample waits for the one playing, and a queued sample playing holds back the next.
+    /// </summary>
+    internal static bool Waits(bool queued, bool currentQueued, bool playing, int waiting) =>
+        waiting > 0 || playing && (queued || currentQueued);
+
+    private void Begin(T sample, bool queued)
+    {
+        currentQueued = queued;
+        start(sample);
+    }
+}
+
+internal sealed class Ultima1SoundPlayer : IDisposable
+{
+    private readonly Func<Ultima1SoundCue, Ultima1SoundSample?> getSample;
+    private readonly Dictionary<Ultima1SoundCue, (SoundEffect Effect, bool Queued)?> effects = [];
+    private readonly Ultima1CueQueue<SoundEffect> queue;
+    private SoundEffectInstance? current;
     private bool unavailable;
+
+    internal Ultima1SoundPlayer(Func<Ultima1SoundCue, Ultima1SoundSample?> getSample)
+    {
+        this.getSample = getSample;
+        queue = new(Start, () => current?.State == SoundState.Playing);
+    }
 
     internal void Play(Ultima1SoundCue cue)
     {
@@ -40,39 +91,23 @@ internal sealed class Ultima1SoundPlayer(Func<Ultima1SoundCue, Ultima1SoundSampl
                     ? (new SoundEffect(pcm.Pcm, pcm.SampleRate, AudioChannels.Mono), pcm.Queued) : null;
                 effects.Add(cue, effect);
             }
-            if (effect is not { } playable)
-                return;
-
-            if (Waits(playable.Queued, currentQueued, current?.State == SoundState.Playing, pending.Count))
-            {
-                if (pending.Count < QueueLimit)
-                    pending.Enqueue(playable);
-                return;
-            }
-            pending.Clear();
-            Start(playable.Effect, playable.Queued);
+            if (effect is { } playable)
+                queue.Play(playable.Effect, playable.Queued);
         }
         catch (NoAudioHardwareException)
         {
             unavailable = true;
         }
     }
-
-    /// <summary>Whether a new sample waits instead of replacing the one playing. Anything waits behind samples
-    /// already waiting. A queued sample waits for the one playing, and a queued sample playing holds back the next.
-    /// </summary>
-    internal static bool Waits(bool queued, bool currentQueued, bool playing, int waiting) =>
-        waiting > 0 || playing && (queued || currentQueued);
 
     /// <summary>Starts the next queued cue once the current one has finished.</summary>
     internal void Update()
     {
-        if (unavailable || pending.Count == 0 || current?.State == SoundState.Playing)
+        if (unavailable)
             return;
         try
         {
-            var (effect, queued) = pending.Dequeue();
-            Start(effect, queued);
+            queue.Update();
         }
         catch (NoAudioHardwareException)
         {
@@ -80,11 +115,10 @@ internal sealed class Ultima1SoundPlayer(Func<Ultima1SoundCue, Ultima1SoundSampl
         }
     }
 
-    private void Start(SoundEffect effect, bool queued)
+    private void Start(SoundEffect effect)
     {
         current?.Dispose();
         current = effect.CreateInstance();
-        currentQueued = queued;
         current.Play();
     }
 

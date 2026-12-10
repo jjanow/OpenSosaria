@@ -28,7 +28,7 @@ public sealed record Ultima1IigsArt(Ultima1IndexedArt Publisher, Ultima1IndexedA
     /// <summary>Flight sprites, one 22x20 cell per frame, with each sprite's drawn size.</summary>
     public Ultima1IigsSpriteSheet? Flight { get; init; }
 
-    /// <summary>The dungeon palette and the creature, chest and coffin pictures, or null for an older pack.</summary>
+    /// <summary>The dungeon palette, pictures and feature rows, or null for an older pack.</summary>
     public Ultima1IigsDungeonArt? Dungeon { get; init; }
 }
 
@@ -135,7 +135,8 @@ public sealed partial class Ultima1IigsPresentation
         EndingText = ReadOptionalImage(EndingTextSlot, 320, 200, 1),
         Death = bindings.ContainsKey(DeathSlot) ? ReadImage(DeathSlot, DeathWidth, DeathHeight, 1) : null,
         Flight = bindings.ContainsKey(FlightSlot) ? ReadFlight() : null,
-        Dungeon = bindings.ContainsKey(DungeonSlot) ? ReadDungeon() : null
+        // A pack imported before the feature rows were read from the program file keeps the DOS dungeon view.
+        Dungeon = bindings.ContainsKey(DungeonSlot) && bindings.ContainsKey(DungeonRowsSlot) ? ReadDungeon() : null
     };
 
     private const int DeathWidth = 62;

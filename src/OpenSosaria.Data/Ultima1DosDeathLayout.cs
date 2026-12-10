@@ -33,6 +33,6 @@ public static class Ultima1DosDeath
     /// <summary>Top-left corner inside the 304 by 144 outdoor view (screen 128, 31).</summary>
     public const int ViewX = 120;
     public const int ViewY = 23;
-    // [?] The program reads a run-time colour word (OUT 3a70) whose writer is not traced; white in the EGA capture.
-    public const int Color = 15;
+    /// <summary>Colour word 3a70, which OUT's video setup (b2ae) sets to 15 on EGA and Tandy.</summary>
+    public const int Color = Ultima1DosStatus.HighlightColor;
 }

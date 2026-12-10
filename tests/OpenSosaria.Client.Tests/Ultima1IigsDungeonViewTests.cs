@@ -49,7 +49,7 @@ public class Ultima1IigsDungeonViewTests
     {
         var pictures = Pictures();
         var screen = new byte[Width * Ultima1IigsDungeon.ScreenHeight];
-        var view = Ultima1IigsDungeonView.Draw(screen, Reader(Corridor, (1, 2, Rat)), 1, 3, 0, -1, pictures);
+        var view = Ultima1IigsDungeonView.Draw(screen, Reader(Corridor, (1, 2, Rat)), 1, 3, 0, -1, Rows, pictures);
 
         Assert.Equal(Rat, view.Palette);
         Assert.Equal(7, Pixel(screen, 1, 1)); // the creature's opaque pixel covers the side wall
@@ -62,7 +62,7 @@ public class Ultima1IigsDungeonViewTests
     {
         var screen = new byte[Width * Ultima1IigsDungeon.ScreenHeight];
         var view = Ultima1IigsDungeonView.Draw(screen,
-            Reader(Corridor, (1, 2, Ultima1IigsDungeon.InvisibleSeeker)), 1, 3, 0, -1, Pictures());
+            Reader(Corridor, (1, 2, Ultima1IigsDungeon.InvisibleSeeker)), 1, 3, 0, -1, Rows, Pictures());
 
         Assert.Equal(-1, view.Palette);
         Assert.Equal(Ultima1IigsDungeon.LineColour, Pixel(screen, 128, 56));
@@ -78,12 +78,74 @@ public class Ultima1IigsDungeonViewTests
             "#####"
         ];
         var screen = new byte[Width * Ultima1IigsDungeon.ScreenHeight];
-        Ultima1IigsDungeonView.Draw(screen, Reader(hall), 1, 1, 1, 0, null);
+        Ultima1IigsDungeonView.Draw(screen, Reader(hall), 1, 1, 1, 0, Rows, null);
 
-        // The ladder one cell east spans the near floor row 91 up to its ceiling mirror, 36.
-        for (var y = 36; y <= 91; y++)
+        // The ladder one cell east spans the near floor row's 100 up to its ceiling mirror, 27.
+        for (var y = 27; y <= 100; y++)
             Assert.Equal(Ultima1IigsDungeon.LineColour, Pixel(screen, 127, y));
+        Assert.Equal(0, Pixel(screen, 127, 26));
+        Assert.Equal(0, Pixel(screen, 127, 101));
     }
+
+    [Fact]
+    public void SideDoorsTakeEachHalfFromItsOwnRow()
+    {
+        string[] doors =
+        [
+            "###",
+            "D.D",
+            "#.#",
+            "###"
+        ];
+        var screen = new byte[Width * Ultima1IigsDungeon.ScreenHeight];
+        Ultima1IigsDungeonView.Draw(screen, Reader(doors), 1, 2, 0, -1, Rows, null);
+
+        // One cell ahead, the left door's near post stands at x 30 and the right one at the mirror row's 220,
+        // not at 255 - 30, from the near floor row's 100 up to the next wall top, 48.
+        for (var y = 48; y <= 100; y++)
+        {
+            Assert.Equal(Ultima1IigsDungeon.LineColour, Pixel(screen, 30, y));
+            Assert.Equal(Ultima1IigsDungeon.LineColour, Pixel(screen, 220, y));
+        }
+        Assert.Equal(0, Pixel(screen, 225, 70));
+    }
+
+    /// <summary>
+    /// With OPENSOSARIA_U1_IIGS_MODULE naming a module imported with both Vitesse forks, checks that the pack carries
+    /// the feature rows read from the program file and that the view draws with them.
+    /// </summary>
+    [Fact]
+    public void LoadsTheImportedRowsWhenProvided()
+    {
+        var modulePath = Environment.GetEnvironmentVariable("OPENSOSARIA_U1_IIGS_MODULE");
+        if (string.IsNullOrEmpty(modulePath))
+            return;
+
+        var dungeon = Ultima1IigsPresentation.Load(modulePath)?.ReadArt().Dungeon
+            ?? throw new InvalidDataException("The module has no Vitesse dungeon view.");
+        var rows = dungeon.Rows;
+        Assert.Equal([10, 11, 10, 10, 10, 10, 10, 11, 10], new[]
+        {
+            rows.DoorNearRow, rows.DoorFarRow, rows.InsetRow, rows.NearFloorRow, rows.FarFloorRow, rows.DoorTopRow,
+            rows.DoorNearRightRow, rows.DoorFarRightRow, rows.InsetRightRow
+        }.Select(row => row.Count));
+        var screen = new byte[Width * Ultima1IigsDungeon.ScreenHeight];
+        Ultima1IigsDungeonView.Draw(screen, Reader(Corridor), 1, 3, 0, -1, rows, dungeon.Frames);
+        Assert.Contains(Ultima1IigsDungeon.LineColour, screen);
+    }
+
+    // Synthetic feature rows, indexed by distance; the right-hand rows are deliberately not exact mirrors, so a
+    // test can tell which row a line came from.
+    private static readonly Ultima1IigsDungeonRows Rows = new(
+        DoorNearRow: [10, 30, 50, 70],
+        DoorFarRow: [20, 40, 60, 80, 90],
+        InsetRow: [15, 35, 55, 75],
+        NearFloorRow: [120, 100, 90, 80],
+        FarFloorRow: [110, 95, 85, 75],
+        DoorTopRow: [40, 50, 55, 60],
+        DoorNearRightRow: [240, 220, 200, 180],
+        DoorFarRightRow: [230, 210, 190, 170, 160],
+        InsetRightRow: [235, 215, 195, 175]);
 
     private static byte Pixel(byte[] screen, int x, int y) =>
         screen[(y + Ultima1IigsDungeon.ViewTop) * Width + x + Ultima1IigsDungeon.ViewLeft];
@@ -91,7 +153,7 @@ public class Ultima1IigsDungeonViewTests
     private static byte[] Draw(string[] rows, int x, int y, IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures)
     {
         var screen = new byte[Width * Ultima1IigsDungeon.ScreenHeight];
-        Ultima1IigsDungeonView.Draw(screen, Reader(rows), x, y, 0, -1, pictures);
+        Ultima1IigsDungeonView.Draw(screen, Reader(rows), x, y, 0, -1, Rows, pictures);
         return screen;
     }
 
@@ -104,6 +166,7 @@ public class Ultima1IigsDungeonViewTests
             {
                 '#' => Ultima1IigsDungeon.Wall,
                 'v' => Ultima1IigsDungeon.LadderDown,
+                'D' => Ultima1IigsDungeon.Door,
                 _ => Ultima1IigsDungeon.Open
             };
             return new(code, creature is { } c && c.X == x && c.Y == y ? c.Type : -1);

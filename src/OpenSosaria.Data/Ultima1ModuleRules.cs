@@ -68,7 +68,9 @@ internal static class Ultima1ModuleRules
         var space = resources.Read(SpaceKey, Decode<SpaceTables>);
         if (space.BerthOffsets.Length != 4 || space.BerthOffsets.Any(port => port is not { Length: 3 }) ||
             space.AimBounds.Length != 7 || !ValidShape(space.Planet, 21, 18) ||
-            !ValidShape(space.Star, 19, 18) || !ValidShape(space.Station, 20, 20))
+            !ValidShape(space.Star, 19, 18) || !ValidShape(space.Station, 20, 20) ||
+            space.Text is { } text && (string.IsNullOrEmpty(text.LiftedOff) ||
+                string.IsNullOrEmpty(text.CountdownSeparator) || string.IsNullOrEmpty(text.ShieldDrained)))
             throw new InvalidDataException("Invalid Ultima I space tables.");
         return space;
 
@@ -195,7 +197,12 @@ internal static class Ultima1ModuleRules
 
     internal sealed record SpaceTables(
         Point[][] BerthOffsets, Ultima1SpaceAimBounds[] AimBounds,
-        Ultima1SpaceShape Planet, Ultima1SpaceShape Star, Ultima1SpaceShape Station);
+        Ultima1SpaceShape Planet, Ultima1SpaceShape Star, Ultima1SpaceShape Station)
+    {
+        /// <summary>The countdown and death lines; absent from modules imported before 1.8.0.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Ultima1DosSpaceText? Text { get; init; }
+    }
 
     internal sealed record ChamberTables(
         byte[] Chamber, byte[] GraphicsLengthBytes, Point Arrival, Point MondainStart,
