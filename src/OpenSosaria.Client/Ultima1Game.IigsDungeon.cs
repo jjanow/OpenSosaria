@@ -9,7 +9,7 @@ namespace OpenSosaria.Client;
 /// <summary>Draws the dungeon with the Vitesse corridor lines and creature pictures when that pack has them.</summary>
 internal sealed partial class Ultima1Game
 {
-    private bool DrawIigsDungeon(Ultima1DungeonEntry dungeon, Rectangle box)
+    private bool DrawIigsDungeon(Ultima1DungeonEntry dungeon, long turn, Rectangle box)
     {
         if (!view.HasIigsDungeon)
             return false;
@@ -19,7 +19,7 @@ internal sealed partial class Ultima1Game
             OverworldAction.West => (-1, 0), _ => (1, 0)
         };
         view.Frame(new(box.Left - 1, box.Top - 1, box.Width + 2, box.Height + 2), Panel);
-        view.IigsDungeon(Read, dungeon.Position, facing, box);
+        view.IigsDungeon(Read, dungeon.Position, facing, turn, box);
 
         // Vitesse prints the level above the map and the facing below it; the Client keeps them on one line.
         view.Text(Ui("DungeonDepth", dungeon.Depth, Ui(dungeon.Facing.ToString())), Margin, box.Top - 8, Brass);

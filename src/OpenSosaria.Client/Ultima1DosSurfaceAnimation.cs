@@ -25,6 +25,9 @@ internal static class Ultima1DosSurfaceAnimation
         _ => frame
     };
 
+    /// <summary>Whether the frame is a creature's, which rolls the generator for its flicker on each redraw.</summary>
+    internal static bool Flickers(ushort frame) => frame is >= FirstHostile and <= LastHostile;
+
     /// <summary>How many pixel rows the water tile has scrolled down, after every poll and every command.</summary>
     internal static int WaterShift(long scrolls) => (int)(scrolls % TileRows);
 }

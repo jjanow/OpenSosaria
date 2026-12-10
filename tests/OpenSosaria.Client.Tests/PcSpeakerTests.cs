@@ -30,6 +30,20 @@ public sealed class PcSpeakerTests
     }
 
     [Fact]
+    public void SplitsAFinalRestorePulseAcrossTheSamplesItStraddles()
+    {
+        // A pulse-pair cue ends high for 94 clocks before the restore: here from clock 150 to 244, crossing the
+        // boundary between samples 1 and 2 (99.43 clocks each). Each sample gets the share of the pulse it covers.
+        var pcm = PcSpeaker.Synthesize([150, 94]);
+
+        var samples = Enumerable.Range(0, pcm.Length / sizeof(short)).Select(index =>
+            BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(index * sizeof(short)))).ToArray();
+
+        Assert.Equal(new short[] { 0, 2013, 1859 }, samples);
+        Assert.InRange(samples.Sum(sample => sample), 3871, 3873);
+    }
+
+    [Fact]
     public void MapsCuesToTheirLibraryRoutinesAndQueuesThem()
     {
         var cues = Enumerable.Range(0, Ultima1DosAudio.CueCount)
@@ -82,5 +96,30 @@ public sealed class PcSpeakerTests
         var click = cues[(int)Ultima1DosSpeakerCue.Frame];
         // The second click follows the front view's drawing time, with the line low.
         Assert.Equal(PcSpeaker.Synthesize([.. click, click[0] + PcSpeaker.FrameDrawClocks, .. click[1..]]), frame);
+    }
+
+    [Theory]
+    [InlineData((int)Ultima1SoundCue.StreakFrame, PcSpeaker.StreakDrawClocks)]
+    [InlineData((int)Ultima1SoundCue.WarpFrame, PcSpeaker.WarpDrawClocks)]
+    public void TheJumpsStarFramesClickTheirOwnDrawingTimeApart(int cue, int drawing)
+    {
+        var cues = Enumerable.Range(0, Ultima1DosAudio.CueCount)
+            .Select(index => Enumerable.Repeat(1000 + index, 4).ToArray()).ToArray();
+        var speaker = new PcSpeaker(new Ultima1DosAudio(cues));
+        var click = cues[(int)Ultima1DosSpeakerCue.Frame];
+
+        Assert.Equal(PcSpeaker.Synthesize([.. click, click[0] + drawing, .. click[1..]]),
+            speaker.GetSample((Ultima1SoundCue)cue)!.Value.Pcm);
+    }
+
+    [Fact]
+    public void AFrameDrawsForTheCycleExactTime()
+    {
+        // MartyPC with a CGA card and the IBM BIOS (s160) logged each click's writes over 1,496 clocks and 187,136
+        // clocks from a frame's first click to its second (median of 28 front-view frames): 39.5 ms between the clicks'
+        // starts at 4.77 MHz.
+        const int clickWrites = 1_496;
+
+        Assert.InRange(PcSpeaker.FrameDrawClocks + clickWrites, 188_532, 188_732);
     }
 }

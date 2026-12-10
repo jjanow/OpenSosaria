@@ -55,11 +55,13 @@ public sealed class Ultima1FlightMessageTests
     }
 
     [Fact]
-    public void VitessePrintsTheSeparatorAfterOne()
+    public void VitesseClipsTheSeparatorAfterOneAtTheWindowEdge()
     {
         var client = new Ultima1SurfaceClient(Session(), _ => { }) { FlightText = Lines };
 
-        Assert.Equal("10..9..8..7..6..5..4..3..2..1..", client.CountdownLine(1));
+        // The final separator falls past the 30-column window and is not drawn.
+        Assert.Equal("10..9..8..7..6..5..4..3..2..1", client.CountdownLine(1));
+        Assert.Equal("10..9..", client.CountdownLine(9));
     }
 
     [Fact]
@@ -104,9 +106,10 @@ public sealed class Ultima1FlightMessageTests
         for (var i = 0; i < 20; i++)
             client.Advance(1);
 
-        // Polls after an event add no line of their own while nothing happens in the empty test sector.
+        // Polls after an event add no line of their own while nothing happens in the empty test sector. The board
+        // line names the craft as OUT does.
         var wrongView = client.SpaceEventLine(Ultima1SpaceEvent.WrongView);
-        Assert.Equal([Ultima1PreviewText.Ui("Board"), "10..", "Lift-off line", wrongView, wrongView],
+        Assert.Equal([Ultima1PreviewText.Ui("Board") + " Transports 6", "10..", "Lift-off line", wrongView, wrongView],
             client.Messages.TakeLast(5));
     }
 
@@ -117,9 +120,63 @@ public sealed class Ultima1FlightMessageTests
         client.Input('b');
         client.Input(' ');
         client.Input('h');
+        // SPACE reads the key at the end of the next poll.
+        client.Advance(2);
 
         Assert.Equal(Ultima1SpaceEvent.WrongView, client.SpaceEvent);
         Assert.Equal(["10..", Ultima1PreviewText.Ui("LiftedOff")], client.Messages.TakeLast(2));
+    }
+
+    // Vitesse pieces named after their keys, with the program's punctuation where the composition adds to it.
+    private static Dictionary<Ultima1IigsFlightLine, string> VitesseText() =>
+        Enum.GetValues<Ultima1IigsFlightLine>().ToDictionary(line => line, line => line switch
+        {
+            Ultima1IigsFlightLine.QuestionMark => "?",
+            Ultima1IigsFlightLine.CountdownSeparator => "..",
+            Ultima1IigsFlightLine.Attack => "Attack ",
+            Ultima1IigsFlightLine.Ready => "Ready Arms: ",
+            _ => line.ToString()
+        });
+
+    [Fact]
+    public void VitesseRefusalsBackOverTheNamesBlanks()
+    {
+        var lines = Ultima1SurfaceClient.VitesseLines(VitesseText());
+
+        Assert.Equal("Attack?", lines[Ultima1DosFlightLine.Attack]);
+        Assert.Equal("Ready Arms:?", lines[Ultima1DosFlightLine.Ready]);
+        Assert.Equal("Fire?", lines[Ultima1DosFlightLine.FireRefused]);
+        Assert.Equal("Fire", lines[Ultima1DosFlightLine.Fire]);
+        Assert.Equal("NotEnoughFuel", lines[Ultima1DosFlightLine.FireNotEnoughFuel]);
+        Assert.Equal("ToggleOff", lines[Ultima1DosFlightLine.NoiseOff]);
+        Assert.Equal("PortBottom", lines[Ultima1DosFlightLine.PortBottom]);
+    }
+
+    [Fact]
+    public void VitesseFlightPanelLogsTheProgramsLines()
+    {
+        var client = new Ultima1SurfaceClient(Session(shields: 50), _ => { }) { IigsFlightText = VitesseText() };
+        client.Input('b');
+        client.Input(' ');
+        Assert.NotNull(client.Session.Space);
+        Assert.True(client.UsesFlightLines);
+        client.Input('h');
+        for (var i = 0; i < 20; i++)
+            client.Advance(1);
+        client.Input('a');
+        for (var i = 0; i < 20; i++)
+            client.Advance(1);
+
+        Assert.Equal(["10..", "LiftedOff", "HyperJump?", "HyperJumpFrontOnly", "HyperJumpFrontOnlySecond", "Attack?"],
+            client.Messages.TakeLast(6));
+    }
+
+    [Fact]
+    public void VitesseLaunchDeathPrintsTheProgramsDrainedLine()
+    {
+        var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }) { IigsFlightText = VitesseText() });
+
+        Assert.Equal(["10..", "LiftedOff", "ShieldDrained"], client.Messages.TakeLast(3));
     }
 
     // Board, then a key ends the countdown after ten; the launch check finds no shields.
@@ -132,7 +189,7 @@ public sealed class Ultima1FlightMessageTests
         return client;
     }
 
-    private static Ultima1Session Session(ushort shields = 0)
+    internal static Ultima1Session Session(ushort shields = 0)
     {
         var text = new Ultima1TextCatalogue(id => id.ToString(), (list, index) => $"{list} {index}", (_, _) => []);
         var placeholder = new Ultima1SpaceShape(1, 1, [0]);

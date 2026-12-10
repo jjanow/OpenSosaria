@@ -34,8 +34,9 @@ public sealed class Ultima1Startup
     private const string OverworldMapKey = "rule-table/base/overworld-map";
     private const string SettlementLayoutsKey = "rule-table/base/settlement-layouts";
     private const int SlotCount = 4;
-    /// <summary>DOS ticks given to the logo dissolve, which the original runs without a timer. [~]</summary>
-    public const int LogoDissolveTicks = 28;
+    /// <summary>DOS ticks given to the logo dissolve, which the original runs without a timer: 248.6 ticks on a
+    /// 4.77 MHz IBM PC with CGA under PC DOS 3.30, rounded up to the tick where the next panel's timer starts.</summary>
+    public const int LogoDissolveTicks = 249;
     private const int PublisherTicks = LogoDissolveTicks + 50;
     private const int AttractCycleTicks = PublisherTicks + 75 + 75 + 300;
     private readonly ModuleResources resources;

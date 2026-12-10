@@ -7,6 +7,12 @@ public readonly record struct Ultima1HostileAttack(Ultima1DosSurfaceObject Attac
     public int Damage { get; init; }
 }
 
+/// <summary>
+/// The craft a Board command found under the player: its imported name, and whether OUT's Board calls it mounting
+/// (OUT 1224: the horse and cart) rather than boarding.
+/// </summary>
+public readonly record struct Ultima1BoardedCraft(string Name, bool Mounted);
+
 public enum Ultima1BoardOutcome
 {
     AlreadyMounted,
@@ -135,10 +141,14 @@ public sealed partial class Ultima1Session
         return new(landmark, visit, AreaEntry);
     }
 
+    /// <summary>The craft the last Board command found, or null when it found none or the module has no names.</summary>
+    public Ultima1BoardedCraft? LastBoardedCraft { get; private set; }
+
     /// <summary>Boards the first transport under the player and spends a turn on overworld branches.</summary>
     public Ultima1BoardOutcome Board()
     {
         BeginCommand();
+        LastBoardedCraft = null;
         if (TransportIndex != Ultima1Transport.OnFoot)
         {
             session.TakeAction(OverworldAction.Wait);
@@ -147,6 +157,9 @@ public sealed partial class Ultima1Session
 
         var index = objects.Find(Position, start: 1);
         var transport = index >= 0 ? Ultima1SurfaceFrame.TransportOf(objects[index].Frame) : Ultima1Transport.OnFoot;
+        if (transport != Ultima1Transport.OnFoot && rules.Text is { } text)
+            LastBoardedCraft = new(text.ReadName(Ultima1NameList.Transports, transport),
+                transport is Ultima1Transport.Horse or Ultima1Transport.Cart);
         if (transport == Ultima1Transport.Shuttle)
         {
             DepartSurface(index, transport, Ultima1Overlay.Space);

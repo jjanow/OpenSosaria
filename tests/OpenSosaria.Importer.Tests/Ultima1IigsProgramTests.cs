@@ -66,6 +66,59 @@ public class Ultima1IigsProgramTests
         Assert.Throws<InvalidDataException>(() => Ultima1IigsProgram.ReadDungeonRows(program));
     }
 
+    // Synthetic flight text: each inline piece is "P" and its position in the piece list, ended by a line break;
+    // each name table holds invented names, every index up to the last one read, with bit 7 set on the last letter.
+    private static byte[] FlightProgram()
+    {
+        var program = new byte[Length];
+        foreach (var ((_, offset), i) in FlightPieces.Select((piece, i) => (piece, i)))
+        {
+            var text = System.Text.Encoding.ASCII.GetBytes($"P{i}");
+            text.CopyTo(program, offset);
+            program[offset + text.Length] = (byte)'~';
+        }
+        foreach (var table in FlightNames.Select(entry => entry.Table).Distinct())
+        {
+            var at = table;
+            var last = FlightNames.Where(entry => entry.Table == table).Max(entry => entry.Index);
+            for (var index = 0; index <= last; index++)
+            {
+                var name = System.Text.Encoding.ASCII.GetBytes($"N{table:x}x{index} ");
+                name.CopyTo(program, at);
+                at += name.Length;
+                program[at - 1] |= 0x80;
+            }
+        }
+        program[QuestionMarkOperand] = (byte)'?';
+        return program;
+    }
+
+    private static string Piece(Ultima1IigsFlightLine line) =>
+        $"P{Array.FindIndex(FlightPieces, piece => piece.Line == line)}";
+
+    [Fact]
+    public void ReadsEveryFlightPieceAndName()
+    {
+        var lines = ReadFlightText(FlightProgram());
+
+        Assert.Equal(Enum.GetValues<Ultima1IigsFlightLine>().Length, lines.Count);
+        Assert.Equal(Piece(Ultima1IigsFlightLine.LiftedOff), lines[Ultima1IigsFlightLine.LiftedOff]);
+        Assert.Equal(Piece(Ultima1IigsFlightLine.ToggleOff), lines[Ultima1IigsFlightLine.ToggleOff]);
+        Assert.Equal("?", lines[Ultima1IigsFlightLine.QuestionMark]);
+        // Names keep their trailing blanks; the refusal backs over them.
+        Assert.Equal($"N{0xc3a3:x}x5 ", lines[Ultima1IigsFlightLine.Attack]);
+        Assert.Equal($"N{0x85fb:x}x0 ", lines[Ultima1IigsFlightLine.PortBottom]);
+    }
+
+    [Fact]
+    public void RefusesFlightTextWithAControlCode()
+    {
+        var program = FlightProgram();
+        program[FlightPieces[0].Offset + 1] = 0x0e;
+
+        Assert.Throws<InvalidDataException>(() => ReadFlightText(program));
+    }
+
     [Fact]
     public void RefusesAProgramOfAnotherLength()
     {

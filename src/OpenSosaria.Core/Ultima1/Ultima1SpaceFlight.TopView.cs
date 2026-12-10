@@ -106,7 +106,7 @@ public sealed partial class Ultima1SpaceFlight
         if (player.Kind == Ultima1SpaceShip.Shuttle)
             Return(Ultima1SpaceEvent.Landed, Character.WithShuttleSupplies((ushort)player.Fuel, (ushort)player.Shields));
         else
-            Return(Ultima1SpaceEvent.Incinerated, Character.WithShuttleSupplies(0, 0).WithOverlayDefeat());
+            Return(Ultima1SpaceEvent.ReentryBurned, Character.WithShuttleSupplies(0, 0).WithOverlayDefeat());
     }
 
     private Ultima1SpaceHeading? AlignedBerth(Vessel ship)

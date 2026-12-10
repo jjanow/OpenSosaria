@@ -95,10 +95,15 @@ public sealed partial class Ultima1SpaceFlight
         reticleStep = (dx, dy);
     }
 
+    // A new star field (1dda): new offsets, and every star's last pixel at the reticle + (3, 3), not plotted.
     private void SeedStars()
     {
         for (var i = 0; i < stars.Length; i++)
+        {
             stars[i] = NewStar();
+            starPixels[i] = (Reticle.X + 3, Reticle.Y + 3);
+            starShown[i] = false;
+        }
     }
 
     private (int X, int Y) NewStar()
@@ -113,47 +118,32 @@ public sealed partial class Ultima1SpaceFlight
     private bool StarIsVisible((int X, int Y) offset) =>
         Reticle.X + offset.X is > 20 and < 300 && Reticle.Y + offset.Y is > 20 and < 140;
 
-    private void AdvanceStars()
+    /// <summary>One star frame (1c2a): each star erases its last pixel (unless <paramref name="erase"/> is off, as in
+    /// the jump's streaks), moves and is plotted, or gets a new offset without being plotted.</summary>
+    private void AdvanceStars(bool erase = true)
     {
         // The DOS frame routine clicks the speaker as it starts and as it ends.
         sounds.Add(Ultima1SpaceSound.Frame);
+        var (erased, plotted) = (0, 0);
         for (var i = 0; i < stars.Length; i++)
         {
+            if (erase && InView(starPixels[i]))
+            {
+                WritePixel(starPixels[i], lit: false);
+                erased++;
+            }
             var (x, y) = stars[i];
             var offset = (x + Expansion(x, 8), y + Expansion(y, 6));
-            stars[i] = StarIsVisible(offset) ? offset : NewStar();
+            starShown[i] = StarIsVisible(offset);
+            if (starShown[i])
+                plotted++;
+            stars[i] = starShown[i] ? offset : NewStar();
+            starPixels[i] = (Reticle.X + stars[i].X, Reticle.Y + stars[i].Y);
+            if (starShown[i])
+                WritePixel(starPixels[i], lit: true);
         }
+        LastStarFrame = new(erased, plotted);
 
         static int Expansion(int value, int divisor) => value / divisor == 0 ? Math.Sign(value) : value / divisor;
-    }
-
-    private void AnimateJump()
-    {
-        var seed = (ushort)(Ultima1DosSave.ClockSeed(clock.GetLocalNow()) | 0xbbbb);
-        var startingSpeed = Speed;
-        var phaseLength = startingSpeed < 4 ? 11 : 16;
-        reticleStep = default;
-        enemyTimer = 20;
-        for (; Speed < 9; Speed++)
-        {
-            for (var tick = 0; tick < phaseLength; tick++)
-                StepCombat(jumping: true);
-        }
-
-        Speed = 0;
-        random.SetEncounterState(seed);
-        SeedStars();
-        for (var tick = 0; tick < 201; tick++)
-            AdvanceStars();
-        random.SetEncounterState(seed);
-        SeedStars();
-        for (var tick = 0; tick < 200; tick++)
-            AdvanceStars();
-        for (Speed = 8; Speed > startingSpeed; Speed--)
-        {
-            for (var tick = 0; tick < phaseLength; tick++)
-                AdvanceStars();
-        }
-        Speed = startingSpeed;
     }
 }

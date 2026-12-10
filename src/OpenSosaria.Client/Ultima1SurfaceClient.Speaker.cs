@@ -7,8 +7,6 @@ namespace OpenSosaria.Client;
 internal sealed partial class Ultima1SurfaceClient
 {
     private bool lastAlive = true;
-    // Frames of the jump to light speed still to click, one per front-view poll.
-    private int pendingFrames;
 
     private bool SoundOn => session.Character.SoundEnabled;
 
@@ -157,42 +155,30 @@ internal sealed partial class Ultima1SurfaceClient
     {
         shieldHitCued = flight.LastSounds.Contains(Ultima1SpaceSound.ShieldHit);
         if (!flight.Character.SoundEnabled)
-        {
-            pendingFrames = 0;
             return;
-        }
-        // Only the front view draws frames. The jump to light speed draws hundreds in one command; the Client
-        // clicks them one per front-view poll after the first, at the pace it draws flight frames.
-        // [?] The original paces them by its own drawing time: on the XT a front-view poll took about 167 ms at the
-        // prompt (docs/re/ultima1/dos-speaker.md, "Frame clicks"); the Client polls flight every 50 ms.
+        // Only the front view draws frames. The jump to light speed draws hundreds in one command: the first clicks
+        // here and the jump's schedule clicks the rest at the original's pace (ScheduleJump).
         var frames = 0;
         foreach (var sound in flight.LastSounds)
         {
             switch (sound)
             {
                 case Ultima1SpaceSound.Frame when frames++ == 0:
-                    playCue(Ultima1SoundCue.SpaceFrame);
-                    if (pendingFrames > 0)
-                        pendingFrames--;
-                    break;
-                case Ultima1SpaceSound.Frame:
-                    pendingFrames++;
+                    PlayFlightCue(Ultima1SoundCue.SpaceFrame);
                     break;
                 case Ultima1SpaceSound.AlienFired:
-                    playCue(Ultima1SoundCue.AlienFired);
+                    PlayFlightCue(Ultima1SoundCue.AlienFired);
                     break;
                 case Ultima1SpaceSound.ShieldHit:
-                    playCue(Ultima1SoundCue.PlayerDamaged);
+                    PlayFlightCue(Ultima1SoundCue.PlayerDamaged);
                     break;
             }
         }
-        if (frames == 0 && (flight.View != Ultima1SpaceView.Front || flight.Stage != Ultima1SpaceStage.Flight))
-            pendingFrames = 0;
         if (command == Ultima1SpaceCommand.Fire && flightEvent is Ultima1SpaceEvent.Missed or
                 Ultima1SpaceEvent.EnemyDestroyed or Ultima1SpaceEvent.SpaceAce)
-            playCue(Ultima1SoundCue.Gunfire);
+            PlayFlightCue(Ultima1SoundCue.Gunfire);
         if (flightEvent is Ultima1SpaceEvent.EnemyDestroyed or Ultima1SpaceEvent.SpaceAce)
-            playCue(Ultima1SoundCue.TargetHit);
+            PlayFlightCue(Ultima1SoundCue.TargetHit);
         // Collisions are cued once for both packs by PlaySpaceEventCue.
     }
 

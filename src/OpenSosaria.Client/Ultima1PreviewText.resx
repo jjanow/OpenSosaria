@@ -15,6 +15,7 @@
   <data name="BackspaceKey" xml:space="preserve"><value>Bksp</value></data>
   <data name="Blocked" xml:space="preserve"><value>{0} · Blocked</value></data>
   <data name="Board" xml:space="preserve"><value>Board</value></data>
+  <data name="Mount" xml:space="preserve"><value>Mount</value></data>
   <data name="BoardRefusal" xml:space="preserve"><value>Board?</value></data>
   <data name="Buy" xml:space="preserve"><value>Buy</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
@@ -196,4 +197,5 @@
   <data name="SpaceEventShieldsDepleted" xml:space="preserve"><value>Shields depleted.</value></data>
   <data name="SpaceEventIncinerated" xml:space="preserve"><value>The ship burned up.</value></data>
   <data name="SpaceEventLanded" xml:space="preserve"><value>The shuttle returned to the surface.</value></data>
+  <data name="SpaceEventReentryBurned" xml:space="preserve"><value>Only the shuttle can survive reentry. The ship burned up.</value></data>
 </root>

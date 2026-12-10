@@ -43,6 +43,71 @@ internal static class Ultima1IigsProgram
     private const int MaximumListLength = 7;
     private const int MaximumInstrument = 15;
 
+    // Flight text (space-flight.md, "Vitesse flight lines"). Inline strings follow a call to the print routine and
+    // end with a zero byte; '~', '|' and '}' break the line, so each piece below starts after one and ends before
+    // the next. Name tables hold strings whose last byte has bit 7 set; an entry is a table and its index.
+    private const int CommandNames = 0xc3a3;
+    private const int TopArrowNames = 0x863a;
+    private const int FrontArrowNames = 0x8851;
+    private const int PortNames = 0x85fb;
+    // The refusal (b342) loads the question mark it prints as an immediate operand.
+    internal const int QuestionMarkOperand = 0xb346;
+
+    internal static readonly (Ultima1IigsFlightLine Line, int Table, int Index)[] FlightNames =
+    [
+        (Ultima1IigsFlightLine.Thrust, TopArrowNames, 0), (Ultima1IigsFlightLine.Retro, TopArrowNames, 1),
+        (Ultima1IigsFlightLine.Clockwise, TopArrowNames, 2), (Ultima1IigsFlightLine.CounterClockwise, TopArrowNames, 3),
+        (Ultima1IigsFlightLine.Climb, FrontArrowNames, 0), (Ultima1IigsFlightLine.Dive, FrontArrowNames, 1),
+        (Ultima1IigsFlightLine.Right, FrontArrowNames, 2), (Ultima1IigsFlightLine.Left, FrontArrowNames, 3),
+        (Ultima1IigsFlightLine.Pass, CommandNames, 4), (Ultima1IigsFlightLine.Attack, CommandNames, 5),
+        (Ultima1IigsFlightLine.Board, CommandNames, 6), (Ultima1IigsFlightLine.Cast, CommandNames, 7),
+        (Ultima1IigsFlightLine.Drop, CommandNames, 8), (Ultima1IigsFlightLine.Enter, CommandNames, 9),
+        (Ultima1IigsFlightLine.Fire, CommandNames, 10), (Ultima1IigsFlightLine.Get, CommandNames, 11),
+        (Ultima1IigsFlightLine.HyperJump, CommandNames, 12), (Ultima1IigsFlightLine.InformAndSearch, CommandNames, 13),
+        (Ultima1IigsFlightLine.Klimb, CommandNames, 14), (Ultima1IigsFlightLine.Noise, CommandNames, 15),
+        (Ultima1IigsFlightLine.Open, CommandNames, 16), (Ultima1IigsFlightLine.Quit, CommandNames, 17),
+        (Ultima1IigsFlightLine.Ready, CommandNames, 18), (Ultima1IigsFlightLine.Steal, CommandNames, 19),
+        (Ultima1IigsFlightLine.Transact, CommandNames, 20), (Ultima1IigsFlightLine.Unlock, CommandNames, 21),
+        (Ultima1IigsFlightLine.View, CommandNames, 22), (Ultima1IigsFlightLine.Exit, CommandNames, 23),
+        (Ultima1IigsFlightLine.Ztats, CommandNames, 24), (Ultima1IigsFlightLine.Music, CommandNames, 25),
+        (Ultima1IigsFlightLine.Help, CommandNames, 26),
+        (Ultima1IigsFlightLine.PortBottom, PortNames, 0), (Ultima1IigsFlightLine.PortLeft, PortNames, 1),
+        (Ultima1IigsFlightLine.PortTop, PortNames, 2), (Ultima1IigsFlightLine.PortRight, PortNames, 3)
+    ];
+
+    internal static readonly (Ultima1IigsFlightLine Line, int Offset)[] FlightPieces =
+    [
+        (Ultima1IigsFlightLine.Unrecognized, 0xb2c5), (Ultima1IigsFlightLine.ToggleOn, 0xb07f),
+        (Ultima1IigsFlightLine.ToggleOff, 0xb087), (Ultima1IigsFlightLine.CountdownSeparator, 0x71cc),
+        (Ultima1IigsFlightLine.LiftedOff, 0x729b), (Ultima1IigsFlightLine.NoFuel, 0x72f1),
+        (Ultima1IigsFlightLine.DriftForever, 0x72fb), (Ultima1IigsFlightLine.StarMelt, 0x741e),
+        (Ultima1IigsFlightLine.Crunch, 0x7456), (Ultima1IigsFlightLine.ShieldDrained, 0x749c),
+        (Ultima1IigsFlightLine.Docked, 0x74d2), (Ultima1IigsFlightLine.DockingFee, 0x7515),
+        (Ultima1IigsFlightLine.DockingFeeSecond, 0x752f), (Ultima1IigsFlightLine.DockingFeeThird, 0x7547),
+        (Ultima1IigsFlightLine.Vacuum, 0x7575), (Ultima1IigsFlightLine.VacuumSecond, 0x7593),
+        (Ultima1IigsFlightLine.ChooseShip, 0x761b), (Ultima1IigsFlightLine.ShipPrefix, 0x7661),
+        (Ultima1IigsFlightLine.ShipSuffix, 0x7683), (Ultima1IigsFlightLine.PortUnavailable, 0x7691),
+        (Ultima1IigsFlightLine.HeatShield, 0x7744), (Ultima1IigsFlightLine.HeatShieldSecond, 0x7761),
+        (Ultima1IigsFlightLine.Landed, 0x7784), (Ultima1IigsFlightLine.HyperJumpFrontOnly, 0x7883),
+        (Ultima1IigsFlightLine.HyperJumpFrontOnlySecond, 0x7899), (Ultima1IigsFlightLine.SectorScan, 0x78d4),
+        (Ultima1IigsFlightLine.ViewDocked, 0x7a4a), (Ultima1IigsFlightLine.ViewDockedSecond, 0x7a60),
+        (Ultima1IigsFlightLine.Speed, 0x7b33), (Ultima1IigsFlightLine.Center, 0x7d4c),
+        (Ultima1IigsFlightLine.Hit, 0x7e4a), (Ultima1IigsFlightLine.StillSpaceAce, 0x7e95),
+        (Ultima1IigsFlightLine.SpaceAceFirst, 0x7ebf), (Ultima1IigsFlightLine.SpaceAceSecond, 0x7edd),
+        (Ultima1IigsFlightLine.SpaceAceThird, 0x7ef4), (Ultima1IigsFlightLine.NotEnoughFuel, 0x7f33),
+        (Ultima1IigsFlightLine.HyperJumpUnderway, 0x7f5d), (Ultima1IigsFlightLine.Lightspeed, 0x7f82),
+        (Ultima1IigsFlightLine.HyperJumpCompleted, 0x7ff4), (Ultima1IigsFlightLine.EnemiesRemain, 0x8081),
+        (Ultima1IigsFlightLine.EnemiesRemainSecond, 0x8099), (Ultima1IigsFlightLine.AlienFires, 0x8197),
+        (Ultima1IigsFlightLine.PlayerHit, 0x81d2)
+    ];
+
+    private const byte LineBreakAtOne = (byte)'~';
+    private const byte LineBreak = (byte)'|';
+    private const byte LineBreakIfWritten = (byte)'}';
+    private const byte NameEnd = 0x80;
+    private const int MaximumFlightPiece = 40;
+    private const int MaximumNameTable = 27 * MaximumFlightPiece;
+
     /// <summary>Validates the program file's length.</summary>
     internal static void Check(byte[] program)
     {
@@ -116,5 +181,50 @@ internal static class Ultima1IigsProgram
             left.Count == right.Count && left.Zip(right).All(pair => pair.Second == Ultima1IigsDungeon.ViewRight - pair.First);
         static InvalidDataException Unexpected() =>
             new("The Vitesse program's dungeon tables differ from the 1994 release.");
+    }
+
+    /// <summary>Reads the flight line pieces; a piece that is not plain text in the expected place is refused.</summary>
+    internal static IReadOnlyDictionary<Ultima1IigsFlightLine, string> ReadFlightText(byte[] program)
+    {
+        Check(program);
+        var lines = new Dictionary<Ultima1IigsFlightLine, string>();
+        foreach (var (line, offset) in FlightPieces)
+        {
+            var end = offset;
+            while (end < program.Length &&
+                   program[end] is not (0 or LineBreakAtOne or LineBreak or LineBreakIfWritten))
+                end++;
+            lines.Add(line, Text(offset, end));
+        }
+        foreach (var (line, table, index) in FlightNames)
+        {
+            var start = table;
+            for (var skipped = 0; skipped < index; start++)
+            {
+                if (start - table > MaximumNameTable)
+                    throw BadText();
+                if (program[start] >= NameEnd)
+                    skipped++;
+            }
+            var end = start;
+            while (program[end] < NameEnd)
+            {
+                if (++end - start > MaximumFlightPiece)
+                    throw BadText();
+            }
+            lines.Add(line, Text(start, end) + (char)(program[end] - NameEnd));
+        }
+        lines.Add(Ultima1IigsFlightLine.QuestionMark, Text(QuestionMarkOperand, QuestionMarkOperand + 1));
+        return lines;
+
+        string Text(int start, int end)
+        {
+            if (end < start || end - start > MaximumFlightPiece ||
+                program.AsSpan(start, end - start).ContainsAnyExceptInRange((byte)' ', (byte)'z'))
+                throw BadText();
+            return System.Text.Encoding.ASCII.GetString(program, start, end - start);
+        }
+
+        static InvalidDataException BadText() => new("The Vitesse program's flight text is not in the expected form.");
     }
 }

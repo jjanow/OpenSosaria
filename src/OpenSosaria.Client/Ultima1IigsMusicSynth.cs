@@ -287,7 +287,8 @@ internal sealed class Ultima1IigsMusicSynth
     internal static int Frequency(int pitch)
     {
         var step = pitch / 2;
-        // [?] Pitches past the tool's ten-octave table read outside it; the top octave is used.
+        // Past the ten-octave table the tool reads memory after its block; no imported song gets there, so the
+        // top octave is kept (iigs-audio.md, pitch: fidelity call).
         var block = Math.Min(step / FrequencySteps, FrequencyBlocks - 1);
         return FrequencyBase[step % FrequencySteps] >> (FrequencyBlocks - block);
     }
@@ -311,7 +312,8 @@ internal sealed class Ultima1IigsMusicSynth
     /// <summary>The decay segments' extra step per unit of decay gain for a note (iigs-audio.md, envelope).</summary>
     internal static int DecayGainSteps(int note)
     {
-        // [?] Below note 36 the tool reads outside its table; no extra step is added.
+        // Below note 36 the tool reads the next memory bank, which held zeros in KEGS; no extra step is added
+        // (iigs-audio.md, envelope: fidelity call).
         var k = Math.Min(note, HighestPlayedNote) - LowestPlayedNote;
         return k switch
         {

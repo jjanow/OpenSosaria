@@ -17,17 +17,40 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   message window during flight (the board line, the countdown, the lift-off line, then each event) and uses
   abbreviated counter labels. With the DOS pack the Client prints the countdown, the lift-off line and the
   shield-drained line as the original does (read from the player's `SPACE.EXE`, importer 1.8.0) and keeps the
-  board line, the countdown, the lift-off line and each event in its flight panel, but uses its own board line
-  ("Board"), its own wording for the other flight events, prints no line for flight commands, and uses its own
-  counter labels (Shields, Fuel, Experience, Coin). The Vitesse pack prints the same imported lines, as the Apple
-  IIGS program holds the same text, and ends its countdown with the separator after "1" as that program does. The
+  board line, the countdown, the lift-off line and each event in its flight panel, and uses its own counter
+  labels (Shields, Fuel, Experience, Coin). Since 2026-12-10 (importer 1.10.0) it also prints every command and
+  event line and the board line ("Board Shuttle") as the original does; the Space Ace panel is drawn over the
+  view in the Client's own font and colour, and the high-speed view change's own collision keeps the Client's
+  wording after "View". The Vitesse pack prints the same imported lines, as the Apple
+  IIGS program holds the same text, and ends its countdown at "1" as that program shows it (its separator after "1" falls past the window's edge). The
   DOS rules' death on a launch with no shields, which the IIGS program lacks, prints the shield-drained line with
   the Vitesse pack and nothing with the DOS pack.
+- **2026-12-10, Ultima I Vitesse flight lines.** The Apple IIGS Vitesse remake logs each flight command and
+  event in its four-row message window with its own wording. With the Vitesse pack and a module from IIGS
+  importer 1.2.0 on, the Client's flight panel is that log, with the lines read from the player's Vitesse
+  program file, and shows more rows than the original's four. Commands follow the DOS rules base, so where the
+  two programs differ the panel prints the Vitesse wording for the DOS command: Space in the top view passes
+  and prints "Pass" (Vitesse refuses it with "Pass?"); M is not a flight command and prints "Huh?" (Vitesse
+  toggles the music); R in the front view is refused (Vitesse opens its weapon prompt). The Vitesse Space Ace
+  panel is drawn in the Client's own font. Also from the DOS rules: a key that is not a
+  flight command steps the flight before its "Huh?" or refusal line, and the idle timeout prints "Pass" or
+  "Center" (the Vitesse program has neither). The window shows five rows in the original (four lines and the
+  prompt row); the Client's panel shows more. Older modules keep the one-line panel. Top-view Fire with the
+  Vitesse pack now plays only the refusal sample, as the program does (before, it also played the shot).
 
 - **2026-12-09, Ultima I prompt timeout and light-speed sounds.** The Apple IIGS Vitesse remake gives up on a
   prompt after five seconds and plays its blocked-move sample. OpenSosaria keeps the DOS rules base's
   own prompt deadline and plays that sample when it passes. In the DOS pack, the jump to light speed clicks its
-  frames one per flight frame after the jump, because the Client does not show the jump animation.
+  frames at the original XT pace (since 2026-12-10) while the Client shows the arrival sector, because the
+  Client does not draw the jump animation.
+- **2026-12-10, Ultima I Vitesse flight steps.** The Apple IIGS Vitesse edition dispatches a key the moment it
+  is read and steps the flight only on its 4-tick (front view) and 6-tick (top view) counters; a top-view move
+  steps the ship right after the command, and neither view has an idle timeout. With the Vitesse pack the Client
+  keeps the DOS rules base here: a key is taken by the next step and runs that step before its command, the
+  1,500-step idle timeout still centres the reticle (after 100 s in the front view, 150 s in the top view), and up
+  to 15 keys wait. Loading a sample from the disk the first time it plays (about a second for the light-speed
+  sample and a hit in an emulator with fast disk access) is not reproduced: that time depends on the player's drive
+  or hard disk, not on the program.
 - **2026-12-09, Ultima I dungeon view with the Apple IIGS pack.** With the Vitesse pack selected,
   the Client draws dungeons with the 1994 Apple IIGS edition's corridor lines and creature, chest and
   coffin pictures, but over the 1987 DOS retail remake's floor. That floor has no trapdoor cells, so the
@@ -42,12 +65,19 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-09, Ultima I DOS title.** The 1987 DOS retail remake shows a title screen while it
   loads the castle picture, dissolves the publisher logo in as fast as the processor allows and prints
   its captions in the display adapter's font. OpenSosaria skips the loading screen, spreads the
-  dissolve over 28 timer ticks (about 1.5 seconds), draws the captions in its own monospaced font in
-  the same text cells, and picks the castle pennant frames with its own random numbers.
+  dissolve over 249 timer ticks (about 13.7 seconds, its length on a 4.77 MHz IBM PC with CGA; until
+  2026-12-10, 28 ticks), draws the captions in its own monospaced font in
+  the same text cells (or with the original glyphs when `--adapter-font` names the player's adapter font
+  dump).
+- **2026-12-10, Ultima I DOS view border.** The 1987 DOS retail remake frames the outdoor view with a blue
+  border, which stays on the screen around the dungeon view, with the level and the facing printed into gaps
+  in its top and bottom lines. With the DOS pack OpenSosaria frames both views with its own thin panel frame
+  and prints the level and facing as a line above the dungeon view.
 - **2026-12-08, Ultima I idle creature flicker.** While waiting for a command, the 1987 DOS retail
   remake flickers outdoor creatures using the game's own random numbers, so later combat and
   encounter rolls depend on how long the player waits. OpenSosaria flickers them with a separate
-  random source and leaves the game's rolls untouched.
+  copy of the program's random generator (since 2026-12-10; before, an even coin toss) and leaves the
+  game's rolls untouched.
 - **2026-12-08, Ultima I DOS speaker cues.** The 1987 DOS retail remake stops the game while each
   speaker sound plays. OpenSosaria keeps the game responsive and plays the cues one after another.
 - **2026-12-06, Ultima I chamber evasion and casting.** The 1987 DOS retail remake uses Stamina to

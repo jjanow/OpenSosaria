@@ -15,7 +15,9 @@ public enum Ultima1SpaceEvent
 {
     None, NotEnoughFuel, Drifting, WrongView, Docked, WrongBerth, NoSpaceSuit, CannotPayDockingFee,
     EnemyShipsRemain, FatalViewCollision, SectorChanged, Missed, EnemyDestroyed, SpaceAce,
-    ShieldHit, Collision, ShieldsDepleted, Incinerated, Landed, ViewBlockedAtBerth
+    ShieldHit, Collision, ShieldsDepleted, Incinerated, Landed, ViewBlockedAtBerth,
+    /// <summary>A ship other than the shuttle burned up on reentry (SPACE 2731).</summary>
+    ReentryBurned
 }
 
 /// <summary>Sounds of one flight step, in the order the DOS program makes them (docs/re/ultima1/dos-speaker.md).</summary>
@@ -30,6 +32,9 @@ public sealed record Ultima1SpaceSector(int Column, int Row, int Enemies, (int X
     (int X, int Y)? Station, bool HasHomePlanet, IReadOnlyList<Ultima1SpaceVessel> Vessels);
 
 public readonly record struct Ultima1SpaceTarget((int X, int Y) Position, int Appearance);
+
+/// <summary>One star frame's counts: stars erased at their last pixel, and stars moved and plotted.</summary>
+public readonly record struct Ultima1StarFrame(int Erased, int Plotted);
 
 /// <summary>Headless space travel over a chart generated from the departing character's seed.</summary>
 public sealed partial class Ultima1SpaceFlight
@@ -94,6 +99,12 @@ public sealed partial class Ultima1SpaceFlight
     public Ultima1SpaceStage Stage { get; private set; }
     public Ultima1SpaceView View { get; private set; }
     public Ultima1SpaceEvent LastEvent { get; private set; }
+    /// <summary>The event of the flight step that ran before the last key's command, or of the last poll.</summary>
+    public Ultima1SpaceEvent StepEvent { get; private set; }
+    /// <summary>The event of the last key's command, after its flight step; None for a poll.</summary>
+    public Ultima1SpaceEvent CommandEvent { get; private set; }
+    /// <summary>Whether the last poll reached the idle limit and dispatched Space, as the command loop (3ade) does.</summary>
+    public bool IdleTimeout { get; private set; }
     /// <summary>The flight sounds of the last poll or key, before the command's own cues.</summary>
     public IReadOnlyList<Ultima1SpaceSound> LastSounds => sounds.ToArray();
     public (int X, int Y) SectorPosition { get; private set; } = HomeSector;
@@ -102,6 +113,9 @@ public sealed partial class Ultima1SpaceFlight
     public Ultima1SpaceTarget? Target { get; private set; }
     public (int X, int Y)? PlanetPosition => SectorPosition == HomeSector ? HomePlanet : null;
     public ReadOnlySpan<(int X, int Y)> StarOffsets => stars;
+    /// <summary>The last star frame's work (1c2a): the stars whose last pixel was erased and those moved and
+    /// plotted; the rest got new offsets. The DOS presentation times the front-view pass by it.</summary>
+    public Ultima1StarFrame LastStarFrame { get; private set; } = new(Erased: 40, Plotted: 40);
     public int Speed { get; private set; } = 5;
     public int Countdown => Stage == Ultima1SpaceStage.LiftOff ? 10 - liftOffTicks / LaunchTicks : 0;
     public Ultima1SpaceVessel Ship => player.Snapshot();
@@ -137,11 +151,15 @@ public sealed partial class Ultima1SpaceFlight
     {
         if (Stage != Ultima1SpaceStage.Flight)
             return;
-        LastEvent = Ultima1SpaceEvent.None;
+        LastEvent = CommandEvent = Ultima1SpaceEvent.None;
         sounds.Clear();
+        LastJump = null;
         StepFlight();
+        StepEvent = LastEvent;
+        IdleTimeout = false;
         if (Stage == Ultima1SpaceStage.Flight && ++idlePolls == IdlePollLimit)
         {
+            IdleTimeout = true;
             CenterReticle();
             idlePolls = 0;
         }
@@ -153,8 +171,10 @@ public sealed partial class Ultima1SpaceFlight
         if (!Enum.IsDefined(command))
             throw new ArgumentOutOfRangeException(nameof(command));
 
-        LastEvent = Ultima1SpaceEvent.None;
+        LastEvent = StepEvent = CommandEvent = Ultima1SpaceEvent.None;
+        IdleTimeout = false;
         sounds.Clear();
+        LastJump = null;
         switch (Stage)
         {
             case Ultima1SpaceStage.LiftOff:
@@ -180,12 +200,37 @@ public sealed partial class Ultima1SpaceFlight
             case Ultima1SpaceStage.Flight:
                 idlePolls = 0;
                 StepFlight();
+                StepEvent = LastEvent;
                 if (Stage == Ultima1SpaceStage.Flight)
+                {
+                    LastEvent = Ultima1SpaceEvent.None;
                     Dispatch(command);
+                    CommandEvent = LastEvent;
+                    if (LastEvent == Ultima1SpaceEvent.None)
+                        LastEvent = StepEvent;
+                }
                 break;
             case Ultima1SpaceStage.Returned:
                 throw new InvalidOperationException("The flight has returned to the surface.");
         }
+        return LastEvent;
+    }
+
+    /// <summary>
+    /// Handles a key the command loop does not dispatch in flight: the flight steps and the idle count restarts
+    /// before the refusal (3ade).
+    /// </summary>
+    public Ultima1SpaceEvent PressUnrecognized()
+    {
+        LastEvent = StepEvent = CommandEvent = Ultima1SpaceEvent.None;
+        IdleTimeout = false;
+        sounds.Clear();
+        LastJump = null;
+        if (Stage != Ultima1SpaceStage.Flight)
+            return LastEvent;
+        idlePolls = 0;
+        StepFlight();
+        StepEvent = LastEvent;
         return LastEvent;
     }
 

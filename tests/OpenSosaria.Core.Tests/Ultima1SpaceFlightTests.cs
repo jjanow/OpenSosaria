@@ -75,6 +75,55 @@ public sealed class Ultima1SpaceFlightTests
     }
 
     [Fact]
+    public void TheJumpsPictureMatchesTheOriginalFrameForFrame()
+    {
+        // DOSBox-X (s160): SPACE's clock helper patched to return 01BAh, as at 00:20:00.01, so the warp's seed is
+        // BBBBh; the jump from the front view at speed 1 with the reticle centred, SPACE stopped after the streaks
+        // (2147), the warp (216c) and the slow-down (21ae). Each set is the view's lit pixels, sorted, as a digest.
+        var flight = Flight(clock: new FixedClock(new TimeSpan(0, 0, 20, 0, 10)));
+        flight.AdvanceLiftOff(180);
+        flight.Press(Ultima1SpaceCommand.ChangeView);
+        Assert.Equal(1, flight.Speed);
+        flight.Press(Ultima1SpaceCommand.HyperJump);
+        var film = flight.LastJump!;
+        Assert.Equal(900, flight.Ship.Fuel);
+        Assert.Equal(1000, film.Fuel);
+        Assert.Equal(8 * 11, film.Frames.Count(frame => frame.Stage == Ultima1JumpStage.SpeedUp));
+
+        var lit = new HashSet<(int X, int Y)>([.. film.StartStars, .. film.ReticleCross()]);
+        var checkpoints = new List<(int Count, string Digest)>();
+        Ultima1JumpStage? previous = null;
+        foreach (var frame in film.Frames)
+        {
+            if (previous is { } stage && stage != frame.Stage && stage >= Ultima1JumpStage.Streaks)
+                checkpoints.Add(Digest(lit));
+            if (frame.Stage is Ultima1JumpStage.Streaks or Ultima1JumpStage.Warp)
+                lit.ExceptWith(film.ReticleCross());
+            foreach (var pixel in frame.Pixels)
+            {
+                if (pixel.Lit)
+                    lit.Add((pixel.X, pixel.Y));
+                else
+                    lit.Remove((pixel.X, pixel.Y));
+            }
+            previous = frame.Stage;
+        }
+        checkpoints.Add(Digest(lit));
+
+        Assert.Equal(201, film.Frames.Count(frame => frame.Stage == Ultima1JumpStage.Streaks));
+        Assert.Equal(200, film.Frames.Count(frame => frame.Stage == Ultima1JumpStage.Warp));
+        Assert.Equal(77, film.Frames.Count(frame => frame.Stage == Ultima1JumpStage.SlowDown));
+        Assert.Equal([(4574, "36bbe96cdd567040"), (42, "b90fbd8d4b77b4e5"), (35, "ba240af9c2fd6e5e")], checkpoints);
+
+        static (int, string) Digest(IEnumerable<(int X, int Y)> pixels)
+        {
+            var text = string.Concat(pixels.OrderBy(p => p.X).ThenBy(p => p.Y).Select(p => $"{p.X},{p.Y};"));
+            var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(text));
+            return (pixels.Count(), Convert.ToHexStringLower(hash)[..16]);
+        }
+    }
+
+    [Fact]
     public void AlienShotsSoundBeforeTheirHitRollAndOnlyHitsDrainShields()
     {
         var flight = Flight();
@@ -219,7 +268,8 @@ public sealed class Ultima1SpaceFlightTests
     }
 
     private static Ultima1SpaceFlight Flight(ushort fuel = 1000, ushort shields = 1000, ushort kills = 0,
-        Action<Ultima1DosSave>? returned = null, ushort coin = 0, ushort armour = 0, bool stocked = false)
+        Action<Ultima1DosSave>? returned = null, ushort coin = 0, ushort armour = 0, bool stocked = false,
+        TimeProvider? clock = null)
     {
         var bytes = new byte[Ultima1DosSave.RecordLength];
         bytes[0] = (byte)'A';
@@ -249,13 +299,13 @@ public sealed class Ultima1SpaceFlightTests
             Enumerable.Repeat(new Ultima1SpaceAimBounds(-320, 320, -200, 200), 7).ToArray(),
             placeholder, placeholder, placeholder, new byte[12 * 4 * 32 * 19]);
         var text = new Ultima1TextCatalogue(id => id.ToString(), (list, index) => $"{list} {index}", (_, _) => []);
-        return new(Ultima1DosSave.Read(stream), rules, new Ultima1InventoryRules(text), new FixedClock(),
+        return new(Ultima1DosSave.Read(stream), rules, new Ultima1InventoryRules(text), clock ?? new FixedClock(),
             returned ?? (_ => throw new InvalidOperationException("Unexpected return to the surface.")));
     }
 
-    private sealed class FixedClock : TimeProvider
+    private sealed class FixedClock(TimeSpan time = default) : TimeProvider
     {
         public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
-        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch + time;
     }
 }

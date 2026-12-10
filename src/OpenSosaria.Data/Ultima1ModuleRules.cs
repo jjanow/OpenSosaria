@@ -70,7 +70,9 @@ internal static class Ultima1ModuleRules
             space.AimBounds.Length != 7 || !ValidShape(space.Planet, 21, 18) ||
             !ValidShape(space.Star, 19, 18) || !ValidShape(space.Station, 20, 20) ||
             space.Text is { } text && (string.IsNullOrEmpty(text.LiftedOff) ||
-                string.IsNullOrEmpty(text.CountdownSeparator) || string.IsNullOrEmpty(text.ShieldDrained)))
+                string.IsNullOrEmpty(text.CountdownSeparator) || string.IsNullOrEmpty(text.ShieldDrained) ||
+                text.Lines is { } lines && Enum.GetValues<Ultima1DosFlightLine>().Any(line =>
+                    !lines.TryGetValue(line, out var value) || string.IsNullOrEmpty(value))))
             throw new InvalidDataException("Invalid Ultima I space tables.");
         return space;
 
@@ -199,7 +201,7 @@ internal static class Ultima1ModuleRules
         Point[][] BerthOffsets, Ultima1SpaceAimBounds[] AimBounds,
         Ultima1SpaceShape Planet, Ultima1SpaceShape Star, Ultima1SpaceShape Station)
     {
-        /// <summary>The countdown and death lines; absent from modules imported before 1.8.0.</summary>
+        /// <summary>The countdown and death lines (1.8.0 on) and the command and event lines (1.10.0 on).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Ultima1DosSpaceText? Text { get; init; }
     }

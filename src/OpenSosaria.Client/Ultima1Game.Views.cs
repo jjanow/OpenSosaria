@@ -16,6 +16,8 @@ internal sealed partial class Ultima1Game
     private const int Sidebar = 656;
     private const int SidebarWidth = Width - Sidebar - Margin;
     private const int LetterPageSize = 60;
+    /// <summary>The DOS outdoor creature flicker's rolls, from the program's generator and range rule.</summary>
+    private readonly Ultima1DosPresentationRandom flickerRandom = new();
     private static readonly string NameCharacters = ReadNameCharacters();
     private static readonly string[] Sexes = [Ui("Male"), Ui("Female")];
 
@@ -287,7 +289,7 @@ internal sealed partial class Ultima1Game
         dosDungeonSeen = [];
         if (session.IsAlive && session.AreaEntry is Ultima1DungeonEntry dungeon)
         {
-            if (!DrawIigsDungeon(dungeon, mapBox))
+            if (!DrawIigsDungeon(dungeon, session.Turns, mapBox))
                 DrawDungeon(dungeon, session, mapBox);
         }
         else
@@ -330,7 +332,8 @@ internal sealed partial class Ultima1Game
             if (!map.TryGetTerrain((x, y), out var frame))
                 continue;
             if (settlement is null)
-                frame = Ultima1DosSurfaceAnimation.Frame(frame, play.AnimationPolls, Random.Shared.Next(2) == 1);
+                frame = Ultima1DosSurfaceAnimation.Frame(frame, play.AnimationPolls,
+                    Ultima1DosSurfaceAnimation.Flickers(frame) && flickerRandom.CreatureFlicker());
             view.Tile(frame, new(mapBox.X + x * size, mapBox.Y + y * size, size, size), settlement is not null,
                 Ultima1DosSurfaceAnimation.WaterShift(play.WaterScrolls));
         }

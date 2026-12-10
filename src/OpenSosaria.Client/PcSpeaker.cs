@@ -12,10 +12,14 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
     private const int DeathRepeats = 3;
     // The space frame routine clicks as it starts and again as it ends.
     private const int FrameClicks = 2;
-    // The front view's drawing time between those clicks, in 4.77 MHz clocks: an XT capture gave 35.5 ms from the
-    // start of one click to the start of the next (32 to 42 ms, depending on the stars drawn), less the click itself.
-    // See docs/re/ultima1/dos-speaker.md, "Frame clicks".
-    internal const int FrameDrawClocks = 168_000;
+    // The front view's drawing time between those clicks, in 4.77 MHz clocks: the median time from the first click's
+    // last write to the second click's first on the cycle-exact XT model with a CGA card and the IBM BIOS (MartyPC,
+    // 28 frames; 177,856 to 202,906 depending on the stars drawn). See docs/re/ultima1/dos-speaker.md, "Frame clicks".
+    internal const int FrameDrawClocks = 187_136;
+    // The jump's star frames in modes 1 and 3 (2138, 215d) draw for 135,160 and 187,890 clocks between their clicks
+    // (medians of 201 and 200 frames on the same model).
+    internal const int StreakDrawClocks = 135_160;
+    internal const int WarpDrawClocks = 187_890;
 
     /// <summary>The library routine each Client cue uses, after docs/re/ultima1/dos-speaker.md.</summary>
     internal static Ultima1DosSpeakerCue? Routine(Ultima1SoundCue cue) => cue switch
@@ -34,7 +38,16 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
         Ultima1SoundCue.SpellFizzled => Ultima1DosSpeakerCue.Fizzle,
         Ultima1SoundCue.Swing => Ultima1DosSpeakerCue.Swing,
         Ultima1SoundCue.Gunfire or Ultima1SoundCue.AlienFired => Ultima1DosSpeakerCue.Gunfire,
-        Ultima1SoundCue.SpaceFrame => Ultima1DosSpeakerCue.Frame,
+        Ultima1SoundCue.SpaceFrame or Ultima1SoundCue.StreakFrame or Ultima1SoundCue.WarpFrame =>
+            Ultima1DosSpeakerCue.Frame,
+        _ => null
+    };
+
+    private static int? FrameDrawTime(Ultima1SoundCue cue) => cue switch
+    {
+        Ultima1SoundCue.SpaceFrame => FrameDrawClocks,
+        Ultima1SoundCue.StreakFrame => StreakDrawClocks,
+        Ultima1SoundCue.WarpFrame => WarpDrawClocks,
         _ => null
     };
 
@@ -46,15 +59,15 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
         var repeats = cue switch
         {
             Ultima1SoundCue.Death => DeathRepeats,
-            Ultima1SoundCue.SpaceFrame => FrameClicks,
+            Ultima1SoundCue.SpaceFrame or Ultima1SoundCue.StreakFrame or Ultima1SoundCue.WarpFrame => FrameClicks,
             _ => 1
         };
         var click = periods.Length;
         if (repeats > 1)
             periods = [.. Enumerable.Repeat(periods, repeats).SelectMany(pattern => pattern)];
         // The line is low between routines, so the drawing time lengthens the second click's first (low) interval.
-        if (cue == Ultima1SoundCue.SpaceFrame)
-            periods[click] += FrameDrawClocks;
+        if (FrameDrawTime(cue) is { } drawing)
+            periods[click] += drawing;
         return new(Synthesize(periods), SampleRate) { Queued = true };
     }
 

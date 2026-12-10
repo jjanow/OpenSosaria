@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using OpenSosaria.Core;
 using static OpenSosaria.Data.ModuleRules;
 
@@ -35,7 +36,33 @@ public sealed record Ultima1DosFlightArt(Ultima1IndexedArt Ships, Ultima1Indexed
 /// lift-off line after the countdown (3a4e), the separator after each countdown number but the last, and the
 /// line before a death from drained shields (16d3, 31d7, 350a).
 /// </summary>
-public sealed record Ultima1DosSpaceText(string LiftedOff, string CountdownSeparator, string ShieldDrained);
+public sealed record Ultima1DosSpaceText(string LiftedOff, string CountdownSeparator, string ShieldDrained)
+{
+    /// <summary>
+    /// The command and event lines (docs/re/ultima1/space-flight.md, "Command and event lines"); null for modules
+    /// imported before importer 1.10.0.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<Ultima1DosFlightLine, string>? Lines { get; init; }
+}
+
+/// <summary>The pieces of SPACE's command and event lines, each read from its data segment at import.</summary>
+public enum Ultima1DosFlightLine
+{
+    // Top-view arrows (table DS:01c4) and front-view arrows (table DS:01e4), in arrow order left, right, up, down.
+    CounterClockwise, Clockwise, Thrust, Retro, Left, Right, Climb, Dive,
+    // Command echoes and refusals.
+    Unrecognized, View, QuestionMark, ViewDocked, ViewDockedSecond, NotEnoughFuel, EnemiesRemain, EnemiesRemainSecond,
+    InformAndSearch, FireRefused, Speed, NoFuel, DriftForever, Crunch, Attack, Board, Cast, Drop, Enter, Get, Klimb,
+    Open, Quit, Ready, Steal, Transact, Unlock, Exit, Pass, Center, HyperJump, HyperJumpFrontOnly,
+    HyperJumpFrontOnlySecond, HyperJumpUnderway, Lightspeed, HyperJumpCompleted, SpaceAceFirst, SpaceAceSecond,
+    SpaceAceThird, Fire, FireNotEnoughFuel, Hit, StillSpaceAce, Noise, NoiseOn, NoiseOff, Ztats,
+    // Events.
+    StarMelt, Landed, HeatShield, HeatShieldSecond, AlienFires, PlayerHit, Docked, Vacuum, VacuumSecond, DockingFee,
+    DockingFeeSecond, DockingFeeThird, ChooseShip, PortUnavailable, ShipPrefix, ShipSuffix,
+    // Port names (table DS:0e18), in arrow order.
+    PortLeft, PortRight, PortTop, PortBottom
+}
 
 /// <summary>
 /// Colours of the DOS status counters. Each program's video setup (OUT b2ae, SPACE 5f5e, MONDAIN and GEN alike)

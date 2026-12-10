@@ -30,6 +30,9 @@ public sealed record Ultima1IigsArt(Ultima1IndexedArt Publisher, Ultima1IndexedA
 
     /// <summary>The dungeon palette, pictures and feature rows, or null for an older pack.</summary>
     public Ultima1IigsDungeonArt? Dungeon { get; init; }
+
+    /// <summary>The program's flight line pieces, or null for a pack imported before importer 1.2.0.</summary>
+    public IReadOnlyDictionary<Ultima1IigsFlightLine, string>? FlightText { get; init; }
 }
 
 public sealed record Ultima1IigsSpriteSheet(Ultima1IndexedArt Cells, IReadOnlyList<(int Width, int Height)> Sizes);
@@ -52,6 +55,7 @@ public sealed partial class Ultima1IigsPresentation
     internal const string EndingTextSlot = "ending-text";
     internal const string DeathSlot = "death";
     internal const string FlightSlot = "flight-sprites";
+    internal const string FlightTextSlot = "flight-text";
     private const int PaletteSize = 16;
     private const int MaximumSampleLength = 64 * 1024;
 
@@ -136,8 +140,24 @@ public sealed partial class Ultima1IigsPresentation
         Death = bindings.ContainsKey(DeathSlot) ? ReadImage(DeathSlot, DeathWidth, DeathHeight, 1) : null,
         Flight = bindings.ContainsKey(FlightSlot) ? ReadFlight() : null,
         // A pack imported before the feature rows were read from the program file keeps the DOS dungeon view.
-        Dungeon = bindings.ContainsKey(DungeonSlot) && bindings.ContainsKey(DungeonRowsSlot) ? ReadDungeon() : null
+        Dungeon = bindings.ContainsKey(DungeonSlot) && bindings.ContainsKey(DungeonRowsSlot) ? ReadDungeon() : null,
+        FlightText = bindings.ContainsKey(FlightTextSlot) ? ReadFlightText() : null
     };
+
+    private const int MaximumFlightPiece = 40;
+
+    internal IReadOnlyDictionary<Ultima1IigsFlightLine, string> ReadFlightText() =>
+        resources.Read(GetBinding(FlightTextSlot), table =>
+        {
+            ValidateFields(table, "Apple IIGS flight text", Enum.GetNames<Ultima1IigsFlightLine>());
+            return Enum.GetValues<Ultima1IigsFlightLine>().ToDictionary(line => line, line =>
+            {
+                var text = RequiredProperty(table, line.ToString(), JsonValueKind.String).GetString()!;
+                return text.Length <= MaximumFlightPiece && text.All(c => c is >= ' ' and <= 'z')
+                    ? text
+                    : throw new InvalidDataException("Invalid Apple IIGS flight text.");
+            });
+        });
 
     private const int DeathWidth = 62;
     private const int DeathHeight = 58;

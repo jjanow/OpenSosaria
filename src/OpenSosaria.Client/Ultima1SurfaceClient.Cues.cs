@@ -41,10 +41,11 @@ internal sealed partial class Ultima1SurfaceClient
         lastSpaceCommand = command;
         if (!flight.Character.SoundEnabled || flight.Stage != Ultima1SpaceStage.Flight)
             return;
-        if (command == Ultima1SpaceCommand.Fire)
-            playCue(Ultima1SoundCue.ShipFired);
+        // The Vitesse program refuses Fire in the top view with sample 13 alone (07a32, b342).
+        if (command == Ultima1SpaceCommand.Fire && (DosPresentation || flight.View == Ultima1SpaceView.Front))
+            PlayFlightCue(Ultima1SoundCue.ShipFired);
         else if (command == Ultima1SpaceCommand.Up && flight.View == Ultima1SpaceView.Top)
-            playCue(Ultima1SoundCue.Thrust);
+            PlayFlightCue(Ultima1SoundCue.Thrust);
     }
 
     private void PlaySpaceEventCue(Ultima1SpaceEvent flightEvent)
@@ -60,13 +61,14 @@ internal sealed partial class Ultima1SurfaceClient
             // Drained shields at launch; a drain in flight is cued with the alien hit that caused it.
             Ultima1SpaceEvent.ShieldsDepleted when !hitCued => Ultima1SoundCue.ShipHit,
             Ultima1SpaceEvent.Collision or Ultima1SpaceEvent.FatalViewCollision => Ultima1SoundCue.Collision,
-            Ultima1SpaceEvent.Incinerated => Ultima1SoundCue.Incinerated,
+            Ultima1SpaceEvent.Incinerated or Ultima1SpaceEvent.ReentryBurned => Ultima1SoundCue.Incinerated,
             Ultima1SpaceEvent.Landed => Ultima1SoundCue.Landed,
-            Ultima1SpaceEvent.SectorChanged when lastSpaceCommand == Ultima1SpaceCommand.HyperJump =>
-                Ultima1SoundCue.HyperJump,
+            // The Vitesse jump starts its sample once the speed is lowered (ScheduleVitesseJump).
+            Ultima1SpaceEvent.SectorChanged when lastSpaceCommand == Ultima1SpaceCommand.HyperJump &&
+                                                 DosPresentation => Ultima1SoundCue.HyperJump,
             _ => null
         };
         if (cue is { } play)
-            playCue(play);
+            PlayFlightCue(play);
     }
 }

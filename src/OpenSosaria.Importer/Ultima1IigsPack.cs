@@ -13,8 +13,10 @@ internal static class Ultima1IigsPack
     private const string ForkPath = "sources/" + PackId + "/" + ForkBlock + ".bin";
     private const string ProgramPath = "sources/" + PackId + "/" + ProgramBlock + ".bin";
     private const string Adapter = "ultima1-iigs-forks-v1";
-    // 1.1.0 reads the dungeon feature rows from the program file (the data fork) and retains it.
-    private const string ImporterVersion = "1.1.0";
+    // 1.1.0 reads the dungeon feature rows from the program file (the data fork) and retains it; 1.2.0 adds the
+    // flight text read from the same file.
+    private const string ImporterVersion = "1.2.0";
+    private const string ProgramImporterVersion = "1.1.0";
     private const int MaximumForkLength = 800 * 1024;
 
     internal static void Export(string resourceFork, string programFile, Dictionary<string, byte[]> output)
@@ -42,6 +44,8 @@ internal static class Ultima1IigsPack
         AddFlight(art.Flight, art.FlightSizes);
         AddDungeon(Ultima1IigsDungeonSprites.Decode(fork));
         AddDungeonRows(Ultima1IigsProgram.ReadDungeonRows(program));
+        Add("table", FlightTextSlot, Json(Ultima1IigsProgram.ReadFlightText(program)
+            .ToDictionary(entry => entry.Key.ToString(), entry => entry.Value)));
         var bandWaves = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var song in Ultima1IigsMusic.DecodeSongs(fork, program))
             AddMusic(MusicSlot(song.Id), song);
@@ -145,7 +149,7 @@ internal static class Ultima1IigsPack
     {
         if (files.ReadJson<SourceManifest>(SourceManifestPath).ImporterVersion != ImporterVersion)
             throw new InvalidDataException(
-                "This module's Apple IIGS pack predates the Vitesse program file import; import it again.");
+                "This module's Apple IIGS pack predates the current Vitesse import; import it again.");
         var expected = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         Export(resourceFork, programFile, expected);
         foreach (var (path, bytes) in expected)
@@ -168,7 +172,8 @@ internal static class Ultima1IigsPack
     internal static IEnumerable<(string Block, byte[] Bytes)> Rebuild(RetailModuleFiles files)
     {
         yield return (ForkBlock, Read(ForkPath, 1, MaximumForkLength, "resource fork"));
-        if (files.ReadJson<SourceManifest>(SourceManifestPath).ImporterVersion == ImporterVersion)
+        if (files.ReadJson<SourceManifest>(SourceManifestPath).ImporterVersion is ImporterVersion or
+            ProgramImporterVersion)
             yield return (ProgramBlock, Read(ProgramPath, Ultima1IigsProgram.Length, Ultima1IigsProgram.Length,
                 "data fork"));
 

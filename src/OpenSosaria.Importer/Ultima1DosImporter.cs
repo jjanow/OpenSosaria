@@ -14,6 +14,10 @@ public static partial class Ultima1DosImporter
     private const string Profile = "ultima1-dos-retail";
     private const string Adapter = "ultima1-dos-retail-files-v1";
     private const string Release = "origin-1987-retail";
+    // 1.10.0 adds SPACE's command and event lines to the space rules.
+    private const string FlightLinesImporterVersion = "1.10.0";
+    // 1.9.0 times the speaker cues with a cycle-exact XT model: loops, write paths and the port restores.
+    private const string CycleXtSpeakerImporterVersion = "1.9.0";
     // 1.8.0 adds SPACE's lift-off, countdown separator and shield-drained lines to the space rules.
     private const string SpaceTextImporterVersion = "1.8.0";
     // 1.7.0 times the byte delay loops of the speaker cues at IBM XT pace; earlier versions used the 8086 table.
@@ -118,7 +122,7 @@ public static partial class Ultima1DosImporter
         output.Add(Ultima1DosDungeonArt.ResourcePath, Json(ReadDungeonView(originals)));
         foreach (var (path, bytes) in ReadTitle(originals))
             output.Add(path, bytes);
-        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, SpaceTextImporterVersion,
+        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, FlightLinesImporterVersion,
             inputs.ToArray(), blocks.ToArray())));
         output.Add(PackPath, Json(new PackManifest("rules", PresentationIndex, [])));
         if (iigsResourceFork is not null)
@@ -176,7 +180,8 @@ public static partial class Ultima1DosImporter
         if (hasRuntimeResources)
         {
             foreach (var (path, bytes) in ReadRuntimeResources(originals, includeKillText: source.ImporterVersion != "1.1.0",
-                includeSpaceText: HasSpaceText(source.ImporterVersion)))
+                includeSpaceText: HasSpaceText(source.ImporterVersion),
+                includeFlightLines: HasFlightLines(source.ImporterVersion)))
             {
                 using var expected = JsonDocument.Parse(bytes);
                 if (!JsonElement.DeepEquals(expected.RootElement, files.ReadJson<JsonElement>(path)))
@@ -209,22 +214,30 @@ public static partial class Ultima1DosImporter
     }
 
     private static bool HasAudio(string version) =>
-        version is SpaceTextImporterVersion or XtSpeakerImporterVersion or TitleImporterVersion or DungeonImporterVersion or AudioImporterVersion or
+        version is FlightLinesImporterVersion or CycleXtSpeakerImporterVersion or SpaceTextImporterVersion or
+            XtSpeakerImporterVersion or TitleImporterVersion or DungeonImporterVersion or AudioImporterVersion or
             LegacyAudioImporterVersion;
 
     private static bool HasDungeon(string version) =>
-        version is SpaceTextImporterVersion or XtSpeakerImporterVersion or TitleImporterVersion or DungeonImporterVersion;
+        version is FlightLinesImporterVersion or CycleXtSpeakerImporterVersion or SpaceTextImporterVersion or
+            XtSpeakerImporterVersion or TitleImporterVersion or DungeonImporterVersion;
 
     private static bool HasTitle(string version) =>
-        version is SpaceTextImporterVersion or XtSpeakerImporterVersion or TitleImporterVersion;
+        version is FlightLinesImporterVersion or CycleXtSpeakerImporterVersion or SpaceTextImporterVersion or
+            XtSpeakerImporterVersion or TitleImporterVersion;
 
     /// <summary>Whether a module's space rules carry SPACE's message lines (importer 1.8.0 on).</summary>
-    internal static bool HasSpaceText(string version) => version is SpaceTextImporterVersion;
+    internal static bool HasSpaceText(string version) =>
+        version is FlightLinesImporterVersion or CycleXtSpeakerImporterVersion or SpaceTextImporterVersion;
+
+    /// <summary>Whether a module's space text carries SPACE's command and event lines (importer 1.10.0 on).</summary>
+    internal static bool HasFlightLines(string version) => version is FlightLinesImporterVersion;
 
     /// <summary>The machine timing a module's speaker cues were made with; null for the superseded 1.3.0 cues.</summary>
     internal static Ultima1DosSpeakerTiming? SpeakerTiming(string version) => version switch
     {
-        SpaceTextImporterVersion or XtSpeakerImporterVersion => Ultima1DosSpeakerTiming.IbmXt,
+        FlightLinesImporterVersion or CycleXtSpeakerImporterVersion => Ultima1DosSpeakerTiming.IbmXt,
+        SpaceTextImporterVersion or XtSpeakerImporterVersion => Ultima1DosSpeakerTiming.IbmXt86Box,
         TitleImporterVersion or DungeonImporterVersion or AudioImporterVersion => Ultima1DosSpeakerTiming.Intel8086,
         _ => null
     };
@@ -243,11 +256,12 @@ public static partial class Ultima1DosImporter
 
     private static Dictionary<string, byte[]> ReadRuntimeResources(
         Dictionary<string, (string Name, byte[] Bytes)> originals, bool includeKillText = true,
-        bool includeSpaceText = true)
+        bool includeSpaceText = true, bool includeFlightLines = true)
     {
         var surface = Ultima1DosLayout.Decode(Image("out-exe"));
         var decoded = Ultima1DosSpaceLayout.Decode(Image("space-exe"));
-        var space = includeSpaceText ? decoded : decoded with { Text = null };
+        var space = !includeSpaceText ? decoded with { Text = null }
+            : includeFlightLines ? decoded : decoded with { Text = decoded.Text! with { Lines = null } };
         var chamber = Ultima1DosMondainLayout.Decode(Image("mondain-exe"));
         var chamberText = includeKillText ? chamber.Text : chamber.Text with { KillStrengthened = null };
         return new(StringComparer.Ordinal)

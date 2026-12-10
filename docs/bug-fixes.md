@@ -47,6 +47,91 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-10, Ultima I DOS title and outdoor animation (DOS pack).** The Client dissolved the publisher logo
+  in 28 timer ticks, the pace of DOSBox-X at 3,000 cycles; the 1987 DOS remake takes 248.6 ticks on a 4.77 MHz
+  IBM PC with CGA, so the Client now takes 249 and the later panels start correspondingly later. It also picked
+  the castle pennant frames at random, a third each; it now runs the program's own generator from its starting
+  state, so the pennants wave in the original's fixed sequence. Outdoor creatures flickered on an even coin
+  toss; they now roll a copy of the program's generator and range rule, showing the second frame 49.5% of the
+  time as in the original.
+- **2026-12-09, Ultima I Vitesse doorway frame.** Standing in a doorway with the Vitesse pack, the Client drew the
+  frame's side edges from the doorway's own side cells. The Apple IIGS program draws the view once per turn and
+  takes those edges from where the previous turn's view ended, so one pass in a doorway can drop an edge; the
+  Vitesse pack now does the same.
+- **2026-12-10, Ultima I Vitesse top-view Fire.** With the Vitesse pack the Client played the shot sample for
+  Fire in the top view, where the Apple IIGS program refuses the command with its refusal sample alone. It now
+  plays no shot there, and the refusal sample with a module from IIGS importer 1.2.0 on; the front view's shot is
+  unchanged.
+- **2026-12-10, Ultima I flight pace.** The Client polled both flight views every three timer ticks (164.8 ms)
+  and ran each key at once with an extra flight step, so held keys sped the flight up, and it clicked the jump
+  to light speed's frames one per poll. It now follows the 1987 DOS retail remake on a 4.77 MHz XT: the top view
+  polls every two timer ticks (109.85 ms), the front view every (11 − speed) CGA retrace periods (166.9 ms at
+  speed 1, 50.1 ms at 8; one period more while an alien ship is shown), each poll reads one waiting key, and the
+  jump and the Space Ace panel hold the flight for their own time. Both packs.
+- **2026-12-10, Ultima I Vitesse flight pace.** With the Vitesse pack the Client kept the DOS XT pace, so the front
+  view stepped faster at higher speeds (every 167 ms at speed 1, 50 ms at 8) and the jump took 15 to 31 seconds.
+  The 1994 Apple IIGS Vitesse edition steps the front view every 4 ticks of its 60 Hz heartbeat and the top view
+  every 6, whatever the speed, and its jump runs 653 star steps from speed 1 and 429 from speed 8 (7.0 s and 5.5 s
+  in an emulated IIGS at 2.8 MHz). The Vitesse pack now follows that: a waiting key is taken by the next step,
+  top-view thrust, retro thrust and turns are taken as they are pressed and restart the 6 ticks, and the jump holds
+  the flight for its steps and starts the LightSpeed sample after the speed is lowered. In the Vitesse pack the
+  speed now sets only the jump's length. The DOS pack is unchanged.
+- **2026-12-10, Ultima I Vitesse command holds.** With the Vitesse pack the Client let every flight command take
+  no time, played the "Huh?" sound in the front view, and kept keys typed during a refusal. The 1994 Apple IIGS
+  Vitesse edition holds its loop while a command draws and starts its sample (KEGS at 2.8 MHz, sound on: thrust
+  and retro thrust 90 ms, turns 28 ms, top-view Fire refused 126 ms, "Huh?" 104 ms, top-view Hyperjump refused
+  178 ms, View 94 ms to the front and 99 ms to the top, front-view Fire 62 ms, leaving Ztats 129 ms and the scan
+  178 ms), plays no sound for the front view's "Huh?", and empties its key queue after a refusal. The Vitesse pack
+  now does the same: the next step waits for the longer of its count and the command's hold, a top-view move's
+  step follows its hold, and keys typed during a refusal are dropped. The DOS pack is unchanged.
+- **2026-12-10, Ultima I Vitesse jump, hits and pages.** With the Vitesse pack the Client timed the jump with step
+  times taken from emulator runs that had the song playing (7.0 s from speed 1, 4.3 s from speed 8), gave a hit no
+  more time than a miss, held the dock's View refusal and the sound-off Hyperjump refusal for other commands'
+  figures, ignored the music, and showed Ztats and the scan page at once. Timed phase by phase in an emulated
+  1994 Apple IIGS Vitesse edition (KEGS, 2.8 MHz), the jump takes 4.0 s from speed 8 and 6.2 s from speed 1 with
+  the music off, a hit with its explosion and kill holds the loop 639 ms (455 ms with the sound off), the dock's
+  View refusal 177 ms (75 ms), the Hyperjump refusal with the sound off 76 ms, the front view's refusal while enemy
+  ships remain 52.5 ms, and Ztats and the scan page take
+  269 ms and about 218 ms to appear. The Vitesse pack now uses these figures, and the music-on figures while a
+  song plays (the song's interrupts lengthen the holds and the jump). The DOS pack is unchanged.
+- **2026-12-10, Ultima I flight lines.** With the DOS pack the Client printed no line for flight commands, used
+  its own wording for flight events and printed "Board" for "Board Shuttle". It now prints the 1987 DOS retail
+  remake's lines, read from the player's `SPACE.EXE` (importer 1.10.0; older modules keep the Client's wording),
+  and names the craft on Board ("Mount" for the horse and cart) with the imported transport name. A non-shuttle
+  reentry is now its own event with the heat-shield lines.
+- **2026-12-10, Ultima I DOS frame clicks.** The second click of a space frame followed the first after 168,000
+  clocks, from an 86Box capture whose delay loops run about 4.5% fast. It now follows after 175,132 clocks, the
+  front view's drawing time on the cycle-exact XT model.
+- **2026-12-10, Ultima I DOS jump to light speed.** With the DOS pack the Client drew nothing new while the jump
+  ran: for 15 to 31 seconds it kept showing the arrival sector's stars, the fuel already spent and the arrival
+  sector, kept keys typed during the jump, and drew the reticle three pixels across. It now draws the jump as the
+  1987 DOS retail remake does: the speed-up frames, the stars cleared before "Lightspeed!", 201 frames of
+  growing streaks, 200 frames of the same paths erasing the streaks, and the slow-down, with the reticle erased
+  from the streaks to the end; the fuel counter and the sector keep their values until the jump ends, keys typed
+  meanwhile are dropped as `SPACE` empties the XT's keyboard buffer, and the reticle is a cross of two
+  five-pixel lines. The Vitesse pack is unchanged.
+- **2026-12-10, Ultima I DOS flight command pace.** With the DOS pack each flight key cost one poll, however long
+  the 1987 DOS retail remake takes to carry it out, so at speed 8 the Client fired several times faster than an
+  XT. The loop now waits, as on a 4.77 MHz XT with CGA, for each poll's speaker cues, the printing and scrolling
+  of its message lines, a redrawn fuel counter and Fire's lasers, rounded to the timer ticks or retrace periods
+  the program locks to; with Noise off the cues take no time. The jump's set-up before "Lightspeed!" now takes
+  72.8 ms instead of 81, and the frame clicks and the jump's streak and warp frames follow the same model with
+  a CGA card's wait states (1–7% longer). The Vitesse pack keeps its own pace.
+- **2026-12-10, Ultima I DOS front-view pace without an alien ship.** With the DOS pack a front-view poll without
+  an alien ship always took (11 - speed) CGA retrace periods, as 86Box showed. On the cycle-exact XT model, which
+  runs slower than 86Box, the loop's pass (the star frame, the prompt cursor and DOS's key check) takes 47.9 to
+  54.2 ms and often runs past three periods. The Client now times each pass by its star frame (stars erased,
+  plotted and replaced; 0.87 ms less with Noise off) and takes one period more when it passes 50.06 ms, so a pass
+  that replaces many stars runs (12 - speed) periods. With an alien ship it stays at (12 - speed). The Vitesse pack
+  is unchanged.
+- **2026-12-10, Ultima I DOS view change, docking and launch pace.** With the DOS pack V, docking and the launch
+  held the flight only for their lines, and a key cost nothing to read. The 1987 DOS retail remake redraws the
+  whole view after V (129 ms for the front view, 98 to 356 ms for the top view depending on the star, station,
+  planet and ships), redraws its counters on docking (44 ms past the line), builds the chart and draws the home
+  sector after the countdown (653 ms), and draws the prompt cursor a second time when a key is read (10.5 ms
+  with DOS's read). The loop now waits for these as a 4.77 MHz XT with CGA and PC DOS 3.30 does (times from the
+  cycle-exact model). The Vitesse pack is unchanged.
+
 - **2026-12-09, Ultima I Vitesse chamber attacks.** With the Vitesse pack a weapon attack in Mondain's chamber
   had no sample. The Apple IIGS program plays its miss sample whenever the attack is aimed along Mondain's row
   or column, before the hit roll; the Vitesse pack now does the same.
@@ -80,6 +165,14 @@ the fix. See also [differences from the original games](original-game-difference
   each front-view frame back to back. The original draws the view between them, about 35 ms on the IBM PC/XT
   (measured in an emulated XT running the 1987 DOS retail `SPACE.EXE`). The second click now follows that
   drawing time. No setting controls it.
+- **2026-12-09, Ultima I DOS speaker pace on a real XT.** Importers 1.7.0 and 1.8.0 took the XT pace from
+  86Box, which runs the speaker routines' delay loops faster than a real IBM PC/XT: byte loops at 25.5
+  clocks per count against 27.69, word loops at 18 against 24, and the final interval before the port
+  restore at the 8086 table's 29 or 43 clocks against 58 or 94. Every DOS cue therefore played
+  higher and shorter than on the machine: bumps, refusals and failed spells by about a quarter, the
+  other cues by about 8%. Importer 1.9.0 times every interval with a cycle-exact model of the 8088 with
+  DRAM refresh (MartyPC), which reproduces six Zen timer measurements of a real 4.77 MHz PC within
+  0.3%. Import the DOS files again to update older modules. No setting controls it.
 - **2026-12-09, Ultima I DOS speaker pace.** The DOS pack timed the speaker routines' byte delay loops
   by the 8086 instruction table. Steps, hits, creature attacks, swings, spells, gunfire and space
   frames therefore played about a quarter shorter and higher than on the IBM PC/XT, the machine whose

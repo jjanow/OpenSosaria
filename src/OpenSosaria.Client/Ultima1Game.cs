@@ -90,7 +90,7 @@ internal sealed partial class Ultima1Game : Game
             dirty |= AdvanceDosTitle();
         }
         else if (IsActive)
-            dirty |= surface.Advance(ticks) | AdvanceIigsAnimation(gameTime.ElapsedGameTime);
+            dirty |= surface.Advance(ticks, gameTime.ElapsedGameTime) | AdvanceIigsAnimation(gameTime.ElapsedGameTime);
 
         if (dirty)
             Refresh();
@@ -294,7 +294,9 @@ internal sealed partial class Ultima1Game : Game
             surface = new(startup.StartSession(), sound.Play)
             {
                 DosPresentation = art.Iigs is null,
-                FlightText = art.FlightText
+                FlightText = art.FlightText,
+                IigsFlightText = art.Iigs?.FlightText,
+                VitesseMusic = () => iigsMusicPlayback is { State: Microsoft.Xna.Framework.Audio.SoundState.Playing }
             };
     }
 

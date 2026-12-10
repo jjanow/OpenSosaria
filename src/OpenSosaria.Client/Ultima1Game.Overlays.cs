@@ -21,7 +21,9 @@ internal sealed partial class Ultima1Game
 
     private void DrawSpace(Ultima1SurfaceClient play, Ultima1SpaceFlight flight, bool changedPage)
     {
-        var heading = flight.Stage switch
+        // The Vitesse Ztats and scan pages appear once drawn; the flight view stays meanwhile.
+        var stage = play.VitessePageDrawing ? Ultima1SpaceStage.Flight : flight.Stage;
+        var heading = stage switch
         {
             Ultima1SpaceStage.LiftOff => "Launch",
             Ultima1SpaceStage.SectorScan => "SectorScan",
@@ -33,7 +35,7 @@ internal sealed partial class Ultima1Game
         var vessel = flight.Ship;
         var flightLine = Ui("FlightReadout", Ui(vessel.Ship.ToString()), vessel.Fuel, vessel.Shields,
             flight.SectorPosition.X + 1, flight.SectorPosition.Y + 1);
-        if (flight.ZtatsPage is not null)
+        if (flight.ZtatsPage is not null && !play.VitessePageDrawing)
         {
             DrawMessages(play.PromptLines(), new(Margin, MapTop, MapWidth, 506), changedPage, fromTop: true);
             view.Text(flightLine, Margin + 11, 648, Brass);
@@ -43,29 +45,63 @@ internal sealed partial class Ultima1Game
         }
 
         view.Frame(Outside(plot), OverlayBackground);
-        if (flight.Stage == Ultima1SpaceStage.SectorScan)
+        if (stage == Ultima1SpaceStage.SectorScan)
             DrawSectorScan(flight, plot);
         else if (flight.Stage == Ultima1SpaceStage.LiftOff)
             view.Text(Ui("Countdown", flight.Countdown), plot.X + 24, plot.Center.Y, Brass, title: true);
         else
             DrawFlightPlot(flight, plot);
+        if (play.SpaceAcePanel is { } panel)
+            DrawSpaceAcePanel(panel, plot);
 
         if (art.Iigs is null)
             DrawDosFlightStatus(flight);
         else
             view.Text(flightLine, Margin + 11, 448, Brass);
-        string? prompt = flight.Stage == Ultima1SpaceStage.ShipChoice ? Ui("ChooseBerth") : null;
+        var prompt = play.FlightPromptLine(flight);
         var countdown = flight.Stage == Ultima1SpaceStage.LiftOff ? play.CountdownLine(flight.Countdown) : null;
         // The DOS message window keeps the board line, the countdown, the lift-off line and each event (SPACE 5b4c
-        // scrolls it); the Vitesse panel shows only the current countdown or event.
-        var lines = art.Iigs is null
+        // scrolls it), and so does the Vitesse one (b11f). With an older Vitesse import the panel shows only the
+        // current countdown or event.
+        var log = art.Iigs is null || play.UsesFlightLines;
+        var lines = log
             ? [.. play.Messages, countdown, prompt]
             : new[] { countdown, play.SpaceEventLine(play.SpaceEvent), prompt };
-        DrawMessages(lines.OfType<string>(), new(Margin, 473, MapWidth, 153), changedPage,
-            fromTop: art.Iigs is not null);
+        DrawMessages(lines.OfType<string>(), new(Margin, 473, MapWidth, 153), changedPage, fromTop: !log);
         DrawOptions(play.Choices());
         if (play.UsesDirections)
             DrawDirectionButtons();
+    }
+
+    // SPACE frames the Space Ace panel over the view (21fc: 0fbc) and prints its lines at text columns 11, 14 and 15
+    // of rows 6, 8 and 10 (0fe1).
+    private static readonly (int Column, int Row)[] SpaceAcePanelCells = [(11, 6), (14, 8), (15, 10)];
+
+    // The Vitesse program draws the panel's outline in palette colour 12 from pixel (36, 34) to (284, 125) without
+    // clearing inside it (0ac2c) and prints its lines at text columns 10, 13 and 14 of rows 7, 9 and 11 (07ebc).
+    private static readonly (int Column, int Row)[] VitesseSpaceAcePanelCells = [(10, 7), (13, 9), (14, 11)];
+    private static readonly SKColor VitesseSpaceAceOutline = new(51, 51, 255);
+
+    private void DrawSpaceAcePanel(IReadOnlyList<string> panel, Rectangle plot)
+    {
+        const int cell = 8 * FlightScale;
+        if (art.Iigs is not null)
+        {
+            float Px(int x) => plot.X + x * FlightScale;
+            float Py(int y) => plot.Y + y * FlightScale;
+            view.Line(Px(36), Py(34), Px(284), Py(34), VitesseSpaceAceOutline);
+            view.Line(Px(284), Py(34), Px(284), Py(125), VitesseSpaceAceOutline);
+            view.Line(Px(284), Py(125), Px(36), Py(125), VitesseSpaceAceOutline);
+            view.Line(Px(36), Py(125), Px(36), Py(34), VitesseSpaceAceOutline);
+            for (var i = 0; i < panel.Count; i++)
+                view.Text(panel[i], plot.X + VitesseSpaceAcePanelCells[i].Column * cell,
+                    plot.Y + (VitesseSpaceAcePanelCells[i].Row + 1) * cell, Brass);
+            return;
+        }
+        view.Frame(new(plot.X + 9 * cell, plot.Y + 5 * cell, 13 * cell, 7 * cell), SKColors.Black);
+        for (var i = 0; i < panel.Count; i++)
+            view.Text(panel[i], plot.X + SpaceAcePanelCells[i].Column * cell,
+                plot.Y + (SpaceAcePanelCells[i].Row + 1) * cell, Brass);
     }
 
     /// <summary>
@@ -76,12 +112,14 @@ internal sealed partial class Ultima1Game
     {
         var vessel = flight.Ship;
         var character = flight.Character;
+        // During the jump the counter still shows the fuel before it: SPACE spends the jump's fuel after the last frame.
+        var fuel = surface?.JumpFilm?.Fuel ?? vessel.Fuel;
         DrawCounters([
-            (Ui("Shields"), unchecked((ushort)vessel.Shields), true), (Ui("Fuel"), unchecked((ushort)vessel.Fuel), true),
+            (Ui("Shields"), unchecked((ushort)vessel.Shields), true), (Ui("Fuel"), unchecked((ushort)fuel), true),
             (Ui("Experience"), character.Experience, false), (Ui("Coin"), character.Coin, false)
         ], FlightStatusTop, FlightStatusHeight);
-        view.Text(Ui("FlightPosition", Ui(vessel.Ship.ToString()), flight.SectorPosition.X + 1,
-            flight.SectorPosition.Y + 1), Sidebar, 118, Brass);
+        var sector = surface?.JumpFilm?.Sector ?? flight.SectorPosition;
+        view.Text(Ui("FlightPosition", Ui(vessel.Ship.ToString()), sector.X + 1, sector.Y + 1), Sidebar, 118, Brass);
     }
 
     // Below the 304-pixel flight plot and its frame, above the message panel.
@@ -93,6 +131,12 @@ internal sealed partial class Ultima1Game
         if (flight.View == Ultima1SpaceView.Front)
         {
             var reticle = Project(flight.Reticle);
+            if (art.Iigs is null && surface?.JumpFilm is not null)
+            {
+                DrawDosJump(plot);
+                view.Text(Ui("SetSpeed", flight.Speed), plot.X + 12, plot.Y + 23, Brass);
+                return;
+            }
             foreach (var (dx, dy) in flight.StarOffsets)
             {
                 var x = flight.Reticle.X + dx;
@@ -111,9 +155,9 @@ internal sealed partial class Ultima1Game
                 view.FlightTarget(target, SpriteOrigin(target.Position), FlightScale);
             if (art.Iigs is null)
             {
-                // The DOS reticle is a white plus three pixels across.
-                view.Fill(new(reticle.X - FlightScale, reticle.Y, FlightScale * 3, FlightScale), SKColors.White);
-                view.Fill(new(reticle.X, reticle.Y - FlightScale, FlightScale, FlightScale * 3), SKColors.White);
+                // The DOS reticle is a white cross of two five-pixel lines (1be9).
+                view.Fill(new(reticle.X - 2 * FlightScale, reticle.Y, FlightScale * 5, FlightScale), SKColors.White);
+                view.Fill(new(reticle.X, reticle.Y - 2 * FlightScale, FlightScale, FlightScale * 5), SKColors.White);
             }
             else
             {

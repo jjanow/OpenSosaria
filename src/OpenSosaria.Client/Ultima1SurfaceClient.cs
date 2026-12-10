@@ -8,6 +8,7 @@ internal readonly record struct Ultima1Choice(char Key, string Label);
 internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Action<Ultima1SoundCue> playCue)
 {
     private const int PollInterval = 3;
+    private static readonly TimeSpan DosTick = TimeSpan.FromTicks(549_254);
     private const int AimPollLimit = 1500;
     private static readonly Ultima1Choice[] Commands =
     [
@@ -88,7 +89,7 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
         if (ZtatsPage is { } ztats)
             return [new('\r', ztats.MoreLabel is null ? Ui("Return") : Ui("NextPage"))];
         if (session.Space is { } space)
-            return SpaceChoices(space);
+            return VitessePageDrawing ? [] : SpaceChoices(space);
         if (session.Mondain is { Stage: not Ultima1MondainStage.Chamber } mondain)
             return MondainSceneChoices(mondain.Stage);
         if (Aiming)
@@ -125,14 +126,17 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
         return IsCommand ? Commands : [];
     }
 
-    internal bool Advance(int ticks)
+    internal bool Advance(int ticks) => Advance(ticks, DosTick * ticks);
+
+    /// <summary>Advances by whole DOS timer ticks; flight, which keeps a finer pace, uses the elapsed time.</summary>
+    internal bool Advance(int ticks, TimeSpan elapsed)
     {
         if (session.IsAlive)
             flightDeath = false;
         if (IsHandoff)
             return false;
         if (session.Space is { } space)
-            return AdvanceSpace(space, ticks);
+            return AdvanceSpace(space, ticks, elapsed);
         if (session.Mondain is { } mondain)
             return AdvanceMondain(mondain, ticks);
         if (!session.IsAlive)
@@ -281,12 +285,19 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
             case '6': ReportAttack(session.Attack(OverworldAction.East)); break;
             case 'b' when !indoors:
                 SpaceEvent = Ultima1SpaceEvent.None;
-                Report(session.Board() switch
+                var boarded = session.Board();
+                // OUT's Board (11fe) names the craft: "Mount" for the horse and cart, "Board" for the rest.
+                var boardLine = DosPresentation && session.LastBoardedCraft is { } craft
+                    ? Ui(craft.Mounted ? "Mount" : "Board") + " " + craft.Name
+                    : Ui("Board");
+                Report(boarded switch
                 {
-                    Ultima1BoardOutcome.AlreadyMounted => Ui("AlreadyAboard"),
-                    Ultima1BoardOutcome.NoTransport => Ui("NoTransport"),
-                    Ultima1BoardOutcome.MissingGems => Ui("MissingGems"),
-                    _ => Ui("Board")
+                    Ultima1BoardOutcome.AlreadyMounted => [Ui("AlreadyAboard")],
+                    Ultima1BoardOutcome.NoTransport => [Ui("NoTransport")],
+                    Ultima1BoardOutcome.MissingGems when DosPresentation && session.LastBoardedCraft is not null =>
+                        [boardLine, Ui("MissingGems")],
+                    Ultima1BoardOutcome.MissingGems => [Ui("MissingGems")],
+                    _ => new[] { boardLine }
                 });
                 break;
             case 'b' or 'e' or 'x' when indoors:

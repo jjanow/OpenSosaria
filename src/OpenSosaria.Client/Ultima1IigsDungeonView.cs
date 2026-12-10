@@ -38,17 +38,24 @@ internal sealed class Ultima1IigsDungeonView
     internal int Palette { get; private set; } = -1;
 
     /// <summary>
+    /// The side codes of the view's last step. The next turn's view uses them as the previous codes of its first
+    /// step, as the original's do (iigs-presentation.md, "View order").
+    /// </summary>
+    internal (int Left, int Right) LastSides { get; private set; }
+
+    /// <summary>
     /// Draws the view from <paramref name="x"/>, <paramref name="y"/> facing (<paramref name="dx"/>,
     /// <paramref name="dy"/>) into <paramref name="screen"/>, which the caller has cleared, using the
     /// imported feature <paramref name="rows"/>.
     /// </summary>
     internal static Ultima1IigsDungeonView Draw(byte[] screen, Func<int, int, Ultima1IigsDungeonCell> read,
         int x, int y, int dx, int dy, Ultima1IigsDungeonRows rows,
-        IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures)
+        IReadOnlyList<IReadOnlyList<Ultima1IigsDungeonFrame>>? pictures, (int Left, int Right) carried = default)
     {
         if (screen.Length != ScreenWidth * ScreenHeight)
             throw new ArgumentException("The view draws into a full 320x200 screen.", nameof(screen));
         var view = new Ultima1IigsDungeonView(screen, read, rows, pictures);
+        view.LastSides = carried;
         view.DrawCorridor(x, y, dx, dy);
         return view;
     }
@@ -69,17 +76,16 @@ internal sealed class Ultima1IigsDungeonView
             return;
         }
 
-        // [?] The original keeps the side codes left over from the last step of its previous drawing for the
-        // first step (0580b); they matter only for the doorway's own frame, and which drawing leaves them is not
-        // observed, so the player's own side cells stand in for them.
-        var left = At(0, leftX, leftY).Code;
-        var right = At(0, rightX, rightY).Code;
+        // The first step's previous codes are the last step's codes of the previous turn's view (0580b, drawn
+        // once per turn); they matter only for the frame of a doorway in the player's own cell.
+        var (left, right) = LastSides;
         for (var d = 0; d <= MaximumDistance; d++)
         {
             var (previousLeft, previousRight) = (left, right);
             var cell = At(d);
             left = At(d, leftX, leftY).Code;
             right = At(d, rightX, rightY).Code;
+            LastSides = (left, right);
             var code = cell.Code;
             var creature = cell.Creature;
             var hidden = creature is NoCreature or InvisibleSeeker;
