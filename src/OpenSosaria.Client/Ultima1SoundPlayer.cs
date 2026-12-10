@@ -6,7 +6,7 @@ internal enum Ultima1SoundCue { Allocation, Rejection, Trap, Donation, ChamberKi
     SettlementBlocked, DungeonBlocked, Step, CreatureAttack, Swing, Gunfire, TargetHit, SpellSucceeded, SpellFizzled,
     Death, Resurrection, Reward, SpaceFrame, Collision, AttackHit, GuardAttack, SpellCast, SpellFailed, QuestCompleted,
     ShipFired, Thrust, Docked, EnemyDestroyed, ShipHit, Incinerated, HyperJump, Landed, PromptTimeout, AlienFired,
-    ContainerOpened, CoffinAmbush, DungeonQuest, SignpostQuest }
+    ContainerOpened, CoffinOpened, DungeonQuest, SignpostQuest }
 
 /// <summary>PCM for one cue. A queued sample never cuts another short: it waits for the one playing, and a later
 /// sample waits for it. The DOS speaker routines block this way; Vitesse waits around some effects.</summary>

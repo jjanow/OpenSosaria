@@ -58,7 +58,7 @@ public sealed class PcSpeakerTests
             Ultima1SoundCue.SpellCast, Ultima1SoundCue.SpellFailed, Ultima1SoundCue.QuestCompleted,
             Ultima1SoundCue.ShipFired, Ultima1SoundCue.Thrust, Ultima1SoundCue.Docked, Ultima1SoundCue.EnemyDestroyed,
             Ultima1SoundCue.ShipHit, Ultima1SoundCue.Incinerated, Ultima1SoundCue.HyperJump, Ultima1SoundCue.Landed,
-            Ultima1SoundCue.PromptTimeout, Ultima1SoundCue.ContainerOpened, Ultima1SoundCue.CoffinAmbush,
+            Ultima1SoundCue.PromptTimeout, Ultima1SoundCue.ContainerOpened, Ultima1SoundCue.CoffinOpened,
         ];
         var silent = Enum.GetValues<Ultima1SoundCue>().Where(cue => PcSpeaker.Routine(cue) is null);
 
@@ -79,7 +79,8 @@ public sealed class PcSpeakerTests
         var speaker = new PcSpeaker(new Ultima1DosAudio(cues));
 
         var frame = speaker.GetSample(Ultima1SoundCue.SpaceFrame)!.Value.Pcm;
-        Assert.Equal(PcSpeaker.Synthesize([.. cues[(int)Ultima1DosSpeakerCue.Frame], .. cues[(int)Ultima1DosSpeakerCue.Frame]]),
-            frame);
+        var click = cues[(int)Ultima1DosSpeakerCue.Frame];
+        // The second click follows the front view's drawing time, with the line low.
+        Assert.Equal(PcSpeaker.Synthesize([.. click, click[0] + PcSpeaker.FrameDrawClocks, .. click[1..]]), frame);
     }
 }

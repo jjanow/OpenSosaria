@@ -47,6 +47,15 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-09, Ultima I Vitesse chamber attacks.** With the Vitesse pack a weapon attack in Mondain's chamber
+  had no sample. The Apple IIGS program plays its miss sample whenever the attack is aimed along Mondain's row
+  or column, before the hit roll; the Vitesse pack now does the same.
+- **2026-12-09, Ultima I Vitesse coffin sound.** With the Vitesse pack the coffin sample played when a creature
+  sprang out of an opened coffin. The Apple IIGS program plays it when a coffin is searched and plays nothing
+  on the ambush; the Vitesse pack now does the same.
+- **2026-12-09, Ultima I Vitesse flight lines.** With the Vitesse pack the lift-off and drained-shield messages
+  used the Client's own wording, and the countdown ended on "1". They now use the lines imported from the
+  player's files, which the Apple IIGS program prints too, and the countdown ends "1.." as in that program.
 - **2026-12-09, Ultima I chamber, time machine and ending layout.** The chamber view's frame covered the
   outermost pixels of the art, in both packs; it now sits one pixel outside, as for the outdoor map. With the DOS
   pack, the four time-machine panels, the defeat notice and the victory announcement listed their lines in the
@@ -67,6 +76,10 @@ the fix. See also [differences from the original games](original-game-difference
   same, with the two lines and the countdown separator read from the player's `SPACE.EXE`. Import the DOS files
   again (importer 1.8.0) to get the original lines; older modules keep the Client's wording. The Vitesse pack is
   unchanged.
+- **2026-12-09, Ultima I DOS space frame clicks.** With the DOS pack, the Client sounded the two clicks of
+  each front-view frame back to back. The original draws the view between them, about 35 ms on the IBM PC/XT
+  (measured in an emulated XT running the 1987 DOS retail `SPACE.EXE`). The second click now follows that
+  drawing time. No setting controls it.
 - **2026-12-09, Ultima I DOS speaker pace.** The DOS pack timed the speaker routines' byte delay loops
   by the 8086 instruction table. Steps, hits, creature attacks, swings, spells, gunfire and space
   frames therefore played about a quarter shorter and higher than on the IBM PC/XT, the machine whose

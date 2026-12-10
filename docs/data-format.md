@@ -153,6 +153,11 @@ character creation session. An optional `--character-rom <file>` supplies the Cl
 2,048-byte Apple II Plus character-generator ROM. The ROM is read at launch and stays outside
 the D13 module and its reconstruction metadata.
 
+For Ultima I with the DOS pack, `--preview-ultima1 ... --adapter-font <file>` likewise supplies the
+player's own 8 by 8 display-adapter font: 2,048 bytes, 256 glyphs of eight scanline bytes, most
+significant bit leftmost ([format](re/ultima1/client-surface.md#dos-adapter-font)). The Client reads it
+at launch for the DOS text cells; it never enters the module.
+
 Fresh Ultima I DOS imports index `sound/dos/speaker-cues` in the DOS presentation pack.
 Its `cues` array holds ten speaker routines in the programs' cue-number order. Each lists
 half-period lengths in 4,772,727 Hz reference PC clocks.

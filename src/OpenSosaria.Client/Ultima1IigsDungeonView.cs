@@ -69,8 +69,9 @@ internal sealed class Ultima1IigsDungeonView
             return;
         }
 
-        // [?] The original keeps the side codes left over from its previous drawing for the first step;
-        // they matter only for the doorway's own frame, so the player's own side cells stand in for them.
+        // [?] The original keeps the side codes left over from the last step of its previous drawing for the
+        // first step (0580b); they matter only for the doorway's own frame, and which drawing leaves them is not
+        // observed, so the player's own side cells stand in for them.
         var left = At(0, leftX, leftY).Code;
         var right = At(0, rightX, rightY).Code;
         for (var d = 0; d <= MaximumDistance; d++)

@@ -63,10 +63,51 @@ internal sealed partial class Ultima1Canvas
 
     /// <summary>
     /// Prints text in the DOS 40 by 25 text cells of a screen whose top-left pixel is at <paramref name="screen"/>.
-    /// The original prints through the adapter's ROM font, which is not in the player's files, so each character
-    /// keeps its cell here in a stretched monospace face.
+    /// The original prints through the adapter's ROM font, which is not in the player's files: the player's own font
+    /// dump draws the glyphs when supplied, otherwise each character keeps its cell in a stretched monospace face.
     /// </summary>
     internal void DosCells(Point screen, int scale, int column, int row, string text, int color)
+    {
+        if (AdapterFont is { } font)
+        {
+            DosFontCells(font, screen, scale, column, row, text, color);
+            return;
+        }
+        DosFaceCells(screen, scale, column, row, text, color);
+    }
+
+    /// <summary>The player's adapter font, when supplied; null prints the text cells in the stand-in face.</summary>
+    internal DosAdapterFont? AdapterFont { get; set; }
+
+    // Each set bit of the glyph becomes one DOS pixel at the screen's scale. Characters outside the font's printable
+    // range (text the Client supplies in other scripts) fall back to the stand-in face in their cell.
+    private void DosFontCells(DosAdapterFont font, Point screen, int scale, int column, int row, string text, int color)
+    {
+        var cell = CellSize * scale;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (DosAdapterFont.Code(text[i]) is not { } code)
+            {
+                DosFaceCells(screen, scale, column + i, row, text[i].ToString(), color);
+                continue;
+            }
+            DosGlyph(font, code, screen.X + (column + i) * cell, screen.Y + row * cell, scale, color);
+        }
+    }
+
+    private void DosGlyph(DosAdapterFont font, int code, int left, int top, int scale, int color)
+    {
+        paint.Color = EgaPalette[color];
+        var antialias = paint.IsAntialias;
+        paint.IsAntialias = false;
+        for (var y = 0; y < DosAdapterFont.GlyphSize; y++)
+            for (var x = 0; x < DosAdapterFont.GlyphSize; x++)
+                if (font.Pixel(code, y, x))
+                    canvas.DrawRect(left + x * scale, top + y * scale, scale, scale, paint);
+        paint.IsAntialias = antialias;
+    }
+
+    private void DosFaceCells(Point screen, int scale, int column, int row, string text, int color)
     {
         if (dosCellFont is null)
         {
@@ -88,11 +129,22 @@ internal sealed partial class Ultima1Canvas
         }
     }
 
-    /// <summary>Draws a filled diamond in one DOS text cell, standing in for the adapter's character 4.</summary>
+    // The gem marks are the adapter's character 4.
+    private const int DiamondCode = 4;
+
+    /// <summary>
+    /// Draws the adapter's character 4 in one DOS text cell, or a filled diamond standing in for it when no adapter
+    /// font is supplied.
+    /// </summary>
     internal void DosDiamond(Point screen, int scale, int column, int row, int color)
     {
         var cell = CellSize * scale;
         var (left, top) = (screen.X + column * cell, screen.Y + row * cell);
+        if (AdapterFont is { } font)
+        {
+            DosGlyph(font, DiamondCode, left, top, scale, color);
+            return;
+        }
         using var path = new SKPath();
         path.MoveTo(left + cell / 2f, top);
         path.LineTo(left + cell - scale, top + cell / 2f - scale / 2f);

@@ -12,6 +12,10 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
     private const int DeathRepeats = 3;
     // The space frame routine clicks as it starts and again as it ends.
     private const int FrameClicks = 2;
+    // The front view's drawing time between those clicks, in 4.77 MHz clocks: an XT capture gave 35.5 ms from the
+    // start of one click to the start of the next (32 to 42 ms, depending on the stars drawn), less the click itself.
+    // See docs/re/ultima1/dos-speaker.md, "Frame clicks".
+    internal const int FrameDrawClocks = 168_000;
 
     /// <summary>The library routine each Client cue uses, after docs/re/ultima1/dos-speaker.md.</summary>
     internal static Ultima1DosSpeakerCue? Routine(Ultima1SoundCue cue) => cue switch
@@ -42,12 +46,15 @@ internal sealed class PcSpeaker(Ultima1DosAudio? audio)
         var repeats = cue switch
         {
             Ultima1SoundCue.Death => DeathRepeats,
-            // [?] The draw time between a frame's two clicks is not modelled; they sound back to back.
             Ultima1SoundCue.SpaceFrame => FrameClicks,
             _ => 1
         };
+        var click = periods.Length;
         if (repeats > 1)
             periods = [.. Enumerable.Repeat(periods, repeats).SelectMany(pattern => pattern)];
+        // The line is low between routines, so the drawing time lengthens the second click's first (low) interval.
+        if (cue == Ultima1SoundCue.SpaceFrame)
+            periods[click] += FrameDrawClocks;
         return new(Synthesize(periods), SampleRate) { Queued = true };
     }
 

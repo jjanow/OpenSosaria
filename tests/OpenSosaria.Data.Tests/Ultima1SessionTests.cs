@@ -639,6 +639,24 @@ public sealed class Ultima1SessionTests
     }
 
     [Theory]
+    [InlineData(OverworldAction.East, true)]
+    [InlineData(OverworldAction.West, false)]
+    public void ChamberAttackReportsWhetherItIsAimedAtMondain(OverworldAction direction, bool aimed)
+    {
+        var surface = BoardTimeMachine(200, (13, 4), 1, slot => SetWord(slot, 0x38, 1));
+        var chamber = Assert.IsType<Ultima1MondainEncounter>(surface.Mondain);
+        for (var panel = 0; panel < 4; panel++)
+            chamber.Acknowledge();
+
+        chamber.TakeAction(Ultima1MondainCommand.Attack);
+        chamber.Poll();
+        chamber.ChooseDirection(direction);
+
+        Assert.Equal(aimed, chamber.Sounds.Contains(Ultima1ChamberSound.AimedAtMondain));
+        Assert.Contains(Ultima1ChamberSound.Swing, chamber.Sounds);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void TimeMachineCanWinInEitherOrderAndHoldsTheEnding(bool gemFirst)
@@ -1688,7 +1706,9 @@ public sealed class Ultima1SessionTests
         }), hitPoints: 100);
         surface.Enter();
 
-        Assert.True(surface.TakeAction(Ultima1OutdoorCommand.Open).CoffinAmbush);
+        var opened = surface.TakeAction(Ultima1OutdoorCommand.Open);
+        Assert.True(opened.CoffinAmbush);
+        Assert.False(opened.CoffinLooted);
 
         var dungeon = Assert.IsType<Ultima1DungeonEntry>(surface.AreaEntry);
         Assert.Equal((short)4, Assert.Single(surface.LastDungeonAttacks).CreatureIndex);
@@ -1698,6 +1718,22 @@ public sealed class Ultima1SessionTests
         Assert.True(dungeon.Floor.TryGetTerrain((1, 2), out var ahead));
         Assert.Equal((Ultima1DungeonFloor.DownLadder, Ultima1DungeonFloor.Chest, (short)4),
             (ahead.Geometry, ahead.Fixture, ahead.CreatureIndex));
+    }
+
+    [Fact]
+    public void DungeonCoffinFacingAWallIsLootedWithoutAnAmbush()
+    {
+        var surface = StartDungeon(MakeSlot(), (_, _, _, _, _) => TestFloor(cells =>
+        {
+            cells[FloorIndex(1, 1)] = new(Ultima1DungeonFloor.Open, -1, Ultima1DungeonFloor.Coffin, 0);
+            cells[FloorIndex(1, 2)] = new(Ultima1DungeonFloor.Wall, -1, Ultima1DungeonFloor.NoFixture, 0);
+        }), hitPoints: 100);
+        surface.Enter();
+
+        var response = surface.TakeAction(Ultima1OutdoorCommand.Open);
+
+        Assert.True(response.CoffinLooted);
+        Assert.False(response.CoffinAmbush);
     }
 
     [Theory]

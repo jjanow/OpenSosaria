@@ -3,8 +3,12 @@ using static OpenSosaria.Core.Ultima1MondainText;
 
 namespace OpenSosaria.Core;
 
-/// <summary>The chamber events at which the DOS program sounds the speaker (docs/re/ultima1/dos-speaker.md).</summary>
-public enum Ultima1ChamberSound { Refusal, Step, Blocked, Hurt, Swing, MondainHit, MondainAttacks, Magic, Fizzle }
+/// <summary>
+/// The chamber events at which the DOS program sounds the speaker (docs/re/ultima1/dos-speaker.md), plus
+/// <see cref="Ultima1ChamberSound.AimedAtMondain"/>: a weapon attack aimed along Mondain's row or column, at which
+/// the Vitesse program plays a sample (docs/re/ultima1/iigs-audio.md).
+/// </summary>
+public enum Ultima1ChamberSound { Refusal, Step, Blocked, Hurt, Swing, MondainHit, MondainAttacks, Magic, Fizzle, AimedAtMondain }
 
 public enum Ultima1MondainStage { Arrival, Chamber, Victory, EndingImage, Complete, Defeat, Returned }
 

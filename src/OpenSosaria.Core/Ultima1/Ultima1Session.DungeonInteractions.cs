@@ -52,7 +52,7 @@ public sealed partial class Ultima1Session
         var ahead = DungeonCellAhead(dungeon);
         if (random.Roll(1, MaxDungeonRoll) >= CoffinAmbushThreshold || !dungeon.Floor.TryGetTerrain(ahead, out var cell) ||
             cell.Geometry is Wall or ConcealedDoor || cell.CreatureIndex != NoCreature)
-            return new(heading + "\n" + LootDungeonContainer(dungeon, player, text), false);
+            return new(heading + "\n" + LootDungeonContainer(dungeon, player, text), false) { CoffinLooted = true };
 
         if (cell.Geometry is Ultima1DungeonFloor.Open or UpLadder or DownLadder)
         {

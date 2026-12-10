@@ -71,6 +71,9 @@ rewards, death, resurrection and flight, and the outdoor water and flag animatio
 title's Origin logo, castle pennants and captions, the death skull, and the original line-drawn dungeon view with
 its creatures, ladders, doors and chests. The flight view uses the imported DOS ship and landmark artwork.
 Modules from an older importer still load, but show the earlier title and dungeon views until you import again.
+Text in the DOS presentation uses OpenSosaria's own typeface by default, because the original prints through the
+display adapter's ROM font, which is not part of the game files. To use the original glyphs, add
+`--adapter-font <file>` to the Client command with a 2,048-byte dump of an 8 by 8 adapter font from your own PC.
 
 If you also own the Vitesse Apple IIGS edition, you can use its startup plates, maps, town art, flight sprites,
 dungeon view and creature pictures, death and ending pictures, sampled sounds and all nine songs with the DOS

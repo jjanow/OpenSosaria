@@ -71,7 +71,16 @@ public sealed partial class Ultima1MondainEncounter
     {
         var weapon = Character.WeaponIndex;
         var damage = random.RollChamberDamage(unchecked((ushort)((short)Character.Strength + 3 * weapon)));
+        if (MondainLiesAlong(step))
+            Sound(Ultima1ChamberSound.AimedAtMondain);
         Shoot(step, rules.WeaponRanges[weapon], (short)Character.Agility + 50, damage, Ultima1ChamberSound.Swing);
+    }
+
+    /// <summary>Mondain stands somewhere ahead in the attack's direction, at any distance.</summary>
+    private bool MondainLiesAlong((int X, int Y) step)
+    {
+        var (dx, dy) = (MondainPosition.X - Position.X, MondainPosition.Y - Position.Y);
+        return step.X == 0 ? dx == 0 && Math.Sign(dy) == step.Y : dy == 0 && Math.Sign(dx) == step.X;
     }
 
     private void Shoot((int X, int Y) step, int range, int accuracy, int damage, Ultima1ChamberSound launch)

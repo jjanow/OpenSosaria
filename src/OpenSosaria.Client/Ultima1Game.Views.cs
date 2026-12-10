@@ -294,7 +294,7 @@ internal sealed partial class Ultima1Game
             DrawSurfaceMap(play, session, mapBox);
 
         DrawStatus(session.Character.HitPoints, session.Food, session.Experience, session.Coin,
-            flightLabels: art.Iigs is null && play.ShowsFlightStatusLabels);
+            flightLabels: play.ShowsFlightStatusLabels);
         var messageBox = new Rectangle(Margin, 473, MapWidth, 153);
         if (session.Resurrection is { } resurrection)
         {
@@ -345,7 +345,7 @@ internal sealed partial class Ultima1Game
 
     /// <summary>
     /// The four status counters. With <paramref name="flightLabels"/> the hits and food rows keep the shield and
-    /// fuel labels SPACE printed, as after a death in flight (OUT's death routine does not redraw the labels).
+    /// fuel labels printed at launch, as after a death in flight (neither death routine redraws the labels).
     /// </summary>
     private void DrawStatus(ushort hits, ushort food, ushort experience, ushort coin, bool flightLabels = false) =>
         DrawCounters([
@@ -440,11 +440,28 @@ internal sealed partial class Ultima1Game
         var first = scrollLimit - scroll;
         for (var line = 0; line < capacity && first + line < lines.Length; line++)
             view.Text(lines[first + line], box.X + 12, box.Y + 22 + line * 19);
+        WriteMessagePanel(lines.Skip(first).Take(capacity));
         if (scrollLimit > 0)
         {
             Add(new(box.Right - 134, box.Bottom - 28, 60, 24), Ui("Older"), () => Scroll(1), pointer: true);
             Add(new(box.Right - 67, box.Bottom - 28, 60, 24), Ui("Newer"), () => Scroll(-1), pointer: true);
         }
+    }
+
+    // Screen checks compare the message window by content: with OPENSOSARIA_MESSAGE_PANEL set to a file path, the
+    // lines the panel shows are written there (one per line) whenever they change.
+    private static readonly string? MessagePanelFile = Environment.GetEnvironmentVariable("OPENSOSARIA_MESSAGE_PANEL");
+    private string? writtenPanel;
+
+    private void WriteMessagePanel(IEnumerable<string> shown)
+    {
+        if (MessagePanelFile is null)
+            return;
+        var text = string.Join("\n", shown) + "\n";
+        if (text == writtenPanel)
+            return;
+        writtenPanel = text;
+        File.WriteAllText(MessagePanelFile, text);
     }
 
     private void DrawText(string text, int x, int y, int width)

@@ -10,10 +10,9 @@ namespace OpenSosaria.Importer;
 internal sealed record Ultima1DosSpeakerTiming(double ByteCount, int SweepOverhead, int SweepRestore,
     int PulseShortOverhead, int PulseLongOverhead, int PulseStepOverhead, int PulseRestore, int PitchOverhead)
 {
-    /// <summary>The 4.77 MHz IBM PC/XT (8088), measured in 86Box from captures of cues 2, 3, 4 and 7.</summary>
-    /// <remarks>[~] The restores keep the 8086 values, being too short to measure. [~] The falling pitch (cue 8) was
-    /// not captured; its write path runs the same instructions as the pulse-pair long path, whose overhead it reuses.
-    /// </remarks>
+    /// <summary>The 4.77 MHz IBM PC/XT (8088), measured in 86Box from captures of cues 2, 3, 4, 5, 7 and 8.</summary>
+    /// <remarks>[~] The restores keep the 8086 values, being too short to measure. The falling pitch (cue 8) reuses
+    /// the pulse-pair long path's overhead (the same instructions), which its own capture confirmed.</remarks>
     internal static readonly Ultima1DosSpeakerTiming IbmXt = new(ByteCount: 25.5, SweepOverhead: 63,
         SweepRestore: 29, PulseShortOverhead: 21, PulseLongOverhead: 44, PulseStepOverhead: 88, PulseRestore: 43,
         PitchOverhead: 44);

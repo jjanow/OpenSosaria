@@ -61,9 +61,12 @@ internal sealed partial class Ultima1Game : Game
         };
     }
 
+    /// <summary>The player's DOS adapter font (<c>--adapter-font</c>); null keeps the stand-in face.</summary>
+    internal DosAdapterFont? AdapterFont { get; init; }
+
     protected override void LoadContent()
     {
-        view = new(GraphicsDevice, art);
+        view = new(GraphicsDevice, art) { AdapterFont = AdapterFont };
         sprites = new(GraphicsDevice);
     }
 
@@ -291,7 +294,7 @@ internal sealed partial class Ultima1Game : Game
             surface = new(startup.StartSession(), sound.Play)
             {
                 DosPresentation = art.Iigs is null,
-                DosFlightText = art.Iigs is null ? art.FlightText : null
+                FlightText = art.FlightText
             };
     }
 

@@ -163,7 +163,8 @@ internal sealed partial class Ultima1SurfaceClient
         }
         // Only the front view draws frames. The jump to light speed draws hundreds in one command; the Client
         // clicks them one per front-view poll after the first, at the pace it draws flight frames.
-        // [?] The original paces them by its own drawing time.
+        // [?] The original paces them by its own drawing time: on the XT a front-view poll took about 167 ms at the
+        // prompt (docs/re/ultima1/dos-speaker.md, "Frame clicks"); the Client polls flight every 50 ms.
         var frames = 0;
         foreach (var sound in flight.LastSounds)
         {
@@ -199,7 +200,8 @@ internal sealed partial class Ultima1SurfaceClient
     {
         foreach (var sound in mondain.Sounds)
         {
-            playCue(sound switch
+            // The DOS speaker cue; an attack aimed at Mondain has none of its own.
+            Ultima1SoundCue? cue = sound switch
             {
                 Ultima1ChamberSound.Refusal => Ultima1SoundCue.Rejection,
                 Ultima1ChamberSound.Step => Ultima1SoundCue.Step,
@@ -210,15 +212,20 @@ internal sealed partial class Ultima1SurfaceClient
                 Ultima1ChamberSound.MondainAttacks => Ultima1SoundCue.CreatureAttack,
                 Ultima1ChamberSound.Magic when mondain.PlayKillSound => Ultima1SoundCue.ChamberKill,
                 Ultima1ChamberSound.Magic => Ultima1SoundCue.SpellSucceeded,
+                Ultima1ChamberSound.AimedAtMondain => null,
                 _ => Ultima1SoundCue.SpellFizzled
-            });
-            // The Vitesse samples for the same events; the DOS pack has no routine for these cues.
+            };
+            if (cue is { } speaker)
+                playCue(speaker);
+            // The Vitesse samples for the same events; the DOS pack has no routine for these cues. The Vitesse
+            // program plays its miss sample when a weapon attack is aimed along Mondain's line, before the roll.
             Ultima1SoundCue? sample = sound switch
             {
                 Ultima1ChamberSound.MondainAttacks => Ultima1SoundCue.GuardAttack,
                 Ultima1ChamberSound.MondainHit => Ultima1SoundCue.AttackHit,
                 Ultima1ChamberSound.Magic when !mondain.PlayKillSound => Ultima1SoundCue.SpellCast,
                 Ultima1ChamberSound.Fizzle => Ultima1SoundCue.SpellFailed,
+                Ultima1ChamberSound.AimedAtMondain => Ultima1SoundCue.AttackMissed,
                 _ => null
             };
             if (sample is { } companion)

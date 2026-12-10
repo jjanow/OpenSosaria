@@ -15,7 +15,7 @@ public sealed class Ultima1FlightMessageTests
     [Fact]
     public void DosLaunchWithoutShieldsPrintsTheLiftOffLineAndNoDeathLine()
     {
-        var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }) { DosPresentation = true, DosFlightText = Lines });
+        var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }) { DosPresentation = true, FlightText = Lines });
 
         Assert.False(client.Session.IsAlive);
         Assert.Equal(["10..", "Lift-off line"], client.Messages.TakeLast(2));
@@ -28,7 +28,7 @@ public sealed class Ultima1FlightMessageTests
     {
         var client = new Ultima1SurfaceClient(Session(), _ => { })
         {
-            DosPresentation = true, DosFlightText = Lines with { CountdownSeparator = "--" }
+            DosPresentation = true, FlightText = Lines with { CountdownSeparator = "--" }
         };
 
         Assert.Equal("10--9--8--", client.CountdownLine(8));
@@ -46,19 +46,26 @@ public sealed class Ultima1FlightMessageTests
     }
 
     [Fact]
-    public void VitesseKeepsItsShieldsDepletedLineAndSurfaceLabels()
+    public void VitesseUsesTheImportedLinesAndPrintsTheDrainedLineOnTheLaunchDeath()
     {
-        var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }));
+        var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }) { FlightText = Lines });
 
-        Assert.Equal(["10..", Ultima1PreviewText.Ui("LiftedOff"), Ultima1PreviewText.Ui("SpaceEventShieldsDepleted")],
-            client.Messages.TakeLast(3));
+        Assert.Equal(["10..", "Lift-off line", "Drained line"], client.Messages.TakeLast(3));
         Assert.False(client.ShowsFlightStatusLabels);
+    }
+
+    [Fact]
+    public void VitessePrintsTheSeparatorAfterOne()
+    {
+        var client = new Ultima1SurfaceClient(Session(), _ => { }) { FlightText = Lines };
+
+        Assert.Equal("10..9..8..7..6..5..4..3..2..1..", client.CountdownLine(1));
     }
 
     [Fact]
     public void ShieldsDrainedInFlightUseTheImportedLine()
     {
-        var client = new Ultima1SurfaceClient(Session(), _ => { }) { DosPresentation = true, DosFlightText = Lines };
+        var client = new Ultima1SurfaceClient(Session(), _ => { }) { DosPresentation = true, FlightText = Lines };
 
         Assert.Equal("Drained line", client.SpaceEventLine(Ultima1SpaceEvent.ShieldsDepleted));
     }
@@ -66,7 +73,7 @@ public sealed class Ultima1FlightMessageTests
     [Fact]
     public void FlightLabelsEndWithResurrection()
     {
-        var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }) { DosPresentation = true, DosFlightText = Lines });
+        var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }) { DosPresentation = true, FlightText = Lines });
 
         for (var i = 0; i < 2000 && !client.Session.IsAlive; i++)
         {
@@ -80,6 +87,41 @@ public sealed class Ultima1FlightMessageTests
         Assert.False(client.ShowsFlightStatusLabels);
     }
 
+    [Fact]
+    public void DosFlightPanelKeepsTheLiftOffLinesAndEachEvent()
+    {
+        var client = new Ultima1SurfaceClient(Session(shields: 50), _ => { })
+        {
+            DosPresentation = true, FlightText = Lines
+        };
+        client.Input('b');
+        client.Input(' ');
+        Assert.NotNull(client.Session.Space);
+        client.Input('h');
+        for (var i = 0; i < 20; i++)
+            client.Advance(1);
+        client.Input('h');
+        for (var i = 0; i < 20; i++)
+            client.Advance(1);
+
+        // Polls after an event add no line of their own while nothing happens in the empty test sector.
+        var wrongView = client.SpaceEventLine(Ultima1SpaceEvent.WrongView);
+        Assert.Equal([Ultima1PreviewText.Ui("Board"), "10..", "Lift-off line", wrongView, wrongView],
+            client.Messages.TakeLast(5));
+    }
+
+    [Fact]
+    public void VitesseFlightPanelShowsOnlyTheCurrentEvent()
+    {
+        var client = new Ultima1SurfaceClient(Session(shields: 50), _ => { });
+        client.Input('b');
+        client.Input(' ');
+        client.Input('h');
+
+        Assert.Equal(Ultima1SpaceEvent.WrongView, client.SpaceEvent);
+        Assert.Equal(["10..", Ultima1PreviewText.Ui("LiftedOff")], client.Messages.TakeLast(2));
+    }
+
     // Board, then a key ends the countdown after ten; the launch check finds no shields.
     private static Ultima1SurfaceClient Launch(Ultima1SurfaceClient client)
     {
@@ -90,7 +132,7 @@ public sealed class Ultima1FlightMessageTests
         return client;
     }
 
-    private static Ultima1Session Session()
+    private static Ultima1Session Session(ushort shields = 0)
     {
         var text = new Ultima1TextCatalogue(id => id.ToString(), (list, index) => $"{list} {index}", (_, _) => []);
         var placeholder = new Ultima1SpaceShape(1, 1, [0]);
@@ -112,7 +154,7 @@ public sealed class Ultima1FlightMessageTests
         SetWord(slot, 0x34, 1);
         SetWord(slot, 0x36, 1);
         SetWord(slot, 0xb0, 1000);
-        SetWord(slot, 0xb2, 0);
+        SetWord(slot, 0xb2, shields);
         SetWord(slot, 0xaa, 1);
         PutObject(slot, 0, Ultima1SurfaceFrame.Player);
         PutObject(slot, 1, Ultima1SurfaceFrame.Shuttle);

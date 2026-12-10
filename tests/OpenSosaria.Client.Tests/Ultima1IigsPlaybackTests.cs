@@ -50,7 +50,7 @@ public class Ultima1IigsPlaybackTests
     [InlineData((int)Ultima1SoundCue.PlayerDamaged, 9u)]
     [InlineData((int)Ultima1SoundCue.ContainerOpened, 10u)]
     [InlineData((int)Ultima1SoundCue.Trap, 14u)]
-    [InlineData((int)Ultima1SoundCue.CoffinAmbush, 17u)]
+    [InlineData((int)Ultima1SoundCue.CoffinOpened, 17u)]
     [InlineData((int)Ultima1SoundCue.SpellFailed, 2u)]
     [InlineData((int)Ultima1SoundCue.BlockedMove, 3u)]
     [InlineData((int)Ultima1SoundCue.Collision, 4u)]
@@ -85,7 +85,7 @@ public class Ultima1IigsPlaybackTests
         var playback = new Ultima1IigsPlayback(samples);
 
         Assert.True(playback.GetSample(Ultima1SoundCue.PlayerDamaged)!.Value.Queued);
-        Assert.True(playback.GetSample(Ultima1SoundCue.CoffinAmbush)!.Value.Queued);
+        Assert.True(playback.GetSample(Ultima1SoundCue.CoffinOpened)!.Value.Queued);
         Assert.True(playback.GetSample(Ultima1SoundCue.AttackHit)!.Value.Queued);
         Assert.False(playback.GetSample(Ultima1SoundCue.AttackMissed)!.Value.Queued);
         Assert.False(playback.GetSample(Ultima1SoundCue.GuardAttack)!.Value.Queued);

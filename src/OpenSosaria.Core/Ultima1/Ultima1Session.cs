@@ -51,6 +51,8 @@ public readonly record struct Ultima1OutdoorResponse(string Text, bool PlayRejec
     public bool ContainerOpened { get; init; }
     /// <summary>Opening a coffin released a creature onto the cell ahead, or tried to.</summary>
     public bool CoffinAmbush { get; init; }
+    /// <summary>A coffin was opened and searched for treasure, without an ambush.</summary>
+    public bool CoffinLooted { get; init; }
 }
 
 /// <summary>Headless Ultima I play over the imported maps: the overworld, settlements and dungeons.</summary>

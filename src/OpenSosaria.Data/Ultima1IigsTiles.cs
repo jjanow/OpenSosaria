@@ -39,7 +39,7 @@ public static class Ultima1IigsTiles
     private const int NoTile = -1;
 
     // DOS surface frame -> Vitesse surface tile. The Vitesse atlas keeps one frame for each animated landmark
-    // and the frigate, and it has no counterpart to DOS frame 51 [?].
+    // and the frigate, and it has no counterpart to DOS frame 51, which no DOS program draws.
     private static readonly sbyte[] SurfaceTiles =
     [
         0, 1, 2, 3, Castle, Castle, 5, Town, Town, 7, 8, 9, 10, 11, Frigate, Frigate, 13, 14, 15,

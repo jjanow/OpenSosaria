@@ -377,8 +377,8 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
             playCue(Ultima1SoundCue.Donation);
         if (response is { ContainerOpened: true } && SoundOn)
             playCue(Ultima1SoundCue.ContainerOpened);
-        if (response is { CoffinAmbush: true } && SoundOn)
-            playCue(Ultima1SoundCue.CoffinAmbush);
+        if (response is { CoffinLooted: true } && SoundOn)
+            playCue(Ultima1SoundCue.CoffinOpened);
         Report(response?.Text);
     }
 

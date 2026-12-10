@@ -57,12 +57,13 @@ internal static class Program
         }
 
         if (args is ["--preview-ultima1", var modulePath, var rosterPath, ..] &&
-            TryReadPreviewOptions(args.AsSpan(3), out var dosPresentation, out var clock) &&
+            TryReadPreviewOptions(args.AsSpan(3), out var dosPresentation, out var clock, out var adapterFontPath) &&
             !string.IsNullOrWhiteSpace(modulePath) && !string.IsNullOrWhiteSpace(rosterPath))
         {
             try
             {
                 var startup = Ultima1Startup.Load(modulePath, rosterPath, clock);
+                var adapterFont = adapterFontPath is null ? null : DosAdapterFont.Load(adapterFontPath);
                 var art = Ultima1DosArt.Load(modulePath);
                 var iigs = dosPresentation ? null : Ultima1IigsPresentation.Load(modulePath);
                 var audio = iigs is null ? null : new Ultima1IigsPlayback(iigs.ReadSamples());
@@ -71,7 +72,8 @@ internal static class Program
                 Directory.CreateDirectory(rosterPath);
                 using var game = new Ultima1Game(startup, art, audio is null ? null : audio.GetSample)
                 {
-                    IigsMusic = iigs is null ? null : iigs.ReadMusic
+                    IigsMusic = iigs is null ? null : iigs.ReadMusic,
+                    AdapterFont = adapterFont
                 };
                 game.Run();
                 return 0;
@@ -85,17 +87,20 @@ internal static class Program
 
         Console.Error.WriteLine(
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
-            "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh]]");
+            "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
+            "[--adapter-font <file>]]");
         return 2;
     }
 
     // --clock freezes the local time the session reads, so the clock-seeded dungeon contents can be repeated in
-    // screen checks against an original whose clock helper is patched to the same value.
+    // screen checks against an original whose clock helper is patched to the same value. --adapter-font names the
+    // player's 8 by 8 display-adapter font dump for the DOS text cells.
     internal static bool TryReadPreviewOptions(ReadOnlySpan<string> options, out bool dosPresentation,
-        out TimeProvider? clock)
+        out TimeProvider? clock, out string? adapterFont)
     {
         dosPresentation = false;
         clock = null;
+        adapterFont = null;
         for (var i = 0; i < options.Length; i++)
         {
             if (options[i] == "--dos-presentation" && !dosPresentation)
@@ -106,6 +111,9 @@ internal static class Program
                 clock = new FixedClock(time);
                 i++;
             }
+            else if (options[i] == "--adapter-font" && adapterFont is null && i + 1 < options.Length &&
+                     !string.IsNullOrWhiteSpace(options[i + 1]))
+                adapterFont = options[++i];
             else
                 return false;
         }

@@ -10,13 +10,19 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   prints the time-machine panels, the defeat and victory notices and the restart line in the display
   adapter's 8 by 8 ROM font, which is not part of the game files. With the DOS pack the Client prints the
   same characters in the same text cells and colours with a monospace face fitted to each cell, and draws
-  its own diamond for the gem marks. Everything around the text matches the original.
+  its own diamond for the gem marks. Everything around the text matches the original. The
+  `--adapter-font <file>` option (a 2,048-byte dump of the player's own 8 by 8 adapter font) prints those cells,
+  the title captions and the gem marks with the original glyphs instead; off by default.
 - **2026-12-09, Ultima I flight messages and labels.** The 1987 DOS retail remake keeps every line in its
   message window during flight (the board line, the countdown, the lift-off line, then each event) and uses
   abbreviated counter labels. With the DOS pack the Client prints the countdown, the lift-off line and the
-  shield-drained line as the original does (read from the player's `SPACE.EXE`, importer 1.8.0), but its flight
-  panel shows only the current event, its own wording for the other flight events, and its own counter labels
-  (Shields, Fuel, Experience, Coin). The Vitesse pack keeps the Client's lift-off and shields-depleted wording.
+  shield-drained line as the original does (read from the player's `SPACE.EXE`, importer 1.8.0) and keeps the
+  board line, the countdown, the lift-off line and each event in its flight panel, but uses its own board line
+  ("Board"), its own wording for the other flight events, prints no line for flight commands, and uses its own
+  counter labels (Shields, Fuel, Experience, Coin). The Vitesse pack prints the same imported lines, as the Apple
+  IIGS program holds the same text, and ends its countdown with the separator after "1" as that program does. The
+  DOS rules' death on a launch with no shields, which the IIGS program lacks, prints the shield-drained line with
+  the Vitesse pack and nothing with the DOS pack.
 
 - **2026-12-09, Ultima I prompt timeout and light-speed sounds.** The Apple IIGS Vitesse remake gives up on a
   prompt after five seconds and plays its blocked-move sample. OpenSosaria keeps the DOS rules base's

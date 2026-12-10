@@ -22,7 +22,7 @@ internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsS
     private const uint Explosion = 14;
     private const uint LightSpeed = 15;
     private const uint MondainSlain = 16;
-    private const uint CoffinAmbush = 17;
+    private const uint CoffinOpened = 17;
     private const uint QuestFanfare = 18;
     private const int MinimumSampleRate = 8000;
     private const int MaximumSampleRate = 48000;
@@ -50,7 +50,7 @@ internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsS
             Ultima1SoundCue.Collision => Crunch,
             Ultima1SoundCue.HyperJump => LightSpeed,
             Ultima1SoundCue.ContainerOpened => Opened,
-            Ultima1SoundCue.CoffinAmbush => CoffinAmbush,
+            Ultima1SoundCue.CoffinOpened => CoffinOpened,
             _ => 0
         };
         if (!samples.TryGetValue(id, out var sample))
@@ -69,7 +69,7 @@ internal sealed class Ultima1IigsPlayback(IReadOnlyDictionary<uint, Ultima1IigsS
     /// door, coffin and Mondain's death hold the next effect back.</summary>
     private static bool WaitsAround(Ultima1SoundCue cue) => cue is Ultima1SoundCue.PlayerDamaged or
         Ultima1SoundCue.AttackHit or Ultima1SoundCue.ShipHit or Ultima1SoundCue.ContainerOpened or
-        Ultima1SoundCue.CoffinAmbush or Ultima1SoundCue.ChamberKill;
+        Ultima1SoundCue.CoffinOpened or Ultima1SoundCue.ChamberKill;
 
     private static Ultima1SoundSample ConvertSample(Ultima1IigsSample sample)
     {

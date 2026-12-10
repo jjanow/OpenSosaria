@@ -56,8 +56,13 @@ internal sealed partial class Ultima1Game
             view.Text(flightLine, Margin + 11, 448, Brass);
         string? prompt = flight.Stage == Ultima1SpaceStage.ShipChoice ? Ui("ChooseBerth") : null;
         var countdown = flight.Stage == Ultima1SpaceStage.LiftOff ? play.CountdownLine(flight.Countdown) : null;
-        var lines = new[] { countdown, play.SpaceEventLine(play.SpaceEvent), prompt };
-        DrawMessages(lines.OfType<string>(), new(Margin, 473, MapWidth, 153), changedPage, fromTop: true);
+        // The DOS message window keeps the board line, the countdown, the lift-off line and each event (SPACE 5b4c
+        // scrolls it); the Vitesse panel shows only the current countdown or event.
+        var lines = art.Iigs is null
+            ? [.. play.Messages, countdown, prompt]
+            : new[] { countdown, play.SpaceEventLine(play.SpaceEvent), prompt };
+        DrawMessages(lines.OfType<string>(), new(Margin, 473, MapWidth, 153), changedPage,
+            fromTop: art.Iigs is not null);
         DrawOptions(play.Choices());
         if (play.UsesDirections)
             DrawDirectionButtons();
