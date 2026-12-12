@@ -47,6 +47,10 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-12, Ultima I flight deaths (Vitesse pack).** The resurrection panel hid the flight messages
+  that immediately preceded the death. With a module that supplies the Apple IIGS flight text, the panel
+  now scrolls the death and resurrection notices in after those messages.
+
 - **2026-12-10, Ultima I DOS title and outdoor animation (DOS pack).** The Client dissolved the publisher logo
   in 28 timer ticks, the pace of DOSBox-X at 3,000 cycles; the 1987 DOS remake takes 248.6 ticks on a 4.77 MHz
   IBM PC with CGA, so the Client now takes 249 and the later panels start correspondingly later. It also picked

@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using OpenSosaria.Core;
+using OpenSosaria.Data;
 using static OpenSosaria.Client.Ultima1Canvas;
 using static OpenSosaria.Client.Ultima1PreviewText;
 using static OpenSosaria.Core.Ultima1DungeonFloor;
@@ -20,15 +21,15 @@ internal sealed partial class Ultima1Game
         dosDungeonView ??= new(lines);
         dosDungeonView.Compose(position => dungeon.Floor.TryGetTerrain(position, out var cell)
             ? cell : new(Wall, NoCreature, NoFixture, 0), dungeon.Position, dungeon.Facing);
-        view.Frame(new(box.Left - 1, box.Top - 1, box.Width + 2, box.Height + 2), Panel);
+        var (screen, scale) = DosScreen(box);
+        view.DosScreenFrame(screen, scale);
         view.EgaPixels(dosDungeonView.Pixels, Ultima1DosDungeonView.Width, Ultima1DosDungeonView.Height, box);
 
-        // The original prints the level above the view and the facing below it; both sit outside the art here.
-        dungeon.Floor.TryGetTerrain(dungeon.Position, out var current);
-        var detail = Ui("DungeonDepth", dungeon.Depth, Ui(dungeon.Facing.ToString()));
-        if (current.Geometry is UpLadder or DownLadder)
-            detail += "  ·  " + Ui(current.Geometry == UpLadder ? "UpLadder" : "DownLadder");
-        view.Text(detail, box.Right - view.Measure(detail), box.Top - 8, Brass);
+        // The original prints the level and the facing in tabs cut into the frame above and below the view.
+        view.DosFrameTab(screen, scale, Ultima1DosScreenFrame.LevelTabColumn,
+            Ultima1DosScreenFrame.LevelRow, Ultima1DosScreenFrame.LevelText(Ui("Level"), dungeon.Depth));
+        view.DosFrameTab(screen, scale, Ultima1DosScreenFrame.FacingTabColumn,
+            Ultima1DosScreenFrame.FacingRow, Ultima1DosScreenFrame.FacingText(Ui(dungeon.Facing.ToString())));
 
         // The original prints one line per creature or container it drew, after each turn's messages.
         dosDungeonSeen = dosDungeonView.Names.Select(name => name switch

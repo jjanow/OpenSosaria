@@ -137,6 +137,7 @@
   <data name="TurnRight" xml:space="preserve"><value>Turn right</value></data>
   <data name="TurnAround" xml:space="preserve"><value>Turn around</value></data>
   <data name="DungeonDepth" xml:space="preserve"><value>Depth {0}  ·  Facing {1}</value></data>
+  <data name="Level" xml:space="preserve"><value>Level</value></data>
   <data name="ForceField" xml:space="preserve"><value>Force field</value></data>
   <data name="Chest" xml:space="preserve"><value>Chest</value></data>
   <data name="Coffin" xml:space="preserve"><value>Coffin</value></data>

@@ -30,6 +30,7 @@ internal sealed partial class Ultima1SurfaceClient
     /// Vitesse program redraws Hits and Food (b1bf) as soon as its death screen is drawn, without a wait.
     /// </summary>
     internal bool ShowsFlightStatusLabels => DosPresentation && flightDeath && !session.IsAlive;
+    internal bool ShowsFlightDeathLog => flightDeath && UsesFlightLines;
 
     // The flight ended on the call that ended lift-off: SPACE's launch check (3ade) found no shields.
     private bool launchDeath;

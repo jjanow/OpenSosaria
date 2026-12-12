@@ -14,6 +14,15 @@ internal sealed partial class Ultima1Game
     private const int MapHeight = 288;
     private const int MapTop = 122;
     private const int Sidebar = 656;
+    private const int StatusTop = 420;
+    private const int MessageTop = 473;
+    // With the DOS pack the original's screen frame (rows 0–159, the view from row 8) surrounds the view at twice
+    // its size and ends 16 pixels below it.
+    internal const int DosFrameBottom = MapTop + (Ultima1DosScreenFrame.Height - DosViewTop) * 2;
+    internal const int DosFramedStatusTop = DosFrameBottom + 6;
+    internal const int DosFramedMessageTop = DosFramedStatusTop + MessageTop - StatusTop;
+    /// <summary>The DOS pack draws the original's screen frame around its views.</summary>
+    private bool DosFramed => art.Iigs is null;
     private const int SidebarWidth = Width - Sidebar - Margin;
     private const int LetterPageSize = 60;
     /// <summary>The DOS outdoor creature flicker's rolls, from the program's generator and range rule.</summary>
@@ -295,14 +304,16 @@ internal sealed partial class Ultima1Game
         else
             DrawSurfaceMap(play, session, mapBox);
 
+        // The DOS frame reaches 16 pixels below the view, so the panels under it sit lower with that pack.
+        var framed = DosFramed;
         DrawStatus(session.Character.HitPoints, session.Food, session.Experience, session.Coin,
-            flightLabels: play.ShowsFlightStatusLabels);
-        var messageBox = new Rectangle(Margin, 473, MapWidth, 153);
+            flightLabels: play.ShowsFlightStatusLabels, top: framed ? DosFramedStatusTop : StatusTop);
+        var messageBox = new Rectangle(Margin, framed ? DosFramedMessageTop : MessageTop, MapWidth, 153);
         if (session.Resurrection is { } resurrection)
         {
             var notices = new[] { resurrection.DeathNotice, resurrection.ResurrectionNotice }.OfType<string>();
-            // The DOS message window scrolls the notices in under the lines before them (such as a lift-off).
-            if (art.Iigs is null)
+            // The DOS and Vitesse flight windows scroll the notices in below the event that caused the death.
+            if (framed || play.ShowsFlightDeathLog)
                 DrawMessages([.. play.Messages, .. notices], messageBox, changedPage, fromTop: false);
             else
                 DrawMessages(notices, messageBox, changedPage, fromTop: true);
@@ -324,7 +335,13 @@ internal sealed partial class Ultima1Game
         var settlement = session.IsAlive ? session.CaptureSettlementViewport() : null;
         var map = settlement ?? session.CaptureViewport();
         var size = MapWidth / map.Width;
-        view.Frame(Outside(mapBox), Panel);
+        if (DosFramed)
+        {
+            var (screen, scale) = DosScreen(mapBox);
+            view.DosScreenFrame(screen, scale);
+        }
+        else
+            view.Frame(Outside(mapBox), Panel);
         if (!DrawIigsMap(session, settlement is not null, map, mapBox, size) && !DrawDosDeath(session, mapBox))
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
@@ -350,11 +367,12 @@ internal sealed partial class Ultima1Game
     /// The four status counters. With <paramref name="flightLabels"/> the hits and food rows keep the shield and
     /// fuel labels printed at launch, as after a death in flight (neither death routine redraws the labels).
     /// </summary>
-    private void DrawStatus(ushort hits, ushort food, ushort experience, ushort coin, bool flightLabels = false) =>
+    private void DrawStatus(ushort hits, ushort food, ushort experience, ushort coin, bool flightLabels = false,
+        int top = StatusTop) =>
         DrawCounters([
             (flightLabels ? Ui("Shields") : Ui("Hits"), hits, true), (flightLabels ? Ui("Fuel") : Ui("Food"), food, true),
             (Ui("Experience"), experience, false), (Ui("Coin"), coin, false)
-        ], 420, 42);
+        ], top, 42);
 
     private void DrawCounters((string Label, ushort Value, bool LowWarning)[] counters, int top, int height)
     {

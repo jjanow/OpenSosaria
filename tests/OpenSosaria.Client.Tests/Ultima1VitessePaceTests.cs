@@ -244,7 +244,8 @@ public sealed class Ultima1VitessePaceTests
     [Fact]
     public void AFrontViewHitHoldsForTheExplosionAndTheKill()
     {
-        var client = Flying();
+        // The test needs an active target after the jump, with enough shields to survive the approach.
+        var client = Flying(Ultima1FlightMessageTests.Session(shields: 1000, clock: new CombatClock()));
         var flight = client.Session.Space!;
         client.Input('v');
         client.Advance(0, TimeSpan.FromSeconds(1));
@@ -266,9 +267,13 @@ public sealed class Ultima1VitessePaceTests
     }
 
     // Board, skip the countdown and run one step; the shuttle starts in top view.
-    private static Ultima1SurfaceClient Flying(bool dos = false, Action<Ultima1SoundCue>? cue = null)
+    private static Ultima1SurfaceClient Flying(bool dos = false, Action<Ultima1SoundCue>? cue = null) =>
+        Flying(Ultima1FlightMessageTests.Session(shields: 50), dos, cue);
+
+    private static Ultima1SurfaceClient Flying(Ultima1Session session, bool dos = false,
+        Action<Ultima1SoundCue>? cue = null)
     {
-        var client = new Ultima1SurfaceClient(Ultima1FlightMessageTests.Session(shields: 50), cue ?? (_ => { }))
+        var client = new Ultima1SurfaceClient(session, cue ?? (_ => { }))
         {
             DosPresentation = dos
         };
@@ -301,5 +306,11 @@ public sealed class Ultima1VitessePaceTests
         Assert.Equal(sound, flight.Character.SoundEnabled);
         client.Advance(0, Millisecond * 3);
         Assert.NotEqual(sound, flight.Character.SoundEnabled);
+    }
+
+    private sealed class CombatClock : TimeProvider
+    {
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 12, 0, 20, 0, TimeSpan.Zero);
     }
 }

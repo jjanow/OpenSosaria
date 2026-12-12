@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v1.1.2](https://github.com/jjanow/OpenSosaria/releases/tag/v1.1.2) plays Akalabeth and Ultima I.**
+**[OpenSosaria v1.1.3](https://github.com/jjanow/OpenSosaria/releases/tag/v1.1.3) plays Akalabeth and Ultima I.**
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
@@ -48,8 +48,8 @@ Deliberate departures from the DOS edition are listed in the [differences log](d
 ### Run Ultima I
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.
-If you imported Ultima I with an earlier release or a development build, import again into a new directory and
-keep your existing roster: v1.1.2 imports carry the corrected IBM PC/XT speaker timing and all the flight text.
+You can use your v1.1.2 module and existing roster with v1.1.3. If you imported Ultima I before v1.1.2,
+import again into a new directory for the corrected IBM PC/XT speaker timing and all the flight text.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import ultima1-dos ultima1-module

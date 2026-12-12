@@ -31,7 +31,8 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   program file, and shows more rows than the original's four. Commands follow the DOS rules base, so where the
   two programs differ the panel prints the Vitesse wording for the DOS command: Space in the top view passes
   and prints "Pass" (Vitesse refuses it with "Pass?"); M is not a flight command and prints "Huh?" (Vitesse
-  toggles the music); R in the front view is refused (Vitesse opens its weapon prompt). The Vitesse Space Ace
+  toggles the music); R in the front view is refused (Vitesse opens its weapon prompt). When docking, the
+  Client checks for a suit before the fee, following DOS. The Vitesse program checks the fee first. The Vitesse Space Ace
   panel is drawn in the Client's own font. Also from the DOS rules: a key that is not a
   flight command steps the flight before its "Huh?" or refusal line, and the idle timeout prints "Pass" or
   "Center" (the Vitesse program has neither). The window shows five rows in the original (four lines and the
@@ -69,10 +70,6 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   2026-12-10, 28 ticks), draws the captions in its own monospaced font in
   the same text cells (or with the original glyphs when `--adapter-font` names the player's adapter font
   dump).
-- **2026-12-10, Ultima I DOS view border.** The 1987 DOS retail remake frames the outdoor view with a blue
-  border, which stays on the screen around the dungeon view, with the level and the facing printed into gaps
-  in its top and bottom lines. With the DOS pack OpenSosaria frames both views with its own thin panel frame
-  and prints the level and facing as a line above the dungeon view.
 - **2026-12-08, Ultima I idle creature flicker.** While waiting for a command, the 1987 DOS retail
   remake flickers outdoor creatures using the game's own random numbers, so later combat and
   encounter rolls depend on how long the player waits. OpenSosaria flickers them with a separate

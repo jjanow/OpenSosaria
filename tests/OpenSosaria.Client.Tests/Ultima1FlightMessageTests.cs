@@ -176,6 +176,7 @@ public sealed class Ultima1FlightMessageTests
     {
         var client = Launch(new Ultima1SurfaceClient(Session(), _ => { }) { IigsFlightText = VitesseText() });
 
+        Assert.True(client.ShowsFlightDeathLog);
         Assert.Equal(["10..", "LiftedOff", "ShieldDrained"], client.Messages.TakeLast(3));
     }
 
@@ -189,7 +190,7 @@ public sealed class Ultima1FlightMessageTests
         return client;
     }
 
-    internal static Ultima1Session Session(ushort shields = 0)
+    internal static Ultima1Session Session(ushort shields = 0, TimeProvider? clock = null)
     {
         var text = new Ultima1TextCatalogue(id => id.ToString(), (list, index) => $"{list} {index}", (_, _) => []);
         var placeholder = new Ultima1SpaceShape(1, 1, [0]);
@@ -217,7 +218,7 @@ public sealed class Ultima1FlightMessageTests
         PutObject(slot, 1, Ultima1SurfaceFrame.Shuttle);
         using var stream = new MemoryStream(slot);
         return new(new(3, 3, Enumerable.Repeat((byte)1, 9).ToArray()), Ultima1DosSave.Read(stream), _ => { }, rules,
-            default);
+            default, clock: clock);
     }
 
     private static void PutObject(byte[] slot, int index, ushort frame)
