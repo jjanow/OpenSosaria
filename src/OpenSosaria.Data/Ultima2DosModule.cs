@@ -13,6 +13,9 @@ public readonly record struct Ultima2DosMapId(Ultima2DosDisk Disk, int World, in
         ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{World}{Area}")
         : throw new ArgumentOutOfRangeException(nameof(World), "Map selectors must be single decimal digits.");
     public bool IsInterior => Area is 4 or 5;
+    internal static Ultima2DosMapId ForPlayer(int planet, int world, int area) =>
+        new(planet == Ultima2Surface.Earth ? Ultima2DosDisk.PlayerMaster : Ultima2DosDisk.Galactic, world, area);
+
     internal string Bank => Disk switch
     {
         Ultima2DosDisk.PlayerMaster => "player-master",
@@ -111,6 +114,8 @@ public sealed class Ultima2DosModule
     internal const string TimeDoorsPath = "data/earth-time-doors.json";
     internal const string MerchantTextKey = "rules/settlements/merchant-text";
     internal const string MerchantTextPath = "data/settlement-merchant-text.json";
+    internal const string SettlementTextKey = "rules/settlements/actor-text";
+    internal const string SettlementTextPath = "data/settlement-actor-text.json";
     internal const int EarthEraCount = 5;
     internal const int TimeDoorsPerEra = 4;
     internal const string MonsterKey = "image/dos/dungeon-monsters";
@@ -189,6 +194,15 @@ public sealed class Ultima2DosModule
 
     internal bool HasTimeDoors => data.Contains(TimeDoorsKey);
     internal bool HasMerchantText => data.Contains(MerchantTextKey);
+    internal bool HasSettlementText => data.Contains(SettlementTextKey);
+
+    internal Dictionary<string, string>? SettlementText() => HasSettlementText ? data.Read(SettlementTextKey, resource =>
+    {
+        var lines = Deserialize<Dictionary<string, string>>(resource);
+        if (Enum.GetValues<Ultima2SettlementMessage>().Any(message => lines.GetValueOrDefault(message.ToString()) is null))
+            throw new InvalidDataException("Invalid Ultima II DOS settlement actor text.");
+        return lines;
+    }) : null;
 
     internal Ultima2DosMerchantText? MerchantText() => HasMerchantText ? data.Read(MerchantTextKey, resource =>
     {

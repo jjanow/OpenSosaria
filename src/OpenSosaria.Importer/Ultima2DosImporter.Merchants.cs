@@ -59,14 +59,7 @@ public static partial class Ultima2DosImporter
         string Offer(int beforeName, int afterName, int afterPrice) =>
             Text(beforeName) + "{item}" + Text(afterName) + "{gold}" + Text(afterPrice);
 
-        string Text(int address)
-        {
-            var start = address - ComLoadOffset;
-            var end = Array.IndexOf(program, (byte)0, start);
-            if (end < 0)
-                throw new InvalidDataException("Unterminated Ultima II DOS merchant text.");
-            return Encoding.ASCII.GetString(program[start..end].Select(value => (byte)(value & 0x7F)).ToArray());
-        }
+        string Text(int address) => ReadProgramText(program, address);
 
         string[] Bank(int address, int first, int count)
         {
@@ -80,5 +73,36 @@ public static partial class Ultima2DosImporter
             }
             return strings;
         }
+    }
+
+    private static Dictionary<string, string> DecodeSettlementText(byte[] program)
+    {
+        var addresses = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["NoResponse"] = 0x3FDD,
+            ["Guard"] = 0x4017,
+            ["Jester"] = 0x403F,
+            ["Merchant"] = 0x4063,
+            ["Fighter"] = 0x4096,
+            ["Cleric"] = 0x40BF,
+            ["Wizard"] = 0x40E1,
+            ["Thief"] = 0x4110,
+            ["TributeGreeting"] = 0x417B,
+            ["TributeRequest"] = 0x4193,
+            ["TributeAward"] = 0x41BF,
+            ["NoDoor"] = 0x4241,
+            ["NoKeys"] = 0x4276
+        };
+        return addresses.ToDictionary(pair => pair.Key, pair => ReadProgramText(program, pair.Value),
+            StringComparer.Ordinal);
+    }
+
+    private static string ReadProgramText(byte[] program, int address)
+    {
+        var start = address - ComLoadOffset;
+        var end = Array.IndexOf(program, (byte)0, start);
+        if (end < 0)
+            throw new InvalidDataException("Unterminated Ultima II DOS Program Master text.");
+        return Encoding.ASCII.GetString(program[start..end].Select(value => (byte)(value & 0x7F)).ToArray());
     }
 }

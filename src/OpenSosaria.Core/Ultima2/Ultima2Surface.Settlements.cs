@@ -1,4 +1,12 @@
+using System.Globalization;
+
 namespace OpenSosaria.Core;
+
+internal enum Ultima2SettlementMessage
+{
+    NoResponse, Guard, Jester, Merchant, Fighter, Cleric, Wizard, Thief,
+    TributeGreeting, TributeRequest, TributeAward, NoDoor, NoKeys
+}
 
 internal sealed partial class Ultima2Surface
 {
@@ -14,6 +22,15 @@ internal sealed partial class Ultima2Surface
     private const byte ApproachingActor = 2;
     private const byte FirstWanderingActor = 3;
     private const byte FirstDialogueActor = 128;
+    private const byte RingQuestActor = FirstDialogueActor + 1;
+    private const byte GuardTile = 0x60;
+    private const byte JesterTile = 0x64;
+    private const byte RulerTile = 0x6C;
+    private const byte FighterTile = 0xF0;
+    private const byte ClericTile = 0xF4;
+    private const byte WizardTile = 0xF8;
+    private const int TributePrice = 50;
+    private const byte LockedDoorTile = 0xA0;
     private const int WanderMargin = 4;
     private const byte MinaxTile = 0x40;
     private const int MinaxRange = 4;
@@ -62,12 +79,91 @@ internal sealed partial class Ultima2Surface
         var actors = Map.Actors;
         var slot = Array.FindLastIndex(actors, actor => actor.Tile != 0 && actor.X == x && actor.Y == y);
         // The DOS settlement lookup reserves slot zero as the no-target sentinel.
-        if (slot <= 0 && MerchantAtCounter(dx, dy) is { } merchant)
-            return BeginMerchant(merchant);
+        if (slot <= 0)
+            return MerchantAtCounter(dx, dy) is { } merchant ? BeginMerchant(merchant) : NoResponse();
 
-        LastDialogue = slot > 0 ? actors[slot].Dialogue : null;
+        var actor = actors[slot];
+        if (actor.Selector >= FirstDialogueActor)
+        {
+            if (planet == PlanetX && Area == Ultima2EarthArea.Castle && actor.Selector == RingQuestActor)
+                RingQuestFlag = 1;
+            if (actor.Dialogue is not { } dialogue)
+                return NoResponse();
+            LastDialogue = dialogue;
+            return Ultima2SurfaceResult.Dialogue;
+        }
 
-        return LastDialogue is null ? Ultima2SurfaceResult.NoResponse : Ultima2SurfaceResult.Dialogue;
+        if (actor.Tile == RulerTile)
+            return CollectTribute();
+
+        Ultima2SettlementMessage? reply = actor.Tile switch
+        {
+            GuardTile => Ultima2SettlementMessage.Guard,
+            JesterTile => Ultima2SettlementMessage.Jester,
+            MerchantTile => Ultima2SettlementMessage.Merchant,
+            FighterTile => Ultima2SettlementMessage.Fighter,
+            ClericTile => Ultima2SettlementMessage.Cleric,
+            WizardTile => Ultima2SettlementMessage.Wizard,
+            ThiefTile => Ultima2SettlementMessage.Thief,
+            _ => null
+        };
+        if (reply is not { } message)
+            return NoResponse();
+        LastDialogue = settlementText?.Invoke(message);
+        return Ultima2SurfaceResult.Dialogue;
+    }
+
+    private Ultima2SurfaceResult NoResponse()
+    {
+        LastDialogue = settlementText?.Invoke(Ultima2SettlementMessage.NoResponse);
+        return Ultima2SurfaceResult.NoResponse;
+    }
+
+    private Ultima2SurfaceResult ResolveUnlock(int dx, byte centerTile)
+    {
+        var cells = Map.Cells;
+        var index = Y * Ultima2SurfaceMap.Width + unchecked((byte)(X + dx));
+        if (dx == 0 || index >= cells.Length || cells[index] != LockedDoorTile)
+        {
+            LastDialogue = settlementText?.Invoke(Ultima2SettlementMessage.NoDoor);
+            return Ultima2SurfaceResult.NoDoor;
+        }
+        if (Keys == 0)
+        {
+            LastDialogue = settlementText?.Invoke(Ultima2SettlementMessage.NoKeys);
+            return Ultima2SurfaceResult.NoKeys;
+        }
+
+        Keys--;
+        cells[index] = (byte)(DisplayCode(centerTile) * 2);
+        return Ultima2SurfaceResult.Unlocked;
+    }
+
+    private Ultima2SurfaceResult CollectTribute()
+    {
+        if (settlementText is not null)
+            LastDialogue = settlementText(Ultima2SettlementMessage.TributeGreeting) + playerName +
+                settlementText(Ultima2SettlementMessage.TributeRequest);
+        if (Trade.Gold < TributePrice)
+        {
+            if (merchantText is not null)
+                LastDialogue += merchantText(Ultima2MerchantMessage.InsufficientGold, 0);
+            return Ultima2SurfaceResult.Dialogue;
+        }
+
+        Trade.Gold -= TributePrice;
+        var award = HitPoints switch
+        {
+            < 5000 => 300,
+            < 7500 => 200,
+            < 9900 => 100,
+            _ => 0
+        };
+        HitPoints += award;
+        if (settlementText is not null)
+            LastDialogue += settlementText(Ultima2SettlementMessage.TributeAward) +
+                award.ToString("D4", CultureInfo.InvariantCulture);
+        return Ultima2SurfaceResult.Dialogue;
     }
 
     private int UpdateSettlementActors(bool forest)

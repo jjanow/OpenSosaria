@@ -1,10 +1,10 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
-    AwaitingDirection, Dialogue, NoResponse, AwaitingMerchantInput, MerchantResolved
+    AwaitingDirection, Dialogue, NoResponse, AwaitingMerchantInput, MerchantResolved, Unlocked, NoDoor, NoKeys
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
@@ -27,8 +27,12 @@ internal sealed partial class Ultima2Surface(
     int world, int x, int y, int hitPoints, int food, int armour, int[] items,
     byte spawnCounter, int doorIndex, byte doorClock, byte doorGround,
     Ultima2SurfaceChoices choices, Func<int, Ultima2EarthArea, Ultima2SurfaceMap> loadMap, (int X, int Y)[][] timeDoors,
-    Func<byte> random, Ultima2TradeState? trade = null, Func<Ultima2MerchantMessage, int, string?>? merchantText = null)
+    Func<byte> random, Ultima2TradeState? trade = null, Func<Ultima2MerchantMessage, int, string?>? merchantText = null,
+    int planet = Ultima2Surface.Earth, byte ringQuestFlag = 0, string playerName = "",
+    Func<Ultima2SettlementMessage, string?>? settlementText = null, int keys = 0)
 {
+    internal const int Earth = 0;
+    internal const int PlanetX = 9;
     private const int PassFoodCost = 10;
     private const int MoveFoodCost = 19;
     private const int SwampDamage = 5;
@@ -43,9 +47,11 @@ internal sealed partial class Ultima2Surface(
     private int legParalysis;
     private int armParalysis;
     private int sleep;
-    private bool awaitingTransactDirection;
+    private Ultima2SurfaceCommand? directionCommand;
 
     public int World { get; private set; } = world;
+    public byte RingQuestFlag { get; private set; } = ringQuestFlag;
+    public int Keys { get; private set; } = keys;
     public Ultima2EarthArea Area { get; private set; }
     public int X { get; private set; } = x;
     public int Y { get; private set; } = y;
@@ -76,7 +82,7 @@ internal sealed partial class Ultima2Surface(
             Ultima2SurfaceCommand.East => (1, 0),
             Ultima2SurfaceCommand.West => (-1, 0),
             Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter or
-                Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact => (0, 0),
+                Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact or Ultima2SurfaceCommand.Unlock => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -84,21 +90,21 @@ internal sealed partial class Ultima2Surface(
         LastMerchantOutcome = null;
         var centerTile = Map.Cell(X, Y);
         var result = Ultima2SurfaceResult.Asleep;
-        if (awaitingTransactDirection)
+        if (directionCommand is { } pending)
         {
             if (dx == 0 && dy == 0)
                 return Ultima2SurfaceResult.AwaitingDirection;
-            awaitingTransactDirection = false;
-            result = ResolveTransact(dx, dy);
+            directionCommand = null;
+            result = pending == Ultima2SurfaceCommand.Unlock ? ResolveUnlock(dx, centerTile) : ResolveTransact(dx, dy);
             if (result == Ultima2SurfaceResult.AwaitingMerchantInput)
                 return result;
         }
         else if (sleep == 0)
         {
-            if (command == Ultima2SurfaceCommand.Transact && settlement is not null)
+            if (command == Ultima2SurfaceCommand.Unlock || command == Ultima2SurfaceCommand.Transact && settlement is not null)
             {
                 LastCommand = command;
-                awaitingTransactDirection = true;
+                directionCommand = command;
                 return Ultima2SurfaceResult.AwaitingDirection;
             }
 
@@ -146,7 +152,8 @@ internal sealed partial class Ultima2Surface(
         if (legParalysis != 0)
             return Ultima2SurfaceResult.Blocked;
 
-        if (Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode && !IsDepleted(Food, MoveFoodCost))
+        if (planet == Earth && Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode &&
+            !IsDepleted(Food, MoveFoodCost))
         {
             Travel(nextX, nextY);
             Food -= MoveFoodCost;
@@ -202,7 +209,7 @@ internal sealed partial class Ultima2Surface(
             if (IsDead)
                 return;
         }
-        if (onSurface)
+        if (onSurface && planet == Earth)
             UpdateTimeDoor();
         if (legParalysis > 0)
             legParalysis--;

@@ -48,7 +48,7 @@ public sealed class Ultima2DosStartup(Ultima2DosModule module, Ultima2DosSave? p
         if (PlayerDisk.World > 9 || PlayerDisk.Area > 9)
             throw new InvalidDataException("Player Disk map selectors must be single decimal digits.");
 
-        var id = new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, PlayerDisk.World, PlayerDisk.Area);
+        var id = Ultima2DosMapId.ForPlayer(PlayerDisk.Planet, PlayerDisk.World, PlayerDisk.Area);
         return new Ultima2DosStart(PlayerDisk, id, module.Map(id), module.Actors(id)) { Module = module };
     }
 }

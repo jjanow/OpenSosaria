@@ -21,6 +21,8 @@ public sealed class Ultima2DosSave
     private const int YOffset = 0x25;
     private const int LastKeyOffset = 0x27;
     private const int SpawnCounterOffset = 0x2A;
+    private const int KeysOffset = 0x2F;
+    private const int RingQuestFlagOffset = 0x36;
     private const int TimeDoorOffset = 0x38;
     private const int WeaponBankOffset = 0x40;
     private const int ArmourBankOffset = 0x60;
@@ -106,12 +108,12 @@ public sealed class Ultima2DosSave
     public byte Armour => bytes[0x2C];
     public byte Spell => bytes[0x2D];
     public int Torches => Bcd(0x2E);
-    public int Keys => Bcd(0x2F);
+    public int Keys => Bcd(KeysOffset);
     public int Tools => Bcd(0x30);
     public byte ParkedRocketFlag => bytes[0x33];
     public byte ParkedRocketX => bytes[0x34];
     public byte ParkedRocketY => bytes[0x35];
-    public byte RingQuestFlag => bytes[0x36];
+    public byte RingQuestFlag => bytes[RingQuestFlagOffset];
     public byte Planet => bytes[0x37];
     public byte TimeDoorLocation => bytes[TimeDoorOffset];
     internal int TimeDoorIndex => TimeDoorLocation / 2;
@@ -157,12 +159,19 @@ public sealed class Ultima2DosSave
             Ultima2SurfaceCommand.PassLetter => 0x50,
             Ultima2SurfaceCommand.Enter => 0x45,
             Ultima2SurfaceCommand.Transact => 0x54,
+            Ultima2SurfaceCommand.Unlock => 0x55,
             _ => LastKey
         };
         record[SpawnCounterOffset] = state.SpawnCounter;
-        record[TimeDoorOffset] = (byte)(state.DoorIndex * 2);
-        record[TimeDoorOffset + 1] = state.DoorClock;
-        record[TimeDoorOffset + 2] = state.DoorGround;
+        record[RingQuestFlagOffset] = state.RingQuestFlag;
+        if (state.Keys != Keys)
+            WriteBcd(record.Slice(KeysOffset, 1), state.Keys);
+        if (Planet == Ultima2Surface.Earth)
+        {
+            record[TimeDoorOffset] = (byte)(state.DoorIndex * 2);
+            record[TimeDoorOffset + 1] = state.DoorClock;
+            record[TimeDoorOffset + 2] = state.DoorGround;
+        }
         if (state.IsDead)
             record[HitPointsOffset..XOffset].Clear();
         else

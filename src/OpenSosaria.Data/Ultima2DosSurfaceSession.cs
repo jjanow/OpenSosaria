@@ -18,22 +18,33 @@ public sealed class Ultima2DosSurfaceSession
         this.start = start;
         this.module = module;
         var player = start.Character;
-        if (player.IsEmpty || player.Planet != 0 || player.Area != 0 || player.World >= Ultima2DosModule.EarthEraCount ||
-            start.MapId != new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, player.World, player.Area))
-            throw new InvalidOperationException("Earth surface play needs a populated Player Disk on the Earth surface.");
+        var supportedWorld = player.Planet switch
+        {
+            Ultima2Surface.Earth => player.World < Ultima2DosModule.EarthEraCount,
+            Ultima2Surface.PlanetX => player.World == Ultima2Surface.PlanetX,
+            _ => false
+        };
+        if (player.IsEmpty || !supportedWorld || player.Area != 0 ||
+            start.MapId != Ultima2DosMapId.ForPlayer(player.Planet, player.World, player.Area))
+            throw new InvalidOperationException("Surface play needs an on-foot Earth or Planet X player state.");
         if (player.X >= Ultima2SurfaceMap.Width || player.Y >= Ultima2SurfaceMap.Width ||
-            player.TimeDoorLocation is not (0 or 2 or 4 or 6))
+            (player.Planet == Ultima2Surface.Earth && player.TimeDoorLocation is not (0 or 2 or 4 or 6)))
             throw new InvalidDataException("Invalid position or time-door selector in the Player Disk.");
-        if (!module.HasTimeDoors)
+        if (player.Planet == Ultima2Surface.Earth && !module.HasTimeDoors)
             throw new InvalidDataException("Re-import the Sierra DOS module to add the Earth time-door data.");
 
-        var timeDoors = module.TimeDoors().Select(era => era.Select(door => (door.X, door.Y)).ToArray()).ToArray();
+        var timeDoors = player.Planet == Ultima2Surface.Earth
+            ? module.TimeDoors().Select(era => era.Select(door => (door.X, door.Y)).ToArray()).ToArray()
+            : [];
         var random = new Ultima2DosRandom(randomSeed);
         var merchantText = module.MerchantText();
+        var settlementText = module.SettlementText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
-            player.TradeState(), merchantText is null ? null : merchantText.Message);
+            player.TradeState(), merchantText is null ? null : merchantText.Message,
+            planet: player.Planet, ringQuestFlag: player.RingQuestFlag, playerName: player.Name,
+            settlementText: settlementText is null ? null : message => settlementText[message.ToString()], keys: player.Keys);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -73,7 +84,7 @@ public sealed class Ultima2DosSurfaceSession
         var actors = id == start.MapId ? start.Actors : module.Actors(id);
         if (actors.Any(actor => actor.IsOccupied &&
                 (actor.X >= Ultima2SurfaceMap.Width || actor.Y >= Ultima2SurfaceMap.Width)))
-            throw new InvalidDataException("An Earth map actor is outside the map.");
+            throw new InvalidDataException("A surface or settlement actor is outside the map.");
         var dialogue = area == Ultima2EarthArea.Surface ? null : module.Dialogue(id);
         return new Ultima2SurfaceMap((byte[])map.Cells.Clone(), actors.Select(actor => new Ultima2SurfaceActor(
             actor.X, actor.Y, actor.HitPoints, actor.TileOrMonster, actor.GroundOrFloor, actor.Selector,
@@ -81,5 +92,6 @@ public sealed class Ultima2DosSurfaceSession
             dialogue?.Line(actor.Selector - FirstDialogueSelector))).ToArray());
     }
 
-    private static Ultima2DosMapId MapId(int world, Ultima2EarthArea area) => new(Ultima2DosDisk.PlayerMaster, world, (int)area);
+    private Ultima2DosMapId MapId(int world, Ultima2EarthArea area) =>
+        Ultima2DosMapId.ForPlayer(start.Character.Planet, world, (int)area);
 }

@@ -217,6 +217,99 @@ public sealed class Ultima2DosStartupTests : IDisposable
     }
 
     [Theory]
+    [InlineData(0x04, 0x00, 0x49, 400, 49, "Hello Traveller.\rTribute. Short of funds.")]
+    [InlineData(0x49, 0x99, 0x50, 5299, 0, "Hello Traveller.\rTribute. Award 0300")]
+    [InlineData(0x50, 0x00, 0x50, 5200, 0, "Hello Traveller.\rTribute. Award 0200")]
+    [InlineData(0x75, 0x00, 0x50, 7600, 0, "Hello Traveller.\rTribute. Award 0100")]
+    [InlineData(0x99, 0x00, 0x50, 9900, 0, "Hello Traveller.\rTribute. Award 0000")]
+    public void BuiltInTransactUsesModuleTextAndTributeUpdatesTheSnapshot(byte hpHigh, byte hpLow, byte goldLow,
+        int hitPoints, int gold, string reply)
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = hpHigh;
+        original[0x1C] = hpLow;
+        original[0x1D] = 4;
+        original[0x23] = goldLow;
+        original[0x24] = original[0x25] = 20;
+        var session = new Ultima2DosStartup(LoadModule(0x20, withSettlementActors: true), new Ultima2DosSave(original))
+            .Play().BeginSurface(default, randomSeed: 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.Dialogue, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal("A fixed reply.", session.LastDialogue);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.Dialogue, session.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(reply, session.LastDialogue);
+        Assert.Equal(40_000, session.FoodHundredths);
+        var save = session.Snapshot().Character;
+        Assert.Equal((hitPoints, gold, 0x54), (save.HitPoints, save.Gold, (int)save.LastKey));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.NoResponse, session.Step(Ultima2SurfaceCommand.West));
+        Assert.Equal("No reply.", session.LastDialogue);
+    }
+
+    [Theory]
+    [InlineData(0, Ultima2DosDisk.PlayerMaster, 0)]
+    [InlineData(9, Ultima2DosDisk.Galactic, 1)]
+    public void CastleBankReplySetsTheRingFlagOnPlanetX(byte planet, Ultima2DosDisk disk, byte ringFlag)
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = planet == 0 ? (byte)2 : planet;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x37] = planet;
+        original[0x38] = 2;
+        original[0x39] = 1;
+        original[0x3A] = 8;
+        var session = new Ultima2DosStartup(LoadModule(0x20, withSettlementActors: true), new Ultima2DosSave(original))
+            .Play().BeginSurface(default, randomSeed: 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(disk, session.Snapshot().MapId.Disk);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.Dialogue, session.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal("A bank reply.", session.LastDialogue);
+        Assert.Equal(ringFlag, session.Snapshot().Character.RingQuestFlag);
+        Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2SurfaceResult.Left, session.Step(Ultima2SurfaceCommand.South));
+        var save = session.Snapshot().Character;
+        Assert.Equal(ringFlag, save.RingQuestFlag);
+        if (planet == 9)
+            Assert.Equal((2, 1, 8), ((int)save.TimeDoorLocation, (int)save.TimeDoorTicks, (int)save.TimeDoorGround));
+    }
+
+    [Theory]
+    [InlineData(0, Ultima2SurfaceResult.NoKeys, 0, 0xA0)]
+    [InlineData(2, Ultima2SurfaceResult.Unlocked, 1, 0x08)]
+    public void UnlockChangesTheDoorAndKeyCountOnlyWhenAKeyFits(byte keys, Ultima2SurfaceResult result,
+        int keysLeft, byte groundAfter)
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x2F] = keys;
+        var session = new Ultima2DosStartup(LoadModule(0x20, withSettlementActors: true), new Ultima2DosSave(original))
+            .Play().BeginSurface(default, randomSeed: 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Unlock));
+        Assert.Equal(Ultima2SurfaceResult.NoDoor, session.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(keys, session.Snapshot().Character.Keys);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Unlock));
+        Assert.Equal(result, session.Step(Ultima2SurfaceCommand.West));
+
+        var snapshot = session.Snapshot();
+        Assert.Equal((keysLeft, 0x55, 40_000), (snapshot.Character.Keys, (int)snapshot.Character.LastKey, session.FoodHundredths));
+        Assert.Equal(groundAfter, snapshot.Map.Cell(30, 62));
+    }
+
+    [Theory]
     [InlineData(0x20, 'n', Ultima2MerchantOutcome.Declined, 220, 99)]
     [InlineData(0x19, 'y', Ultima2MerchantOutcome.InsufficientGold, 219, 99)]
     [InlineData(0x20, 'y', Ultima2MerchantOutcome.Purchased, 0, 0)]
@@ -274,7 +367,8 @@ public sealed class Ultima2DosStartupTests : IDisposable
             creation.Press(key);
     }
 
-    private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false)
+    private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
+        bool withSettlementActors = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -287,6 +381,23 @@ public sealed class Ultima2DosStartupTests : IDisposable
             AddMap(new(Ultima2DosDisk.PlayerMaster, 2, (int)area), $"settlement-{(int)area}", 30, 63, 8);
         AddMap(new(Ultima2DosDisk.PlayerMaster, 4, 0), "earth", 7, 12, 0x60);
         AddMap(new(Ultima2DosDisk.Galactic, 4, 0), "galactic", 7, 12, 0xF0);
+        if (withSettlementActors)
+        {
+            AddMap(new(Ultima2DosDisk.Galactic, 9, 0), "planet-x", 20, 20, 0x20);
+            AddMap(new(Ultima2DosDisk.Galactic, 9, 3), "planet-x-castle", 30, 63, 8);
+            var lines = Enum.GetValues<Ultima2SettlementMessage>().ToDictionary(message => message.ToString(),
+                _ => "A fixed reply.");
+            lines["NoResponse"] = "No reply.";
+            lines["TributeGreeting"] = "Hello ";
+            lines["TributeRequest"] = ".\rTribute.";
+            lines["TributeAward"] = " Award ";
+            Add(Ultima2DosModule.SettlementTextKey, "settlement-text", lines);
+            var merchantLines = Enum.GetValues<Ultima2MerchantMessage>().ToDictionary(message => message.ToString(),
+                _ => "");
+            merchantLines["InsufficientGold"] = " Short of funds.";
+            Add(Ultima2DosModule.MerchantTextKey, "merchant-text", new Ultima2DosMerchantText(merchantLines,
+                BlankLines(10), BlankLines(10), BlankLines(8), BlankLines(6), BlankLines(9)));
+        }
         Write("module.json", new
         {
             formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
@@ -295,11 +406,18 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Write(Ultima2DosModule.PackPath, new { resources = Array.Empty<object>() });
         return Ultima2DosModule.Load(directory.FullName);
 
+        static string[] BlankLines(int count) => Enumerable.Repeat("", count).ToArray();
+
         void AddMap(Ultima2DosMapId map, string name, int x, int y, byte tile)
         {
             var cells = new byte[64 * 64];
             cells[y * 64 + x] = tile;
             cells[y * 64 + x + 1] = 8;
+            if (withSettlementActors && map.Area == (int)Ultima2EarthArea.Castle)
+            {
+                cells[62 * 64 + 30] = 0xA0;
+                cells[62 * 64 + 31] = 8;
+            }
             if (withWeaponCounter && map.Area == (int)Ultima2EarthArea.Town)
             {
                 Array.Fill(cells, (byte)8);
@@ -317,6 +435,13 @@ public sealed class Ultima2DosStartupTests : IDisposable
                 actors[7] = new(32, 62, 10, 0x60, 8, 0xFF, 0, 0);
                 Add(map.Key("string-table"), "village-dialogue", new Ultima2DosDialogue(
                     [[0xC8, 0xE9, 0x8D, 0x8A, .. "There"u8], "Other"u8.ToArray()], []));
+            }
+            if (withSettlementActors && map.Area == (int)Ultima2EarthArea.Castle)
+            {
+                actors[4] = new(31, 61, 10, 0x6C, 8, 0, 0, 0);
+                actors[5] = new(32, 62, 10, 0x60, 8, 0, 0, 0);
+                actors[6] = new(31, 63, 10, 0xF4, 8, 0x81, 0, 0);
+                Add(map.Key("string-table"), $"{name}-dialogue", new Ultima2DosDialogue(["A bank reply."u8.ToArray()], []));
             }
             Add(map.Key("actor-table"), $"{name}-actors", actors);
         }
