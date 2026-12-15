@@ -11,6 +11,7 @@ public sealed class Ultima2DosSave
     private const int ProfessionOffset = 0x11;
     private const int RaceOffset = 0x12;
     private const int WorldOffset = 0x13;
+    private const int AreaOffset = 0x14;
     private const int AttributeOffset = 0x15;
     private const int HitPointsOffset = 0x1B;
     private const int FoodOffset = 0x1D;
@@ -82,7 +83,7 @@ public sealed class Ultima2DosSave
     public byte Profession => bytes[ProfessionOffset];
     public byte Race => bytes[RaceOffset];
     public byte World => bytes[WorldOffset];
-    public byte Area => bytes[0x14];
+    public byte Area => bytes[AreaOffset];
     public int Strength => Attribute(Ultima2Attribute.Strength);
     public int Agility => Attribute(Ultima2Attribute.Agility);
     public int Stamina => Attribute(Ultima2Attribute.Stamina);
@@ -124,6 +125,7 @@ public sealed class Ultima2DosSave
         var result = new Ultima2DosSave(bytes);
         var record = result.bytes.AsSpan();
         record[WorldOffset] = (byte)state.World;
+        record[AreaOffset] = (byte)state.Area;
         record[XOffset] = (byte)state.X;
         record[YOffset] = (byte)state.Y;
         record[LastKeyOffset] = state.LastCommand switch
@@ -134,6 +136,7 @@ public sealed class Ultima2DosSave
             Ultima2SurfaceCommand.West => 0x17,
             Ultima2SurfaceCommand.Pass => 0x20,
             Ultima2SurfaceCommand.PassLetter => 0x50,
+            Ultima2SurfaceCommand.Enter => 0x45,
             _ => LastKey
         };
         record[SpawnCounterOffset] = state.SpawnCounter;

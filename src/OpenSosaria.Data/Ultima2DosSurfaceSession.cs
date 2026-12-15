@@ -35,6 +35,7 @@ public sealed class Ultima2DosSurfaceSession
 
     public (int X, int Y) Position => (surface.X, surface.Y);
     public int World => surface.World;
+    public Ultima2EarthArea Area => surface.Area;
     public int HitPoints => surface.HitPoints;
     public int FoodHundredths => surface.Food;
     public bool IsDead => surface.IsDead;
@@ -42,28 +43,29 @@ public sealed class Ultima2DosSurfaceSession
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
 
-    /// <summary>Copies the current map, actor table and original-format player record for the caller.</summary>
+    /// <summary>Copies the live map, actor table and player fields. Settlement snapshots are for inspection.</summary>
     public Ultima2DosStart Snapshot()
     {
         var map = surface.Map;
         var actors = map.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
             actor.Tile, actor.Ground, actor.Selector, actor.DeltaX, actor.DeltaY)).ToArray();
-        return new Ultima2DosStart(start.Character.WithSurface(surface), MapId(World),
+        return new Ultima2DosStart(start.Character.WithSurface(surface), MapId(World, Area),
             new Ultima2DosMap(Ultima2SurfaceMap.Width, Ultima2SurfaceMap.Width, 1, (byte[])map.Cells.Clone()),
             actors) { Module = module };
     }
 
-    private Ultima2SurfaceMap LoadMap(int world)
+    private Ultima2SurfaceMap LoadMap(int world, Ultima2EarthArea area)
     {
-        var map = world == start.MapId.World ? start.Map : module.Map(MapId(world));
-        var actors = world == start.MapId.World ? start.Actors : module.Actors(MapId(world));
+        var id = MapId(world, area);
+        var map = id == start.MapId ? start.Map : module.Map(id);
+        var actors = id == start.MapId ? start.Actors : module.Actors(id);
         if (actors.Any(actor => actor.IsOccupied &&
                 (actor.X >= Ultima2SurfaceMap.Width || actor.Y >= Ultima2SurfaceMap.Width)))
-            throw new InvalidDataException("An Earth surface actor is outside the map.");
+            throw new InvalidDataException("An Earth map actor is outside the map.");
         return new Ultima2SurfaceMap((byte[])map.Cells.Clone(), actors.Select(actor => new Ultima2SurfaceActor(
             actor.X, actor.Y, actor.HitPoints, actor.TileOrMonster, actor.GroundOrFloor, actor.Selector,
             actor.DeltaOrCandidateX, actor.DeltaOrCandidateY)).ToArray());
     }
 
-    private static Ultima2DosMapId MapId(int world) => new(Ultima2DosDisk.PlayerMaster, world, 0);
+    private static Ultima2DosMapId MapId(int world, Ultima2EarthArea area) => new(Ultima2DosDisk.PlayerMaster, world, (int)area);
 }

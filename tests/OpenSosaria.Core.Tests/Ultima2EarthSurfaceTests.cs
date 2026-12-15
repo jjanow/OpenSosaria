@@ -94,13 +94,81 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(385, live.HitPoints);
     }
 
+    [Theory]
+    [InlineData(Ultima2SurfaceCommand.North, 62)]
+    [InlineData(Ultima2SurfaceCommand.South, 1)]
+    [InlineData(Ultima2SurfaceCommand.East, 32)]
+    [InlineData(Ultima2SurfaceCommand.West, 31)]
+    public void WalkingOffAnySettlementEdgeReturnsToTheSurface(Ultima2SurfaceCommand direction, int steps)
+    {
+        var surface = NewMap();
+        surface.SetCell(20, 20, 0x14);
+        var settlement = NewMap();
+        var live = Start(surface, food: steps * 19 + 1, ticks: 5, settlement: settlement);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        for (var step = 0; step < steps; step++)
+            Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(direction));
+        Assert.Equal(5, live.DoorClock);
+
+        Assert.Equal(Ultima2SurfaceResult.Left, live.Step(direction));
+        Assert.Equal((20, 20), (live.X, live.Y));
+        Assert.Same(surface, live.Map);
+        Assert.Equal(1, live.Food);
+        Assert.Equal(4, live.DoorClock);
+    }
+
+    [Theory]
+    [InlineData(0x08, Ultima2SurfaceResult.Blocked)]
+    [InlineData(0x2B, Ultima2SurfaceResult.ReadSign)]
+    public void EnterWithoutASettlementStillRunsTheSurfaceTurn(byte tile, Ultima2SurfaceResult result)
+    {
+        var surface = NewMap();
+        surface.SetCell(20, 20, tile);
+        var live = Start(surface, ticks: 5);
+
+        Assert.Equal(result, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal((20, 20), (live.X, live.Y));
+        Assert.Equal(40_000, live.Food);
+        Assert.Equal(4, live.DoorClock);
+    }
+
+    [Fact]
+    public void EnterRunsTheSettlementActorTurnAndReloadsActorsOnReentry()
+    {
+        var surface = NewMap();
+        surface.SetCell(20, 20, 0x20);
+        var settlement = NewMap();
+        var wanderer = new Ultima2SurfaceActor(20, 40, 10, 96, 8, 3, 1, 1);
+        var approaching = new Ultima2SurfaceActor(30, 62, 10, 104, 8, 2, 0, 0);
+        settlement.Actors[0] = wanderer;
+        settlement.Actors[1] = approaching;
+        settlement.SetCell(20, 40, wanderer.Tile);
+        settlement.SetCell(30, 62, approaching.Tile);
+        var live = Start(surface, settlement: settlement);
+
+        for (var visit = 0; visit < 2; visit++)
+        {
+            Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+            Assert.Equal(wanderer with { X = 21, Y = 41 }, live.Map.Actors[0]);
+            Assert.Equal(approaching with { HitPoints = 11 }, live.Map.Actors[1]);
+            Assert.Equal(8, live.Map.Cell(20, 40));
+            Assert.Equal(96, live.Map.Cell(21, 41));
+            Assert.Equal(400, live.HitPoints);
+            Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.South));
+            Assert.Equal(Ultima2SurfaceResult.Left, live.Step(Ultima2SurfaceCommand.South));
+        }
+    }
+
     private static Ultima2SurfaceMap NewMap() => new(Enumerable.Repeat((byte)8, 64 * 64).ToArray(),
         Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
 
     private static Ultima2Surface Start(Ultima2SurfaceMap map, int x = 20, int y = 20, int food = 40_000,
         byte ticks = 0, int doorIndex = 0, byte doorGround = 0, Ultima2SurfaceChoices choices = default,
-        Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null) =>
+        Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null, Ultima2SurfaceMap? settlement = null) =>
         new(2, x, y, 400, food, 0, new int[16], 0, doorIndex, ticks, doorGround, choices,
-            era => era == 2 ? map : otherMap ?? throw new InvalidOperationException(),
+            (era, area) => area == Ultima2EarthArea.Surface
+                ? era == 2 ? map : otherMap ?? throw new InvalidOperationException()
+                : new((byte[])settlement!.Cells.Clone(), (Ultima2SurfaceActor[])settlement.Actors.Clone()),
             Enumerable.Repeat(new[] { (10, 10), (21, 20), (30, 30), (40, 40) }, 5).ToArray(), random ?? (() => 255));
 }

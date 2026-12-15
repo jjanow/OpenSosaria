@@ -142,13 +142,57 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(253, reloaded.Character.TimeDoorTicks);
     }
 
+    [Theory]
+    [InlineData(0x17, Ultima2EarthArea.Village)]
+    [InlineData(0x1A, Ultima2EarthArea.Town)]
+    [InlineData(0x21, Ultima2EarthArea.Castle)]
+    public void EnterLoadsTheSettlementAndLeavingRestoresTheLiveSurface(byte tile, Ultima2EarthArea area)
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x39] = 5;
+        var module = LoadModule(tile);
+        var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
+        start.Map.Cells[25 * 64 + 25] = 16;
+        var session = start.BeginSurface(default, randomSeed: 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal((31, 62), session.Position);
+        Assert.Equal(area, session.Area);
+        var inside = session.Snapshot();
+        Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 2, (int)area), inside.MapId);
+        Assert.Equal((byte)area, inside.Character.Area);
+        Assert.Equal(0x45, inside.Character.LastKey);
+        Assert.Equal(5, inside.Character.TimeDoorTicks);
+        Assert.Equal(40_000, inside.Character.FoodHundredths);
+        Assert.Equal(8, inside.Map.Cell(31, 63));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, session.Step(Ultima2SurfaceCommand.Enter));
+
+        Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2SurfaceResult.Left, session.Step(Ultima2SurfaceCommand.South));
+        var outside = session.Snapshot();
+        Assert.Equal(start.MapId, outside.MapId);
+        Assert.Equal((20, 20), outside.Position);
+        Assert.Equal(39_981, outside.Character.FoodHundredths);
+        Assert.Equal(4, outside.Character.TimeDoorTicks);
+        Assert.Equal(16, outside.Map.Cell(25, 25));
+        Assert.Equal(tile, outside.Map.Cell(20, 20));
+        Assert.Equal(0, outside.Character.Area);
+        Assert.Equal(0x19, outside.Character.LastKey);
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal((31, 62), session.Position);
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
             creation.Press(key);
     }
 
-    private Ultima2DosModule LoadModule()
+    private Ultima2DosModule LoadModule(byte startTile = 0x64)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -156,7 +200,9 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Add(Ultima2DosModule.PlayerKey, "player", new byte[256]);
         Add(Ultima2DosModule.TimeDoorsKey, "time-doors",
             Enumerable.Range(0, 5).Select(_ => new Ultima2DosTimeDoor[] { new(0, 0), new(1, 0), new(2, 0), new(3, 0) }).ToArray());
-        AddMap(new(Ultima2DosDisk.PlayerMaster, 2, 0), "start", 20, 20, 0x64);
+        AddMap(new(Ultima2DosDisk.PlayerMaster, 2, 0), "start", 20, 20, startTile);
+        foreach (var area in new[] { Ultima2EarthArea.Village, Ultima2EarthArea.Town, Ultima2EarthArea.Castle })
+            AddMap(new(Ultima2DosDisk.PlayerMaster, 2, (int)area), $"settlement-{(int)area}", 30, 63, 8);
         AddMap(new(Ultima2DosDisk.PlayerMaster, 4, 0), "earth", 7, 12, 0x60);
         AddMap(new(Ultima2DosDisk.Galactic, 4, 0), "galactic", 7, 12, 0xF0);
         Write("module.json", new

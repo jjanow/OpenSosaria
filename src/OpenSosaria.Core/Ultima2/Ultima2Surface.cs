@@ -1,7 +1,8 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter }
-public enum Ultima2SurfaceResult { Moved, Blocked, Passed, Asleep, Travelled, Died }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter }
+public enum Ultima2SurfaceResult { Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign }
+public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
 
 /// <summary>Compatibility choices for differences between the Sierra manual and its IBM DOS program.</summary>
@@ -21,7 +22,7 @@ internal sealed record Ultima2SurfaceMap(byte[] Cells, Ultima2SurfaceActor[] Act
 internal sealed partial class Ultima2Surface(
     int world, int x, int y, int hitPoints, int food, int armour, int[] items,
     byte spawnCounter, int doorIndex, byte doorClock, byte doorGround,
-    Ultima2SurfaceChoices choices, Func<int, Ultima2SurfaceMap> loadMap, (int X, int Y)[][] timeDoors,
+    Ultima2SurfaceChoices choices, Func<int, Ultima2EarthArea, Ultima2SurfaceMap> loadMap, (int X, int Y)[][] timeDoors,
     Func<byte> random)
 {
     private const int PassFoodCost = 10;
@@ -34,12 +35,13 @@ internal sealed partial class Ultima2Surface(
     private const byte DoorTile = 0xC0;
     private const byte DoorDisplayCode = DoorTile >> 1;
     private const byte DoorInterval = 8;
-    private readonly Dictionary<int, Ultima2SurfaceMap> maps = new() { [world] = loadMap(world) };
+    private readonly Dictionary<int, Ultima2SurfaceMap> maps = new() { [world] = loadMap(world, Ultima2EarthArea.Surface) };
     private int legParalysis;
     private int armParalysis;
     private int sleep;
 
     public int World { get; private set; } = world;
+    public Ultima2EarthArea Area { get; private set; }
     public int X { get; private set; } = x;
     public int Y { get; private set; } = y;
     public int HitPoints { get; private set; } = hitPoints;
@@ -51,7 +53,7 @@ internal sealed partial class Ultima2Surface(
     public byte DoorClock { get; private set; } = doorClock;
     public byte DoorGround { get; private set; } = doorGround;
     public IReadOnlyList<int> Items => items;
-    public Ultima2SurfaceMap Map => maps[World];
+    public Ultima2SurfaceMap Map => settlement ?? maps[World];
     public Ultima2SurfaceStatus Status => new(legParalysis, armParalysis, sleep);
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command)
@@ -65,7 +67,7 @@ internal sealed partial class Ultima2Surface(
             Ultima2SurfaceCommand.South => (0, 1),
             Ultima2SurfaceCommand.East => (1, 0),
             Ultima2SurfaceCommand.West => (-1, 0),
-            Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter => (0, 0),
+            Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter or Ultima2SurfaceCommand.Enter => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -73,9 +75,12 @@ internal sealed partial class Ultima2Surface(
         var result = Ultima2SurfaceResult.Asleep;
         if (sleep == 0)
         {
-            result = (dx, dy) == (0, 0)
-                ? Pass(command)
-                : Move(dx, dy);
+            result = command switch
+            {
+                Ultima2SurfaceCommand.Enter => Enter(centerTile),
+                Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter => Pass(command),
+                _ => Move(dx, dy)
+            };
             LastCommand = command;
         }
 
@@ -93,8 +98,11 @@ internal sealed partial class Ultima2Surface(
 
     private Ultima2SurfaceResult Move(int dx, int dy)
     {
-        var nextX = Wrap(X + dx);
-        var nextY = Wrap(Y + dy);
+        var nextX = X + dx;
+        var nextY = Y + dy;
+        if (Area != Ultima2EarthArea.Surface && (Wrap(nextX) != nextX || Wrap(nextY) != nextY))
+            return LeaveSettlement();
+        (nextX, nextY) = (Wrap(nextX), Wrap(nextY));
         var terrain = DisplayCode(Map.Cell(nextX, nextY));
         if (terrain == (SwampTile >> 1))
             Damage(SwampDamage);
@@ -110,7 +118,7 @@ internal sealed partial class Ultima2Surface(
         if (legParalysis != 0)
             return Ultima2SurfaceResult.Blocked;
 
-        if (terrain == DoorDisplayCode && !IsDepleted(Food, MoveFoodCost))
+        if (Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode && !IsDepleted(Food, MoveFoodCost))
         {
             Travel(nextX, nextY);
             Food -= MoveFoodCost;
@@ -141,7 +149,7 @@ internal sealed partial class Ultima2Surface(
         if (destination >= World)
             destination++;
         if (!maps.ContainsKey(destination))
-            maps.Add(destination, loadMap(destination));
+            maps.Add(destination, loadMap(destination, Ultima2EarthArea.Surface));
 
         Map.SetCell(doorX, doorY, DoorGround);
         World = destination;
@@ -150,16 +158,24 @@ internal sealed partial class Ultima2Surface(
 
     private void UpdateWorld(byte centerTile)
     {
-        var damage = UpdateActors(DisplayCode(centerTile) == (ForestTile >> 1));
-        SpawnActor();
+        var forest = DisplayCode(centerTile) == (ForestTile >> 1);
+        var onSurface = Area == Ultima2EarthArea.Surface;
+        var damage = onSurface ? UpdateActors(forest) : UpdateSettlementActors(forest);
+        if (IsDead)
+            return;
+        if (onSurface)
+            SpawnActor();
         if (damage != 0)
         {
             var packed = (random() & damage & 0x77) + 1;
             Damage((packed >> 4) * 10 + (packed & 15));
+            if (!onSurface && !IsDead)
+                Damage((int)Area * 100);
             if (IsDead)
                 return;
         }
-        UpdateTimeDoor();
+        if (onSurface)
+            UpdateTimeDoor();
         if (legParalysis > 0)
             legParalysis--;
         if (armParalysis > 0)

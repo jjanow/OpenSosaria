@@ -38,38 +38,47 @@ internal sealed partial class Ultima2Surface
         for (var slot = Map.Actors.Length - 1; slot > 0; slot--)
         {
             var actor = Map.Actors[slot];
-            if (actor.Tile == 0)
-                continue;
-
-            var dx = unchecked((sbyte)(X - actor.X));
-            var dy = unchecked((sbyte)(Y - actor.Y));
-            if (Math.Abs((int)dx) < CloseRange && Math.Abs((int)dy) < CloseRange && random() < 32)
-                damage = ApplySpecialAttack(actor.Tile, damage);
-
-            var stepX = Math.Sign(unchecked((sbyte)(dx * 4)));
-            var stepY = Math.Sign(unchecked((sbyte)(dy * 4)));
-            if (actor.HitPoints < RetreatHitPoints)
-                (stepX, stepY) = (-stepX, -stepY);
-
-            if ((Wrap(actor.X + stepX), Wrap(actor.Y + stepY)) == (X, Y))
-            {
-                if (actor.Tile == ThiefTile && random() < 64)
-                {
-                    var item = random() & 15;
-                    if (items[item] > 0)
-                        items[item]--;
-                }
-                var roll = random();
-                if (roll < 128 && (roll & 7) >= armour)
-                {
-                    var hit = actor.HitPoints / 4 + 1;
-                    damage = (damage + hit) * (forest ? 2 : 1) & 255;
-                }
-                continue;
-            }
-            MoveActor(slot, actor, stepX, stepY);
+            if (actor.Tile != 0)
+                damage = Pursue(slot, actor, damage, forest);
         }
         return damage;
+    }
+
+    private int Pursue(int slot, Ultima2SurfaceActor actor, int damage, bool forest)
+    {
+        var dx = unchecked((sbyte)(X - actor.X));
+        var dy = unchecked((sbyte)(Y - actor.Y));
+        if (Math.Abs((int)dx) < CloseRange && Math.Abs((int)dy) < CloseRange && random() < 32)
+            damage = ApplySpecialAttack(actor.Tile, damage);
+
+        var (stepX, stepY) = StepToward(actor);
+        if (actor.HitPoints < RetreatHitPoints)
+            (stepX, stepY) = (-stepX, -stepY);
+
+        if ((Wrap(actor.X + stepX), Wrap(actor.Y + stepY)) == (X, Y))
+            return Attack(actor, damage, forest);
+
+        MoveActor(slot, actor, stepX, stepY);
+        return damage;
+    }
+
+    private (int X, int Y) StepToward(Ultima2SurfaceActor actor) =>
+        (Math.Sign(unchecked((sbyte)((X - actor.X) * 4))), Math.Sign(unchecked((sbyte)((Y - actor.Y) * 4))));
+
+    private int Attack(Ultima2SurfaceActor actor, int damage, bool forest)
+    {
+        if (actor.Tile == ThiefTile && random() < 64)
+        {
+            var item = random() & 15;
+            if (items[item] > 0)
+                items[item]--;
+        }
+        var roll = random();
+        if (roll >= 128 || (roll & 7) < armour)
+            return damage;
+
+        var hit = actor.HitPoints / 4 + 1;
+        return (damage + hit) * (forest ? 2 : 1) & 255;
     }
 
     private int ApplySpecialAttack(byte tile, int damage)
@@ -101,11 +110,11 @@ internal sealed partial class Ultima2Surface
 
         var x = Wrap(actor.X + dx);
         var y = Wrap(actor.Y + dy);
-        if (!CanEnter(actor.Tile, Map.Cell(x, y)))
+        if (!CanEnterActorCell(actor.Tile, x, y))
         {
-            if (dy != 0 && CanEnter(actor.Tile, Map.Cell(actor.X, y)))
+            if (dy != 0 && CanEnterActorCell(actor.Tile, actor.X, y))
                 x = actor.X;
-            else if (CanEnter(actor.Tile, Map.Cell(x, actor.Y)))
+            else if (CanEnterActorCell(actor.Tile, x, actor.Y))
                 y = actor.Y;
             else
             {
@@ -113,14 +122,19 @@ internal sealed partial class Ultima2Surface
                 return;
             }
         }
-        if ((x, y) != (X, Y))
-        {
-            Map.SetCell(actor.X, actor.Y, actor.Ground);
-            actor = actor with { X = (byte)x, Y = (byte)y, Ground = Map.Cell(x, y) };
-            Map.SetCell(x, y, actor.Tile);
-        }
-        Map.Actors[slot] = actor;
+        Map.Actors[slot] = (x, y) == (X, Y) ? actor : RelocateActor(actor, x, y);
     }
+
+    private Ultima2SurfaceActor RelocateActor(Ultima2SurfaceActor actor, int x, int y)
+    {
+        Map.SetCell(actor.X, actor.Y, actor.Ground);
+        actor = actor with { X = (byte)x, Y = (byte)y, Ground = Map.Cell(x, y) };
+        Map.SetCell(x, y, actor.Tile);
+        return actor;
+    }
+
+    private bool CanEnterActorCell(byte actor, int x, int y) =>
+        (Area == Ultima2EarthArea.Surface || x != 0 && y != 0) && CanEnter(actor, Map.Cell(x, y));
 
     private static bool CanEnter(byte actor, byte ground) => actor is DemonTile or SeaMonsterTile
         ? ground == WaterTile
