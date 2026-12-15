@@ -62,8 +62,10 @@ internal sealed partial class Ultima2Surface
         var actors = Map.Actors;
         var slot = Array.FindLastIndex(actors, actor => actor.Tile != 0 && actor.X == x && actor.Y == y);
         // The DOS settlement lookup reserves slot zero as the no-target sentinel.
-        if (slot > 0)
-            LastDialogue = actors[slot].Dialogue;
+        if (slot <= 0 && MerchantAtCounter(dx, dy) is { } merchant)
+            return BeginMerchant(merchant);
+
+        LastDialogue = slot > 0 ? actors[slot].Dialogue : null;
 
         return LastDialogue is null ? Ultima2SurfaceResult.NoResponse : Ultima2SurfaceResult.Dialogue;
     }

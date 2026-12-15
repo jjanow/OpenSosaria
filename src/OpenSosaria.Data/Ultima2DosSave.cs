@@ -22,6 +22,9 @@ public sealed class Ultima2DosSave
     private const int LastKeyOffset = 0x27;
     private const int SpawnCounterOffset = 0x2A;
     private const int TimeDoorOffset = 0x38;
+    private const int WeaponBankOffset = 0x40;
+    private const int ArmourBankOffset = 0x60;
+    private const int SpellBankOffset = 0x80;
     private const int ItemBankOffset = 0xA0;
     private const int StartingEarthEra = 2;
     private const int StartingCoordinate = 20;
@@ -115,10 +118,26 @@ public sealed class Ultima2DosSave
     public byte TimeDoorTicks => bytes[TimeDoorOffset + 1];
     public byte TimeDoorGround => bytes[TimeDoorOffset + 2];
 
-    public int WeaponAmount(int id) => Amount(id, 1, 9, 0x40);
-    public int ArmourAmount(int id) => Amount(id, 1, 6, 0x60);
-    public int SpellAmount(int id) => Amount(id, 1, 9, 0x80);
+    public int WeaponAmount(int id) => Amount(id, 1, 9, WeaponBankOffset);
+    public int ArmourAmount(int id) => Amount(id, 1, 6, ArmourBankOffset);
+    public int SpellAmount(int id) => Amount(id, 1, 9, SpellBankOffset);
     public int ItemAmount(int id) => Amount(id, 0, 15, ItemBankOffset);
+
+    internal Ultima2TradeState TradeState()
+    {
+        var state = new Ultima2TradeState(Gold, Profession, bytes[AttributeOffset + (int)Ultima2Attribute.Charisma],
+            bytes[AttributeOffset + (int)Ultima2Attribute.Intelligence]);
+        LoadStock(state.Weapons, WeaponAmount);
+        LoadStock(state.Armour, ArmourAmount);
+        LoadStock(state.Spells, SpellAmount);
+        return state;
+
+        static void LoadStock(int[] stock, Func<int, int> amount)
+        {
+            for (var index = 0; index < stock.Length; index++)
+                stock[index] = amount(index + 1);
+        }
+    }
 
     internal Ultima2DosSave WithSurface(Ultima2Surface state)
     {
@@ -152,13 +171,28 @@ public sealed class Ultima2DosSave
                 WriteBcd(record.Slice(HitPointsOffset, 2), state.HitPoints);
             if (state.Food != FoodHundredths)
                 WriteBcd(record.Slice(FoodOffset, 3), state.Food);
+            if (state.Trade.Gold != Gold)
+                WriteBcd(record.Slice(GoldOffset, 2), state.Trade.Gold);
         }
+        WriteStock(record[(WeaponBankOffset + 1)..], state.Trade.Weapons);
+        WriteStock(record[(ArmourBankOffset + 1)..], state.Trade.Armour);
+        WriteStock(record[(SpellBankOffset + 1)..], state.Trade.Spells);
         for (var item = 0; item < state.Items.Count; item++)
         {
             if (state.Items[item] != ItemAmount(item))
                 WriteBcd(record.Slice(ItemBankOffset + item, 1), state.Items[item]);
         }
         return result;
+    }
+
+    private static void WriteStock(Span<byte> record, int[] stock)
+    {
+        for (var index = 0; index < stock.Length; index++)
+        {
+            var previous = record[index];
+            if ((previous >> 4) * 10 + (previous & 15) != stock[index])
+                WriteBcd(record.Slice(index, 1), stock[index]);
+        }
     }
 
     private static void WriteBcd(Span<byte> output, int value)

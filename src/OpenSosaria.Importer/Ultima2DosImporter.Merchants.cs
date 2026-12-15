@@ -1,0 +1,84 @@
+using System.Text;
+using OpenSosaria.Data;
+
+namespace OpenSosaria.Importer;
+
+public static partial class Ultima2DosImporter
+{
+    // COM programs load at offset 0100. These addresses name data strings in that segment.
+    private const int ComLoadOffset = 0x100;
+    private const int TavernReplyBank = 0x161C;
+    private const int ClueReplyBank = 0x1ACA;
+    private const int LabelBank = 0x4B90;
+    private const int WeaponLabel = 0x14;
+    private const int ArmourLabel = 0x1E;
+    private const int SpellLabel = 0x25;
+
+    private static Ultima2DosMerchantText DecodeMerchantText(byte[] program)
+    {
+        var lines = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["WeaponsMenu"] = Text(0x1DB3),
+            ["ArmourMenu"] = Text(0x1C81),
+            ["FoodOffer"] = Text(0x16FD) + "{gold}" + Text(0x1728),
+            ["HorseOffer"] = Text(0x1ED9) + "{gold}" + Text(0x1F23),
+            ["TavernMenu"] = Text(0x1548),
+            ["ClericMenu"] = Text(0x17FD),
+            ["WizardMenu"] = Text(0x193B),
+            ["ClueMenu"] = Text(0x1A44),
+            ["ConfirmWeapons"] = Offer(0x1E39, 0x1E51, 0x1E77),
+            ["ConfirmArmour"] = Offer(0x1D13, 0x1D29, 0x1D51),
+            ["ConfirmCleric"] = Offer(0x1875, 0x1887, 0x18A5),
+            ["ConfirmWizard"] = Offer(0x19BC, 0x19CE, 0x19EC),
+            ["TavernTip"] = Text(0x15B5),
+            ["InvalidEquipment"] = Text(0x1CF2),
+            ["InvalidCleric"] = Text(0x1852),
+            ["InvalidWizard"] = Text(0x199D),
+            ["RefuseCleric"] = Text(0x17AF),
+            ["RefuseWizard"] = Text(0x191D),
+            ["DeclineEquipment"] = Text(0x1D7E),
+            ["DeclineCleric"] = Text(0x18C3),
+            ["DeclineWizard"] = Text(0x1A0A) + Text(0x199D),
+            ["DeclineFood"] = Text(0x174C),
+            ["DeclineHorse"] = Text(0x1F52),
+            ["SoldEquipment"] = Text(0x1D92),
+            ["SoldCleric"] = Text(0x18E1),
+            ["SoldWizard"] = Text(0x1A13) + Text(0x1A32),
+            ["SoldFood"] = Text(0x1787),
+            ["SoldHorse"] = Text(0x1F6D),
+            ["InsufficientGold"] = Text(0x1FEB)
+        };
+        var tavern = Bank(TavernReplyBank, 1, 10);
+        lines["TavernDrink"] = Text(0x158D) + Text(0x15ED) + tavern[1];
+        for (var index = 0; index < tavern.Length; index++)
+            tavern[index] = Text(0x15ED) + tavern[index];
+
+        return new(lines, tavern, Bank(ClueReplyBank, 1, 10), Bank(LabelBank, WeaponLabel, 8),
+            Bank(LabelBank, ArmourLabel, 6), Bank(LabelBank, SpellLabel, 9));
+
+        string Offer(int beforeName, int afterName, int afterPrice) =>
+            Text(beforeName) + "{item}" + Text(afterName) + "{gold}" + Text(afterPrice);
+
+        string Text(int address)
+        {
+            var start = address - ComLoadOffset;
+            var end = Array.IndexOf(program, (byte)0, start);
+            if (end < 0)
+                throw new InvalidDataException("Unterminated Ultima II DOS merchant text.");
+            return Encoding.ASCII.GetString(program[start..end].Select(value => (byte)(value & 0x7F)).ToArray());
+        }
+
+        string[] Bank(int address, int first, int count)
+        {
+            var strings = new string[count];
+            for (var entry = 0; entry < first + count; entry++)
+            {
+                var line = Text(address);
+                if (entry >= first)
+                    strings[entry - first] = line;
+                address += line.Length + 1;
+            }
+            return strings;
+        }
+    }
+}

@@ -29,9 +29,11 @@ public sealed class Ultima2DosSurfaceSession
 
         var timeDoors = module.TimeDoors().Select(era => era.Select(door => (door.X, door.Y)).ToArray()).ToArray();
         var random = new Ultima2DosRandom(randomSeed);
+        var merchantText = module.MerchantText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
-            player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next);
+            player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
+            player.TradeState(), merchantText is null ? null : merchantText.Message);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -39,12 +41,19 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2EarthArea Area => surface.Area;
     public int HitPoints => surface.HitPoints;
     public int FoodHundredths => surface.Food;
+    public int Gold => surface.Trade.Gold;
+    public bool IsMounted => surface.IsMounted;
     public bool IsDead => surface.IsDead;
     public Ultima2SurfaceStatus Status => surface.Status;
     /// <summary>The module's reply from the most recent step, or null when there was no reply.</summary>
     public string? LastDialogue => surface.LastDialogue;
+    public Ultima2MerchantPrompt? MerchantPrompt => surface.MerchantPrompt;
+    public Ultima2MerchantOutcome? LastMerchantOutcome => surface.LastMerchantOutcome;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
+
+    /// <summary>Answers a pending shop prompt. Ordinary movement commands wait until the transaction ends.</summary>
+    public Ultima2SurfaceResult PressMerchantKey(char key) => surface.PressMerchantKey(key);
 
     /// <summary>Copies the live map, actor table and player fields. Settlement snapshots are for inspection.</summary>
     public Ultima2DosStart Snapshot()

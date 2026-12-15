@@ -216,13 +216,65 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Null(session.LastDialogue);
     }
 
+    [Theory]
+    [InlineData(0x20, 'n', Ultima2MerchantOutcome.Declined, 220, 99)]
+    [InlineData(0x19, 'y', Ultima2MerchantOutcome.InsufficientGold, 219, 99)]
+    [InlineData(0x20, 'y', Ultima2MerchantOutcome.Purchased, 0, 0)]
+    public void WeaponCounterUpdatesTheOriginalSaveAtTheEndOfTheTurn(byte goldLow, char answer,
+        Ultima2MerchantOutcome outcome, int gold, int weaponAmount)
+    {
+        var original = new byte[384];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x22] = 2;
+        original[0x23] = goldLow;
+        original[0x24] = original[0x25] = 20;
+        original[0x2B] = 2;
+        original[0x41] = 0x99;
+        original[0x42] = 1;
+        original[383] = 0xFA;
+        var module = LoadModule(0x18, withWeaponCounter: true);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        for (var step = 0; step < 31; step++)
+            Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.North));
+        var food = session.FoodHundredths;
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, session.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(new Ultima2MerchantPrompt(Ultima2Merchant.Weapons, Ultima2MerchantInput.Choice, null, null, null),
+            session.MerchantPrompt);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, session.PressMerchantKey('!'));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, session.PressMerchantKey('1'));
+        Assert.Equal(new Ultima2MerchantPrompt(Ultima2Merchant.Weapons, Ultima2MerchantInput.Confirmation, 1, 220, null),
+            session.MerchantPrompt);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, session.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2SurfaceResult.MerchantResolved, session.PressMerchantKey(answer));
+        Assert.Equal(outcome, session.LastMerchantOutcome);
+        Assert.Null(session.MerchantPrompt);
+        Assert.Equal((31, 31), session.Position);
+        Assert.Equal(food, session.FoodHundredths);
+        Assert.Equal(gold, session.Gold);
+
+        var save = session.Snapshot().Character;
+        Assert.Equal(gold, save.Gold);
+        Assert.Equal(weaponAmount, save.WeaponAmount(1));
+        Assert.Equal(1, save.WeaponAmount(2));
+        Assert.Equal(2, save.Weapon);
+        Assert.Equal(0x54, save.LastKey);
+        using var bytes = new MemoryStream();
+        save.Write(bytes);
+        Assert.Equal(0xFA, bytes.ToArray()[383]);
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
             creation.Press(key);
     }
 
-    private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false)
+    private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -248,6 +300,12 @@ public sealed class Ultima2DosStartupTests : IDisposable
             var cells = new byte[64 * 64];
             cells[y * 64 + x] = tile;
             cells[y * 64 + x + 1] = 8;
+            if (withWeaponCounter && map.Area == (int)Ultima2EarthArea.Town)
+            {
+                Array.Fill(cells, (byte)8);
+                cells[30 * 64 + 31] = 0x7C;
+                cells[29 * 64 + 31] = 0x68;
+            }
             Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
             var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
             actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);

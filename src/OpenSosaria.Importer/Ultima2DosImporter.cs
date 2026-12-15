@@ -8,7 +8,7 @@ using Index = OpenSosaria.Importer.RetailModuleFiles.Index;
 namespace OpenSosaria.Importer;
 
 /// <summary>Imports data from the three extracted 1983 Sierra IBM DOS retail disks.</summary>
-public static class Ultima2DosImporter
+public static partial class Ultima2DosImporter
 {
     private const string Release = "sierra-1983-retail";
     private const string Adapter = "ultima2-dos-retail-files-v1";
@@ -46,6 +46,10 @@ public static class Ultima2DosImporter
     {
         Resources = [.. Manifest.Resources, new ResourceIndex(TimeDoorsKey, TimeDoorsPath)]
     };
+    private static readonly ModuleManifest ManifestWithMerchants = ManifestWithTimeDoors with
+    {
+        Resources = [.. ManifestWithTimeDoors.Resources, new ResourceIndex(MerchantTextKey, MerchantTextPath)]
+    };
     private static readonly PackManifest Pack = new("rules", IndexFor(Catalog.Where(file => file.Scope == PackId)),
         new Dictionary<string, string>());
 
@@ -73,7 +77,8 @@ public static class Ultima2DosImporter
         output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, Version, InputIndex(), blocks.ToArray())));
         output.Add(PackPath, Json(Pack));
         output.Add(TimeDoorsPath, Json(DecodeTimeDoors(program)));
-        output.Add(ManifestPath, Json(ManifestWithTimeDoors));
+        output.Add(MerchantTextPath, Json(DecodeMerchantText(program)));
+        output.Add(ManifestPath, Json(ManifestWithMerchants));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
@@ -85,10 +90,11 @@ public static class Ultima2DosImporter
     {
         var files = new RetailModuleFiles(moduleDirectory);
         var module = Ultima2DosModule.Load(moduleDirectory);
-        RequireJson(files.ReadJson<ModuleManifest>(ManifestPath), module.HasTimeDoors ? ManifestWithTimeDoors : Manifest,
-            "module manifest");
+        var manifest = module.HasMerchantText ? ManifestWithMerchants : module.HasTimeDoors ? ManifestWithTimeDoors : Manifest;
+        RequireJson(files.ReadJson<ModuleManifest>(ManifestPath), manifest, "module manifest");
         if (module.HasTimeDoors)
             module.TimeDoors();
+        module.MerchantText();
         RequireJson(files.ReadJson<PackManifest>(PackPath), Pack, "DOS pack");
         var sources = files.ReadJson<SourceManifest>(SourcePath);
         if (sources is not { Platform: "dos", Release: Release, Adapter: Adapter, ImporterVersion: Version } ||
@@ -160,6 +166,8 @@ public static class Ultima2DosImporter
         var module = Ultima2DosModule.Load(moduleDirectory);
         if (module.HasTimeDoors)
             RequireJson(module.TimeDoors(), DecodeTimeDoors(program), "Earth time-door locations");
+        if (module.HasMerchantText)
+            RequireJson(module.MerchantText(), DecodeMerchantText(program), "settlement merchant text");
         return Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
             file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToArray();
     }

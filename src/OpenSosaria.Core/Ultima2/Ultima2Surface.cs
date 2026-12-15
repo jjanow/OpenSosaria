@@ -4,7 +4,7 @@ public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, 
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
-    AwaitingDirection, Dialogue, NoResponse
+    AwaitingDirection, Dialogue, NoResponse, AwaitingMerchantInput, MerchantResolved
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
@@ -27,7 +27,7 @@ internal sealed partial class Ultima2Surface(
     int world, int x, int y, int hitPoints, int food, int armour, int[] items,
     byte spawnCounter, int doorIndex, byte doorClock, byte doorGround,
     Ultima2SurfaceChoices choices, Func<int, Ultima2EarthArea, Ultima2SurfaceMap> loadMap, (int X, int Y)[][] timeDoors,
-    Func<byte> random)
+    Func<byte> random, Ultima2TradeState? trade = null, Func<Ultima2MerchantMessage, int, string?>? merchantText = null)
 {
     private const int PassFoodCost = 10;
     private const int MoveFoodCost = 19;
@@ -66,6 +66,8 @@ internal sealed partial class Ultima2Surface(
     {
         if (IsDead)
             throw new InvalidOperationException("The player has died.");
+        if (MerchantPrompt is not null)
+            return Ultima2SurfaceResult.AwaitingMerchantInput;
 
         var (dx, dy) = command switch
         {
@@ -79,6 +81,7 @@ internal sealed partial class Ultima2Surface(
         };
 
         LastDialogue = null;
+        LastMerchantOutcome = null;
         var centerTile = Map.Cell(X, Y);
         var result = Ultima2SurfaceResult.Asleep;
         if (awaitingTransactDirection)
@@ -87,6 +90,8 @@ internal sealed partial class Ultima2Surface(
                 return Ultima2SurfaceResult.AwaitingDirection;
             awaitingTransactDirection = false;
             result = ResolveTransact(dx, dy);
+            if (result == Ultima2SurfaceResult.AwaitingMerchantInput)
+                return result;
         }
         else if (sleep == 0)
         {
@@ -249,6 +254,7 @@ internal sealed partial class Ultima2Surface(
     {
         IsDead = true;
         HitPoints = Food = 0;
+        Trade.Gold = 0;
     }
 
     private static int Wrap(int coordinate) => coordinate & (Ultima2SurfaceMap.Width - 1);

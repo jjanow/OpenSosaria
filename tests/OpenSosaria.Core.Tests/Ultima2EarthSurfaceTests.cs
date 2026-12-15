@@ -184,15 +184,46 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(40_000, live.Food);
     }
 
+    [Fact]
+    public void MerchantPromptsHoldTheSettlementTurnUntilTheTransactionEnds()
+    {
+        var surface = NewMap();
+        surface.SetCell(20, 20, 0x18);
+        var settlement = NewMap();
+        settlement.SetCell(31, 61, 0x7C);
+        settlement.SetCell(31, 60, 0x68);
+        var wanderer = new Ultima2SurfaceActor(20, 40, 10, 96, 8, 3, 1, 1);
+        settlement.Actors[1] = wanderer;
+        settlement.SetCell(20, 40, wanderer.Tile);
+        var trade = new Ultima2TradeState(5, 0, 0, 0);
+        var live = Start(surface, settlement: settlement, trade: trade);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, live.PressMerchantKey('2'));
+        Assert.Equal(Ultima2MerchantInput.Tip, live.MerchantPrompt!.Input);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, live.PressMerchantKey('!'));
+        Assert.Equal(wanderer with { X = 21, Y = 41 }, live.Map.Actors[1]);
+        Assert.Equal(5, trade.Gold);
+
+        Assert.Equal(Ultima2SurfaceResult.MerchantResolved, live.PressMerchantKey('5'));
+        Assert.Equal(Ultima2MerchantOutcome.Purchased, live.LastMerchantOutcome);
+        Assert.Equal(wanderer with { X = 22, Y = 42 }, live.Map.Actors[1]);
+        Assert.Equal(0, trade.Gold);
+        Assert.Equal(40_000, live.Food);
+    }
+
     private static Ultima2SurfaceMap NewMap() => new(Enumerable.Repeat((byte)8, 64 * 64).ToArray(),
         Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
 
     private static Ultima2Surface Start(Ultima2SurfaceMap map, int x = 20, int y = 20, int food = 40_000,
         byte ticks = 0, int doorIndex = 0, byte doorGround = 0, Ultima2SurfaceChoices choices = default,
-        Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null, Ultima2SurfaceMap? settlement = null) =>
+        Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null, Ultima2SurfaceMap? settlement = null,
+        Ultima2TradeState? trade = null) =>
         new(2, x, y, 400, food, 0, new int[16], 0, doorIndex, ticks, doorGround, choices,
             (era, area) => area == Ultima2EarthArea.Surface
                 ? era == 2 ? map : otherMap ?? throw new InvalidOperationException()
                 : new((byte[])settlement!.Cells.Clone(), (Ultima2SurfaceActor[])settlement.Actors.Clone()),
-            Enumerable.Repeat(new[] { (10, 10), (21, 20), (30, 30), (40, 40) }, 5).ToArray(), random ?? (() => 255));
+            Enumerable.Repeat(new[] { (10, 10), (21, 20), (30, 30), (40, 40) }, 5).ToArray(), random ?? (() => 255), trade);
 }
