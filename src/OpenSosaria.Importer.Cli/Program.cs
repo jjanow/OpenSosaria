@@ -13,18 +13,35 @@ internal static class Program
             Console.WriteLine("  verify <retail-akalabeth.d13> <module-directory>");
             Console.WriteLine("  import <ultima1-dos-program-directory> <empty-module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
             Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
+            Console.WriteLine("  import-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <empty-module-directory>");
+            Console.WriteLine("  verify-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <module-directory>");
             return 0;
-        }
-
-        if (args is not ["import" or "verify", var input, var module, ..] ||
-            (args.Length != 3 && args is not [_, _, _, "--iigs-resource-fork", _, "--iigs-program", _]))
-        {
-            Console.Error.WriteLine("Expected an import or verify command. Run with --help for usage.");
-            return 2;
         }
 
         try
         {
+            if (args is ["import-ultima2" or "verify-ultima2", var programMaster, var playerMaster, var galactic, var ultima2Module])
+            {
+                if (args[0] == "import-ultima2")
+                {
+                    Ultima2DosImporter.Import(programMaster, playerMaster, galactic, ultima2Module);
+                    Console.WriteLine($"Imported retail Ultima II DOS files into '{ultima2Module}'.");
+                }
+                else
+                {
+                    foreach (var block in Ultima2DosImporter.Verify(programMaster, playerMaster, galactic, ultima2Module))
+                        PrintBlock("rules", block.Id, block.Length, block.ContainsOpaqueRanges);
+                }
+                return 0;
+            }
+
+            if (args is not ["import" or "verify", var input, var module, ..] ||
+                (args.Length != 3 && args is not [_, _, _, "--iigs-resource-fork", _, "--iigs-program", _]))
+            {
+                Console.Error.WriteLine("Expected an import or verify command. Run with --help for usage.");
+                return 2;
+            }
+
             var isDosFolder = Directory.Exists(input);
             var resourceFork = args.Length == 7 ? args[4] : null;
             var program = args.Length == 7 ? args[6] : null;
@@ -52,10 +69,7 @@ internal static class Program
                     : AkalabethRetailImporter.Verify(input, module)
                         .Select(block => (SourceSet: "rules", block.Id, block.Length, block.ContainsOpaqueRanges));
                 foreach (var block in blocks)
-                {
-                    var opaque = block.ContainsOpaqueRanges ? " (contains opaque ranges)" : "";
-                    Console.WriteLine($"{block.SourceSet}/{block.Id}: verified {block.Length} bytes{opaque}");
-                }
+                    PrintBlock(block.SourceSet, block.Id, block.Length, block.ContainsOpaqueRanges);
             }
             return 0;
         }
@@ -66,5 +80,11 @@ internal static class Program
             Console.Error.WriteLine(exception.Message);
             return 1;
         }
+    }
+
+    private static void PrintBlock(string source, string id, int length, bool containsOpaqueRanges)
+    {
+        var opaque = containsOpaqueRanges ? " (contains opaque ranges)" : "";
+        Console.WriteLine($"{source}/{id}: verified {length} bytes{opaque}");
     }
 }

@@ -45,6 +45,17 @@ through knighthood.
 reads its 25 files. The DOS presentation is the default; the Apple IIGS Vitesse presentation is optional.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
+**Ultima II has a data importer for the 1983 Sierra IBM DOS retail edition.** Extract each of your
+three disks into a separate directory. The importer verifies the Program Master executable as an
+edition identifier and reads the maps, actors, dialogue, player record and CGA artwork from those
+directories. This milestone provides data import and verification. Playable sessions are still in
+development.
+
+```sh
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima2 "Program Master" "Player Master" Galactic ultima2-module
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify-ultima2 "Program Master" "Player Master" Galactic ultima2-module
+```
+
 ### Run Ultima I
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.

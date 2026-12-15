@@ -1,0 +1,265 @@
+using System.Security.Cryptography;
+using OpenSosaria.Data;
+using static OpenSosaria.Data.Ultima2DosModule;
+using static OpenSosaria.Importer.RetailModuleFiles;
+using static OpenSosaria.Importer.Ultima2DosEncoding;
+using Index = OpenSosaria.Importer.RetailModuleFiles.Index;
+
+namespace OpenSosaria.Importer;
+
+/// <summary>Imports data from the three extracted 1983 Sierra IBM DOS retail disks.</summary>
+public static class Ultima2DosImporter
+{
+    private const string Release = "sierra-1983-retail";
+    private const string Adapter = "ultima2-dos-retail-files-v1";
+    private const string Version = "1.0.0";
+    private const string ProgramBank = "program-master";
+    private const string ProgramName = "ULTIMAII.COM";
+    private const int ProgramLength = 35211;
+    private const string ProgramHash = "c355820a9c1f6b01c82548d105105f258c7f9b0c91aa9d129036e7c45aaab9d8";
+    private const int TrailerBytes = Ultima2DosSave.TrailerLength;
+
+    private static readonly Ultima1DosGraphics.Layout Cga =
+        new(Ultima1DosGraphics.Storage.CgaTitle, PictureWidth, PictureHeight);
+
+    private static readonly FileLayout[] Catalog =
+    [
+        .. new[] { "PICDNG", "PICDRA", "PICMIN", "PICOUT", "PICSPA", "PICTWN" }
+            .Select(name => new FileLayout(ProgramBank, name, PictureKey(name), Kind.Picture, PictureBankBytes * 2,
+                name == "PICDRA" ? TrailerBytes : 0)),
+        .. MapFiles(Ultima2DosDisk.PlayerMaster,
+            "00 03 10 11 15 20 21 22 23 24 25 30 31 32 33 34 35 40 41 45",
+            "03 11 21 22 23 31 32 33 41"),
+        .. MapFiles(Ultima2DosDisk.Galactic,
+            "10 15 20 30 32 40 41 44 45 50 60 61 70 71 80 81 82 85 90 92 93",
+            "32 41 61 71 81 82 92 93"),
+        new("player-master", "MONSTERS", MonsterKey, Kind.Monsters, Ultima2DosMonsterArt.Length, TrailerBytes),
+        new("player-master", "PLAYER", PlayerKey, Kind.Player, Ultima2DosSave.PayloadLength, TrailerBytes)
+    ];
+
+    private static readonly Dictionary<string, FileLayout> Layouts = Catalog.ToDictionary(file => file.Id);
+    private static readonly ModuleManifest Manifest = new(1, Profile, "ultima2", Profile, "en",
+        IndexFor(Catalog.Where(file => file.Scope == "module")), [new Index(PackId, PackPath)],
+        [new Index("rules", SourcePath)], PackId);
+    private static readonly PackManifest Pack = new("rules", IndexFor(Catalog.Where(file => file.Scope == PackId)),
+        new Dictionary<string, string>());
+
+    public static void Import(string programMaster, string playerMaster, string galactic, string moduleDirectory)
+    {
+        var inputs = ReadInputs(programMaster, playerMaster, galactic);
+        var output = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var blocks = new List<Block>(Catalog.Length);
+        foreach (var file in Catalog)
+        {
+            var bytes = inputs[file.Id];
+            try
+            {
+                Decode(file, bytes.AsSpan(0, file.PayloadLength).ToArray(), output);
+                if (file.TrailerLength > 0)
+                    output.Add(file.TrailerPath, bytes[file.PayloadLength..]);
+            }
+            catch (InvalidDataException exception)
+            {
+                throw new InvalidDataException($"{file.InputName}: {exception.Message}", exception);
+            }
+            blocks.Add(new(file.Id, bytes.Length, Hash(bytes), file.Recipe()));
+        }
+
+        output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, Version, InputIndex(), blocks.ToArray())));
+        output.Add(PackPath, Json(Pack));
+        output.Add(ManifestPath, Json(Manifest));
+        new RetailModuleFiles(moduleDirectory).Write(output);
+    }
+
+    /// <summary>Rebuilds every declared data file, indexed by disk-qualified block ID.</summary>
+    public static IReadOnlyDictionary<string, byte[]> Rebuild(string moduleDirectory) => Rebuild(moduleDirectory, null);
+
+    private static IReadOnlyDictionary<string, byte[]> Rebuild(string moduleDirectory,
+        Dictionary<string, byte[]>? originals)
+    {
+        var files = new RetailModuleFiles(moduleDirectory);
+        var module = Ultima2DosModule.Load(moduleDirectory);
+        RequireJson(files.ReadJson<ModuleManifest>(ManifestPath), Manifest, "module manifest");
+        RequireJson(files.ReadJson<PackManifest>(PackPath), Pack, "DOS pack");
+        var sources = files.ReadJson<SourceManifest>(SourcePath);
+        if (sources is not { Platform: "dos", Release: Release, Adapter: Adapter, ImporterVersion: Version } ||
+            sources.Blocks.Length != Catalog.Length)
+            throw new InvalidDataException("Invalid Ultima II DOS source manifest.");
+        RequireJson(sources.Inputs, InputIndex(), "source input index");
+
+        var rebuilt = RetailReconstruction.Build(files, sources, Cga.Length + TrailerBytes, Encode, ValidateBlock);
+        foreach (var block in sources.Blocks)
+        {
+            var bytes = rebuilt[block.Id];
+            if (originals is not null)
+            {
+                var expected = originals[block.Id];
+                var difference = expected.AsSpan().CommonPrefixLength(bytes);
+                if (difference != expected.Length)
+                    throw new InvalidDataException($"rules/{block.Id}: reconstructed bytes differ at offset {difference}.");
+            }
+            if (Hash(bytes) != block.Sha256)
+                throw new InvalidDataException($"rules/{block.Id}: reconstructed SHA-256 does not match the source manifest.");
+        }
+        return rebuilt;
+
+        void Encode(Block block, Part part, Span<byte> destination)
+        {
+            var file = Layouts[block.Id];
+            switch (file.Type)
+            {
+                case Kind.Map:
+                    module.Map(file.Map).Cells.CopyTo(destination);
+                    break;
+                case Kind.Actors:
+                    EncodeActors(module.Actors(file.Map), destination);
+                    break;
+                case Kind.Dialogue:
+                    EncodeDialogue(module.Dialogue(file.Map) ??
+                        throw new InvalidDataException($"Missing dialogue {file.InputName}."), destination);
+                    break;
+                case Kind.Player:
+                    module.PlayerMaster().Payload.CopyTo(destination);
+                    break;
+                case Kind.Monsters:
+                    EncodeMonsters(module.MonsterGraphics(), destination);
+                    break;
+                case Kind.Picture:
+                    Cga.Encode(module.Picture(file.Name).Pixels.Span, destination);
+                    var padding = files.ReadJson<byte[]>(part.Metadata!);
+                    if (padding.Length != PictureBankGap * 2)
+                        throw new InvalidDataException($"Invalid CGA bank padding in {file.InputName}.");
+                    padding.AsSpan(0, PictureBankGap).CopyTo(destination[PictureBankUsed..]);
+                    padding.AsSpan(PictureBankGap).CopyTo(destination[(PictureBankBytes + PictureBankUsed)..]);
+                    break;
+            }
+        }
+
+        static void ValidateBlock(Block block)
+        {
+            if (!Layouts.TryGetValue(block.Id, out var file) || block.Length != file.Length)
+                throw new InvalidDataException($"Invalid source block '{block.Id}'.");
+            RequireJson(block.Parts, file.Recipe(), $"recipe for {block.Id}");
+        }
+    }
+
+    public static IReadOnlyList<BlockVerification> Verify(string programMaster, string playerMaster, string galactic,
+        string moduleDirectory)
+    {
+        var originals = ReadInputs(programMaster, playerMaster, galactic);
+        var rebuilt = Rebuild(moduleDirectory, originals);
+        return Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
+            file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToArray();
+    }
+
+    public sealed record BlockVerification(string Id, int Length, bool ContainsOpaqueRanges);
+
+    private static void Decode(FileLayout file, byte[] payload, Dictionary<string, byte[]> output)
+    {
+        switch (file.Type)
+        {
+            case Kind.Map:
+                output.Add(file.ResourcePath, Json(DecodeMap(file.Map, payload)));
+                break;
+            case Kind.Actors:
+                output.Add(file.ResourcePath, Json(DecodeActors(payload)));
+                break;
+            case Kind.Dialogue:
+                output.Add(file.ResourcePath, Json(DecodeDialogue(payload)));
+                break;
+            case Kind.Player:
+                output.Add(file.ResourcePath, Json(payload));
+                break;
+            case Kind.Monsters:
+                output.Add(file.ResourcePath, Json(DecodeMonsters(payload)));
+                break;
+            case Kind.Picture:
+                var pixels = file.ResourcePath[..^".json".Length] + ".bin";
+                output.Add(file.ResourcePath, Json(new ImageResource(Cga.Encoding, Cga.Width, Cga.Height, 1, 1, pixels)));
+                output.Add(pixels, Cga.Decode(payload));
+                output.Add(file.PaddingPath, Json<byte[]>(
+                    [.. payload.AsSpan(PictureBankUsed, PictureBankGap),
+                     .. payload.AsSpan(PictureBankBytes + PictureBankUsed, PictureBankGap)]));
+                break;
+        }
+    }
+
+    private static Dictionary<string, byte[]> ReadInputs(string programMaster, string playerMaster, string galactic)
+    {
+        var disks = new Dictionary<string, ILookup<string, string>>(StringComparer.Ordinal)
+        {
+            [ProgramBank] = ReadDirectory(programMaster),
+            ["player-master"] = ReadDirectory(playerMaster),
+            ["galactic"] = ReadDirectory(galactic)
+        };
+        if (Hash(ReadFile(disks[ProgramBank], ProgramBank, ProgramName, ProgramLength)) != ProgramHash)
+            throw new InvalidDataException("Program Master ULTIMAII.COM does not match the 1983 Sierra IBM DOS retail edition.");
+
+        return Catalog.ToDictionary(file => file.Id, file => ReadFile(disks[file.Bank], file.Bank, file.Name, file.Length));
+
+        static ILookup<string, string> ReadDirectory(string path) =>
+            Directory.EnumerateFiles(path).ToLookup(file => Path.GetFileName(file), StringComparer.OrdinalIgnoreCase);
+
+        static byte[] ReadFile(ILookup<string, string> disk, string bank, string name, int length)
+        {
+            var paths = disk[name].ToArray();
+            if (paths.Length != 1)
+                throw new InvalidDataException($"Expected one {bank}/{name}; found {paths.Length}.");
+            using var input = File.OpenRead(paths[0]);
+            if (input.Length != length)
+                throw new InvalidDataException($"{bank}/{name} must contain {length} bytes; found {input.Length}.");
+            var bytes = new byte[length];
+            input.ReadExactly(bytes);
+            return bytes;
+        }
+    }
+
+    private static IEnumerable<FileLayout> MapFiles(Ultima2DosDisk disk, string maps, string talks)
+    {
+        var dialogue = talks.Split(' ').ToHashSet(StringComparer.Ordinal);
+        foreach (var selector in maps.Split(' '))
+        {
+            var map = new Ultima2DosMapId(disk, selector[0] - '0', selector[1] - '0');
+            yield return new(map.Bank, "MAPX" + selector, map.Key("map"), Kind.Map, MapBytes, TrailerBytes, map);
+            yield return new(map.Bank, "MONX" + selector, map.Key("actor-table"), Kind.Actors, ActorBytes, TrailerBytes, map);
+            if (dialogue.Contains(selector))
+                yield return new(map.Bank, "TLKX" + selector, map.Key("string-table"), Kind.Dialogue, DialogueBytes, TrailerBytes, map);
+        }
+    }
+
+    private static ResourceIndex[] IndexFor(IEnumerable<FileLayout> files) =>
+        files.Select(file => new ResourceIndex(file.Key, file.ResourcePath)).ToArray();
+
+    private static Input[] InputIndex() => Catalog.Select(file => new Input(file.InputName, file.Id)).ToArray();
+
+    private static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static void RequireJson<T>(T actual, T expected, string name)
+    {
+        if (!Json(actual).AsSpan().SequenceEqual(Json(expected)))
+            throw new InvalidDataException($"Unexpected Ultima II DOS {name}.");
+    }
+
+    private enum Kind { Picture, Map, Actors, Dialogue, Monsters, Player }
+
+    private sealed record FileLayout(string Bank, string Name, string Key, Kind Type, int PayloadLength, int TrailerLength,
+        Ultima2DosMapId Map = default)
+    {
+        public string InputName => $"{Bank}/{Name}";
+        public string Id => $"{Bank}/{Name.ToLowerInvariant()}";
+        public string TrailerPath => $"{SourceDirectory}trailers/{Id}.bin";
+        public string PaddingPath => $"{SourceDirectory}padding/{Id}.json";
+        public string Scope => Type is Kind.Picture or Kind.Monsters ? PackId : "module";
+        public string ResourcePath => (Scope == PackId ? PackDirectory : "data/") + Key + ".json";
+        public int Length => PayloadLength + TrailerLength;
+
+        public Part[] Recipe()
+        {
+            var payload = new Part("encode", PayloadLength, Codec: Type.ToString().ToLowerInvariant() + "-v1",
+                Scope: Scope, Resources: [Key], Blocks: [], Metadata: Type == Kind.Picture ? PaddingPath : null);
+            return TrailerLength == 0 ? [payload] : [payload, new Part("raw", TrailerLength, Path: TrailerPath)];
+        }
+    }
+
+    private sealed record PackManifest(string SourceSet, ResourceIndex[] Resources, Dictionary<string, string> Bindings);
+}

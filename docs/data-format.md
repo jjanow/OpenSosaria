@@ -236,6 +236,25 @@ also provides read-only map inspection. `TryGetGroundFrame` maps source cell IDs
 `TryGetSurfaceFrame` reports the first saved object at a cell in slot order, with a ground frame as
 the fallback. The player marker follows the session position after movement.
 
+The `ultima2-dos-retail` profile loads the Sierra 1983 IBM DOS data via `Ultima2DosModule`.
+Map, actor and dialogue keys have the form `map/<disk>/<selector>`,
+`actor-table/<disk>/<selector>` and `string-table/<disk>/<selector>`. The disk is
+`player-master` or `galactic` and the selector is two decimal digits. There are 41
+maps, 41 actor tables and 17 dialogue tables. Surface and settlement maps store
+64 × 64 cells. Tower and dungeon maps store sixteen 16 × 16 floors. Actor slots
+retain all fields in source order. Dialogue preserves the original encoded strings
+and any unterminated tail. `Ultima2DosSave` reads and writes the original `PLAYER`
+record, including its trailer when present. The module's `save/base/player` contains
+the 256-byte payload from the Player Master.
+
+The DOS pack provides six 320 × 200, 2-bit CGA screens as `indexed8` pixels and
+dungeon monster point lists. The `ultima2-dos-retail-files-v1` adapter consumes 107
+files in three extracted directories, one per disk. The Program Master executable
+identifies the edition by SHA-256. The reconstruction boundary includes the 107
+data files and excludes the executable and DOS system files. Each provenance entry
+uses the disk role and canonical DOS filename. Reconstruction restores file trailers,
+image bank padding and unused ranges within the monster pages.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance

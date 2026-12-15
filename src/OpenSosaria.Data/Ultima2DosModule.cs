@@ -1,0 +1,216 @@
+using System.Text;
+using System.Text.Json;
+using OpenSosaria.Core;
+
+namespace OpenSosaria.Data;
+
+public enum Ultima2DosDisk { PlayerMaster, Galactic }
+
+/// <summary>The two selectors of a map, qualified by the data disk that contains it.</summary>
+public readonly record struct Ultima2DosMapId(Ultima2DosDisk Disk, int World, int Area)
+{
+    public string Selector => World is >= 0 and <= 9 && Area is >= 0 and <= 9
+        ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{World}{Area}")
+        : throw new ArgumentOutOfRangeException(nameof(World), "Map selectors must be single decimal digits.");
+    public bool IsInterior => Area is 4 or 5;
+    internal string Bank => Disk switch
+    {
+        Ultima2DosDisk.PlayerMaster => "player-master",
+        Ultima2DosDisk.Galactic => "galactic",
+        _ => throw new ArgumentOutOfRangeException(nameof(Disk))
+    };
+    internal string Key(string kind) => $"{kind}/{Bank}/{Selector}";
+}
+
+public sealed record Ultima2DosMap(int Width, int Height, int Floors, byte[] Cells)
+{
+    public byte Cell(int x, int y, int floor = 0)
+    {
+        if ((uint)x >= Width || (uint)y >= Height || (uint)floor >= Floors)
+            throw new ArgumentOutOfRangeException(nameof(x), "Map cell is outside the grid.");
+        return Cells[(floor * Height + y) * Width + x];
+    }
+}
+
+/// <summary>A MONX slot. The map determines the interpretation of the fields with two names.</summary>
+public sealed record Ultima2DosActor(byte X, byte Y, byte HitPoints, byte TileOrMonster, byte GroundOrFloor,
+    byte Selector, byte DeltaOrCandidateX, byte DeltaOrCandidateY)
+{
+    public bool IsOccupied => TileOrMonster != 0;
+}
+
+/// <summary>Completed DOS dialogue entries and any bytes after the final delimiter.</summary>
+public sealed record Ultima2DosDialogue(byte[][] Entries, byte[] UnterminatedTail)
+{
+    public string? Line(int entry)
+    {
+        if (entry == 0)
+            return "";
+        if (entry < 1 || entry > Entries.Length)
+            return null;
+        return Encoding.ASCII.GetString(Entries[entry - 1].Select(value => (byte)(value & 0x7F)).ToArray());
+    }
+}
+
+public sealed record Ultima2DosPicture(int Width, int Height, ReadOnlyMemory<byte> Pixels);
+
+public readonly record struct Ultima2DosMonsterPoint(byte X, byte Y, byte ColorPattern);
+
+/// <summary>Dungeon monster art. Points are in four-pixel units relative to the view origin.</summary>
+public sealed class Ultima2DosMonsterArt
+{
+    internal const int PageSize = 256;
+    internal const int PageCount = 8;
+    internal const int Length = PageSize * PageCount;
+    internal static ReadOnlySpan<int> Distances => [0x80, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC, PageSize];
+    private readonly MonsterGraphics graphics;
+
+    internal Ultima2DosMonsterArt(MonsterGraphics graphics) => this.graphics = graphics;
+
+    public IReadOnlyList<Ultima2DosMonsterPoint> Points(int monsterId, int distance)
+    {
+        if ((uint)monsterId >= PageCount || (uint)distance > 7)
+            throw new ArgumentOutOfRangeException(nameof(monsterId), "Monster ID and distance must be 0 to 7.");
+        if (monsterId == 0 || distance == 0)
+            return [];
+        return distance == 1 ? graphics.Near[monsterId - 1].Points : graphics.Shared[distance - 2].Points;
+    }
+
+    internal sealed record MonsterGraphics(byte[] Prefix, MonsterShape[] Shared, MonsterShape[] Near)
+    {
+        internal void Validate()
+        {
+            if (Prefix.Length != Distances[0] || Shared.Length != Distances.Length - 1 || Near.Length != PageCount - 1)
+                throw new InvalidDataException("Invalid DOS monster page layout.");
+            for (var i = 0; i < Shared.Length; i++)
+                ValidateShape(Shared[i], Distances[i + 1] - Distances[i]);
+            foreach (var shape in Near)
+                ValidateShape(shape, PageSize);
+        }
+
+        private static void ValidateShape(MonsterShape? shape, int size)
+        {
+            if (shape is null || shape.Points.Length * 2L + 1 + shape.Gap.Length != size ||
+                shape.Points.Any(point => point is { X: 0 } or { Y: > 31 } or { ColorPattern: > 7 }))
+                throw new InvalidDataException("Invalid DOS monster point list.");
+        }
+    }
+
+    internal sealed record MonsterShape(Ultima2DosMonsterPoint[] Points, byte[] Gap);
+}
+
+/// <summary>Loads the data and CGA pack built from a Sierra IBM DOS Ultima II module.</summary>
+public sealed class Ultima2DosModule
+{
+    internal const string Profile = RulesProfile.Ultima2DosRetailId;
+    internal const string PackId = "dos-retail";
+    internal const string PackDirectory = "packs/" + PackId + "/";
+    internal const string PackPath = PackDirectory + "pack.json";
+    internal const string PlayerKey = "save/base/player";
+    internal const string MonsterKey = "image/dos/dungeon-monsters";
+    internal const int PictureWidth = 320;
+    internal const int PictureHeight = 200;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true
+    };
+
+    private readonly ModuleResources data;
+    private readonly ModuleResources art;
+    private readonly string root;
+
+    private Ultima2DosModule(string root, ModuleResources data, ModuleResources art)
+    {
+        this.root = root;
+        this.data = data;
+        this.art = art;
+    }
+
+    public static Ultima2DosModule Load(string directory)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        using var manifest = ModulePaths.Open(root, "module.json");
+        return ModuleRules.ReadJson(manifest, "module", module =>
+        {
+            if (ModuleRules.ReadProfile(module, out var dataIndex).Id != RulesProfile.Ultima2DosRetailId)
+                throw new InvalidDataException("Expected an Ultima II Sierra DOS module.");
+
+            var packs = ModuleRules.RequiredProperty(module, "presentationPacks", JsonValueKind.Array);
+            var dos = packs.EnumerateArray().Where(pack => ModuleRules.ReadString(pack, "id") == PackId).ToArray();
+            if (dos.Length != 1 || ModuleRules.ReadString(dos[0], "path") != PackPath)
+                throw new InvalidDataException("Expected one Ultima II DOS presentation pack.");
+            using var packFile = ModulePaths.Open(root, PackPath);
+            var art = ModuleRules.ReadJson(packFile, "DOS pack",
+                pack => new ModuleResources(root, ModuleRules.ReadResourceIndex(pack), PackDirectory));
+            return new Ultima2DosModule(root, new(root, dataIndex), art);
+        });
+    }
+
+    public Ultima2DosMap Map(Ultima2DosMapId id)
+    {
+        var map = data.Read(id.Key("map"), Deserialize<Ultima2DosMap>);
+        var size = id.IsInterior ? 16 : 64;
+        var floors = id.IsInterior ? 16 : 1;
+        if (map.Width != size || map.Height != size || map.Floors != floors || map.Cells.Length != size * size * floors)
+            throw new InvalidDataException($"Invalid dimensions for map {id.Bank}/{id.Selector}.");
+        return map;
+    }
+
+    public IReadOnlyList<Ultima2DosActor> Actors(Ultima2DosMapId id)
+    {
+        var actors = data.Read(id.Key("actor-table"), Deserialize<Ultima2DosActor[]>);
+        if (actors.Length != 32 || actors.Any(actor => actor is null))
+            throw new InvalidDataException($"Expected 32 actor slots for map {id.Bank}/{id.Selector}.");
+        return actors;
+    }
+
+    public Ultima2DosDialogue? Dialogue(Ultima2DosMapId id)
+    {
+        var key = id.Key("string-table");
+        return data.Contains(key) ? data.Read(key, Deserialize<Ultima2DosDialogue>) : null;
+    }
+
+    public Ultima2DosSave PlayerMaster()
+    {
+        var payload = data.Read(PlayerKey, Deserialize<byte[]>);
+        if (payload.Length != Ultima2DosSave.PayloadLength)
+            throw new InvalidDataException("Invalid module PLAYER payload length.");
+        return new Ultima2DosSave(payload);
+    }
+
+    public Ultima2DosMonsterArt DungeonMonsters() => new(MonsterGraphics());
+
+    internal Ultima2DosMonsterArt.MonsterGraphics MonsterGraphics()
+    {
+        var graphics = art.Read(MonsterKey, Deserialize<Ultima2DosMonsterArt.MonsterGraphics>);
+        graphics.Validate();
+        return graphics;
+    }
+
+    /// <param name="name">A DOS picture filename such as PICOUT.</param>
+    public Ultima2DosPicture Picture(string name) => art.Read(PictureKey(name), image =>
+    {
+        var format = Deserialize<ImageResource>(image);
+        if (format is not { Encoding: "indexed8", Width: PictureWidth, Height: PictureHeight, Frames: 1, Variants: 1 }
+            || !format.Data.StartsWith(PackDirectory, StringComparison.Ordinal))
+            throw new InvalidDataException($"Invalid DOS picture '{name}'.");
+        using var file = ModulePaths.Open(root, format.Data);
+        if (file.Length != PictureWidth * PictureHeight)
+            throw new InvalidDataException($"Invalid pixel count for '{name}'.");
+        var pixels = new byte[PictureWidth * PictureHeight];
+        file.ReadExactly(pixels);
+        if (pixels.Any(pixel => pixel > 3))
+            throw new InvalidDataException($"Invalid CGA color index for '{name}'.");
+        return new Ultima2DosPicture(PictureWidth, PictureHeight, pixels);
+    });
+
+    internal static string PictureKey(string name) => "image/dos/" + name.ToLowerInvariant();
+
+    internal sealed record ImageResource(string Encoding, int Width, int Height, int Frames, int Variants, string Data);
+
+    private static T Deserialize<T>(JsonElement element) => element.Deserialize<T>(JsonOptions)
+        ?? throw new InvalidDataException("Missing DOS resource.");
+}
