@@ -160,6 +160,30 @@ public sealed class Ultima2EarthSurfaceTests
         }
     }
 
+    [Fact]
+    public void TransactOnlyRunsTheSettlementTurnAfterADirection()
+    {
+        var surface = NewMap();
+        surface.SetCell(20, 20, 0x20);
+        var settlement = NewMap();
+        var wanderer = new Ultima2SurfaceActor(20, 40, 10, 96, 8, 3, 1, 1);
+        settlement.Actors[0] = new(31, 61, 10, 96, 8, 129, 0, 0, "Reserved slot.");
+        settlement.Actors[1] = wanderer;
+        settlement.SetCell(20, 40, wanderer.Tile);
+        var live = Start(surface, settlement: settlement);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Pass));
+        Assert.Equal(wanderer with { X = 21, Y = 41 }, live.Map.Actors[1]);
+
+        Assert.Equal(Ultima2SurfaceResult.NoResponse, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Null(live.LastDialogue);
+        Assert.Equal(wanderer with { X = 22, Y = 42 }, live.Map.Actors[1]);
+        Assert.Equal((31, 62), (live.X, live.Y));
+        Assert.Equal(40_000, live.Food);
+    }
+
     private static Ultima2SurfaceMap NewMap() => new(Enumerable.Repeat((byte)8, 64 * 64).ToArray(),
         Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
 

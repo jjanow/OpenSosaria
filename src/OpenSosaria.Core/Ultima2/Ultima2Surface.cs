@@ -1,7 +1,11 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter }
-public enum Ultima2SurfaceResult { Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact }
+public enum Ultima2SurfaceResult
+{
+    Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
+    AwaitingDirection, Dialogue, NoResponse
+}
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
 
@@ -10,7 +14,7 @@ public readonly record struct Ultima2SurfaceChoices(
     bool ChargeBothPassKeys, bool ZeroIsFatal, bool KeepOccupiedTimeDoorClosed);
 
 internal sealed record Ultima2SurfaceActor(byte X, byte Y, byte HitPoints, byte Tile, byte Ground,
-    byte Selector, byte DeltaX, byte DeltaY);
+    byte Selector, byte DeltaX, byte DeltaY, string? Dialogue = null);
 
 internal sealed record Ultima2SurfaceMap(byte[] Cells, Ultima2SurfaceActor[] Actors)
 {
@@ -39,6 +43,7 @@ internal sealed partial class Ultima2Surface(
     private int legParalysis;
     private int armParalysis;
     private int sleep;
+    private bool awaitingTransactDirection;
 
     public int World { get; private set; } = world;
     public Ultima2EarthArea Area { get; private set; }
@@ -48,6 +53,7 @@ internal sealed partial class Ultima2Surface(
     public int Food { get; private set; } = food;
     public bool IsDead { get; private set; }
     public Ultima2SurfaceCommand? LastCommand { get; private set; }
+    public string? LastDialogue { get; private set; }
     public byte SpawnCounter { get; private set; } = spawnCounter;
     public int DoorIndex { get; private set; } = doorIndex;
     public byte DoorClock { get; private set; } = doorClock;
@@ -67,18 +73,35 @@ internal sealed partial class Ultima2Surface(
             Ultima2SurfaceCommand.South => (0, 1),
             Ultima2SurfaceCommand.East => (1, 0),
             Ultima2SurfaceCommand.West => (-1, 0),
-            Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter or Ultima2SurfaceCommand.Enter => (0, 0),
+            Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter or
+                Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
+        LastDialogue = null;
         var centerTile = Map.Cell(X, Y);
         var result = Ultima2SurfaceResult.Asleep;
-        if (sleep == 0)
+        if (awaitingTransactDirection)
         {
+            if (dx == 0 && dy == 0)
+                return Ultima2SurfaceResult.AwaitingDirection;
+            awaitingTransactDirection = false;
+            result = ResolveTransact(dx, dy);
+        }
+        else if (sleep == 0)
+        {
+            if (command == Ultima2SurfaceCommand.Transact && settlement is not null)
+            {
+                LastCommand = command;
+                awaitingTransactDirection = true;
+                return Ultima2SurfaceResult.AwaitingDirection;
+            }
+
             result = command switch
             {
                 Ultima2SurfaceCommand.Enter => Enter(centerTile),
                 Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter => Pass(command),
+                Ultima2SurfaceCommand.Transact => Ultima2SurfaceResult.Blocked,
                 _ => Move(dx, dy)
             };
             LastCommand = command;

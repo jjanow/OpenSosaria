@@ -7,6 +7,7 @@ internal readonly record struct Ultima2DosTimeDoor(int X, int Y);
 /// <summary>Executes headless on-foot commands from a Sierra DOS Play handoff.</summary>
 public sealed class Ultima2DosSurfaceSession
 {
+    private const byte FirstDialogueSelector = 0x80;
     private readonly Ultima2DosStart start;
     private readonly Ultima2DosModule module;
     private readonly Ultima2Surface surface;
@@ -40,6 +41,8 @@ public sealed class Ultima2DosSurfaceSession
     public int FoodHundredths => surface.Food;
     public bool IsDead => surface.IsDead;
     public Ultima2SurfaceStatus Status => surface.Status;
+    /// <summary>The module's reply from the most recent step, or null when there was no reply.</summary>
+    public string? LastDialogue => surface.LastDialogue;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
 
@@ -62,9 +65,11 @@ public sealed class Ultima2DosSurfaceSession
         if (actors.Any(actor => actor.IsOccupied &&
                 (actor.X >= Ultima2SurfaceMap.Width || actor.Y >= Ultima2SurfaceMap.Width)))
             throw new InvalidDataException("An Earth map actor is outside the map.");
+        var dialogue = area == Ultima2EarthArea.Surface ? null : module.Dialogue(id);
         return new Ultima2SurfaceMap((byte[])map.Cells.Clone(), actors.Select(actor => new Ultima2SurfaceActor(
             actor.X, actor.Y, actor.HitPoints, actor.TileOrMonster, actor.GroundOrFloor, actor.Selector,
-            actor.DeltaOrCandidateX, actor.DeltaOrCandidateY)).ToArray());
+            actor.DeltaOrCandidateX, actor.DeltaOrCandidateY,
+            dialogue?.Line(actor.Selector - FirstDialogueSelector))).ToArray());
     }
 
     private static Ultima2DosMapId MapId(int world, Ultima2EarthArea area) => new(Ultima2DosDisk.PlayerMaster, world, (int)area);

@@ -55,6 +55,19 @@ internal sealed partial class Ultima2Surface
         return Ultima2SurfaceResult.Left;
     }
 
+    private Ultima2SurfaceResult ResolveTransact(int dx, int dy)
+    {
+        var x = X + dx;
+        var y = Y + dy;
+        var actors = Map.Actors;
+        var slot = Array.FindLastIndex(actors, actor => actor.Tile != 0 && actor.X == x && actor.Y == y);
+        // The DOS settlement lookup reserves slot zero as the no-target sentinel.
+        if (slot > 0)
+            LastDialogue = actors[slot].Dialogue;
+
+        return LastDialogue is null ? Ultima2SurfaceResult.NoResponse : Ultima2SurfaceResult.Dialogue;
+    }
+
     private int UpdateSettlementActors(bool forest)
     {
         var damage = 0;

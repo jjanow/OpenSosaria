@@ -186,13 +186,43 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal((31, 62), session.Position);
     }
 
+    [Fact]
+    public void TransactUsesTheCurrentSettlementsImportedDialogue()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        var module = LoadModule(0x17, withDialogue: true);
+        var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
+        var session = start.BeginSurface(default, randomSeed: 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.Dialogue, session.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal("Hi\r\nThere", session.LastDialogue);
+        Assert.Equal((31, 62), session.Position);
+        Assert.Equal(40_000, session.FoodHundredths);
+        Assert.Equal(0x54, session.Snapshot().Character.LastKey);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Null(session.LastDialogue);
+        Assert.Equal(Ultima2SurfaceResult.Dialogue, session.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal("", session.LastDialogue);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.NoResponse, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Null(session.LastDialogue);
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
             creation.Press(key);
     }
 
-    private Ultima2DosModule LoadModule(byte startTile = 0x64)
+    private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -221,6 +251,15 @@ public sealed class Ultima2DosStartupTests : IDisposable
             Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
             var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
             actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);
+            if (withDialogue && map.Area == (int)Ultima2EarthArea.Village)
+            {
+                actors[4] = new(31, 61, 10, 0x60, 8, 0x82, 0, 0);
+                actors[5] = new(31, 61, 10, 0x60, 8, 0x81, 0, 0);
+                actors[6] = new(31, 63, 10, 0x60, 8, 0x80, 0, 0);
+                actors[7] = new(32, 62, 10, 0x60, 8, 0xFF, 0, 0);
+                Add(map.Key("string-table"), "village-dialogue", new Ultima2DosDialogue(
+                    [[0xC8, 0xE9, 0x8D, 0x8A, .. "There"u8], "Other"u8.ToArray()], []));
+            }
             Add(map.Key("actor-table"), $"{name}-actors", actors);
         }
 
