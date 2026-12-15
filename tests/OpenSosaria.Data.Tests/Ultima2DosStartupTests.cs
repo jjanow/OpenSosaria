@@ -1,0 +1,157 @@
+using System.Text.Json;
+using OpenSosaria.Core;
+
+namespace OpenSosaria.Data.Tests;
+
+public sealed class Ultima2DosStartupTests : IDisposable
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("opensosaria-ultima2-startup-");
+
+    [Fact]
+    public void CreationSavesTheApprovedChoicesAndPlaysTheStartingMap()
+    {
+        var module = LoadModule();
+        var startup = new Ultima2DosStartup(module);
+        Assert.Throws<InvalidOperationException>(() => startup.Play());
+
+        var creation = startup.BeginCreation();
+        Enter(creation, "10x1010101010");
+        Assert.Equal(Ultima2CreationStep.Race, creation.Step);
+        Assert.Equal(0, creation.PointsRemaining);
+        creation.Press('4');
+        Assert.Equal(Ultima2CreationStep.Profession, creation.Step);
+        creation.Press('1');
+        Assert.Equal(Ultima2CreationStep.Sex, creation.Step);
+        creation.Press('m');
+        Assert.Equal(Ultima2CreationStep.Name, creation.Step);
+        Enter(creation, "abcdefghijklmné");
+        Assert.Equal(Ultima2CreationStep.Confirm, creation.Step);
+        Assert.Throws<InvalidOperationException>(() => startup.SaveCharacter());
+        creation.Press('y');
+
+        var save = startup.SaveCharacter();
+        Assert.Equal("ABCDEFGHIJKLMNé", save.Name);
+        Assert.Equal((3, 0, (int)'M'), ((int)save.Race, save.Profession, save.Sex));
+        Assert.Equal((30, 10, 10, 10, 15, 10),
+            (save.Strength, save.Agility, save.Stamina, save.Charisma, save.Wisdom, save.Intelligence));
+        Assert.Equal((400, 40_000, 400, 0), (save.HitPoints, save.FoodHundredths, save.Gold, save.Experience));
+        Assert.True(module.PlayerMaster().IsEmpty);
+        Assert.Throws<InvalidOperationException>(() => startup.BeginCreation());
+
+        using var output = new MemoryStream();
+        save.Write(output);
+        var bytes = output.ToArray();
+        Assert.Equal(0x82, bytes[14]);
+        Assert.Equal(0, bytes[15]);
+        Assert.Equal(0x30, bytes[0x15]);
+        output.Position = 0;
+        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(output)).Play();
+        Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 2, 0), reloaded.MapId);
+        Assert.Equal((20, 20), reloaded.Position);
+        Assert.Equal(0x64, reloaded.Map.Cell(20, 20));
+        Assert.Equal(31, reloaded.Actors.Single(actor => actor.IsOccupied).HitPoints);
+    }
+
+    [Fact]
+    public void InvalidAllocationAndConfirmationResetTheDraftAndKeepTheDiskUntouched()
+    {
+        var startup = new Ultima2DosStartup(LoadModule());
+        var creation = startup.BeginCreation();
+        Enter(creation, "1509");
+        Assert.True(creation.AllocationRejected);
+        Assert.Equal(90, creation.PointsRemaining);
+        Assert.Equal(Ultima2Attribute.Strength, creation.SelectedAttribute);
+        Enter(creation, "8011");
+        Assert.True(creation.AllocationRejected);
+        Assert.Equal(90, creation.PointsRemaining);
+
+        Enter(creation, "15151515151511Ffirst\rn");
+        Assert.Equal(Ultima2CreationStep.Attributes, creation.Step);
+        Assert.True(startup.PlayerDisk.IsEmpty);
+        Assert.All(creation.Attributes, score => Assert.Equal(0, score));
+        Enter(creation, "15151515151511Fsecond\b\rY");
+        Assert.Equal("S", startup.SaveCharacter().Name);
+    }
+
+    [Fact]
+    public void BlankNameStaysUnplayableAndWritingPreservesReservedAndTrailerBytes()
+    {
+        var original = new byte[384];
+        original[0xF9] = 0x33;
+        original[^1] = 0x71;
+        var blank = new Ultima2DosSave(original);
+        var startup = new Ultima2DosStartup(LoadModule(), blank);
+        Enter(startup.BeginCreation(), "15151515151521F\rY");
+        using var output = new MemoryStream();
+        startup.SaveCharacter().Write(output);
+        var bytes = output.ToArray();
+        Assert.Equal(original.Length, bytes.Length);
+        Assert.Equal(0x33, bytes[0xF9]);
+        Assert.Equal(0x71, bytes[^1]);
+        Assert.True(blank.IsEmpty);
+        Assert.Throws<InvalidOperationException>(() => startup.Play());
+    }
+
+    [Fact]
+    public void ExistingRecordUsesTheSavedPositionAndThePlayerMasterSelectors()
+    {
+        var original = new byte[256];
+        "Original"u8.CopyTo(original);
+        original[0x13] = 4;
+        original[0x24] = 7;
+        original[0x25] = 12;
+        var save = new Ultima2DosSave(original);
+        var start = new Ultima2DosStartup(LoadModule(), save).Play();
+        Assert.Same(save, start.Character);
+        Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 4, 0), start.MapId);
+        Assert.Equal((7, 12), start.Position);
+        Assert.Equal(0x60, start.Map.Cell(7, 12));
+    }
+
+    private static void Enter(Ultima2CharacterCreation creation, string keys)
+    {
+        foreach (var key in keys)
+            creation.Press(key);
+    }
+
+    private Ultima2DosModule LoadModule()
+    {
+        directory.CreateSubdirectory("data");
+        directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
+        var resources = new List<object>();
+        Add(Ultima2DosModule.PlayerKey, "player", new byte[256]);
+        AddMap(new(Ultima2DosDisk.PlayerMaster, 2, 0), "start", 20, 20, 0x64);
+        AddMap(new(Ultima2DosDisk.PlayerMaster, 4, 0), "earth", 7, 12, 0x60);
+        AddMap(new(Ultima2DosDisk.Galactic, 4, 0), "galactic", 7, 12, 0xF0);
+        Write("module.json", new
+        {
+            formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
+            presentationPacks = new[] { new { id = Ultima2DosModule.PackId, path = Ultima2DosModule.PackPath } }
+        });
+        Write(Ultima2DosModule.PackPath, new { resources = Array.Empty<object>() });
+        return Ultima2DosModule.Load(directory.FullName);
+
+        void AddMap(Ultima2DosMapId map, string name, int x, int y, byte tile)
+        {
+            var cells = new byte[64 * 64];
+            cells[y * 64 + x] = tile;
+            Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
+            var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
+            actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);
+            Add(map.Key("actor-table"), $"{name}-actors", actors);
+        }
+
+        void Add<T>(string key, string name, T value)
+        {
+            var path = $"data/{name}.json";
+            resources.Add(new { key, path });
+            Write(path, value);
+        }
+
+        void Write<T>(string path, T value) =>
+            File.WriteAllText(Path.Combine(directory.FullName, path), JsonSerializer.Serialize(value, JsonOptions));
+    }
+
+    public void Dispose() => directory.Delete(recursive: true);
+}

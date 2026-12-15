@@ -1,4 +1,4 @@
-using System.Text;
+using OpenSosaria.Core;
 
 namespace OpenSosaria.Data;
 
@@ -7,6 +7,19 @@ public sealed class Ultima2DosSave
 {
     internal const int PayloadLength = 256;
     internal const int TrailerLength = 128;
+    private const int SexOffset = 0x10;
+    private const int ProfessionOffset = 0x11;
+    private const int RaceOffset = 0x12;
+    private const int WorldOffset = 0x13;
+    private const int AttributeOffset = 0x15;
+    private const int HitPointsOffset = 0x1B;
+    private const int FoodOffset = 0x1D;
+    private const int GoldOffset = 0x22;
+    private const int XOffset = 0x24;
+    private const int YOffset = 0x25;
+    private const int StartingEarthEra = 2;
+    private const int StartingCoordinate = 20;
+    private const int StartingHundreds = 4;
     private readonly byte[] bytes;
 
     public Ultima2DosSave(ReadOnlySpan<byte> bytes)
@@ -29,6 +42,27 @@ public sealed class Ultima2DosSave
 
     internal ReadOnlySpan<byte> Payload => bytes.AsSpan(0, PayloadLength);
 
+    internal Ultima2DosSave WithNewCharacter(Ultima2CharacterCreation character)
+    {
+        var result = new Ultima2DosSave(bytes);
+        var record = result.bytes.AsSpan();
+        var name = record[..SexOffset];
+        name.Clear();
+        character.NameBytes.CopyTo(name);
+        record[SexOffset] = (byte)character.Sex;
+        record[ProfessionOffset] = (byte)character.ProfessionIndex;
+        record[RaceOffset] = (byte)character.RaceIndex;
+        for (var index = 0; index < character.Attributes.Count; index++)
+        {
+            var score = character.Attributes[index];
+            record[AttributeOffset + index] = (byte)((score / 10 << 4) | (score % 10));
+        }
+        record[WorldOffset] = StartingEarthEra;
+        record[XOffset] = record[YOffset] = StartingCoordinate;
+        record[HitPointsOffset] = record[FoodOffset] = record[GoldOffset] = StartingHundreds;
+        return result;
+    }
+
     public bool IsEmpty => bytes[0] == 0;
     public string Name
     {
@@ -36,27 +70,27 @@ public sealed class Ultima2DosSave
         {
             var name = bytes.AsSpan(0, SexOffset);
             var end = name.IndexOf((byte)0);
-            return Encoding.ASCII.GetString(end < 0 ? name : name[..end]);
+            return Ultima2CharacterCreation.NameEncoding.GetString(end < 0 ? name : name[..end]);
         }
     }
     public byte Sex => bytes[SexOffset];
-    public byte Profession => bytes[0x11];
-    public byte Race => bytes[0x12];
-    public byte World => bytes[0x13];
+    public byte Profession => bytes[ProfessionOffset];
+    public byte Race => bytes[RaceOffset];
+    public byte World => bytes[WorldOffset];
     public byte Area => bytes[0x14];
-    public int Strength => Bcd(0x15);
-    public int Agility => Bcd(0x16);
-    public int Stamina => Bcd(0x17);
-    public int Charisma => Bcd(0x18);
-    public int Wisdom => Bcd(0x19);
-    public int Intelligence => Bcd(0x1A);
-    public int HitPoints => Bcd(0x1B, 2);
-    public int FoodHundredths => Bcd(0x1D, 3);
+    public int Strength => Attribute(Ultima2Attribute.Strength);
+    public int Agility => Attribute(Ultima2Attribute.Agility);
+    public int Stamina => Attribute(Ultima2Attribute.Stamina);
+    public int Charisma => Attribute(Ultima2Attribute.Charisma);
+    public int Wisdom => Attribute(Ultima2Attribute.Wisdom);
+    public int Intelligence => Attribute(Ultima2Attribute.Intelligence);
+    public int HitPoints => Bcd(HitPointsOffset, 2);
+    public int FoodHundredths => Bcd(FoodOffset, 3);
     public int Experience => Bcd(0x20, 2);
     public int Level => Bcd(0x20);
-    public int Gold => Bcd(0x22, 2);
-    public byte X => bytes[0x24];
-    public byte Y => bytes[0x25];
+    public int Gold => Bcd(GoldOffset, 2);
+    public byte X => bytes[XOffset];
+    public byte Y => bytes[YOffset];
     public byte LastKey => bytes[0x27];
     public byte SpawnCounter => bytes[0x2A];
     public byte Weapon => bytes[0x2B];
@@ -79,7 +113,7 @@ public sealed class Ultima2DosSave
     public int SpellAmount(int id) => Amount(id, 1, 9, 0x80);
     public int ItemAmount(int id) => Amount(id, 0, 15, 0xA0);
 
-    private const int SexOffset = 0x10;
+    private int Attribute(Ultima2Attribute attribute) => Bcd(AttributeOffset + (int)attribute);
 
     private int Amount(int id, int first, int last, int bank) =>
         id >= first && id <= last ? Bcd(bank + id) : throw new ArgumentOutOfRangeException(nameof(id));

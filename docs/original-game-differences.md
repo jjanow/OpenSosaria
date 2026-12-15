@@ -6,6 +6,11 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-14, Ultima II Sierra IBM DOS character creation.** Retail DOS gives Hobbits 10 Wisdom,
+  limits names to 12 characters, and asks for sex before race and profession. OpenSosaria gives
+  Hobbits 5 Wisdom, accepts 15-character names, and asks for race, profession, sex and name in that
+  order. These rules are always active.
+
 - **2026-12-09, Ultima I DOS text glyphs in the chamber notices and ending.** The 1987 DOS retail remake
   prints the time-machine panels, the defeat and victory notices and the restart line in the display
   adapter's 8 by 8 ROM font, which is not part of the game files. With the DOS pack the Client prints the
