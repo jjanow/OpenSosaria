@@ -109,6 +109,39 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(0x60, start.Map.Cell(7, 12));
     }
 
+    [Fact]
+    public void SurfaceCommandsUpdateOnlyTheLiveSessionAndSnapshotTheOriginalSave()
+    {
+        var original = new byte[384];
+        "Original"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[^1] = 123;
+        var module = LoadModule();
+        var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
+        var live = start.BeginSurface(new(false, false, false));
+
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.West));
+        Assert.Equal(Ultima2SurfaceResult.Passed, live.Step(Ultima2SurfaceCommand.Pass));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((21, 20), live.Position);
+        Assert.Equal(39_952, live.FoodHundredths);
+        Assert.Equal((20, 20), start.Position);
+        Assert.Equal(40_000, start.Character.FoodHundredths);
+
+        var snapshot = live.Snapshot();
+        using var stream = new MemoryStream();
+        snapshot.Character.Write(stream);
+        Assert.Equal(123, stream.ToArray()[^1]);
+        stream.Position = 0;
+        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play();
+        Assert.Equal((21, 20), reloaded.Position);
+        Assert.Equal(39_952, reloaded.Character.FoodHundredths);
+        Assert.Equal(0x05, reloaded.Character.LastKey);
+        Assert.Equal(253, reloaded.Character.TimeDoorTicks);
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
@@ -121,6 +154,8 @@ public sealed class Ultima2DosStartupTests : IDisposable
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
         var resources = new List<object>();
         Add(Ultima2DosModule.PlayerKey, "player", new byte[256]);
+        Add(Ultima2DosModule.TimeDoorsKey, "time-doors",
+            Enumerable.Range(0, 5).Select(_ => new Ultima2DosTimeDoor[] { new(0, 0), new(1, 0), new(2, 0), new(3, 0) }).ToArray());
         AddMap(new(Ultima2DosDisk.PlayerMaster, 2, 0), "start", 20, 20, 0x64);
         AddMap(new(Ultima2DosDisk.PlayerMaster, 4, 0), "earth", 7, 12, 0x60);
         AddMap(new(Ultima2DosDisk.Galactic, 4, 0), "galactic", 7, 12, 0xF0);
@@ -136,6 +171,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         {
             var cells = new byte[64 * 64];
             cells[y * 64 + x] = tile;
+            cells[y * 64 + x + 1] = 8;
             Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
             var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
             actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);

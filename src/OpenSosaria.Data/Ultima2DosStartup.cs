@@ -6,6 +6,12 @@ public sealed record Ultima2DosStart(Ultima2DosSave Character, Ultima2DosMapId M
     IReadOnlyList<Ultima2DosActor> Actors)
 {
     public (int X, int Y) Position => (Character.X, Character.Y);
+
+    internal Ultima2DosModule? Module { get; init; }
+
+    public Ultima2DosSurfaceSession BeginSurface(Ultima2SurfaceChoices choices, byte randomSeed = 0) =>
+        new(this, Module ?? throw new InvalidOperationException("Begin surface play from an imported module."),
+            choices, randomSeed);
 }
 
 /// <summary>Creates or opens a player record against an imported Sierra DOS module.</summary>
@@ -43,6 +49,6 @@ public sealed class Ultima2DosStartup(Ultima2DosModule module, Ultima2DosSave? p
             throw new InvalidDataException("Player Disk map selectors must be single decimal digits.");
 
         var id = new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, PlayerDisk.World, PlayerDisk.Area);
-        return new Ultima2DosStart(PlayerDisk, id, module.Map(id), module.Actors(id));
+        return new Ultima2DosStart(PlayerDisk, id, module.Map(id), module.Actors(id)) { Module = module };
     }
 }

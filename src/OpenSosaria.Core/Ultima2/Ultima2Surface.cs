@@ -1,0 +1,217 @@
+namespace OpenSosaria.Core;
+
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter }
+public enum Ultima2SurfaceResult { Moved, Blocked, Passed, Asleep, Travelled, Died }
+public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
+
+/// <summary>Compatibility choices for differences between the Sierra manual and its IBM DOS program.</summary>
+public readonly record struct Ultima2SurfaceChoices(
+    bool ChargeBothPassKeys, bool ZeroIsFatal, bool KeepOccupiedTimeDoorClosed);
+
+internal sealed record Ultima2SurfaceActor(byte X, byte Y, byte HitPoints, byte Tile, byte Ground,
+    byte Selector, byte DeltaX, byte DeltaY);
+
+internal sealed record Ultima2SurfaceMap(byte[] Cells, Ultima2SurfaceActor[] Actors)
+{
+    public const int Width = 64;
+    public byte Cell(int x, int y) => Cells[y * Width + x];
+    public void SetCell(int x, int y, byte tile) => Cells[y * Width + x] = tile;
+}
+
+internal sealed partial class Ultima2Surface(
+    int world, int x, int y, int hitPoints, int food, int armour, int[] items,
+    byte spawnCounter, int doorIndex, byte doorClock, byte doorGround,
+    Ultima2SurfaceChoices choices, Func<int, Ultima2SurfaceMap> loadMap, (int X, int Y)[][] timeDoors,
+    Func<byte> random)
+{
+    private const int PassFoodCost = 10;
+    private const int MoveFoodCost = 19;
+    private const int SwampDamage = 5;
+    private const int FieldDamage = 1000;
+    private const int Ring = 0;
+    private const int FirstBlockedDisplayCode = 22;
+    private const int FirstWalkableUpperDisplayCode = 34;
+    private const byte DoorTile = 0xC0;
+    private const byte DoorDisplayCode = DoorTile >> 1;
+    private const byte DoorInterval = 8;
+    private readonly Dictionary<int, Ultima2SurfaceMap> maps = new() { [world] = loadMap(world) };
+    private int legParalysis;
+    private int armParalysis;
+    private int sleep;
+
+    public int World { get; private set; } = world;
+    public int X { get; private set; } = x;
+    public int Y { get; private set; } = y;
+    public int HitPoints { get; private set; } = hitPoints;
+    public int Food { get; private set; } = food;
+    public bool IsDead { get; private set; }
+    public Ultima2SurfaceCommand? LastCommand { get; private set; }
+    public byte SpawnCounter { get; private set; } = spawnCounter;
+    public int DoorIndex { get; private set; } = doorIndex;
+    public byte DoorClock { get; private set; } = doorClock;
+    public byte DoorGround { get; private set; } = doorGround;
+    public IReadOnlyList<int> Items => items;
+    public Ultima2SurfaceMap Map => maps[World];
+    public Ultima2SurfaceStatus Status => new(legParalysis, armParalysis, sleep);
+
+    public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command)
+    {
+        if (IsDead)
+            throw new InvalidOperationException("The player has died.");
+
+        var (dx, dy) = command switch
+        {
+            Ultima2SurfaceCommand.North => (0, -1),
+            Ultima2SurfaceCommand.South => (0, 1),
+            Ultima2SurfaceCommand.East => (1, 0),
+            Ultima2SurfaceCommand.West => (-1, 0),
+            Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter => (0, 0),
+            _ => throw new ArgumentOutOfRangeException(nameof(command))
+        };
+
+        var centerTile = Map.Cell(X, Y);
+        var result = Ultima2SurfaceResult.Asleep;
+        if (sleep == 0)
+        {
+            result = (dx, dy) == (0, 0)
+                ? Pass(command)
+                : Move(dx, dy);
+            LastCommand = command;
+        }
+
+        if (!IsDead)
+            UpdateWorld(result == Ultima2SurfaceResult.Travelled ? DoorGround : centerTile);
+        return IsDead ? Ultima2SurfaceResult.Died : result;
+    }
+
+    private Ultima2SurfaceResult Pass(Ultima2SurfaceCommand command)
+    {
+        if (command == Ultima2SurfaceCommand.Pass || choices.ChargeBothPassKeys)
+            Eat(PassFoodCost);
+        return Ultima2SurfaceResult.Passed;
+    }
+
+    private Ultima2SurfaceResult Move(int dx, int dy)
+    {
+        var nextX = Wrap(X + dx);
+        var nextY = Wrap(Y + dy);
+        var terrain = DisplayCode(Map.Cell(nextX, nextY));
+        if (terrain == (SwampTile >> 1))
+            Damage(SwampDamage);
+        if (terrain == (FieldTile >> 1) && items[Ring] == 0)
+            Damage(FieldDamage);
+
+        if (IsDead)
+        {
+            SetAttemptPosition();
+            return Ultima2SurfaceResult.Died;
+        }
+
+        if (legParalysis != 0)
+            return Ultima2SurfaceResult.Blocked;
+
+        if (terrain == DoorDisplayCode && !IsDepleted(Food, MoveFoodCost))
+        {
+            Travel(nextX, nextY);
+            Food -= MoveFoodCost;
+            return Ultima2SurfaceResult.Travelled;
+        }
+
+        Eat(MoveFoodCost);
+        if (IsDead)
+        {
+            SetAttemptPosition();
+            return Ultima2SurfaceResult.Died;
+        }
+
+        if (terrain is (WaterTile >> 1) or (MountainTile >> 1) ||
+            terrain >= FirstBlockedDisplayCode &&
+            terrain is not (>= FirstWalkableUpperDisplayCode and <= (FieldTile >> 1) or (PitTile >> 1)))
+            return Ultima2SurfaceResult.Blocked;
+
+        (X, Y) = (nextX, nextY);
+        return Ultima2SurfaceResult.Moved;
+
+        void SetAttemptPosition() => (X, Y) = (unchecked((byte)(X + dx)), unchecked((byte)(Y + dy)));
+    }
+
+    private void Travel(int doorX, int doorY)
+    {
+        var destination = DoorIndex;
+        if (destination >= World)
+            destination++;
+        if (!maps.ContainsKey(destination))
+            maps.Add(destination, loadMap(destination));
+
+        Map.SetCell(doorX, doorY, DoorGround);
+        World = destination;
+        (X, Y) = timeDoors[destination][DoorIndex];
+    }
+
+    private void UpdateWorld(byte centerTile)
+    {
+        var damage = UpdateActors(DisplayCode(centerTile) == (ForestTile >> 1));
+        SpawnActor();
+        if (damage != 0)
+        {
+            var packed = (random() & damage & 0x77) + 1;
+            Damage((packed >> 4) * 10 + (packed & 15));
+            if (IsDead)
+                return;
+        }
+        UpdateTimeDoor();
+        if (legParalysis > 0)
+            legParalysis--;
+        if (armParalysis > 0)
+            armParalysis--;
+        if (sleep > 0)
+            sleep--;
+    }
+
+    private void UpdateTimeDoor()
+    {
+        DoorClock = unchecked((byte)(DoorClock - 1));
+        if (DoorClock != 0)
+            return;
+
+        var doors = timeDoors[World];
+        var (oldX, oldY) = doors[DoorIndex];
+        if (Map.Cell(oldX, oldY) == DoorTile)
+            Map.SetCell(oldX, oldY, DoorGround);
+
+        DoorClock = DoorInterval;
+        DoorIndex = (DoorIndex + 1) % doors.Length;
+        var (nextX, nextY) = doors[DoorIndex];
+        var ground = Map.Cell(nextX, nextY);
+        if (ground >= FirstLocationTile || choices.KeepOccupiedTimeDoorClosed && (nextX, nextY) == (X, Y))
+            return;
+        DoorGround = ground;
+        Map.SetCell(nextX, nextY, DoorTile);
+    }
+
+    private bool IsDepleted(int value, int amount) => value < amount || choices.ZeroIsFatal && value == amount;
+    private void Eat(int amount)
+    {
+        if (IsDepleted(Food, amount))
+            Die();
+        else
+            Food -= amount;
+    }
+
+    private void Damage(int amount)
+    {
+        if (IsDepleted(HitPoints, amount))
+            Die();
+        else
+            HitPoints -= amount;
+    }
+
+    private void Die()
+    {
+        IsDead = true;
+        HitPoints = Food = 0;
+    }
+
+    private static int Wrap(int coordinate) => coordinate & (Ultima2SurfaceMap.Width - 1);
+    private static int DisplayCode(byte tile) => (tile >> 1) & 0x7E;
+}

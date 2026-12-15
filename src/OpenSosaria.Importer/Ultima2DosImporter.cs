@@ -17,6 +17,7 @@ public static class Ultima2DosImporter
     private const string ProgramName = "ULTIMAII.COM";
     private const int ProgramLength = 35211;
     private const string ProgramHash = "c355820a9c1f6b01c82548d105105f258c7f9b0c91aa9d129036e7c45aaab9d8";
+    private const int EarthTimeDoorsProgramOffset = 0x25E6;
     private const int TrailerBytes = Ultima2DosSave.TrailerLength;
 
     private static readonly Ultima1DosGraphics.Layout Cga =
@@ -41,12 +42,16 @@ public static class Ultima2DosImporter
     private static readonly ModuleManifest Manifest = new(1, Profile, "ultima2", Profile, "en",
         IndexFor(Catalog.Where(file => file.Scope == "module")), [new Index(PackId, PackPath)],
         [new Index("rules", SourcePath)], PackId);
+    private static readonly ModuleManifest ManifestWithTimeDoors = Manifest with
+    {
+        Resources = [.. Manifest.Resources, new ResourceIndex(TimeDoorsKey, TimeDoorsPath)]
+    };
     private static readonly PackManifest Pack = new("rules", IndexFor(Catalog.Where(file => file.Scope == PackId)),
         new Dictionary<string, string>());
 
     public static void Import(string programMaster, string playerMaster, string galactic, string moduleDirectory)
     {
-        var inputs = ReadInputs(programMaster, playerMaster, galactic);
+        var inputs = ReadInputs(programMaster, playerMaster, galactic, out var program);
         var output = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var blocks = new List<Block>(Catalog.Length);
         foreach (var file in Catalog)
@@ -67,7 +72,8 @@ public static class Ultima2DosImporter
 
         output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, Version, InputIndex(), blocks.ToArray())));
         output.Add(PackPath, Json(Pack));
-        output.Add(ManifestPath, Json(Manifest));
+        output.Add(TimeDoorsPath, Json(DecodeTimeDoors(program)));
+        output.Add(ManifestPath, Json(ManifestWithTimeDoors));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
@@ -79,7 +85,10 @@ public static class Ultima2DosImporter
     {
         var files = new RetailModuleFiles(moduleDirectory);
         var module = Ultima2DosModule.Load(moduleDirectory);
-        RequireJson(files.ReadJson<ModuleManifest>(ManifestPath), Manifest, "module manifest");
+        RequireJson(files.ReadJson<ModuleManifest>(ManifestPath), module.HasTimeDoors ? ManifestWithTimeDoors : Manifest,
+            "module manifest");
+        if (module.HasTimeDoors)
+            module.TimeDoors();
         RequireJson(files.ReadJson<PackManifest>(PackPath), Pack, "DOS pack");
         var sources = files.ReadJson<SourceManifest>(SourcePath);
         if (sources is not { Platform: "dos", Release: Release, Adapter: Adapter, ImporterVersion: Version } ||
@@ -146,8 +155,11 @@ public static class Ultima2DosImporter
     public static IReadOnlyList<BlockVerification> Verify(string programMaster, string playerMaster, string galactic,
         string moduleDirectory)
     {
-        var originals = ReadInputs(programMaster, playerMaster, galactic);
+        var originals = ReadInputs(programMaster, playerMaster, galactic, out var program);
         var rebuilt = Rebuild(moduleDirectory, originals);
+        var module = Ultima2DosModule.Load(moduleDirectory);
+        if (module.HasTimeDoors)
+            RequireJson(module.TimeDoors(), DecodeTimeDoors(program), "Earth time-door locations");
         return Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
             file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToArray();
     }
@@ -184,7 +196,25 @@ public static class Ultima2DosImporter
         }
     }
 
-    private static Dictionary<string, byte[]> ReadInputs(string programMaster, string playerMaster, string galactic)
+    private static Ultima2DosTimeDoor[][] DecodeTimeDoors(byte[] program)
+    {
+        var eras = new Ultima2DosTimeDoor[EarthEraCount][];
+        var offset = EarthTimeDoorsProgramOffset;
+        for (var era = 0; era < eras.Length; era++)
+        {
+            var doors = new Ultima2DosTimeDoor[TimeDoorsPerEra];
+            for (var index = 0; index < doors.Length; index++)
+            {
+                doors[index] = new Ultima2DosTimeDoor(program[offset], program[offset + 1]);
+                offset += 2;
+            }
+            eras[era] = doors;
+        }
+        return eras;
+    }
+
+    private static Dictionary<string, byte[]> ReadInputs(string programMaster, string playerMaster, string galactic,
+        out byte[] program)
     {
         var disks = new Dictionary<string, ILookup<string, string>>(StringComparer.Ordinal)
         {
@@ -192,7 +222,8 @@ public static class Ultima2DosImporter
             ["player-master"] = ReadDirectory(playerMaster),
             ["galactic"] = ReadDirectory(galactic)
         };
-        if (Hash(ReadFile(disks[ProgramBank], ProgramBank, ProgramName, ProgramLength)) != ProgramHash)
+        program = ReadFile(disks[ProgramBank], ProgramBank, ProgramName, ProgramLength);
+        if (Hash(program) != ProgramHash)
             throw new InvalidDataException("Program Master ULTIMAII.COM does not match the 1983 Sierra IBM DOS retail edition.");
 
         return Catalog.ToDictionary(file => file.Id, file => ReadFile(disks[file.Bank], file.Bank, file.Name, file.Length));

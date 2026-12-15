@@ -14,9 +14,14 @@ public sealed class Ultima2DosSave
     private const int AttributeOffset = 0x15;
     private const int HitPointsOffset = 0x1B;
     private const int FoodOffset = 0x1D;
+    private const int ExperienceOffset = 0x20;
     private const int GoldOffset = 0x22;
     private const int XOffset = 0x24;
     private const int YOffset = 0x25;
+    private const int LastKeyOffset = 0x27;
+    private const int SpawnCounterOffset = 0x2A;
+    private const int TimeDoorOffset = 0x38;
+    private const int ItemBankOffset = 0xA0;
     private const int StartingEarthEra = 2;
     private const int StartingCoordinate = 20;
     private const int StartingHundreds = 4;
@@ -86,13 +91,13 @@ public sealed class Ultima2DosSave
     public int Intelligence => Attribute(Ultima2Attribute.Intelligence);
     public int HitPoints => Bcd(HitPointsOffset, 2);
     public int FoodHundredths => Bcd(FoodOffset, 3);
-    public int Experience => Bcd(0x20, 2);
-    public int Level => Bcd(0x20);
+    public int Experience => Bcd(ExperienceOffset, 2);
+    public int Level => Bcd(ExperienceOffset);
     public int Gold => Bcd(GoldOffset, 2);
     public byte X => bytes[XOffset];
     public byte Y => bytes[YOffset];
-    public byte LastKey => bytes[0x27];
-    public byte SpawnCounter => bytes[0x2A];
+    public byte LastKey => bytes[LastKeyOffset];
+    public byte SpawnCounter => bytes[SpawnCounterOffset];
     public byte Weapon => bytes[0x2B];
     public byte Armour => bytes[0x2C];
     public byte Spell => bytes[0x2D];
@@ -104,14 +109,62 @@ public sealed class Ultima2DosSave
     public byte ParkedRocketY => bytes[0x35];
     public byte RingQuestFlag => bytes[0x36];
     public byte Planet => bytes[0x37];
-    public byte TimeDoorLocation => bytes[0x38];
-    public byte TimeDoorTicks => bytes[0x39];
-    public byte TimeDoorGround => bytes[0x3A];
+    public byte TimeDoorLocation => bytes[TimeDoorOffset];
+    internal int TimeDoorIndex => TimeDoorLocation / 2;
+    public byte TimeDoorTicks => bytes[TimeDoorOffset + 1];
+    public byte TimeDoorGround => bytes[TimeDoorOffset + 2];
 
     public int WeaponAmount(int id) => Amount(id, 1, 9, 0x40);
     public int ArmourAmount(int id) => Amount(id, 1, 6, 0x60);
     public int SpellAmount(int id) => Amount(id, 1, 9, 0x80);
-    public int ItemAmount(int id) => Amount(id, 0, 15, 0xA0);
+    public int ItemAmount(int id) => Amount(id, 0, 15, ItemBankOffset);
+
+    internal Ultima2DosSave WithSurface(Ultima2Surface state)
+    {
+        var result = new Ultima2DosSave(bytes);
+        var record = result.bytes.AsSpan();
+        record[WorldOffset] = (byte)state.World;
+        record[XOffset] = (byte)state.X;
+        record[YOffset] = (byte)state.Y;
+        record[LastKeyOffset] = state.LastCommand switch
+        {
+            Ultima2SurfaceCommand.North => 0x0E,
+            Ultima2SurfaceCommand.South => 0x19,
+            Ultima2SurfaceCommand.East => 0x05,
+            Ultima2SurfaceCommand.West => 0x17,
+            Ultima2SurfaceCommand.Pass => 0x20,
+            Ultima2SurfaceCommand.PassLetter => 0x50,
+            _ => LastKey
+        };
+        record[SpawnCounterOffset] = state.SpawnCounter;
+        record[TimeDoorOffset] = (byte)(state.DoorIndex * 2);
+        record[TimeDoorOffset + 1] = state.DoorClock;
+        record[TimeDoorOffset + 2] = state.DoorGround;
+        if (state.IsDead)
+            record[HitPointsOffset..XOffset].Clear();
+        else
+        {
+            if (state.HitPoints != HitPoints)
+                WriteBcd(record.Slice(HitPointsOffset, 2), state.HitPoints);
+            if (state.Food != FoodHundredths)
+                WriteBcd(record.Slice(FoodOffset, 3), state.Food);
+        }
+        for (var item = 0; item < state.Items.Count; item++)
+        {
+            if (state.Items[item] != ItemAmount(item))
+                WriteBcd(record.Slice(ItemBankOffset + item, 1), state.Items[item]);
+        }
+        return result;
+    }
+
+    private static void WriteBcd(Span<byte> output, int value)
+    {
+        for (var index = output.Length - 1; index >= 0; index--)
+        {
+            output[index] = (byte)(((value / 10 % 10) << 4) | (value % 10));
+            value /= 100;
+        }
+    }
 
     private int Attribute(Ultima2Attribute attribute) => Bcd(AttributeOffset + (int)attribute);
 

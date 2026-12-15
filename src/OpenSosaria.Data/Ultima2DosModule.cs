@@ -107,6 +107,10 @@ public sealed class Ultima2DosModule
     internal const string PackDirectory = "packs/" + PackId + "/";
     internal const string PackPath = PackDirectory + "pack.json";
     internal const string PlayerKey = "save/base/player";
+    internal const string TimeDoorsKey = "rules/earth/time-doors";
+    internal const string TimeDoorsPath = "data/earth-time-doors.json";
+    internal const int EarthEraCount = 5;
+    internal const int TimeDoorsPerEra = 4;
     internal const string MonsterKey = "image/dos/dungeon-monsters";
     internal const int PictureWidth = 320;
     internal const int PictureHeight = 200;
@@ -180,6 +184,17 @@ public sealed class Ultima2DosModule
             throw new InvalidDataException("Invalid module PLAYER payload length.");
         return new Ultima2DosSave(payload);
     }
+
+    internal bool HasTimeDoors => data.Contains(TimeDoorsKey);
+
+    internal Ultima2DosTimeDoor[][] TimeDoors() => data.Read(TimeDoorsKey, resource =>
+    {
+        var eras = Deserialize<Ultima2DosTimeDoor[][]>(resource);
+        if (eras.Length != EarthEraCount || eras.Any(era => era is null || era.Length != TimeDoorsPerEra ||
+                era.Any(point => (uint)point.X >= Ultima2SurfaceMap.Width || (uint)point.Y >= Ultima2SurfaceMap.Width)))
+            throw new InvalidDataException("Invalid Ultima II DOS Earth time-door locations.");
+        return eras;
+    });
 
     public Ultima2DosMonsterArt DungeonMonsters() => new(MonsterGraphics());
 
