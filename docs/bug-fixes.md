@@ -51,6 +51,10 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-19, Ultima II direction prompts.** The headless Sierra IBM DOS session previously reported
+  Quit as available during an outdoor direction prompt. Save eligibility now follows the command loop,
+  which accepts direction input or expiry before returning to ordinary commands. This applies to the new
+  equipment prompts as well.
 - **2026-12-12, Ultima I flight deaths (Vitesse pack).** The resurrection panel hid the flight messages
   that immediately preceded the death. With a module that supplies the Apple IIGS flight text, the panel
   now scrolls the death and resurrection notices in after those messages.

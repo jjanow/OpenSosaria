@@ -75,7 +75,8 @@ internal sealed partial class Ultima2Surface
                 items[item]--;
         }
         var roll = random();
-        if (roll >= 128 || (roll & 7) < armour)
+        // [U] The manual describes Stamina as defence. The surface routine tests the equipped armour ID.
+        if (roll >= 128 || (roll & 7) < Armour)
             return damage;
 
         var hit = actor.HitPoints / 4 + 1;

@@ -401,16 +401,226 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal((12, 21), (map.Actors[1].X, map.Actors[1].Y));
     }
 
+    [Theory]
+    [InlineData(Ultima2SurfaceCommand.Ready, '3', 0x18, true, Ultima2SurfaceResult.InsufficientAttribute, 2)]
+    [InlineData(Ultima2SurfaceCommand.Ready, '3', 0x19, true, Ultima2SurfaceResult.EquipmentReady, 3)]
+    [InlineData(Ultima2SurfaceCommand.Ready, '9', 0x99, false, Ultima2SurfaceResult.EquipmentNotOwned, 2)]
+    [InlineData(Ultima2SurfaceCommand.Ready, '9', 0x99, true, Ultima2SurfaceResult.EquipmentReady, 9)]
+    [InlineData(Ultima2SurfaceCommand.Ready, '0', 0, false, Ultima2SurfaceResult.InsufficientAttribute, 2)]
+    [InlineData(Ultima2SurfaceCommand.Ready, '0', 1, false, Ultima2SurfaceResult.EquipmentReady, 0)]
+    [InlineData(Ultima2SurfaceCommand.Wear, '3', 0x18, true, Ultima2SurfaceResult.InsufficientAttribute, 2)]
+    [InlineData(Ultima2SurfaceCommand.Wear, '3', 0x19, true, Ultima2SurfaceResult.EquipmentReady, 3)]
+    [InlineData(Ultima2SurfaceCommand.Wear, '6', 0x99, false, Ultima2SurfaceResult.EquipmentNotOwned, 2)]
+    [InlineData(Ultima2SurfaceCommand.Wear, '7', 1, false, Ultima2SurfaceResult.EquipmentReady, 0)]
+    public void EquipmentPromptsUsePackedAttributesAndOwnership(Ultima2SurfaceCommand command, char choice,
+        byte attribute, bool owned, Ultima2SurfaceResult result, int expected)
+    {
+        var trade = new Ultima2TradeState(0, 0, 0, 0);
+        if (owned)
+        {
+            Array.Fill(trade.Weapons, 1);
+            Array.Fill(trade.Armour, 1);
+        }
+        var live = Start(NewMap(), ticks: 5, trade: trade, armour: 2, combat: new(attribute, attribute, 2, 0, 0, 0));
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, live.Step(command));
+        Assert.Equal(command, live.EquipmentPrompt!.Command);
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, live.PressEquipmentKey('!'));
+        Assert.Equal(5, live.DoorClock);
+        Assert.Equal(result, live.PressEquipmentKey(choice));
+        Assert.Null(live.EquipmentPrompt);
+        Assert.True(live.CanSave);
+        Assert.Equal(expected, command == Ultima2SurfaceCommand.Ready ? live.Weapon : live.Armour);
+        Assert.Equal(owned ? 9 : 0, trade.Weapons.Sum());
+        Assert.Equal(owned ? 6 : 0, trade.Armour.Sum());
+        Assert.Equal(4, live.DoorClock);
+        Assert.Equal(40_000, live.Food);
+        Assert.Equal(command, live.LastCommand);
+    }
+
+    [Theory]
+    [InlineData(0x60, 0, 0, 1, 99, 99, 99)]
+    [InlineData(0xFC, 0, 7, 99, 0, 99, 0)]
+    [InlineData(0xFC, 64, 0, 99, 99, 99, 99)]
+    [InlineData(0xF0, 0, 3, 99, 99, 3, 0)]
+    [InlineData(0xF8, 1, 0, 99, 99, 99, 0)]
+    public void APlayerKillRestoresTheGroundAndAwardsLoot(byte tile, byte firstLootRoll, byte secondLootRoll,
+        int keys, int tools, int torches, int itemAmount)
+    {
+        var map = NewMap();
+        map.Actors[31] = new(21, 20, 1, tile, 0x0C, 5, 1, 255);
+        map.SetCell(21, 20, tile);
+        var loot = tile switch
+        {
+            0xFC or 0xF0 => new[] { firstLootRoll, secondLootRoll },
+            0xF8 => new[] { firstLootRoll },
+            _ => Array.Empty<byte>()
+        };
+        var rolls = new Queue<byte>([0, .. loot, 23, 3, 255]);
+        var trade = new Ultima2TradeState(9999, 0, 0, 0);
+        var live = Start(map, trade: trade, random: rolls.Dequeue, keys: 99,
+            items: Enumerable.Repeat(99, 16).ToArray(), combat: new(0x35, 0x35, 4, 9999, 99, 99));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(Ultima2SurfaceResult.ActorKilled, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Empty(rolls);
+        Assert.Equal(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 5, 1, 255), map.Actors[31]);
+        Assert.Equal(0x0C, map.Cell(21, 20));
+        Assert.Equal(16, trade.Gold);
+        Assert.Equal(3, live.Experience);
+        Assert.Equal(keys, live.Keys);
+        Assert.Equal(tools, live.Tools);
+        Assert.Equal(torches, live.Torches);
+        var item = tile switch { 0xFC => secondLootRoll & 15, 0xF0 => 5, 0xF8 => 2, _ => 0 };
+        Assert.Equal(itemAmount, live.Items[item]);
+        Assert.Equal(40_000, live.Food);
+        Assert.Equal(Ultima2SurfaceCommand.Attack, live.LastCommand);
+    }
+
+    [Fact]
+    public void PlayerAttackRequiresADirectionAndUsesTheOriginalZeroBoundary()
+    {
+        var map = NewMap();
+        map.Actors[31] = new(21, 20, 21, 0x30, 8, 0, 0, 0);
+        map.SetCell(21, 20, 0x30);
+        var rolls = new Queue<byte>([0, 255, 255]);
+        var live = Start(map, ticks: 5, random: rolls.Dequeue, combat: new(0x35, 0x35, 4, 0, 0, 0));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Pass));
+        Assert.Equal(5, live.DoorClock);
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.AttackHit, live.Step(Ultima2SurfaceCommand.East));
+        // At zero the actor survives, retreats and recovers one hit point in the same turn.
+        Assert.Equal((22, 20, 1), ((int)map.Actors[31].X, map.Actors[31].Y, map.Actors[31].HitPoints));
+        Assert.Equal(8, map.Cell(21, 20));
+        Assert.Equal(0x30, map.Cell(22, 20));
+        Assert.Equal(4, live.DoorClock);
+        Assert.Empty(rolls);
+    }
+
+    [Theory]
+    [InlineData(Ultima2SurfaceCommand.Attack)]
+    [InlineData(Ultima2SurfaceCommand.Unlock)]
+    public void DirectionExpiryConsumesAWorldTurnWithoutFood(Ultima2SurfaceCommand command)
+    {
+        var live = Start(NewMap(), ticks: 5);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(command));
+        Assert.Equal(Ultima2SurfaceResult.Passed, live.ExpireDirection());
+        Assert.Equal(4, live.DoorClock);
+        Assert.Equal(40_000, live.Food);
+        Assert.Equal(command, live.LastCommand);
+        Assert.Throws<InvalidOperationException>(() => live.ExpireDirection());
+    }
+
+    [Fact]
+    public void TransactExpiryEndsTheSettlementTurnWithoutResolvingATarget()
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x18);
+        var live = Start(map, settlement: NewMap());
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.Passed, live.ExpireDirection());
+        Assert.Equal(Ultima2SurfaceCommand.Transact, live.LastCommand);
+        Assert.Equal(40_000, live.Food);
+    }
+
+    [Fact]
+    public void ArmParalysisRefusesAttackBeforeDirectionInput()
+    {
+        var map = NewMap();
+        map.Actors[31] = new(22, 20, 100, 0x38, 8, 0, 0, 0);
+        map.SetCell(22, 20, 0x38);
+        var rolls = new Queue<byte>([0, 3, 255]);
+        var live = Start(map, ticks: 5, random: () => rolls.TryDequeue(out var roll) ? roll : (byte)255);
+        Assert.Equal(Ultima2SurfaceResult.Passed, live.Step(Ultima2SurfaceCommand.PassLetter));
+        Assert.Equal(2, live.Status.ArmParalysis);
+        Assert.Equal(Ultima2SurfaceResult.ArmParalysed, live.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(1, live.Status.ArmParalysis);
+        Assert.Equal(3, live.DoorClock);
+        Assert.Equal(40_000, live.Food);
+    }
+
+    [Fact]
+    public void NewlyWornArmourProtectsAgainstTheSameTurnsActorAttack()
+    {
+        var map = NewMap();
+        map.Actors[31] = new(21, 20, 32, 0x30, 8, 0, 0, 0);
+        map.SetCell(21, 20, 0x30);
+        var rolls = new Queue<byte>([255, 0, 255]);
+        var trade = new Ultima2TradeState(0, 0, 0, 0);
+        trade.Armour[0] = 1;
+        var live = Start(map, random: rolls.Dequeue, trade: trade, combat: new(0x35, 0x35, 0, 0, 0, 0));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, live.Step(Ultima2SurfaceCommand.Wear));
+        Assert.Equal(Ultima2SurfaceResult.EquipmentReady, live.PressEquipmentKey('1'));
+        Assert.Equal(400, live.HitPoints);
+        Assert.Equal(1, live.Armour);
+        Assert.Empty(rolls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHitAlertsSettlementGuardsAndAMissLeavesThemIdle(bool hit)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x18);
+        var town = NewMap();
+        town.SetCell(32, 62, 0x68);
+        town.Actors[31] = new(32, 62, 100, 0x68, 8, 0, 0, 0);
+        town.Actors[0] = new(10, 10, 100, 0x60, 8, 0, 0, 0);
+        town.SetCell(10, 10, 0x60);
+        var rolls = new Queue<byte>([hit ? (byte)0 : (byte)255]);
+        var live = Start(map, settlement: town, random: () => rolls.TryDequeue(out var roll) ? roll : (byte)255,
+            combat: new(0x35, 0x35, 4, 0, 0, 0));
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(hit ? Ultima2SurfaceResult.AttackHit : Ultima2SurfaceResult.AttackMissed,
+            live.Step(Ultima2SurfaceCommand.East));
+        Assert.All(live.Map.Actors.Take(8), actor => Assert.Equal(hit ? 1 : 0, actor.Selector));
+        Assert.Equal(hit ? 1 : 0, live.Map.Actors[31].Selector);
+    }
+
+    [Theory]
+    [InlineData(21, Ultima2SurfaceResult.MinaxRelocated)]
+    [InlineData(20, Ultima2SurfaceResult.Victorious)]
+    public void AttackingMinaxRelocatesHerOrEndsPlay(byte hitPoints, Ultima2SurfaceResult expected)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x20);
+        var castle = NewMap();
+        castle.SetCell(32, 62, 0x40);
+        castle.Actors[31] = new(32, 62, hitPoints, 0x40, 8, 0x84, 0, 0);
+        var live = Start(map, settlement: castle, random: () => 0, combat: new(0x35, 0x35, 4, 0, 0, 0));
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(8, live.Map.Cell(32, 62));
+        Assert.Equal(expected == Ultima2SurfaceResult.Victorious, live.IsVictorious);
+        if (live.IsVictorious)
+        {
+            Assert.False(live.CanSave);
+            Assert.Throws<InvalidOperationException>(() => live.Step(Ultima2SurfaceCommand.Pass));
+        }
+        else
+        {
+            Assert.Equal(new Ultima2SurfaceActor(62, 32, 0, 0x40, 8, 0x84, 0, 0), live.Map.Actors[31]);
+            Assert.Equal(0x40, live.Map.Cell(62, 32));
+        }
+    }
+
     private static Ultima2SurfaceMap NewMap() => new(Enumerable.Repeat((byte)8, 64 * 64).ToArray(),
         Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
 
     private static Ultima2Surface Start(Ultima2SurfaceMap map, int x = 20, int y = 20, int food = 40_000,
         byte ticks = 0, int doorIndex = 0, byte doorGround = 0, Ultima2SurfaceChoices choices = default,
         Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null, Ultima2SurfaceMap? settlement = null,
-        Ultima2TradeState? trade = null) =>
-        new(2, x, y, 400, food, 0, new int[16], 0, doorIndex, ticks, doorGround, choices,
+        Ultima2TradeState? trade = null, int armour = 0, int keys = 0, int[]? items = null, Ultima2CombatState combat = default) =>
+        new(2, x, y, 400, food, armour, items ?? new int[16], 0, doorIndex, ticks, doorGround, choices,
             (era, area) => area == Ultima2EarthArea.Surface
                 ? era == 2 ? map : otherMap ?? throw new InvalidOperationException()
                 : new((byte[])settlement!.Cells.Clone(), (Ultima2SurfaceActor[])settlement.Actors.Clone()),
-            Enumerable.Repeat(new[] { (10, 10), (21, 20), (30, 30), (40, 40) }, 5).ToArray(), random ?? (() => 255), trade);
+            Enumerable.Repeat(new[] { (10, 10), (21, 20), (30, 30), (40, 40) }, 5).ToArray(), random ?? (() => 255), trade,
+            keys: keys, combat: combat);
 }

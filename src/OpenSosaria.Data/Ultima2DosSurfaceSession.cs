@@ -4,7 +4,7 @@ namespace OpenSosaria.Data;
 
 internal readonly record struct Ultima2DosTimeDoor(int X, int Y);
 
-/// <summary>Executes headless foot and horseback commands from a Sierra DOS Play handoff.</summary>
+/// <summary>Executes headless surface commands from a Sierra DOS Play handoff.</summary>
 public sealed class Ultima2DosSurfaceSession
 {
     private const byte FirstDialogueSelector = 0x80;
@@ -39,12 +39,14 @@ public sealed class Ultima2DosSurfaceSession
         var random = new Ultima2DosRandom(randomSeed);
         var merchantText = module.MerchantText();
         var settlementText = module.SettlementText();
+        var combatText = module.CombatText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
             player.TradeState(), merchantText is null ? null : merchantText.Message,
             planet: player.Planet, ringQuestFlag: player.RingQuestFlag, playerName: player.Name,
-            settlementText: settlementText is null ? null : message => settlementText[message.ToString()], keys: player.Keys);
+            settlementText: settlementText is null ? null : message => settlementText[message.ToString()], keys: player.Keys,
+            combat: player.CombatState(), combatText: combatText is null ? null : combatText.Message);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -53,20 +55,33 @@ public sealed class Ultima2DosSurfaceSession
     public int HitPoints => surface.HitPoints;
     public int FoodHundredths => surface.Food;
     public int Gold => surface.Trade.Gold;
+    public int Experience => surface.Experience;
+    public int Weapon => surface.Weapon;
+    public int Armour => surface.Armour;
+    public int Torches => surface.Torches;
+    public int Tools => surface.Tools;
     public bool IsMounted => surface.IsMounted;
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;
     public bool IsDead => surface.IsDead;
+    public bool IsVictorious => surface.IsVictorious;
     public Ultima2SurfaceStatus Status => surface.Status;
     /// <summary>The module's reply from the most recent step, or null when there was no reply.</summary>
     public string? LastDialogue => surface.LastDialogue;
     public Ultima2MerchantPrompt? MerchantPrompt => surface.MerchantPrompt;
     public Ultima2MerchantOutcome? LastMerchantOutcome => surface.LastMerchantOutcome;
+    public Ultima2EquipmentPrompt? EquipmentPrompt => surface.EquipmentPrompt;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
 
     /// <summary>Answers a pending shop prompt. Ordinary movement commands wait until the transaction ends.</summary>
     public Ultima2SurfaceResult PressMerchantKey(char key) => surface.PressMerchantKey(key);
+
+    /// <summary>Answers a pending Ready or Wear prompt.</summary>
+    public Ultima2SurfaceResult PressEquipmentKey(char key) => surface.PressEquipmentKey(key);
+
+    /// <summary>Advances the turn when a pending direction prompt reaches its input deadline.</summary>
+    public Ultima2SurfaceResult ExpireDirection() => surface.ExpireDirection();
 
     /// <summary>Copies the live map, actors and player fields. Snapshots when CanSave is false are for inspection.</summary>
     public Ultima2DosStart Snapshot()

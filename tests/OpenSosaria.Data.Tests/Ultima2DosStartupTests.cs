@@ -171,6 +171,60 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(0x45, start.Map.Cells[20 * 64 + 20]);
     }
 
+    [Fact]
+    public void SurfaceCombatAndEquipmentRoundTripThePlayerRecord()
+    {
+        var original = new byte[384];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x15] = original[0x16] = 0x99;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x20] = 0x01;
+        original[0x22] = 0x02;
+        original[0x24] = original[0x25] = 20;
+        original[0x2B] = 9;
+        original[0x2C] = 2;
+        original[0x2F] = 0x99;
+        original[0x41] = original[0x49] = original[0x61] = original[0x62] = 1;
+        original[^1] = 123;
+        var module = LoadModule(8, withCombat: true);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal("Attack direction", session.LastDialogue);
+        Assert.Equal(Ultima2SurfaceResult.ActorKilled, session.Step(Ultima2SurfaceCommand.East));
+        Assert.InRange(session.Gold, 201, 217);
+        Assert.InRange(session.Experience, 101, 104);
+        var killed = session.Snapshot();
+        Assert.Equal(1, killed.Character.Keys);
+        Assert.Equal(0x41, killed.Character.LastKey);
+        Assert.Equal(8, killed.Map.Cells[20 * 64 + 21]);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, session.Step(Ultima2SurfaceCommand.Ready));
+        Assert.Equal("Choose weapon", session.EquipmentPrompt!.Text);
+        Assert.Equal(Ultima2SurfaceResult.EquipmentReady, session.PressEquipmentKey('1'));
+        Assert.Equal("Weapon 1 accepted", session.LastDialogue);
+        Assert.Equal(0x52, session.Snapshot().Character.LastKey);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, session.Step(Ultima2SurfaceCommand.Wear));
+        Assert.Equal("Choose armour", session.EquipmentPrompt!.Text);
+        Assert.Equal(Ultima2SurfaceResult.EquipmentReady, session.PressEquipmentKey('1'));
+
+        using var stream = new MemoryStream();
+        session.Snapshot().Character.Write(stream);
+        Assert.Equal(123, stream.ToArray()[^1]);
+        stream.Position = 0;
+        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play().Character;
+        Assert.Equal(1, reloaded.Weapon);
+        Assert.Equal(1, reloaded.Armour);
+        Assert.Equal(1, reloaded.WeaponAmount(9));
+        Assert.Equal(1, reloaded.ArmourAmount(2));
+        Assert.Equal(1, reloaded.Keys);
+        Assert.Equal(session.Gold, reloaded.Gold);
+        Assert.Equal(session.Experience, reloaded.Experience);
+        Assert.Equal(0x57, reloaded.LastKey);
+        Assert.Equal(40_000, reloaded.FoodHundredths);
+    }
+
     [Theory]
     [InlineData(0x17, Ultima2EarthArea.Village)]
     [InlineData(0x1A, Ultima2EarthArea.Town)]
@@ -397,7 +451,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
     }
 
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
-        bool withSettlementActors = false)
+        bool withSettlementActors = false, bool withCombat = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -427,6 +481,17 @@ public sealed class Ultima2DosStartupTests : IDisposable
             Add(Ultima2DosModule.MerchantTextKey, "merchant-text", new Ultima2DosMerchantText(merchantLines,
                 BlankLines(10), BlankLines(10), BlankLines(8), BlankLines(6), BlankLines(9)));
         }
+        if (withCombat)
+        {
+            var lines = Enum.GetValues<Ultima2CombatMessage>().ToDictionary(message => message.ToString(), _ => "");
+            lines["AttackPrompt"] = "Attack direction";
+            lines["ReadyMenu"] = "Choose weapon";
+            lines["WearMenu"] = "Choose armour";
+            lines["WeaponReady"] = lines["ArmourReady"] = " accepted";
+            Add(Ultima2DosModule.CombatTextKey, "combat-text", new Ultima2DosCombatText(lines,
+                Enumerable.Range(0, 10).Select(id => $"Weapon {id}").ToArray(),
+                Enumerable.Range(0, 7).Select(id => $"Armour {id}").ToArray()));
+        }
         Write("module.json", new
         {
             formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
@@ -453,9 +518,13 @@ public sealed class Ultima2DosStartupTests : IDisposable
                 cells[30 * 64 + 31] = 0x7C;
                 cells[29 * 64 + 31] = 0x68;
             }
+            if (withCombat && name == "start")
+                cells[20 * 64 + 21] = 0x60;
             Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
             var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
             actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);
+            if (withCombat && name == "start")
+                actors[31] = new(21, 20, 1, 0x60, 8, 0, 0, 0);
             if (withDialogue && map.Area == (int)Ultima2EarthArea.Village)
             {
                 actors[4] = new(31, 61, 10, 0x60, 8, 0x82, 0, 0);

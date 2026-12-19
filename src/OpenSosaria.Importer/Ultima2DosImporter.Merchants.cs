@@ -61,18 +61,7 @@ public static partial class Ultima2DosImporter
 
         string Text(int address) => ReadProgramText(program, address);
 
-        string[] Bank(int address, int first, int count)
-        {
-            var strings = new string[count];
-            for (var entry = 0; entry < first + count; entry++)
-            {
-                var line = Text(address);
-                if (entry >= first)
-                    strings[entry - first] = line;
-                address += line.Length + 1;
-            }
-            return strings;
-        }
+        string[] Bank(int address, int first, int count) => ReadProgramTextBank(program, address, first, count);
     }
 
     private static Dictionary<string, string> DecodeSettlementText(byte[] program)
@@ -95,6 +84,46 @@ public static partial class Ultima2DosImporter
         };
         return addresses.ToDictionary(pair => pair.Key, pair => ReadProgramText(program, pair.Value),
             StringComparer.Ordinal);
+    }
+
+    private static Ultima2DosCombatText DecodeCombatText(byte[] program)
+    {
+        var addresses = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["ReadyMenu"] = 0x3D87,
+            ["WearMenu"] = 0x4324,
+            ["WeaponNotOwned"] = 0x3DF9,
+            ["ArmourNotOwned"] = 0x43A3,
+            ["NotAgile"] = 0x3E1A,
+            ["NotStrong"] = 0x43C4,
+            ["WeaponReady"] = 0x3E48,
+            ["ArmourReady"] = 0x43F1,
+            ["AttackPrompt"] = 0x2AD2,
+            ["Paralysed"] = 0x2AF0,
+            ["DirectionExpired"] = 0x22ED,
+            ["Miss"] = 0x2D4C,
+            ["Hit"] = 0x2B2F,
+            ["Killed"] = 0x2CE5,
+            ["Experience"] = 0x2D19,
+            ["MinaxRelocated"] = 0x2BD2
+        };
+        var lines = addresses.ToDictionary(pair => pair.Key, pair => ReadProgramText(program, pair.Value),
+            StringComparer.Ordinal);
+        return new(lines, ReadProgramTextBank(program, LabelBank, WeaponLabel - 1, 10),
+            ReadProgramTextBank(program, LabelBank, ArmourLabel - 1, 7));
+    }
+
+    private static string[] ReadProgramTextBank(byte[] program, int address, int first, int count)
+    {
+        var strings = new string[count];
+        for (var entry = 0; entry < first + count; entry++)
+        {
+            var line = ReadProgramText(program, address);
+            if (entry >= first)
+                strings[entry - first] = line;
+            address += line.Length + 1;
+        }
+        return strings;
     }
 
     private static string ReadProgramText(byte[] program, int address)

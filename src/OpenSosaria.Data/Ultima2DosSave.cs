@@ -21,7 +21,11 @@ public sealed class Ultima2DosSave
     private const int YOffset = 0x25;
     private const int LastKeyOffset = 0x27;
     private const int SpawnCounterOffset = 0x2A;
+    private const int WeaponOffset = 0x2B;
+    private const int ArmourOffset = 0x2C;
+    private const int TorchesOffset = 0x2E;
     private const int KeysOffset = 0x2F;
+    private const int ToolsOffset = 0x30;
     private const int RingQuestFlagOffset = 0x36;
     private const int TimeDoorOffset = 0x38;
     private const int WeaponBankOffset = 0x40;
@@ -104,12 +108,12 @@ public sealed class Ultima2DosSave
     public byte Y => bytes[YOffset];
     public byte LastKey => bytes[LastKeyOffset];
     public byte SpawnCounter => bytes[SpawnCounterOffset];
-    public byte Weapon => bytes[0x2B];
-    public byte Armour => bytes[0x2C];
+    public byte Weapon => bytes[WeaponOffset];
+    public byte Armour => bytes[ArmourOffset];
     public byte Spell => bytes[0x2D];
-    public int Torches => Bcd(0x2E);
+    public int Torches => Bcd(TorchesOffset);
     public int Keys => Bcd(KeysOffset);
-    public int Tools => Bcd(0x30);
+    public int Tools => Bcd(ToolsOffset);
     public byte ParkedRocketFlag => bytes[0x33];
     public byte ParkedRocketX => bytes[0x34];
     public byte ParkedRocketY => bytes[0x35];
@@ -141,6 +145,9 @@ public sealed class Ultima2DosSave
         }
     }
 
+    internal Ultima2CombatState CombatState() => new(bytes[AttributeOffset + (int)Ultima2Attribute.Strength],
+        bytes[AttributeOffset + (int)Ultima2Attribute.Agility], Weapon, Experience, Torches, Tools);
+
     internal Ultima2DosSave WithSurface(Ultima2Surface state)
     {
         var result = new Ultima2DosSave(bytes);
@@ -162,12 +169,21 @@ public sealed class Ultima2DosSave
             Ultima2SurfaceCommand.Unlock => 0x55,
             Ultima2SurfaceCommand.Board => 0x42,
             Ultima2SurfaceCommand.Xit => 0x58,
+            Ultima2SurfaceCommand.Attack => 0x41,
+            Ultima2SurfaceCommand.Ready => 0x52,
+            Ultima2SurfaceCommand.Wear => 0x57,
             _ => LastKey
         };
         record[SpawnCounterOffset] = state.SpawnCounter;
         record[RingQuestFlagOffset] = state.RingQuestFlag;
+        record[WeaponOffset] = (byte)state.Weapon;
+        record[ArmourOffset] = (byte)state.Armour;
+        if (state.Torches != Torches)
+            WriteBcd(record.Slice(TorchesOffset, 1), state.Torches);
         if (state.Keys != Keys)
             WriteBcd(record.Slice(KeysOffset, 1), state.Keys);
+        if (state.Tools != Tools)
+            WriteBcd(record.Slice(ToolsOffset, 1), state.Tools);
         if (Planet == Ultima2Surface.Earth)
         {
             record[TimeDoorOffset] = (byte)(state.DoorIndex * 2);
@@ -184,6 +200,8 @@ public sealed class Ultima2DosSave
                 WriteBcd(record.Slice(FoodOffset, 3), state.Food);
             if (state.Trade.Gold != Gold)
                 WriteBcd(record.Slice(GoldOffset, 2), state.Trade.Gold);
+            if (state.Experience != Experience)
+                WriteBcd(record.Slice(ExperienceOffset, 2), state.Experience);
         }
         WriteStock(record[(WeaponBankOffset + 1)..], state.Trade.Weapons);
         WriteStock(record[(ArmourBankOffset + 1)..], state.Trade.Armour);

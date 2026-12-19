@@ -116,6 +116,8 @@ public sealed class Ultima2DosModule
     internal const string MerchantTextPath = "data/settlement-merchant-text.json";
     internal const string SettlementTextKey = "rules/settlements/actor-text";
     internal const string SettlementTextPath = "data/settlement-actor-text.json";
+    internal const string CombatTextKey = "rules/surface/combat-text";
+    internal const string CombatTextPath = "data/surface-combat-text.json";
     internal const int EarthEraCount = 5;
     internal const int TimeDoorsPerEra = 4;
     internal const string MonsterKey = "image/dos/dungeon-monsters";
@@ -195,6 +197,14 @@ public sealed class Ultima2DosModule
     internal bool HasTimeDoors => data.Contains(TimeDoorsKey);
     internal bool HasMerchantText => data.Contains(MerchantTextKey);
     internal bool HasSettlementText => data.Contains(SettlementTextKey);
+    internal bool HasCombatText => data.Contains(CombatTextKey);
+
+    internal Ultima2DosCombatText? CombatText() => HasCombatText ? data.Read(CombatTextKey, resource =>
+    {
+        var text = Deserialize<Ultima2DosCombatText>(resource);
+        text.Validate();
+        return text;
+    }) : null;
 
     internal Dictionary<string, string>? SettlementText() => HasSettlementText ? data.Read(SettlementTextKey, resource =>
     {

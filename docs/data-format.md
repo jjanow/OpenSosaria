@@ -245,7 +245,9 @@ maps, 41 actor tables and 17 dialogue tables. Surface and settlement maps store
 retain all fields in source order. Dialogue preserves the original encoded strings
 and any unterminated tail. `Ultima2DosSave` reads and writes the original `PLAYER`
 record, including its trailer when present. The module's `save/base/player` contains
-the 256-byte payload from the Player Master.
+the 256-byte payload from the Player Master. Surface snapshots preserve the equipped weapon and armour,
+combat rewards and other updated inventory fields. The `rules/surface/combat-text` resource contains
+equipment menus, labels and combat replies decoded from the Program Master executable.
 
 The DOS pack provides six 320 × 200, 2-bit CGA screens as `indexed8` pixels and
 dungeon monster point lists. The `ultima2-dos-retail-files-v1` adapter consumes 107
