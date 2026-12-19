@@ -97,7 +97,7 @@ internal sealed class Ultima2SpaceFlight
         toneCountdown = 1;
         Poll(63);
 
-        // [U] DOS tests the low two bits of its packed decimal fuel count.
+        // The chosen DOS rule tests the low two bits of its packed decimal fuel count.
         OffCourse = (fuel % 10 & 3) == 3;
         if (OffCourse)
             Coordinates = new(NextRandom() & 7, NextRandom() & 7, NextRandom() & 7);

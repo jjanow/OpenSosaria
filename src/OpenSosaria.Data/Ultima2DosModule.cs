@@ -128,6 +128,8 @@ public sealed class Ultima2DosModule
     internal const string VehicleTextPath = "data/surface-vehicle-text.json";
     internal const string SpaceRulesKey = "rules/surface/space-travel";
     internal const string SpaceRulesPath = "data/space-travel.json";
+    internal const string InteriorTextKey = "rules/interiors/text";
+    internal const string InteriorTextPath = "data/interior-text.json";
     internal const int EarthEraCount = 5;
     internal const int TimeDoorsPerEra = 4;
     internal const string MonsterKey = "image/dos/dungeon-monsters";
@@ -213,6 +215,14 @@ public sealed class Ultima2DosModule
     internal bool HasEndingText => data.Contains(EndingTextKey);
     internal bool HasVehicleText => data.Contains(VehicleTextKey);
     internal bool HasSpaceRules => data.Contains(SpaceRulesKey);
+    internal bool HasInteriorText => data.Contains(InteriorTextKey);
+
+    internal Ultima2DosInteriorText? InteriorText() => HasInteriorText ? data.Read(InteriorTextKey, resource =>
+    {
+        var text = Deserialize<Ultima2DosInteriorText>(resource);
+        text.Validate();
+        return text;
+    }) : null;
 
     internal Ultima2SpaceRules? SpaceRules() => HasSpaceRules ? data.Read(SpaceRulesKey, resource =>
     {

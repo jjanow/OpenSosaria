@@ -50,9 +50,10 @@ three disks into a separate directory. The importer verifies the Program Master 
 edition identifier and reads the maps, actors, dialogue, player record and CGA artwork from those
 directories. Headless sessions cover character creation, Earth travel on foot, horseback, by frigate and plane, time doors,
 rocket launch, hyperspace, travel to the nine other planets and return to Earth, settlement dialogue and commerce,
-surface combat and equipment, Get, Steal, and Offer exchanges including Enilno and the Planet X ring quest. Defeating Minax starts the
-castle-collapse and scrolling Earth victory sequence through the headless ending frame API.
-Re-import an older module to add the combat, equipment, exchange, Steal, ending, vehicle and space travel data.
+surface combat and equipment, Get, Steal, and Offer exchanges including Enilno and the Planet X ring quest.
+Tower and dungeon sessions support relative movement, climbing, descending, monster combat, treasures,
+torches and spells. Defeating Minax starts the castle-collapse and scrolling Earth victory sequence through
+the headless ending frame API. Re-import an older module to add the latest rules and command text resources.
 The full game and graphical client are in development.
 
 ```sh

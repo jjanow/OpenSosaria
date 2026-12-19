@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace OpenSosaria.Core;
 
-/// <summary>The equipment command waiting for a digit.</summary>
+/// <summary>The equipment or spell selection command waiting for a digit.</summary>
 public sealed record Ultima2EquipmentPrompt(Ultima2SurfaceCommand Command, string? Text);
 
 internal readonly record struct Ultima2CombatState(byte PackedStrength, byte PackedAgility, int Weapon,
@@ -35,8 +35,9 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult BeginEquipment(Ultima2SurfaceCommand command)
     {
-        EquipmentPrompt = new(command, combatText?.Invoke(command == Ultima2SurfaceCommand.Ready
-            ? Ultima2CombatMessage.ReadyMenu : Ultima2CombatMessage.WearMenu, 0));
+        var text = command == Ultima2SurfaceCommand.Magic ? interiorText?.Invoke(Ultima2InteriorMessage.MagicMenu) :
+            combatText?.Invoke(command == Ultima2SurfaceCommand.Ready ? Ultima2CombatMessage.ReadyMenu : Ultima2CombatMessage.WearMenu, 0);
+        EquipmentPrompt = new(command, text);
         return Ultima2SurfaceResult.AwaitingEquipmentInput;
     }
 
@@ -46,6 +47,8 @@ internal sealed partial class Ultima2Surface
             throw new InvalidOperationException("No equipment choice is waiting for input.");
         if (key is < '0' or > '9')
             return Ultima2SurfaceResult.AwaitingEquipmentInput;
+        if (prompt.Command == Ultima2SurfaceCommand.Magic)
+            return ReadySpell(key - '0');
 
         var ready = prompt.Command == Ultima2SurfaceCommand.Ready;
         var id = key - '0';
@@ -77,7 +80,7 @@ internal sealed partial class Ultima2Surface
         LastDialogue = combatText is null ? null : combatText(ready ? Ultima2CombatMessage.WeaponName :
             Ultima2CombatMessage.ArmourName, id) + combatText(message, 0);
         EquipmentPrompt = null;
-        UpdateWorld(Map.Cell(X, Y));
+        UpdateWorld(InteriorMap is null ? Map.Cell(X, Y) : InteriorMap.Cell(Floor, X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }
 

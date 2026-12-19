@@ -23,6 +23,7 @@ public sealed class Ultima2DosSave
     private const int SpawnCounterOffset = 0x2A;
     private const int WeaponOffset = 0x2B;
     private const int ArmourOffset = 0x2C;
+    private const int SpellOffset = 0x2D;
     private const int TorchesOffset = 0x2E;
     private const int KeysOffset = 0x2F;
     private const int ToolsOffset = 0x30;
@@ -102,6 +103,7 @@ public sealed class Ultima2DosSave
     public int Wisdom => Attribute(Ultima2Attribute.Wisdom);
     public int Intelligence => Attribute(Ultima2Attribute.Intelligence);
     public int HitPoints => Bcd(HitPointsOffset, 2);
+    internal ushort PackedHealth => (ushort)(bytes[HitPointsOffset] << 8 | bytes[HitPointsOffset + 1]);
     public int FoodHundredths => Bcd(FoodOffset, 3);
     public int Experience => Bcd(ExperienceOffset, 2);
     public int Level => Bcd(ExperienceOffset);
@@ -112,7 +114,7 @@ public sealed class Ultima2DosSave
     public byte SpawnCounter => bytes[SpawnCounterOffset];
     public byte Weapon => bytes[WeaponOffset];
     public byte Armour => bytes[ArmourOffset];
-    public byte Spell => bytes[0x2D];
+    public byte Spell => bytes[SpellOffset];
     public int Torches => Bcd(TorchesOffset);
     public int Keys => Bcd(KeysOffset);
     public int Tools => Bcd(ToolsOffset);
@@ -182,6 +184,11 @@ public sealed class Ultima2DosSave
             Ultima2SurfaceCommand.Fire => 0x46,
             Ultima2SurfaceCommand.LaunchLand => 0x4C,
             Ultima2SurfaceCommand.Hyperspace => 0x48,
+            Ultima2SurfaceCommand.Climb => 0x4B,
+            Ultima2SurfaceCommand.Descend => 0x44,
+            Ultima2SurfaceCommand.Ignite => 0x49,
+            Ultima2SurfaceCommand.Magic => 0x4D,
+            Ultima2SurfaceCommand.Cast => 0x43,
             _ => LastKey
         };
         record[SpawnCounterOffset] = state.SpawnCounter;
@@ -192,6 +199,7 @@ public sealed class Ultima2DosSave
         record[ParkedRocketOffset + 2] = (byte)state.RocketY;
         record[WeaponOffset] = (byte)state.Weapon;
         record[ArmourOffset] = (byte)state.Armour;
+        record[SpellOffset] = (byte)state.Spell;
         for (var index = 0; index < state.PackedAttributes.Count; index++)
             record[AttributeOffset + index] = state.PackedAttributes[index];
         if (state.Torches != Torches)
@@ -211,8 +219,8 @@ public sealed class Ultima2DosSave
             record[HitPointsOffset..XOffset].Clear();
         else
         {
-            if (state.HitPoints != HitPoints)
-                WriteBcd(record.Slice(HitPointsOffset, 2), state.HitPoints);
+            record[HitPointsOffset] = (byte)(state.PackedHealth >> 8);
+            record[HitPointsOffset + 1] = (byte)state.PackedHealth;
             if (state.Food != FoodHundredths)
                 WriteBcd(record.Slice(FoodOffset, 3), state.Food);
             if (state.Trade.Gold != Gold)

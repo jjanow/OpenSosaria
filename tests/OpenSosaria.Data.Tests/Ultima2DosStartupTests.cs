@@ -759,9 +759,41 @@ public sealed class Ultima2DosStartupTests : IDisposable
             creation.Press(key);
     }
 
+    [Fact]
+    public void InteriorSessionUsesModuleFloorsAndRestoresExteriorSave()
+    {
+        var original = new byte[256];
+        original[0] = (byte)'A';
+        original[0x11] = 1;
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x2E] = 1;
+        var module = LoadModule(0x24, withInteriors: true);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default, 255);
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2EarthArea.Dungeon, session.Area);
+        Assert.False(session.CanSave);
+        var inside = session.Snapshot();
+        Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 2, 5), inside.MapId);
+        Assert.Equal((16, 16, 16), (inside.Map.Width, inside.Map.Height, inside.Map.Floors));
+        Assert.Equal(0x10, inside.Map.Cell(5, 5));
+        Assert.Equal(Ultima2SurfaceResult.TorchLit, session.Step(Ultima2SurfaceCommand.Ignite));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, session.Step(Ultima2SurfaceCommand.Magic));
+        Assert.Equal(Ultima2SurfaceResult.SpellReady, session.PressEquipmentKey('3'));
+        Assert.Equal(Ultima2SurfaceResult.Left, session.Step(Ultima2SurfaceCommand.Climb));
+        Assert.True(session.CanSave);
+        Assert.Equal((20, 20), session.Position);
+        var outside = session.Snapshot();
+        Assert.Equal((byte)3, outside.Character.Spell);
+        Assert.Equal(0, outside.Character.Torches);
+        Assert.Equal((byte)0, outside.Character.Area);
+    }
+
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
         bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130,
-        bool withStealText = false, bool withEnding = false, bool withVehicleText = false, bool withSpaceRules = false)
+        bool withStealText = false, bool withEnding = false, bool withVehicleText = false, bool withSpaceRules = false,
+        bool withInteriors = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -770,6 +802,18 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Add(Ultima2DosModule.TimeDoorsKey, "time-doors",
             Enumerable.Range(0, 5).Select(_ => new Ultima2DosTimeDoor[] { new(0, 0), new(1, 0), new(2, 0), new(3, 0) }).ToArray());
         AddMap(new(Ultima2DosDisk.PlayerMaster, 2, 0), "start", 20, 20, startTile);
+        if (withInteriors)
+        {
+            var id = new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 2, 5);
+            var cells = Enumerable.Repeat((byte)0x80, 4096).ToArray();
+            cells[5 * 16 + 5] = 0x10;
+            Add(id.Key("map"), "dungeon", new Ultima2DosMap(16, 16, 16, cells));
+            Add(id.Key("actor-table"), "dungeon-actors",
+                Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
+            Add(Ultima2DosModule.InteriorTextKey, "interior-text", new Ultima2DosInteriorText(
+                Enum.GetValues<Ultima2InteriorMessage>().ToDictionary(message => message.ToString(), _ => ""),
+                Enumerable.Range(0, 10).Select(id => $"Spell {id}").ToArray()));
+        }
         foreach (var area in new[] { Ultima2EarthArea.Village, Ultima2EarthArea.Town, Ultima2EarthArea.Castle })
             AddMap(new(Ultima2DosDisk.PlayerMaster, 2, (int)area), $"settlement-{(int)area}", 30, 63, 8);
         AddMap(new(Ultima2DosDisk.PlayerMaster, 4, 0), "earth", 7, 12, 0x60);

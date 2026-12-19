@@ -4,7 +4,7 @@ namespace OpenSosaria.Data;
 
 internal readonly record struct Ultima2DosTimeDoor(int X, int Y);
 
-/// <summary>Executes headless surface commands from a Sierra DOS Play handoff.</summary>
+/// <summary>Executes headless commands on and beneath the planetary surface from a Sierra DOS Play handoff.</summary>
 public sealed class Ultima2DosSurfaceSession
 {
     private const byte FirstDialogueSelector = 0x80;
@@ -45,6 +45,7 @@ public sealed class Ultima2DosSurfaceSession
         var stealText = module.StealText();
         var endingText = module.EndingText();
         var vehicleText = module.VehicleText();
+        var interiorText = module.InteriorText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadInitialMap, timeDoors, random.Next,
@@ -60,7 +61,10 @@ public sealed class Ultima2DosSurfaceSession
             loadEndingMap: LoadEndingMap, race: player.Race,
             vehicleText: vehicleText is null ? null : message => vehicleText[message.ToString()],
             loadPlanetMap: LoadMap, spaceRules: module.SpaceRules(), parkedRocket: player.ParkedRocketFlag != 0,
-            rocketX: player.ParkedRocketX, rocketY: player.ParkedRocketY);
+            rocketX: player.ParkedRocketX, rocketY: player.ParkedRocketY,
+            loadInterior: LoadInterior, readySpell: player.Spell,
+            interiorText: interiorText is null ? null : interiorText.Message,
+            spellName: interiorText is null ? null : interiorText.SpellName, packedHealth: player.PackedHealth);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -75,6 +79,8 @@ public sealed class Ultima2DosSurfaceSession
     public int Armour => surface.Armour;
     public int Torches => surface.Torches;
     public int Tools => surface.Tools;
+    public int Spell => surface.Spell;
+    public Ultima2InteriorState? Interior => surface.Interior;
     public bool IsMounted => surface.IsMounted;
     public Ultima2Vehicle Vehicle => surface.Vehicle;
     public bool IsFlying => surface.IsFlying;
@@ -106,7 +112,7 @@ public sealed class Ultima2DosSurfaceSession
     /// <summary>Answers a pending shop prompt. Ordinary movement commands wait until the transaction ends.</summary>
     public Ultima2SurfaceResult PressMerchantKey(char key) => surface.PressMerchantKey(key);
 
-    /// <summary>Answers a pending Ready or Wear prompt.</summary>
+    /// <summary>Answers a pending Ready, Wear or Magic prompt.</summary>
     public Ultima2SurfaceResult PressEquipmentKey(char key) => surface.PressEquipmentKey(key);
 
     /// <summary>Answers a pending Offer prompt with the amount in hundreds of gold.</summary>
@@ -121,6 +127,14 @@ public sealed class Ultima2DosSurfaceSession
     /// <summary>Copies the live map, actors and player fields. Snapshots when CanSave is false are for inspection.</summary>
     public Ultima2DosStart Snapshot()
     {
+        if (surface.InteriorMap is { } interior)
+        {
+            var interiorActors = interior.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
+                actor.Monster, actor.Floor, actor.Selector, actor.CandidateX, actor.CandidateY)).ToArray();
+            return new Ultima2DosStart(start.Character.WithSurface(surface), MapId(Planet, World, Area),
+                new Ultima2DosMap(Ultima2InteriorMap.Width, Ultima2InteriorMap.Width, Ultima2InteriorMap.Floors,
+                    (byte[])interior.Cells.Clone()), interiorActors) { Module = module };
+        }
         var map = surface.Map;
         var actors = map.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
             actor.Tile, actor.Ground, actor.Selector, actor.DeltaX, actor.DeltaY)).ToArray();
@@ -136,6 +150,19 @@ public sealed class Ultima2DosSurfaceSession
     {
         var id = MapId(planet, world, area);
         return ConvertMap(id, module.Map(id), module.Actors(id), area);
+    }
+
+    private Ultima2InteriorMap LoadInterior(int planet, int world, Ultima2EarthArea area)
+    {
+        var id = MapId(planet, world, area);
+        var map = module.Map(id);
+        var actors = module.Actors(id);
+        if (actors.Any(actor => actor.IsOccupied && (actor.TileOrMonster > 7 ||
+                !Ultima2InteriorMap.Contains(actor.GroundOrFloor, actor.X, actor.Y))))
+            throw new InvalidDataException("An interior monster is outside the map or has an invalid ID.");
+        return new((byte[])map.Cells.Clone(), actors.Select(actor => new Ultima2InteriorActor(
+            actor.X, actor.Y, actor.HitPoints, actor.TileOrMonster, actor.GroundOrFloor, actor.Selector,
+            actor.DeltaOrCandidateX, actor.DeltaOrCandidateY)).ToArray());
     }
 
     private Ultima2SurfaceMap ConvertMap(Ultima2DosMapId id, Ultima2DosMap map,

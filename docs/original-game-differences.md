@@ -6,6 +6,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-19, Ultima II interior map bounds.** Sierra IBM DOS may access data beyond the interior map
+  through certain boundary cells or a physical ladder past floor 15. OpenSosaria refuses moves outside
+  the imported floor grid. This correction is always active.
 - **2026-12-19, Ultima II Steal map bounds.** The Sierra IBM DOS edition's directed counter search
   can read beyond the surface map. OpenSosaria refuses probes outside the map payload, keeping the
   original failure roll and world update. This correction is always active.

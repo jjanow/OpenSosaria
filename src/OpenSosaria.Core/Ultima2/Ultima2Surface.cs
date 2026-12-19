@@ -1,6 +1,6 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal, Fire, LaunchLand, Hyperspace }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal, Fire, LaunchLand, Hyperspace, Climb, Descend, Ignite, Magic, Cast }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
@@ -9,14 +9,16 @@ public enum Ultima2SurfaceResult
     AttackMissed, AttackHit, ActorKilled, ArmParalysed, MinaxRelocated, Victorious,
     NothingToGet, EmptyPile, GotWeapon, GotArmour, AwaitingOfferInput, OfferNoTarget, OfferInsufficientGold,
     OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleKey, StoleArmour, StoleWeapon,
-    Launched, Flying, Landed, LandingBlocked, AwaitingCoordinates, Warped, LandingApproach
+    Launched, Flying, Landed, LandingBlocked, AwaitingCoordinates, Warped, LandingApproach,
+    Turned, ChangedFloor, TorchLit, NoTorch, TrapEscaped, GotGold, GotTriLithium, SpellReady, SpellCast, SpellFailed
 }
-public enum Ultima2EarthArea { Surface, Village, Town, Castle }
+public enum Ultima2EarthArea { Surface, Village, Town, Castle, Tower, Dungeon }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
 
 /// <summary>Compatibility choices for differences between the Sierra manual and its IBM DOS program.</summary>
 public readonly record struct Ultima2SurfaceChoices(
-    bool ChargeBothPassKeys, bool ZeroIsFatal, bool KeepOccupiedTimeDoorClosed, bool AllowMountedSwampTravel = false);
+    bool ChargeBothPassKeys, bool ZeroIsFatal, bool KeepOccupiedTimeDoorClosed, bool AllowMountedSwampTravel = false,
+    bool AllowUnrestrictedMagic = false, bool ConsumeOutdoorSpells = false);
 
 internal sealed record Ultima2SurfaceActor(byte X, byte Y, byte HitPoints, byte Tile, byte Ground,
     byte Selector, byte DeltaX, byte DeltaY, string? Dialogue = null);
@@ -41,7 +43,10 @@ internal sealed partial class Ultima2Surface(
     Func<Ultima2EndingMessage, string?>? endingText = null, Func<byte[]>? loadEndingMap = null, byte race = 0,
     Func<Ultima2VehicleMessage, string?>? vehicleText = null,
     Func<int, int, Ultima2EarthArea, Ultima2SurfaceMap>? loadPlanetMap = null,
-    Ultima2SpaceRules? spaceRules = null, bool parkedRocket = false, int rocketX = 0, int rocketY = 0)
+    Ultima2SpaceRules? spaceRules = null, bool parkedRocket = false, int rocketX = 0, int rocketY = 0,
+    Func<int, int, Ultima2EarthArea, Ultima2InteriorMap>? loadInterior = null, int readySpell = 0,
+    Func<Ultima2InteriorMessage, string?>? interiorText = null, Func<int, string?>? spellName = null,
+    ushort? packedHealth = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -74,7 +79,8 @@ internal sealed partial class Ultima2Surface(
     public Ultima2EarthArea Area { get; private set; }
     public int X { get; private set; } = x;
     public int Y { get; private set; } = y;
-    public int HitPoints { get; private set; } = hitPoints;
+    internal ushort PackedHealth { get; private set; } = packedHealth ?? PackHealth(hitPoints);
+    public int HitPoints => PackedAmount(PackedHealth >> 8) * 100 + PackedAmount(PackedHealth & 255);
     public int Food { get; private set; } = food;
     public bool IsDead { get; private set; }
     public bool IsMounted => Vehicle != Ultima2Vehicle.OnFoot;
@@ -106,6 +112,8 @@ internal sealed partial class Ultima2Surface(
             return Ultima2SurfaceResult.AwaitingEquipmentInput;
         if (OfferPrompt is not null)
             return Ultima2SurfaceResult.AwaitingOfferInput;
+        if (InteriorMap is not null)
+            return StepInterior(command);
 
         var (dx, dy) = command switch
         {
@@ -118,7 +126,9 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Board or Ultima2SurfaceCommand.Xit or Ultima2SurfaceCommand.Attack or
                 Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear or Ultima2SurfaceCommand.Get or
                 Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal or Ultima2SurfaceCommand.Fire or
-                Ultima2SurfaceCommand.LaunchLand or Ultima2SurfaceCommand.Hyperspace => (0, 0),
+                Ultima2SurfaceCommand.LaunchLand or Ultima2SurfaceCommand.Hyperspace or
+                Ultima2SurfaceCommand.Climb or Ultima2SurfaceCommand.Descend or Ultima2SurfaceCommand.Ignite or
+                Ultima2SurfaceCommand.Magic or Ultima2SurfaceCommand.Cast => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -165,7 +175,7 @@ internal sealed partial class Ultima2Surface(
                     LastDialogue = stealText?.Invoke(Ultima2StealMessage.Direction);
                 return Ultima2SurfaceResult.AwaitingDirection;
             }
-            if (command is Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear)
+            if (command is Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear or Ultima2SurfaceCommand.Magic)
             {
                 LastCommand = command;
                 return BeginEquipment(command);
@@ -183,6 +193,10 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Hyperspace => RefuseSpaceCommand(Ultima2SpaceMessage.HyperWhat),
                 Ultima2SurfaceCommand.Attack => ParalysedAttack(),
                 Ultima2SurfaceCommand.Get => Get(centerTile),
+                Ultima2SurfaceCommand.Cast => CastSpell(),
+                Ultima2SurfaceCommand.Climb => RefuseLadder(up: true),
+                Ultima2SurfaceCommand.Descend => RefuseLadder(up: false),
+                Ultima2SurfaceCommand.Ignite => InteriorReply(Ultima2SurfaceResult.Blocked, Ultima2InteriorMessage.Ignite),
                 _ => Move(dx, dy)
             };
             if (result == Ultima2SurfaceResult.Moved)
@@ -290,6 +304,11 @@ internal sealed partial class Ultima2Surface(
 
     private void UpdateWorld(byte centerTile)
     {
+        if (InteriorMap is not null)
+        {
+            UpdateInterior();
+            return;
+        }
         var forest = DisplayCode(centerTile) == (ForestTile >> 1);
         var onSurface = Area == Ultima2EarthArea.Surface;
         var damage = onSurface ? UpdateActors(forest) : UpdateSettlementActors(forest);
@@ -348,16 +367,43 @@ internal sealed partial class Ultima2Surface(
 
     private void Damage(int amount)
     {
-        if (IsDepleted(HitPoints, amount))
-            Die();
-        else
-            HitPoints -= amount;
+        var packed = PackHealth(amount);
+        DamagePacked(packed >> 8, packed & 255);
     }
+
+    private void DamagePacked(int high, int low)
+    {
+        var (lowResult, borrow) = SubtractHealthByte(PackedHealth & 255, low, false);
+        var (highResult, depleted) = SubtractHealthByte(PackedHealth >> 8, high, borrow);
+        PackedHealth = (ushort)(highResult << 8 | lowResult);
+        if (depleted || choices.ZeroIsFatal && PackedHealth == 0)
+            Die();
+    }
+
+    // Interior attack damage can contain a non-decimal low digit. Keep the resulting
+    // packed health bytes, including their decimal borrow adjustments, until the next hit.
+    private static (byte Result, bool Borrow) SubtractHealthByte(int value, int amount, bool borrow)
+    {
+        var carry = borrow ? 1 : 0;
+        var difference = value - amount - carry;
+        var result = difference & 255;
+        var highBorrow = difference < 0 || result > 0x99;
+        if ((result & 15) > 9 || (value & 15) < (amount & 15) + carry)
+            result -= 6;
+        if (highBorrow)
+            result -= 0x60;
+        return (unchecked((byte)result), highBorrow);
+    }
+
+    private static ushort PackHealth(int amount) => (ushort)(PackDecimalByte(amount / 100) << 8 | PackDecimalByte(amount % 100));
+    private static int PackDecimalByte(int amount) => (amount / 10 % 10 << 4) | (amount % 10);
+    private static int PackedAmount(int value) => (value >> 4) * 10 + (value & 15);
 
     private void Die()
     {
         IsDead = true;
-        HitPoints = Food = Experience = 0;
+        PackedHealth = 0;
+        Food = Experience = 0;
         Trade.Gold = 0;
     }
 

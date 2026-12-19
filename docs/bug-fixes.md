@@ -6,6 +6,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-19, Ultima II interior map bounds.** Sierra IBM DOS physical ladders can descend or climb
+  beyond the sixteen imported floors, and exceptional boundary cell values can permit a walk outside
+  the floor. OpenSosaria rejects coordinates and floor indices outside the interior map. Always active.
 - **2026-12-19, Ultima II Steal at a map edge.** Sierra IBM DOS can inspect unrelated data past
   the surface map when the directed counter search goes outside its payload. OpenSosaria treats
   those probes as failed theft attempts. This correction is always active.

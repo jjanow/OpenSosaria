@@ -1,0 +1,225 @@
+using OpenSosaria.Core;
+
+namespace OpenSosaria.Core.Tests;
+
+public sealed class Ultima2InteriorTests
+{
+    [Theory]
+    [InlineData(false, Ultima2SurfaceCommand.Descend, Ultima2SurfaceCommand.Climb)]
+    [InlineData(true, Ultima2SurfaceCommand.Climb, Ultima2SurfaceCommand.Descend)]
+    public void EntryLaddersAndExitPreserveExterior(bool tower, Ultima2SurfaceCommand deeper, Ultima2SurfaceCommand shallower)
+    {
+        var map = InteriorMap();
+        map.SetCell(0, 5, 5, 0x30);
+        map.SetCell(1, 5, 5, 0x30);
+        var live = Start(map, tower: tower);
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(tower ? Ultima2EarthArea.Tower : Ultima2EarthArea.Dungeon, live.Area);
+        Assert.Equal(new Ultima2InteriorState(0, Ultima2InteriorDirection.East, 0), live.Interior);
+        Assert.Equal((5, 5, 39_990), (live.X, live.Y, live.Food));
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.ChangedFloor, live.Step(deeper));
+        Assert.Equal(new Ultima2InteriorState(1, Ultima2InteriorDirection.East, 0), live.Interior);
+        Assert.Equal(Ultima2SurfaceResult.ChangedFloor, live.Step(shallower));
+        Assert.Equal(Ultima2SurfaceResult.Left, live.Step(shallower));
+        Assert.Null(live.Interior);
+        Assert.Equal((20, 20, 39_970), (live.X, live.Y, live.Food));
+        Assert.True(live.CanSave);
+    }
+
+    [Theory]
+    [InlineData(0x00, true, true)]
+    [InlineData(0x40, true, true)]
+    [InlineData(0x80, false, false)]
+    [InlineData(0xC0, true, false)]
+    [InlineData(0xE0, true, false)]
+    [InlineData(0x08, false, false)]
+    [InlineData(0x01, false, false)]
+    public void AdvanceAndRetreatUseDifferentWallTests(byte cell, bool advance, bool retreat)
+    {
+        var map = InteriorMap();
+        map.SetCell(0, 6, 5, cell);
+        map.SetCell(0, 4, 5, cell);
+        var live = Start(map);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        Assert.Equal(retreat ? Ultima2SurfaceResult.Moved : Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.South));
+        if (retreat)
+            Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(advance ? Ultima2SurfaceResult.Moved : Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(advance ? 6 : 5, live.X);
+        live.Step(Ultima2SurfaceCommand.East);
+        Assert.Equal(Ultima2InteriorDirection.South, live.Interior!.Value.Facing);
+        live.Step(Ultima2SurfaceCommand.West);
+        Assert.Equal(Ultima2InteriorDirection.East, live.Interior!.Value.Facing);
+    }
+
+    [Fact]
+    public void FloorFifteenChestSuppliesFuelAndPhysicalLadderStaysInBounds()
+    {
+        var map = InteriorMap();
+        for (var floor = 0; floor < 15; floor++)
+            map.SetCell(floor, 5, 5, 0x20);
+        map.SetCell(15, 5, 5, 0x20);
+        map.SetCell(15, 6, 5, 0x40);
+        var live = Start(map);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        for (var i = 0; i < 15; i++)
+            Assert.Equal(Ultima2SurfaceResult.ChangedFloor, live.Step(Ultima2SurfaceCommand.Descend));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Descend));
+        live.Step(Ultima2SurfaceCommand.North);
+        Assert.Equal(Ultima2SurfaceResult.GotTriLithium, live.Step(Ultima2SurfaceCommand.Get));
+        Assert.Equal(1, live.Items[15]);
+        Assert.Equal(Ultima2SurfaceResult.NothingToGet, live.Step(Ultima2SurfaceCommand.Get));
+    }
+
+    [Fact]
+    public void LightAndSpellSelectionUseCompletedTurnsAndInventory()
+    {
+        var map = InteriorMap();
+        var trade = new Ultima2TradeState(0, 1, 0, 0);
+        trade.Spells[0] = 2;
+        var items = new int[16];
+        items[1] = 1;
+        var live = Start(map, trade: trade, items: items, combat: new(0x60, 0x60, 0, 0, 1, 0));
+        live.Step(Ultima2SurfaceCommand.Enter);
+        Assert.Equal(Ultima2SurfaceResult.TorchLit, live.Step(Ultima2SurfaceCommand.Ignite));
+        Assert.Equal(149, live.Interior!.Value.LightTurns);
+        Assert.Equal(0, live.Torches);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, live.Step(Ultima2SurfaceCommand.Magic));
+        Assert.Equal(149, live.Interior!.Value.LightTurns);
+        Assert.Equal(Ultima2SurfaceResult.SpellReady, live.PressEquipmentKey('1'));
+        Assert.Equal(148, live.Interior!.Value.LightTurns);
+        Assert.Equal(Ultima2SurfaceResult.SpellCast, live.Step(Ultima2SurfaceCommand.Cast));
+        Assert.Equal(149, live.Interior!.Value.LightTurns);
+        Assert.Equal(1, trade.Spells[0]);
+        Assert.Equal(1, live.Spell);
+    }
+
+    [Fact]
+    public void AdvanceTrapConsumesToolsAndExtinguishesLight()
+    {
+        var map = InteriorMap();
+        map.SetCell(0, 5, 5, 0x20);
+        var trap = false;
+        var random = () => trap ? (byte)0 : (byte)255;
+        var live = Start(map, random: random, combat: new(0, 0, 0, 0, 1, 1));
+        live.Step(Ultima2SurfaceCommand.Enter);
+        live.Step(Ultima2SurfaceCommand.Descend);
+        live.Step(Ultima2SurfaceCommand.Ignite);
+        trap = true;
+        Assert.Equal(Ultima2SurfaceResult.TrapEscaped, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(0, live.Tools);
+        Assert.Equal(0, live.Interior!.Value.LightTurns);
+    }
+
+    [Fact]
+    public void AttackUsesFacingAndClearsMonsterBitsWithoutRemovingLadder()
+    {
+        var map = InteriorMap();
+        map.Actors[1] = new(6, 5, 20, 1, 0);
+        map.SetCell(0, 6, 5, 0x11);
+        var rolls = new Queue<byte>();
+        var live = Start(map, random: () => rolls.TryDequeue(out var roll) ? roll : (byte)255,
+            combat: new(0x60, 0x60, 2, 0, 0, 0));
+        live.Step(Ultima2SurfaceCommand.Enter);
+        rolls.Enqueue(0);
+        rolls.Enqueue(0);
+        rolls.Enqueue(0);
+        Assert.Equal(Ultima2SurfaceResult.ActorKilled, live.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(0x10, map.Cell(0, 6, 5));
+        Assert.Equal(0, map.Actors[1].Monster);
+        Assert.Equal(1, live.Trade.Gold);
+    }
+
+    [Fact]
+    public void LadderMagicUsesTheDestinationCellBehindThePlayer()
+    {
+        var map = InteriorMap();
+        map.SetCell(1, 4, 5, 0x10);
+        var trade = new Ultima2TradeState(0, 1, 0, 0);
+        trade.Spells[1] = 2;
+        var items = new int[16];
+        items[2] = 1;
+        var live = Start(map, trade: trade, items: items);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        live.Step(Ultima2SurfaceCommand.Magic);
+        live.PressEquipmentKey('2');
+        Assert.Equal(Ultima2SurfaceResult.SpellFailed, live.Step(Ultima2SurfaceCommand.Cast));
+        Assert.Equal(0, live.Interior!.Value.Floor);
+        Assert.Equal(1, trade.Spells[1]);
+        map.SetCell(1, 4, 5, 0);
+        map.SetCell(1, 5, 5, 0x20);
+        Assert.Equal(Ultima2SurfaceResult.ChangedFloor, live.Step(Ultima2SurfaceCommand.Cast));
+        Assert.Equal((5, 5, 1), (live.X, live.Y, live.Interior!.Value.Floor));
+        Assert.Equal(0, trade.Spells[1]);
+    }
+
+    [Theory]
+    [InlineData(0, 31)]
+    [InlineData(100, 33)]
+    [InlineData(1500, 73)]
+    [InlineData(4900, 177)]
+    [InlineData(8000, 32)]
+    [InlineData(9900, 82)]
+    public void MagicMissileUsesTheOriginalPackedExperienceDamage(int experience, int damage)
+    {
+        var map = InteriorMap();
+        map.SetCell(0, 6, 5, 1);
+        map.Actors[1] = new(6, 5, 255, 1, 0);
+        var trade = new Ultima2TradeState(0, 2, 0, 0);
+        trade.Spells[6] = 1;
+        var items = new int[16];
+        items[1] = 1;
+        var live = Start(map, trade: trade, items: items, combat: new(0, 0, 0, experience, 0, 0));
+        live.Step(Ultima2SurfaceCommand.Enter);
+        live.Step(Ultima2SurfaceCommand.Magic);
+        live.PressEquipmentKey('7');
+        Assert.Equal(Ultima2SurfaceResult.AttackHit, live.Step(Ultima2SurfaceCommand.Cast));
+        Assert.Equal(255 - damage, map.Actors[1].HitPoints);
+    }
+
+    [Fact]
+    public void InteriorDamageRetainsNonDecimalHealthDigits()
+    {
+        var map = InteriorMap();
+        map.SetCell(0, 5, 5, 0x20);
+        map.SetCell(1, 6, 5, 1);
+        map.Actors[31] = new(6, 5, 25, 1, 1);
+        var rolls = new Queue<byte>();
+        var live = Start(map, random: () => rolls.TryDequeue(out var roll) ? roll : (byte)255);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        // Thirty vacant slots try the walled border, then the adjacent actor hits.
+        foreach (var roll in Enumerable.Repeat((byte)255, 60).Concat(new byte[] { 0, 0, 0x77 }))
+            rolls.Enqueue(roll);
+        live.Step(Ultima2SurfaceCommand.Descend);
+        Assert.Equal(0x031F, live.PackedHealth);
+        Assert.Equal(325, live.HitPoints);
+    }
+
+    private static Ultima2InteriorMap InteriorMap()
+    {
+        var map = new Ultima2InteriorMap(new byte[4096], Enumerable.Repeat(new Ultima2InteriorActor(0, 0, 0, 0, 0), 32).ToArray());
+        for (var floor = 0; floor < 16; floor++)
+        {
+            for (var i = 0; i < 16; i++)
+            {
+                map.SetCell(floor, i, 0, 0x80);
+                map.SetCell(floor, 0, i, 0x80);
+                map.SetCell(floor, i, 15, 0x80);
+                map.SetCell(floor, 15, i, 0x80);
+            }
+        }
+        return map;
+    }
+
+    private static Ultima2Surface Start(Ultima2InteriorMap map, bool tower = false, Func<byte>? random = null,
+        Ultima2TradeState? trade = null, int[]? items = null, Ultima2CombatState combat = default)
+    {
+        var surface = new Ultima2SurfaceMap(Enumerable.Repeat((byte)8, 4096).ToArray(),
+            Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
+        surface.SetCell(20, 20, tower ? (byte)0x1C : (byte)0x24);
+        return new(2, 20, 20, 400, 40_000, 0, items ?? new int[16], 0, 0, 0, 8, default,
+            (_, _) => surface, Enumerable.Repeat(new[] { (0, 0), (1, 0), (2, 0), (3, 0) }, 5).ToArray(),
+            random ?? (() => 255), trade, combat: combat, loadInterior: (_, _, _) => map);
+    }
+}

@@ -51,12 +51,14 @@ internal sealed partial class Ultima2Surface
             VillageDisplayCode => Ultima2EarthArea.Village,
             TownDisplayCode => Ultima2EarthArea.Town,
             CastleDisplayCode => Ultima2EarthArea.Castle,
-            TowerDisplayCode or DungeonDisplayCode => throw new NotSupportedException(
-                "Headless Earth play currently supports settlement entrances."),
+            TowerDisplayCode => Ultima2EarthArea.Tower,
+            DungeonDisplayCode => Ultima2EarthArea.Dungeon,
             _ => Ultima2EarthArea.Surface
         };
         if (destination == Ultima2EarthArea.Surface)
             return terrain == SignDisplayCode ? Ultima2SurfaceResult.ReadSign : Ultima2SurfaceResult.Blocked;
+        if (destination is Ultima2EarthArea.Tower or Ultima2EarthArea.Dungeon)
+            return EnterInterior(destination);
 
         settlement = LoadArea(Planet, World, destination);
         entrySquare = (X, Y);
@@ -155,14 +157,15 @@ internal sealed partial class Ultima2Surface
         }
 
         Trade.Gold -= TributePrice;
-        var award = HitPoints switch
+        var healthHundreds = PackedHealth >> 8;
+        var award = healthHundreds switch
         {
-            < 5000 => 300,
-            < 7500 => 200,
-            < 9900 => 100,
+            < 0x50 => 300,
+            < 0x75 => 200,
+            < 0x99 => 100,
             _ => 0
         };
-        HitPoints += award;
+        PackedHealth = (ushort)(PackDecimalByte(PackedAmount(healthHundreds) + award / 100) << 8 | (PackedHealth & 255));
         if (settlementText is not null)
             LastDialogue += settlementText(Ultima2SettlementMessage.TributeAward) +
                 award.ToString("D4", CultureInfo.InvariantCulture);

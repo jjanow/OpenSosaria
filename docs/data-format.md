@@ -253,6 +253,7 @@ The `rules/surface/ending-text` resource contains the victory announcements. The
 `rules/surface/vehicle-text` resource contains Board, Xit, Fire and plane launch, flight and landing messages.
 The `rules/surface/space-travel` resource contains planetary Xeno, Yako and Zabo coordinates,
 planet names and rocket command messages.
+The `rules/interiors/text` resource contains tower and dungeon command messages and spell names.
 These resources are decoded from the Program Master executable. Re-import an older module to add them.
 
 `Ultima2DosSurfaceSession.Vehicle` reports on-foot, horse, frigate, plane or rocket travel. The `IsFlying`
@@ -266,6 +267,14 @@ steer the view, and `LaunchLand` begins the landing approach when in orbit. Call
 idle poll or `PressSpaceKey()` to touch down. `Planet`, `World` and `Area` identify the current loaded map.
 Original-format saving requires the player to be on foot on the Earth surface. Snapshots retain the parked
 rocket flag and coordinates.
+
+Entering a tower or dungeon through `Step(Enter)` loads its sixteen floors and actor slots, with
+`Ultima2DosSurfaceSession.Interior` reporting floor index, facing and remaining light turns. Compass
+commands advance, retreat or rotate in the interior. Climb and Descend use the ladder on the current
+square. Cast uses the selected spell, and Magic opens a selection answered through `PressEquipmentKey()`.
+The snapshot includes all sixteen live floors and current actor slots. On returning to the exterior,
+the original-format save retains the ready spell, counts of supplies and spells, and the packed health bytes.
+Original-format saving is unavailable while inside a tower or dungeon.
 
 After a killing hit against Minax, `Ultima2DosSurfaceSession.Ending` exposes the initial victory
 event. Call `AdvanceEnding()` once per presentation event to obtain the castle-collapse redraws,
