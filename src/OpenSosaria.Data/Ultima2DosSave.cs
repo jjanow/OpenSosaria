@@ -26,7 +26,9 @@ public sealed class Ultima2DosSave
     private const int TorchesOffset = 0x2E;
     private const int KeysOffset = 0x2F;
     private const int ToolsOffset = 0x30;
+    private const int ParkedRocketOffset = 0x33;
     private const int RingQuestFlagOffset = 0x36;
+    private const int PlanetOffset = 0x37;
     private const int TimeDoorOffset = 0x38;
     private const int WeaponBankOffset = 0x40;
     private const int ArmourBankOffset = 0x60;
@@ -114,11 +116,11 @@ public sealed class Ultima2DosSave
     public int Torches => Bcd(TorchesOffset);
     public int Keys => Bcd(KeysOffset);
     public int Tools => Bcd(ToolsOffset);
-    public byte ParkedRocketFlag => bytes[0x33];
-    public byte ParkedRocketX => bytes[0x34];
-    public byte ParkedRocketY => bytes[0x35];
+    public byte ParkedRocketFlag => bytes[ParkedRocketOffset];
+    public byte ParkedRocketX => bytes[ParkedRocketOffset + 1];
+    public byte ParkedRocketY => bytes[ParkedRocketOffset + 2];
     public byte RingQuestFlag => bytes[RingQuestFlagOffset];
-    public byte Planet => bytes[0x37];
+    public byte Planet => bytes[PlanetOffset];
     public byte TimeDoorLocation => bytes[TimeDoorOffset];
     internal int TimeDoorIndex => TimeDoorLocation / 2;
     public byte TimeDoorTicks => bytes[TimeDoorOffset + 1];
@@ -179,10 +181,15 @@ public sealed class Ultima2DosSave
             Ultima2SurfaceCommand.Steal => 0x53,
             Ultima2SurfaceCommand.Fire => 0x46,
             Ultima2SurfaceCommand.LaunchLand => 0x4C,
+            Ultima2SurfaceCommand.Hyperspace => 0x48,
             _ => LastKey
         };
         record[SpawnCounterOffset] = state.SpawnCounter;
         record[RingQuestFlagOffset] = state.RingQuestFlag;
+        record[PlanetOffset] = (byte)state.Planet;
+        record[ParkedRocketOffset] = state.ParkedRocket ? (byte)1 : (byte)0;
+        record[ParkedRocketOffset + 1] = (byte)state.RocketX;
+        record[ParkedRocketOffset + 2] = (byte)state.RocketY;
         record[WeaponOffset] = (byte)state.Weapon;
         record[ArmourOffset] = (byte)state.Armour;
         for (var index = 0; index < state.PackedAttributes.Count; index++)
@@ -193,7 +200,8 @@ public sealed class Ultima2DosSave
             WriteBcd(record.Slice(KeysOffset, 1), state.Keys);
         if (state.Tools != Tools)
             WriteBcd(record.Slice(ToolsOffset, 1), state.Tools);
-        if (Planet == Ultima2Surface.Earth)
+        if (Planet == Ultima2Surface.Earth || state.Planet == Ultima2Surface.Earth ||
+            state.DoorIndex != TimeDoorIndex || state.DoorClock != TimeDoorTicks || state.DoorGround != TimeDoorGround)
         {
             record[TimeDoorOffset] = (byte)(state.DoorIndex * 2);
             record[TimeDoorOffset + 1] = state.DoorClock;

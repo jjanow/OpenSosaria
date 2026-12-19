@@ -251,12 +251,21 @@ equipment menus, labels and combat replies. The `rules/surface/exchange-text` re
 prompts and replies. The `rules/surface/steal-text` resource contains the Steal direction prompt and replies.
 The `rules/surface/ending-text` resource contains the victory announcements. The
 `rules/surface/vehicle-text` resource contains Board, Xit, Fire and plane launch, flight and landing messages.
+The `rules/surface/space-travel` resource contains planetary Xeno, Yako and Zabo coordinates,
+planet names and rocket command messages.
 These resources are decoded from the Program Master executable. Re-import an older module to add them.
 
-`Ultima2DosSurfaceSession.Vehicle` reports on-foot, horse, frigate or plane travel. The `IsFlying`
+`Ultima2DosSurfaceSession.Vehicle` reports on-foot, horse, frigate, plane or rocket travel. The `IsFlying`
 property indicates the plane's active flight loop. Compass commands change heading and advance a flight
 poll, `AdvanceFlight()` advances without new input, and `LaunchLand` attempts landing. Original-format
 save eligibility requires foot travel. A vehicle snapshot is for inspection.
+
+`Ultima2DosSurfaceSession.Space` exposes the rocket's active phase, coordinates, orbit and remaining fuel.
+In space, `Hyperspace` starts coordinate entry and `PressSpaceKey()` submits each digit. Compass commands
+steer the view, and `LaunchLand` begins the landing approach when in orbit. Call `AdvanceSpace()` for an
+idle poll or `PressSpaceKey()` to touch down. `Planet`, `World` and `Area` identify the current loaded map.
+Original-format saving requires the player to be on foot on the Earth surface. Snapshots retain the parked
+rocket flag and coordinates.
 
 After a killing hit against Minax, `Ultima2DosSurfaceSession.Ending` exposes the initial victory
 event. Call `AdvanceEnding()` once per presentation event to obtain the castle-collapse redraws,

@@ -1,6 +1,6 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2Vehicle { OnFoot, Horse, Frigate, Plane }
+public enum Ultima2Vehicle { OnFoot, Horse, Frigate, Plane, Rocket }
 
 internal enum Ultima2VehicleMessage
 {
@@ -13,6 +13,7 @@ internal sealed partial class Ultima2Surface
 {
     private const byte FrigateTile = 0x48;
     private const byte PlaneTile = 0x4C;
+    private const byte RocketTile = 0x50;
     private const int SkullKey = 9;
     private const int BrassButton = 11;
     private const int BlueTassel = 12;
@@ -26,6 +27,7 @@ internal sealed partial class Ultima2Surface
         Ultima2Vehicle.Horse => HorseTile,
         Ultima2Vehicle.Frigate => FrigateTile,
         Ultima2Vehicle.Plane => PlaneTile,
+        Ultima2Vehicle.Rocket => RocketTile,
         _ => throw new InvalidOperationException("The player is on foot.")
     };
 
@@ -50,7 +52,7 @@ internal sealed partial class Ultima2Surface
                 LastDialogue = VehicleMessage(Ultima2VehicleMessage.BoardHorse);
                 break;
             case FrigateTile >> 1:
-                // [U] The manual describes a broadside on refusal. DOS continues the ordinary world turn.
+                // The chosen DOS rule continues the ordinary world turn on refusal.
                 if (items[BlueTassel] == 0)
                     return RefuseVehicleCommand(Ultima2VehicleMessage.FrigateRefused);
                 Vehicle = Ultima2Vehicle.Frigate;
@@ -61,6 +63,12 @@ internal sealed partial class Ultima2Surface
                     return RefuseVehicleCommand(Ultima2VehicleMessage.PlaneRefused);
                 Vehicle = Ultima2Vehicle.Plane;
                 LastDialogue = VehicleMessage(Ultima2VehicleMessage.BoardPlane);
+                break;
+            case RocketTile >> 1:
+                if (items[Ankh] == 0)
+                    return RefuseSpaceCommand(Ultima2SpaceMessage.BoardRefused);
+                Vehicle = Ultima2Vehicle.Rocket;
+                LastDialogue = SpaceMessage(Ultima2SpaceMessage.BoardRocket);
                 break;
             default:
                 return RefuseVehicleCommand(Ultima2VehicleMessage.BoardWhat);

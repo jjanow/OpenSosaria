@@ -1,6 +1,6 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal, Fire, LaunchLand }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal, Fire, LaunchLand, Hyperspace }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
@@ -9,7 +9,7 @@ public enum Ultima2SurfaceResult
     AttackMissed, AttackHit, ActorKilled, ArmParalysed, MinaxRelocated, Victorious,
     NothingToGet, EmptyPile, GotWeapon, GotArmour, AwaitingOfferInput, OfferNoTarget, OfferInsufficientGold,
     OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleKey, StoleArmour, StoleWeapon,
-    Launched, Flying, Landed, LandingBlocked
+    Launched, Flying, Landed, LandingBlocked, AwaitingCoordinates, Warped, LandingApproach
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
@@ -39,7 +39,9 @@ internal sealed partial class Ultima2Surface(
     byte packedStamina = 0, byte packedWisdom = 0, Func<Ultima2ExchangeMessage, string?>? exchangeText = null,
     Func<Ultima2StealMessage, string?>? stealText = null,
     Func<Ultima2EndingMessage, string?>? endingText = null, Func<byte[]>? loadEndingMap = null, byte race = 0,
-    Func<Ultima2VehicleMessage, string?>? vehicleText = null)
+    Func<Ultima2VehicleMessage, string?>? vehicleText = null,
+    Func<int, int, Ultima2EarthArea, Ultima2SurfaceMap>? loadPlanetMap = null,
+    Ultima2SpaceRules? spaceRules = null, bool parkedRocket = false, int rocketX = 0, int rocketY = 0)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -55,7 +57,10 @@ internal sealed partial class Ultima2Surface(
     private const byte DoorDisplayCode = DoorTile >> 1;
     private const byte DoorInterval = 8;
     private const byte HorseTile = 0x44;
-    private readonly Dictionary<int, Ultima2SurfaceMap> maps = new() { [world] = loadMap(world, Ultima2EarthArea.Surface) };
+    private readonly Dictionary<(int Planet, int World), Ultima2SurfaceMap> maps = new()
+    {
+        [(planet, world)] = PrepareSurfaceMap(loadMap(world, Ultima2EarthArea.Surface), parkedRocket, rocketX, rocketY)
+    };
     private int legParalysis;
     private int armParalysis;
     private int sleep;
@@ -63,6 +68,7 @@ internal sealed partial class Ultima2Surface(
     private Ultima2SurfaceCommand? directionCommand;
 
     public int World { get; private set; } = world;
+    public int Planet { get; private set; } = planet;
     public byte RingQuestFlag { get; private set; } = ringQuestFlag;
     public int Keys { get; private set; } = keys;
     public Ultima2EarthArea Area { get; private set; }
@@ -72,7 +78,7 @@ internal sealed partial class Ultima2Surface(
     public int Food { get; private set; } = food;
     public bool IsDead { get; private set; }
     public bool IsMounted => Vehicle != Ultima2Vehicle.OnFoot;
-    public bool CanSave => !IsDead && !IsVictorious && !IsMounted && planet == Earth && Area == Ultima2EarthArea.Surface &&
+    public bool CanSave => !IsDead && !IsVictorious && !IsMounted && Planet == Earth && Area == Ultima2EarthArea.Surface &&
         directionCommand is null && EquipmentPrompt is null && OfferPrompt is null;
     public Ultima2SurfaceCommand? LastCommand { get; private set; }
     public string? LastDialogue { get; private set; }
@@ -81,7 +87,7 @@ internal sealed partial class Ultima2Surface(
     public byte DoorClock { get; private set; } = doorClock;
     public byte DoorGround { get; private set; } = doorGround;
     public IReadOnlyList<int> Items => items;
-    public Ultima2SurfaceMap Map => settlement ?? maps[World];
+    public Ultima2SurfaceMap Map => settlement ?? maps[(Planet, World)];
     public Ultima2SurfaceStatus Status => new(legParalysis, armParalysis, sleep);
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command)
@@ -90,6 +96,8 @@ internal sealed partial class Ultima2Surface(
             throw new InvalidOperationException("The player has died.");
         if (IsVictorious)
             throw new InvalidOperationException("The player has won.");
+        if (flight is not null)
+            return AdvanceSpace(command);
         if (IsFlying)
             return AdvanceFlight(command);
         if (MerchantPrompt is not null)
@@ -110,7 +118,7 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Board or Ultima2SurfaceCommand.Xit or Ultima2SurfaceCommand.Attack or
                 Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear or Ultima2SurfaceCommand.Get or
                 Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal or Ultima2SurfaceCommand.Fire or
-                Ultima2SurfaceCommand.LaunchLand => (0, 0),
+                Ultima2SurfaceCommand.LaunchLand or Ultima2SurfaceCommand.Hyperspace => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -171,7 +179,8 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Board => Board(centerTile),
                 Ultima2SurfaceCommand.Xit => Dismount(centerTile),
                 Ultima2SurfaceCommand.Fire => RefuseVehicleCommand(Ultima2VehicleMessage.FireWhat),
-                Ultima2SurfaceCommand.LaunchLand => LaunchPlane(),
+                Ultima2SurfaceCommand.LaunchLand => Vehicle == Ultima2Vehicle.Rocket ? LaunchRocket() : LaunchPlane(),
+                Ultima2SurfaceCommand.Hyperspace => RefuseSpaceCommand(Ultima2SpaceMessage.HyperWhat),
                 Ultima2SurfaceCommand.Attack => ParalysedAttack(),
                 Ultima2SurfaceCommand.Get => Get(centerTile),
                 _ => Move(dx, dy)
@@ -181,7 +190,7 @@ internal sealed partial class Ultima2Surface(
             LastCommand = command;
         }
 
-        if (!IsDead && !IsVictorious && !IsFlying)
+        if (!IsDead && !IsVictorious && !IsFlying && flight is null)
             UpdateWorld(result == Ultima2SurfaceResult.Travelled ? DoorGround : centerTile);
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }
@@ -226,6 +235,9 @@ internal sealed partial class Ultima2Surface(
         if (legParalysis != 0)
             return Ultima2SurfaceResult.Blocked;
 
+        if (Vehicle == Ultima2Vehicle.Rocket)
+            return Ultima2SurfaceResult.Blocked;
+
         if (Vehicle == Ultima2Vehicle.Frigate)
         {
             if (terrain != (WaterTile >> 1))
@@ -235,7 +247,7 @@ internal sealed partial class Ultima2Surface(
         }
 
         var foodCost = IsMounted ? MountedMoveFoodCost : MoveFoodCost;
-        if (planet == Earth && Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode &&
+        if (Planet == Earth && Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode &&
             !IsDepleted(Food, foodCost))
         {
             Travel(nextX, nextY);
@@ -268,8 +280,8 @@ internal sealed partial class Ultima2Surface(
         var destination = DoorIndex;
         if (destination >= World)
             destination++;
-        if (!maps.ContainsKey(destination))
-            maps.Add(destination, loadMap(destination, Ultima2EarthArea.Surface));
+        if (!maps.ContainsKey((Planet, destination)))
+            maps.Add((Planet, destination), LoadArea(Planet, destination, Ultima2EarthArea.Surface));
 
         Map.SetCell(doorX, doorY, DoorGround);
         World = destination;
@@ -294,7 +306,7 @@ internal sealed partial class Ultima2Surface(
             if (IsDead)
                 return;
         }
-        if (onSurface && planet == Earth)
+        if (onSurface && Planet == Earth)
             UpdateTimeDoor();
         if (legParalysis > 0)
             legParalysis--;
@@ -351,4 +363,7 @@ internal sealed partial class Ultima2Surface(
 
     private static int Wrap(int coordinate) => coordinate & (Ultima2SurfaceMap.Width - 1);
     private static int DisplayCode(byte tile) => (tile >> 1) & 0x7E;
+
+    private Ultima2SurfaceMap LoadArea(int destinationPlanet, int destinationWorld, Ultima2EarthArea area) =>
+        loadPlanetMap is null ? loadMap(destinationWorld, area) : loadPlanetMap(destinationPlanet, destinationWorld, area);
 }

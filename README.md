@@ -49,10 +49,10 @@ Deliberate departures from the DOS edition are listed in the [differences log](d
 three disks into a separate directory. The importer verifies the Program Master executable as an
 edition identifier and reads the maps, actors, dialogue, player record and CGA artwork from those
 directories. Headless sessions cover character creation, Earth travel on foot, horseback, by frigate and plane, time doors,
-settlement dialogue and commerce, surface combat and equipment, Get, Steal, and Offer exchanges including
-Enilno and the ring quest with its flag from a prepared Planet X state. Defeating Minax starts the
+rocket launch, hyperspace, travel to the nine other planets and return to Earth, settlement dialogue and commerce,
+surface combat and equipment, Get, Steal, and Offer exchanges including Enilno and the Planet X ring quest. Defeating Minax starts the
 castle-collapse and scrolling Earth victory sequence through the headless ending frame API.
-Re-import an older module to add the combat, equipment, exchange, Steal, ending and vehicle text.
+Re-import an older module to add the combat, equipment, exchange, Steal, ending, vehicle and space travel data.
 The full game and graphical client are in development.
 
 ```sh

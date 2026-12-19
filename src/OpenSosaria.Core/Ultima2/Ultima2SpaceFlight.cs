@@ -1,0 +1,145 @@
+namespace OpenSosaria.Core;
+
+public readonly record struct Ultima2SpaceCoordinates(int Xeno, int Yako, int Zabo);
+
+public enum Ultima2SpacePhase { Orbit, HyperspaceInput, Landing }
+
+public sealed record Ultima2SpaceState(Ultima2SpacePhase Phase, Ultima2SpaceCoordinates Coordinates,
+    int OrbitPlanet, int Fuel, int DigitsEntered, (int X, int Y) ViewCenter, bool OffCourse);
+
+internal enum Ultima2SpaceMessage
+{
+    BoardRocket, BoardRefused, LaunchRefused, LaunchRocket, Exploded, HyperWhat, NoFuel,
+    Xeno, Yako, Zabo, Warp, OffCourse, Sun, DeepSpace, Orbit, LandingRequested, LandingDenied,
+    LandingApproach, Left, Right, Climb, Dive
+}
+
+public sealed record Ultima2SpaceRules(Ultima2SpaceCoordinates[] Planets, Dictionary<string, string> Messages,
+    string[] PlanetNames)
+{
+    internal string? Message(Ultima2SpaceMessage message) => Messages.GetValueOrDefault(message.ToString());
+}
+
+/// <summary>The independent DOS starfield determines the navigation error after a warp.</summary>
+internal sealed class Ultima2SpaceFlight
+{
+    internal const int DeepSpace = 10;
+    private const int StarCount = 64;
+    private const int Width = 256;
+    private const int Height = 128;
+    private readonly Func<byte> worldRandom;
+    private readonly (int X, int Y)[] stars = new (int, int)[StarCount];
+    private int firstRandom;
+    private int secondRandom;
+    private bool tonePlaying;
+    private int toneCountdown;
+    public Ultima2SpaceCoordinates Coordinates { get; private set; }
+    public int OrbitPlanet { get; set; }
+    public bool OffCourse { get; private set; }
+    public Ultima2SpacePhase Phase { get; set; }
+    public int DigitsEntered { get; private set; }
+    public (int X, int Y) ViewCenter { get; private set; } = (Width / 2, Height / 2);
+
+    public Ultima2SpaceFlight(Ultima2SpaceCoordinates origin, Func<byte> worldRandom)
+    {
+        this.worldRandom = worldRandom;
+        Coordinates = origin;
+        ResetRandom();
+        for (var i = stars.Length - 1; i >= 0; i--)
+            stars[i] = NewStar();
+    }
+
+    public void ResetHeading() => ViewCenter = (Width / 2, Height / 2);
+
+    public void Steer(Ultima2SurfaceCommand command) => ViewCenter = command switch
+    {
+        Ultima2SurfaceCommand.North => (Width / 2, 16),
+        Ultima2SurfaceCommand.South => (Width / 2, 111),
+        Ultima2SurfaceCommand.East => (223, Height / 2),
+        Ultima2SurfaceCommand.West => (32, Height / 2),
+        _ => (Width / 2, Height / 2)
+    };
+
+    public void BeginCoordinates()
+    {
+        ResetHeading();
+        DigitsEntered = 0;
+        Phase = Ultima2SpacePhase.HyperspaceInput;
+    }
+
+    public void EnterDigit(int digit)
+    {
+        Coordinates = DigitsEntered switch
+        {
+            0 => Coordinates with { Xeno = digit },
+            1 => Coordinates with { Yako = digit },
+            2 => Coordinates with { Zabo = digit },
+            _ => throw new InvalidOperationException("All coordinates are entered.")
+        };
+        DigitsEntered++;
+    }
+
+    public void Warp(int fuel, bool initialLaunch)
+    {
+        ResetHeading();
+        if (!initialLaunch)
+        {
+            ResetRandom();
+            Poll(126);
+            ResetRandom();
+            Poll(64);
+        }
+        ResetRandom();
+        Poll(128, varyTone: false);
+        ResetRandom();
+        Poll(128, varyTone: false);
+        tonePlaying = true;
+        toneCountdown = 1;
+        Poll(63);
+
+        // [U] DOS tests the low two bits of its packed decimal fuel count.
+        OffCourse = (fuel % 10 & 3) == 3;
+        if (OffCourse)
+            Coordinates = new(NextRandom() & 7, NextRandom() & 7, NextRandom() & 7);
+        Phase = Ultima2SpacePhase.Orbit;
+    }
+
+    public void Poll(int count = 1, bool varyTone = true)
+    {
+        for (var frame = 0; frame < count; frame++)
+        for (var i = 0; i < stars.Length; i++)
+        {
+            var (x, y) = stars[i];
+            x = MoveOutward(x, ViewCenter.X);
+            y = MoveOutward(y, ViewCenter.Y);
+            stars[i] = (uint)x < Width && (uint)y < Height ? (x, y) : NewStar();
+            if (varyTone && --toneCountdown == 0)
+                ChangeTone();
+        }
+    }
+
+    // The DOS speaker's random note selection advances the game's general random stream,
+    // even with sound muted. Keep those draws in sync with the starfield polls.
+    private void ChangeTone()
+    {
+        tonePlaying = !tonePlaying;
+        if (tonePlaying)
+            _ = worldRandom();
+        toneCountdown = tonePlaying ? 24 : 224;
+    }
+
+    private static int MoveOutward(int position, int center) => position >= center
+        ? position + (position - center) / 16 + 1
+        : position - (center - position - 1) / 16 - 1;
+
+    private (int X, int Y) NewStar() => (NextRandom(), NextRandom() & (Height - 1));
+
+    private void ResetRandom() => (firstRandom, secondRandom) = (59, 103);
+
+    private int NextRandom()
+    {
+        var sum = firstRandom + 9;
+        (firstRandom, secondRandom) = ((sum + secondRandom + (sum >> 8)) & 255, firstRandom);
+        return firstRandom;
+    }
+}

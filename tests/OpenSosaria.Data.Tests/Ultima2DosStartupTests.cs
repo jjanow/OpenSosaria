@@ -206,6 +206,108 @@ public sealed class Ultima2DosStartupTests : IDisposable
     }
 
     [Fact]
+    public void RocketFlightLinksTheGalacticMapsAndReturnsToEarthsAftermath()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x2C] = 5;
+        original[0xA7] = 1;
+        original[0xAF] = 8;
+        original[0x39] = 6;
+        var module = LoadModule(0x50, withSpaceRules: true);
+        var live = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default, 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal("BoardRocket", live.LastDialogue);
+        Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.False(live.CanSave);
+        Assert.Equal(10, live.Space!.OrbitPlanet);
+        Assert.Equal(Ultima2SurfaceResult.LandingBlocked, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Warp("134");
+        Assert.Equal(4, live.Space!.OrbitPlanet);
+        Land();
+        Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.Galactic, 4, 0), live.Snapshot().MapId);
+        Assert.Equal(0xF0, live.Snapshot().Map.Cell(7, 12));
+        Assert.Equal(4, live.Planet);
+        Assert.Equal(1, live.Snapshot().Character.ParkedRocketFlag);
+        Assert.Equal((1, 8), ((int)live.Snapshot().Character.ParkedRocketX, (int)live.Snapshot().Character.ParkedRocketY));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.False(live.CanSave);
+        Assert.Equal(0x50, live.Snapshot().Map.Cell(1, 8));
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Warp("666");
+        Land();
+        Assert.Equal(0, live.Planet);
+        Assert.Equal(4, live.World);
+        Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 4, 0), live.Snapshot().MapId);
+        Assert.Equal(0x60, live.Snapshot().Map.Cell(7, 12));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.True(live.CanSave);
+        var saved = live.Snapshot();
+        Assert.Equal(0, saved.Character.ParkedRocketFlag);
+        Assert.Equal(0, saved.Character.Planet);
+        Assert.Equal(4, saved.Character.ItemAmount(15));
+        Assert.Equal(40_000, saved.Character.FoodHundredths);
+        Assert.Equal(0x50, saved.Map.Cell(1, 8));
+        var resumed = saved.BeginSurface(default);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, resumed.Step(Ultima2SurfaceCommand.Board));
+
+        void Warp(string digits)
+        {
+            Assert.Equal(Ultima2SurfaceResult.AwaitingCoordinates, live.Step(Ultima2SurfaceCommand.Hyperspace));
+            Assert.Equal(Ultima2SurfaceResult.AwaitingCoordinates, live.PressSpaceKey(digits[0]));
+            Assert.Equal(Ultima2SurfaceResult.AwaitingCoordinates, live.PressSpaceKey(digits[1]));
+            Assert.Equal(Ultima2SurfaceResult.Warped, live.PressSpaceKey(digits[2]));
+        }
+
+        void Land()
+        {
+            Assert.Equal(Ultima2SurfaceResult.LandingApproach, live.Step(Ultima2SurfaceCommand.LaunchLand));
+            foreach (var y in new[] { 2, 4, 6 })
+            {
+                Assert.Equal(Ultima2SurfaceResult.LandingApproach, live.AdvanceSpace());
+                Assert.Equal((0, y), live.Position);
+            }
+            Assert.Equal(Ultima2SurfaceResult.Landed, live.PressSpaceKey(' '));
+            Assert.Equal((1, 8), live.Position);
+            Assert.Equal(Ultima2Vehicle.Rocket, live.Vehicle);
+            Assert.Null(live.Space);
+        }
+    }
+
+    [Fact]
+    public void PlanetXSettlementExitRestoresTheParkedRocket()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = original[0x37] = 9;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x33] = 1;
+        original[0x34] = 19;
+        original[0x35] = 20;
+        original[0xA7] = 1;
+        var live = new Ultima2DosStartup(LoadModule(withSettlementActors: true, withSpaceRules: true),
+            new Ultima2DosSave(original)).Play().BeginSurface(default, 255);
+
+        Assert.Equal(0x50, live.Snapshot().Map.Cell(19, 20));
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2SurfaceResult.Left, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal((20, 20), live.Position);
+        Assert.Equal(0x50, live.Snapshot().Map.Cell(19, 20));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.West));
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Equal("LaunchRefused", live.LastDialogue);
+        Assert.Null(live.Space);
+    }
+
+    [Fact]
     public void SurfaceCombatAndEquipmentRoundTripThePlayerRecord()
     {
         var original = new byte[384];
@@ -659,7 +761,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
 
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
         bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130,
-        bool withStealText = false, bool withEnding = false, bool withVehicleText = false)
+        bool withStealText = false, bool withEnding = false, bool withVehicleText = false, bool withSpaceRules = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -736,6 +838,16 @@ public sealed class Ultima2DosStartupTests : IDisposable
                 message => message.ToString());
             Add(Ultima2DosModule.VehicleTextKey, "vehicle-text", lines);
         }
+        if (withSpaceRules)
+        {
+            var lines = Enum.GetValues<Ultima2SpaceMessage>().ToDictionary(message => message.ToString(), message => message.ToString());
+            var coordinates = Enumerable.Range(0, 10).Select(id => new Ultima2SpaceCoordinates(id, 0, id)).ToArray();
+            coordinates[0] = new(6, 6, 6);
+            coordinates[4] = new(1, 3, 4);
+            coordinates[9] = new(9, 9, 9);
+            Add(Ultima2DosModule.SpaceRulesKey, "space-rules", new Ultima2SpaceRules(coordinates, lines,
+                Enumerable.Range(0, 10).Select(id => $"Planet {id}").ToArray()));
+        }
         Write("module.json", new
         {
             formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
@@ -751,6 +863,8 @@ public sealed class Ultima2DosStartupTests : IDisposable
             var cells = new byte[64 * 64];
             cells[y * 64 + x] = tile;
             cells[y * 64 + x + 1] = 8;
+            if (withSpaceRules && map.World == 4 && map.Area == 0)
+                cells[8 * 64 + 1] = 8;
             if (withSettlementActors && map.Area == (int)Ultima2EarthArea.Castle)
             {
                 cells[62 * 64 + 30] = 0xA0;

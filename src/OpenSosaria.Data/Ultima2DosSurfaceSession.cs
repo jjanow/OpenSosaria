@@ -21,19 +21,20 @@ public sealed class Ultima2DosSurfaceSession
         var supportedWorld = player.Planet switch
         {
             Ultima2Surface.Earth => player.World < Ultima2DosModule.EarthEraCount,
-            Ultima2Surface.PlanetX => player.World == Ultima2Surface.PlanetX,
+            >= 1 and <= Ultima2Surface.PlanetX => player.World == player.Planet,
             _ => false
         };
         if (player.IsEmpty || !supportedWorld || player.Area != 0 ||
             start.MapId != Ultima2DosMapId.ForPlayer(player.Planet, player.World, player.Area))
-            throw new InvalidOperationException("Surface play needs an on-foot Earth or Planet X player state.");
+            throw new InvalidOperationException("Surface play needs an on-foot planetary player state.");
         if (player.X >= Ultima2SurfaceMap.Width || player.Y >= Ultima2SurfaceMap.Width ||
-            (player.Planet == Ultima2Surface.Earth && player.TimeDoorLocation is not (0 or 2 or 4 or 6)))
-            throw new InvalidDataException("Invalid position or time-door selector in the Player Disk.");
-        if (player.Planet == Ultima2Surface.Earth && !module.HasTimeDoors)
+            player.ParkedRocketFlag != 0 && (player.ParkedRocketX >= Ultima2SurfaceMap.Width || player.ParkedRocketY >= Ultima2SurfaceMap.Width) ||
+            ((player.Planet == Ultima2Surface.Earth || module.HasSpaceRules) && player.TimeDoorLocation is not (0 or 2 or 4 or 6)))
+            throw new InvalidDataException("Invalid position, rocket position or time-door selector in the Player Disk.");
+        if ((player.Planet == Ultima2Surface.Earth || module.HasSpaceRules) && !module.HasTimeDoors)
             throw new InvalidDataException("Re-import the Sierra DOS module to add the Earth time-door data.");
 
-        var timeDoors = player.Planet == Ultima2Surface.Earth
+        var timeDoors = module.HasTimeDoors
             ? module.TimeDoors().Select(era => era.Select(door => (door.X, door.Y)).ToArray()).ToArray()
             : [];
         var random = new Ultima2DosRandom(randomSeed);
@@ -46,7 +47,7 @@ public sealed class Ultima2DosSurfaceSession
         var vehicleText = module.VehicleText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
-            player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
+            player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadInitialMap, timeDoors, random.Next,
             player.TradeState(), merchantText is null ? null : merchantText.Message,
             planet: player.Planet, ringQuestFlag: player.RingQuestFlag, playerName: player.Name,
             settlementText: settlementText is null ? null : message => settlementText[message.ToString()], keys: player.Keys,
@@ -57,11 +58,14 @@ public sealed class Ultima2DosSurfaceSession
             stealText: stealText is null ? null : message => stealText[message.ToString()],
             endingText: endingText is null ? null : message => endingText[message.ToString()],
             loadEndingMap: LoadEndingMap, race: player.Race,
-            vehicleText: vehicleText is null ? null : message => vehicleText[message.ToString()]);
+            vehicleText: vehicleText is null ? null : message => vehicleText[message.ToString()],
+            loadPlanetMap: LoadMap, spaceRules: module.SpaceRules(), parkedRocket: player.ParkedRocketFlag != 0,
+            rocketX: player.ParkedRocketX, rocketY: player.ParkedRocketY);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
     public int World => surface.World;
+    public int Planet => surface.Planet;
     public Ultima2EarthArea Area => surface.Area;
     public int HitPoints => surface.HitPoints;
     public int FoodHundredths => surface.Food;
@@ -74,6 +78,7 @@ public sealed class Ultima2DosSurfaceSession
     public bool IsMounted => surface.IsMounted;
     public Ultima2Vehicle Vehicle => surface.Vehicle;
     public bool IsFlying => surface.IsFlying;
+    public Ultima2SpaceState? Space => surface.Space;
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;
     public bool IsDead => surface.IsDead;
@@ -91,6 +96,12 @@ public sealed class Ultima2DosSurfaceSession
 
     /// <summary>Advances the airborne plane one poll with no new key.</summary>
     public Ultima2SurfaceResult AdvanceFlight() => surface.AdvanceFlight();
+
+    /// <summary>Advances a rocket's space or landing poll with no input.</summary>
+    public Ultima2SurfaceResult AdvanceSpace() => surface.AdvanceSpace();
+
+    /// <summary>Enters a hyperspace digit, or acknowledges touchdown during a landing approach.</summary>
+    public Ultima2SurfaceResult PressSpaceKey(char key) => surface.AdvanceSpace(key: key);
 
     /// <summary>Answers a pending shop prompt. Ordinary movement commands wait until the transaction ends.</summary>
     public Ultima2SurfaceResult PressMerchantKey(char key) => surface.PressMerchantKey(key);
@@ -113,16 +124,23 @@ public sealed class Ultima2DosSurfaceSession
         var map = surface.Map;
         var actors = map.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
             actor.Tile, actor.Ground, actor.Selector, actor.DeltaX, actor.DeltaY)).ToArray();
-        return new Ultima2DosStart(start.Character.WithSurface(surface), MapId(World, Area),
+        return new Ultima2DosStart(start.Character.WithSurface(surface), MapId(Planet, World, Area),
             new Ultima2DosMap(Ultima2SurfaceMap.Width, Ultima2SurfaceMap.Width, 1, (byte[])map.Cells.Clone()),
             actors) { Module = module };
     }
 
-    private Ultima2SurfaceMap LoadMap(int world, Ultima2EarthArea area)
+    private Ultima2SurfaceMap LoadInitialMap(int world, Ultima2EarthArea area) =>
+        ConvertMap(start.MapId, start.Map, start.Actors, area);
+
+    private Ultima2SurfaceMap LoadMap(int planet, int world, Ultima2EarthArea area)
     {
-        var id = MapId(world, area);
-        var map = id == start.MapId ? start.Map : module.Map(id);
-        var actors = id == start.MapId ? start.Actors : module.Actors(id);
+        var id = MapId(planet, world, area);
+        return ConvertMap(id, module.Map(id), module.Actors(id), area);
+    }
+
+    private Ultima2SurfaceMap ConvertMap(Ultima2DosMapId id, Ultima2DosMap map,
+        IReadOnlyList<Ultima2DosActor> actors, Ultima2EarthArea area)
+    {
         if (actors.Any(actor => actor.IsOccupied &&
                 (actor.X >= Ultima2SurfaceMap.Width || actor.Y >= Ultima2SurfaceMap.Width)))
             throw new InvalidDataException("A surface or settlement actor is outside the map.");
@@ -133,8 +151,8 @@ public sealed class Ultima2DosSurfaceSession
             dialogue?.Line(actor.Selector - FirstDialogueSelector))).ToArray());
     }
 
-    private Ultima2DosMapId MapId(int world, Ultima2EarthArea area) =>
-        Ultima2DosMapId.ForPlayer(start.Character.Planet, world, (int)area);
+    private static Ultima2DosMapId MapId(int planet, int world, Ultima2EarthArea area) =>
+        Ultima2DosMapId.ForPlayer(planet, world, (int)area);
 
     private byte[] LoadEndingMap()
     {

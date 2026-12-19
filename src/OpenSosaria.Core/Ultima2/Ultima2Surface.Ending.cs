@@ -72,9 +72,9 @@ internal sealed partial class Ultima2Surface
         var center = firstScroll ? (X: 0, Y: 0) : frame.Center;
         if (firstScroll)
         {
-            endingWorldCells = planet == Earth && maps.TryGetValue(EndingWorld, out var visitedWorld)
+            endingWorldCells = maps.TryGetValue((Earth, EndingWorld), out var visitedWorld)
                 ? visitedWorld.Cells
-                : loadEndingMap?.Invoke() ?? loadMap(EndingWorld, Ultima2EarthArea.Surface).Cells;
+                : loadEndingMap?.Invoke() ?? LoadArea(Earth, EndingWorld, Ultima2EarthArea.Surface).Cells;
             LastDialogue = endingText?.Invoke(Ultima2EndingMessage.Completion);
         }
 

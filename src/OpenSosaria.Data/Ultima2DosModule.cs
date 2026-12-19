@@ -126,6 +126,8 @@ public sealed class Ultima2DosModule
     internal const string EndingTextPath = "data/surface-ending-text.json";
     internal const string VehicleTextKey = "rules/surface/vehicle-text";
     internal const string VehicleTextPath = "data/surface-vehicle-text.json";
+    internal const string SpaceRulesKey = "rules/surface/space-travel";
+    internal const string SpaceRulesPath = "data/space-travel.json";
     internal const int EarthEraCount = 5;
     internal const int TimeDoorsPerEra = 4;
     internal const string MonsterKey = "image/dos/dungeon-monsters";
@@ -210,6 +212,19 @@ public sealed class Ultima2DosModule
     internal bool HasStealText => data.Contains(StealTextKey);
     internal bool HasEndingText => data.Contains(EndingTextKey);
     internal bool HasVehicleText => data.Contains(VehicleTextKey);
+    internal bool HasSpaceRules => data.Contains(SpaceRulesKey);
+
+    internal Ultima2SpaceRules? SpaceRules() => HasSpaceRules ? data.Read(SpaceRulesKey, resource =>
+    {
+        var rules = Deserialize<Ultima2SpaceRules>(resource);
+        if (rules.Planets.Length != 10 || rules.PlanetNames.Length != rules.Planets.Length ||
+            rules.Planets.Distinct().Count() != rules.Planets.Length ||
+            rules.Planets.Any(p => p.Xeno is < 0 or > 9 || p.Yako is < 0 or > 9 || p.Zabo is < 0 or > 9) ||
+            rules.PlanetNames.Any(string.IsNullOrEmpty) ||
+            Enum.GetValues<Ultima2SpaceMessage>().Any(message => rules.Message(message) is null))
+            throw new InvalidDataException("Invalid Ultima II DOS space travel data.");
+        return rules;
+    }) : null;
 
     internal Dictionary<string, string>? VehicleText() => HasVehicleText ? data.Read(VehicleTextKey, resource =>
     {

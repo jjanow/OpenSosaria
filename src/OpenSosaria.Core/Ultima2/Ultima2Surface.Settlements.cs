@@ -58,7 +58,7 @@ internal sealed partial class Ultima2Surface
         if (destination == Ultima2EarthArea.Surface)
             return terrain == SignDisplayCode ? Ultima2SurfaceResult.ReadSign : Ultima2SurfaceResult.Blocked;
 
-        settlement = loadMap(World, destination);
+        settlement = LoadArea(Planet, World, destination);
         entrySquare = (X, Y);
         Area = destination;
         (X, Y) = (SettlementEntryX, SettlementEntryY);
@@ -67,6 +67,8 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult LeaveSettlement()
     {
+        if (Planet != Earth)
+            maps[(Planet, World)] = PrepareSurfaceMap(LoadArea(Planet, World, Ultima2EarthArea.Surface), ParkedRocket, RocketX, RocketY);
         settlement = null;
         Area = Ultima2EarthArea.Surface;
         (X, Y) = entrySquare;
@@ -86,7 +88,7 @@ internal sealed partial class Ultima2Surface
         var actor = actors[slot];
         if (actor.Selector >= FirstDialogueActor)
         {
-            if (planet == PlanetX && Area == Ultima2EarthArea.Castle && actor.Selector == RingQuestActor)
+            if (Planet == PlanetX && Area == Ultima2EarthArea.Castle && actor.Selector == RingQuestActor)
                 RingQuestFlag = 1;
             if (actor.Dialogue is not { } dialogue)
                 return NoResponse();
