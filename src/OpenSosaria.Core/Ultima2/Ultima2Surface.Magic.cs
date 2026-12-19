@@ -20,8 +20,8 @@ internal sealed partial class Ultima2Surface
     private Ultima2SurfaceResult CastSpell()
     {
         LastDialogue = interiorText?.Invoke(Ultima2InteriorMessage.Cast) + spellName?.Invoke(Spell);
-        // [U] The manual restricts casting by location and profession. DOS allows the attempt
-        // with either casting item, and spends the spell even when the location is invalid.
+        // The settled manual rule restricts casting by location and profession. DOS comparisons
+        // can allow the attempted cast and outdoor spell consumption.
         if (InteriorMap is null && !choices.ConsumeOutdoorSpells ||
             !choices.AllowUnrestrictedMagic && !CanCastSchool())
             return MagicFailed();
@@ -32,8 +32,8 @@ internal sealed partial class Ultima2Surface
         Trade.Spells[Spell - 1]--;
         if (InteriorMap is null)
             return MagicFailed();
-        // [U] The manual describes Wisdom as affecting spell success. No such check exists
-        // in the decoded DOS Cast routine; every spell retains its observed failure conditions.
+        // [?] Research the manual's Wisdom success rule in other editions. The decoded DOS spell
+        // effects retain their observed failure conditions.
         return Spell switch
         {
             1 => MagicalLight(),

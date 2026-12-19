@@ -14,7 +14,7 @@ internal sealed partial class Ultima2Surface
             StealProbe(dx, dy, 2) != MerchantTile)
             return FailedSteal();
 
-        // [U] The manual credits Agility. The retail DOS routine tests only profession and random bytes.
+        // [?] Research the manual's Agility rule in other editions. DOS tests profession and random bytes.
         if (Trade.Profession != ThiefProfession && random() >= StealRollLimit || random() >= StealRollLimit ||
             Map.Actors[0].Selector == PursuingActor || Y >= ShopQuadrant)
             return FailedSteal();

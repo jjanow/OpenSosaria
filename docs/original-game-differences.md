@@ -6,6 +6,23 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-19, Ultima II spell casting.** Sierra IBM DOS permits any profession to attempt a stocked spell
+  with a wand or staff, and can consume spells outdoors before failing. The OpenSosaria Client restricts
+  casting to clerics and wizards in towers and dungeons, enforces their spell schools, and refuses outdoor
+  casting before consuming a spell, following the manual. These restrictions are active in normal play.
+- **2026-12-19, Ultima II mounted swamp travel.** Sierra IBM DOS deducts five hit points and 0.38 food
+  when a horse or grounded plane attempts to enter swamp, then rejects the step. The OpenSosaria
+  Client accepts the step with the same costs if the player survives and is able to move.
+  This rule is active in normal play.
+- **2026-12-19, Ultima II time door opening.** Sierra IBM DOS opens a scheduled time door on eligible
+  terrain occupied by the player. The OpenSosaria Client keeps that square closed during the scheduled
+  opening, following the manual. This rule is active in normal play.
+- **2026-12-19, Ultima II death at zero.** Sierra IBM DOS can leave a character alive when a subtraction
+  brings food or hit points to exactly zero. The OpenSosaria Client ends the game at zero, following
+  the manual. This rule is active in normal play.
+- **2026-12-19, Ultima II Pass food.** Sierra IBM DOS charges 0.10 food when the player passes with Space
+  and no food when passing with P. The OpenSosaria Client charges 0.10 for either surface Pass key,
+  following the manual's equivalent commands. This rule is active in normal play.
 - **2026-12-19, Ultima II Negate.** Sierra IBM DOS spends a strange coin and blocks ordinary exterior
   pursuit movement for 20 exterior turns. OpenSosaria follows the manual's distance rule, freezing
   creatures more than one square away, including wandering townsfolk and interior monsters, for 20

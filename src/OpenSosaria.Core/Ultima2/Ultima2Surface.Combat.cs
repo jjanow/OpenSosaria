@@ -104,12 +104,12 @@ internal sealed partial class Ultima2Surface
 
         if (!firing && Area != Ultima2EarthArea.Surface)
         {
-            // [U] The manual says the guards respond to an attack. DOS alerts them on a hit.
+            // TODO: Alert guards on missed attacks too, as settled in the surface combat spec.
             AlertGuards(slot);
         }
 
         var actor = actors[slot];
-        // [U] DOS uses this damage for every target. The manual describes some impervious creatures.
+        // The settled DOS rule uses this damage calculation for every target.
         var damage = firing ? random() | CannonDamageBit :
             unchecked((byte)(Weapon * AttackingWeaponDamage + packedAttributes[(int)Ultima2Attribute.Strength])) / 4;
         if (!firing)

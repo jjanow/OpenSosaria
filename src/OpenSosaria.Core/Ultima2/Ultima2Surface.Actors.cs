@@ -74,7 +74,7 @@ internal sealed partial class Ultima2Surface
                 items[item]--;
         }
         var roll = random();
-        // [U] The manual describes Stamina as defence. The surface routine tests the equipped armour ID.
+        // [?] Research the manual's Stamina defence rule in other editions. DOS uses the armour ID.
         if (roll >= 128 || (roll & 7) < Armour)
             return damage;
 
