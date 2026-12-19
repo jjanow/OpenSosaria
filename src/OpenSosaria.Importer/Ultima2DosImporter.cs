@@ -66,6 +66,10 @@ public static partial class Ultima2DosImporter
     {
         Resources = [.. ManifestWithExchangeText.Resources, new ResourceIndex(StealTextKey, StealTextPath)]
     };
+    private static readonly ModuleManifest ManifestWithEndingText = ManifestWithStealText with
+    {
+        Resources = [.. ManifestWithStealText.Resources, new ResourceIndex(EndingTextKey, EndingTextPath)]
+    };
     private static readonly PackManifest Pack = new("rules", IndexFor(Catalog.Where(file => file.Scope == PackId)),
         new Dictionary<string, string>());
 
@@ -98,7 +102,8 @@ public static partial class Ultima2DosImporter
         output.Add(CombatTextPath, Json(DecodeCombatText(program)));
         output.Add(ExchangeTextPath, Json(DecodeExchangeText(program)));
         output.Add(StealTextPath, Json(DecodeStealText(program)));
-        output.Add(ManifestPath, Json(ManifestWithStealText));
+        output.Add(EndingTextPath, Json(DecodeEndingText(program)));
+        output.Add(ManifestPath, Json(ManifestWithEndingText));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
@@ -110,7 +115,8 @@ public static partial class Ultima2DosImporter
     {
         var files = new RetailModuleFiles(moduleDirectory);
         var module = Ultima2DosModule.Load(moduleDirectory);
-        var manifest = module.HasStealText ? ManifestWithStealText : module.HasExchangeText ? ManifestWithExchangeText :
+        var manifest = module.HasEndingText ? ManifestWithEndingText :
+            module.HasStealText ? ManifestWithStealText : module.HasExchangeText ? ManifestWithExchangeText :
             module.HasCombatText ? ManifestWithCombatText :
             module.HasSettlementText ? ManifestWithSettlementText :
             module.HasMerchantText ? ManifestWithMerchants : module.HasTimeDoors ? ManifestWithTimeDoors : Manifest;
@@ -122,6 +128,7 @@ public static partial class Ultima2DosImporter
         module.CombatText();
         module.ExchangeText();
         module.StealText();
+        module.EndingText();
         RequireJson(files.ReadJson<PackManifest>(PackPath), Pack, "DOS pack");
         var sources = files.ReadJson<SourceManifest>(SourcePath);
         if (sources is not { Platform: "dos", Release: Release, Adapter: Adapter, ImporterVersion: Version } ||
@@ -203,6 +210,8 @@ public static partial class Ultima2DosImporter
             RequireJson(module.ExchangeText(), DecodeExchangeText(program), "surface exchange text");
         if (module.HasStealText)
             RequireJson(module.StealText(), DecodeStealText(program), "surface Steal text");
+        if (module.HasEndingText)
+            RequireJson(module.EndingText(), DecodeEndingText(program), "ending text");
         return Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
             file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToArray();
     }

@@ -29,7 +29,7 @@ internal sealed partial class Ultima2Surface
     public int Experience { get; private set; } = combat.Experience;
     public int Torches { get; private set; } = combat.Torches;
     public int Tools { get; private set; } = combat.Tools;
-    public bool IsVictorious { get; private set; }
+    public bool IsVictorious => Ending is not null;
     public Ultima2EquipmentPrompt? EquipmentPrompt { get; private set; }
 
     private Ultima2SurfaceResult BeginEquipment(Ultima2SurfaceCommand command)
@@ -130,7 +130,7 @@ internal sealed partial class Ultima2Surface
         if (actor.Tile == MinaxTile)
         {
             // The original transfers to its ending before clearing the actor or granting loot.
-            IsVictorious = true;
+            BeginEnding();
             return Ultima2SurfaceResult.Victorious;
         }
 

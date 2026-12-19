@@ -151,6 +151,13 @@ public static partial class Ultima2DosImporter
             StringComparer.Ordinal);
     }
 
+    private static Dictionary<string, string> DecodeEndingText(byte[] program) => new(StringComparer.Ordinal)
+    {
+        ["Death"] = ReadProgramText(program, 0x70F9),
+        ["StrangeForce"] = ReadProgramText(program, 0x7164),
+        ["Completion"] = ReadProgramText(program, 0x719C) + ReadProgramText(program, 0x71FB)
+    };
+
     private static string[] ReadProgramTextBank(byte[] program, int address, int first, int count)
     {
         var strings = new string[count];

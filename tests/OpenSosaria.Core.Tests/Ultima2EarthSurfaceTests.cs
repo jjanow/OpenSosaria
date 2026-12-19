@@ -758,6 +758,79 @@ public sealed class Ultima2EarthSurfaceTests
         }
     }
 
+    [Fact]
+    public void MinaxEndingCollapsesTheCastleAndScrollsTheFreshWorldWithoutTurns()
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x20);
+        var castle = NewMap();
+        castle.SetCell(32, 62, 0x40);
+        castle.Actors[31] = new(32, 62, 20, 0x40, 8, 0x84, 0, 0);
+        var future = NewMap();
+        future.SetCell(55, 60, 0x74);
+        future.SetCell(0, 1, 0x40);
+        var collapse = false;
+        var rolls = 0;
+        byte Roll()
+        {
+            if (!collapse)
+                return 0;
+            var index = rolls++;
+            return (byte)(index % 2 == 0 ? 128 + index / 2 % 64 : 64 + index / 128);
+        }
+
+        var live = Start(map, settlement: castle, otherMap: future, random: Roll,
+            combat: new(0x35, 0x35, 4, 0, 0, 0));
+        Assert.Throws<InvalidOperationException>(() => live.AdvanceEnding());
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(Ultima2SurfaceResult.Victorious, live.Step(Ultima2SurfaceCommand.East));
+        var actors = live.Map.Actors.ToArray();
+        var clocks = (live.Status, live.Food, live.HitPoints, live.DoorClock, live.SpawnCounter);
+        Assert.Equal(Ultima2EndingPhase.Collapse, live.Ending!.Phase);
+        Assert.Equal(0, live.Ending.RubbleBatches);
+        Assert.Null(live.Ending.DisplayCodes);
+        collapse = true;
+
+        for (var batch = 1; batch <= 64; batch++)
+        {
+            var frame = live.AdvanceEnding();
+            Assert.Equal(Ultima2EndingPhase.Collapse, frame.Phase);
+            Assert.Equal(batch, frame.RubbleBatches);
+            Assert.Equal(batch * 128, rolls);
+            Assert.Equal(Ultima2EndingSound.Rubble, frame.Sound);
+            Assert.Equal((31, 62), frame.Center);
+            Assert.Equal(0x78, frame.DisplayCodes![109]);
+            Assert.Equal(4, frame.DisplayCodes[199]);
+            Assert.Equal(0x74, live.Map.Cell(0, batch - 1));
+        }
+        Assert.All(live.Map.Cells, tile => Assert.Equal(0x74, tile));
+        Assert.Equal(actors, live.Map.Actors);
+        var force = live.AdvanceEnding();
+        Assert.Equal(Ultima2EndingPhase.StrangeForce, force.Phase);
+        Assert.Equal(Ultima2EndingSound.StrangeForce, force.Sound);
+        Assert.Null(force.DisplayCodes);
+
+        var first = live.AdvanceEnding();
+        Assert.Equal(Ultima2EndingPhase.WorldScroll, first.Phase);
+        Assert.Equal(Ultima2EndingSound.StrangeForce, first.Sound);
+        Assert.Equal((0, 1), first.Center);
+        Assert.Equal(0x3A, first.DisplayCodes![0]);
+        Assert.Equal(0x28, first.DisplayCodes[109]);
+        for (var index = 2; index <= 256; index++)
+        {
+            var frame = live.AdvanceEnding();
+            Assert.Equal((index / 4 % 64, index % 64), frame.Center);
+            Assert.Equal(Ultima2EndingSound.None, frame.Sound);
+            Assert.Null(frame.Message);
+        }
+        Assert.Equal(8192, rolls);
+        Assert.Equal(clocks, (live.Status, live.Food, live.HitPoints, live.DoorClock, live.SpawnCounter));
+        Assert.Equal((2, 31, 62), (live.World, live.X, live.Y));
+        Assert.False(live.CanSave);
+        Assert.Equal(0x40, future.Cell(0, 1));
+    }
+
     private static Ultima2SurfaceMap NewMap() => new(Enumerable.Repeat((byte)8, 64 * 64).ToArray(),
         Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
 

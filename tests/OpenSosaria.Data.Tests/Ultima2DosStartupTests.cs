@@ -586,6 +586,37 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(2, reloaded.Weapon);
     }
 
+    [Fact]
+    public void VictoryFramesExposeImportedTextAndTheEarthFlyover()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x12] = 3;
+        original[0x13] = 2;
+        original[0x15] = original[0x16] = 0x35;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x2B] = 4;
+        var session = new Ultima2DosStartup(LoadModule(0x20, withEnding: true), new Ultima2DosSave(original))
+            .Play().BeginSurface(default);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Attack));
+        Assert.Equal(Ultima2SurfaceResult.Victorious, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal("Death", session.Ending!.Message);
+        var frame = session.AdvanceEnding();
+        Assert.Equal(0x7E, frame.DisplayCodes![109]);
+        for (var batch = 1; batch < 64; batch++)
+            session.AdvanceEnding();
+        Assert.Equal("Strange force", session.AdvanceEnding().Message);
+        frame = session.AdvanceEnding();
+        Assert.Equal("Completion", frame.Message);
+        Assert.Equal((0, 1), frame.Center);
+        Assert.Equal(0x3A, frame.DisplayCodes![0]);
+        Assert.False(session.CanSave);
+        Assert.True(session.IsVictorious);
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
@@ -594,7 +625,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
 
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
         bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130,
-        bool withStealText = false)
+        bool withStealText = false, bool withEnding = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -655,6 +686,16 @@ public sealed class Ultima2DosStartupTests : IDisposable
             lines["Weapon"] = "Weapon taken";
             Add(Ultima2DosModule.StealTextKey, "steal-text", lines);
         }
+        if (withEnding)
+        {
+            AddMap(new(Ultima2DosDisk.PlayerMaster, 3, 0), "ending-world", 55, 60, 0x74);
+            Add(Ultima2DosModule.EndingTextKey, "ending-text", new Dictionary<string, string>
+            {
+                ["Death"] = "Death",
+                ["StrangeForce"] = "Strange force",
+                ["Completion"] = "Completion"
+            });
+        }
         Write("module.json", new
         {
             formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
@@ -688,12 +729,16 @@ public sealed class Ultima2DosStartupTests : IDisposable
                 Array.Fill(cells, (byte)8);
                 cells[62 * 64 + 32] = 0x60;
             }
+            if (withEnding && map.Area == (int)Ultima2EarthArea.Castle)
+                cells[62 * 64 + 32] = 0x40;
             Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
             var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
             if (!withWeaponCounter || map.Area != (int)Ultima2EarthArea.Town)
                 actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);
             if (withCombat && name == "start")
                 actors[31] = new(21, 20, 1, 0x60, 8, 0, 0, 0);
+            if (withEnding && map.Area == (int)Ultima2EarthArea.Castle)
+                actors[31] = new(32, 62, 20, 0x40, 8, 0x84, 0, 0);
             if (withExchanges && name == "exchange-town")
             {
                 actors[31] = new(0, 0, 0, 0, 0, 0, 0, 0);

@@ -122,6 +122,8 @@ public sealed class Ultima2DosModule
     internal const string ExchangeTextPath = "data/surface-exchange-text.json";
     internal const string StealTextKey = "rules/surface/steal-text";
     internal const string StealTextPath = "data/surface-steal-text.json";
+    internal const string EndingTextKey = "rules/surface/ending-text";
+    internal const string EndingTextPath = "data/surface-ending-text.json";
     internal const int EarthEraCount = 5;
     internal const int TimeDoorsPerEra = 4;
     internal const string MonsterKey = "image/dos/dungeon-monsters";
@@ -204,6 +206,15 @@ public sealed class Ultima2DosModule
     internal bool HasCombatText => data.Contains(CombatTextKey);
     internal bool HasExchangeText => data.Contains(ExchangeTextKey);
     internal bool HasStealText => data.Contains(StealTextKey);
+    internal bool HasEndingText => data.Contains(EndingTextKey);
+
+    internal Dictionary<string, string>? EndingText() => HasEndingText ? data.Read(EndingTextKey, resource =>
+    {
+        var lines = Deserialize<Dictionary<string, string>>(resource);
+        if (Enum.GetValues<Ultima2EndingMessage>().Any(message => lines.GetValueOrDefault(message.ToString()) is null))
+            throw new InvalidDataException("Invalid Ultima II DOS ending text.");
+        return lines;
+    }) : null;
 
     internal Dictionary<string, string>? StealText() => HasStealText ? data.Read(StealTextKey, resource =>
     {

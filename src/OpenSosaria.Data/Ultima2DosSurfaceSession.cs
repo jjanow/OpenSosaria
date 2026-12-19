@@ -42,6 +42,7 @@ public sealed class Ultima2DosSurfaceSession
         var combatText = module.CombatText();
         var exchangeText = module.ExchangeText();
         var stealText = module.StealText();
+        var endingText = module.EndingText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
@@ -52,7 +53,9 @@ public sealed class Ultima2DosSurfaceSession
             packedStamina: player.PackedAttribute(Ultima2Attribute.Stamina),
             packedWisdom: player.PackedAttribute(Ultima2Attribute.Wisdom),
             exchangeText: exchangeText is null ? null : message => exchangeText[message.ToString()],
-            stealText: stealText is null ? null : message => stealText[message.ToString()]);
+            stealText: stealText is null ? null : message => stealText[message.ToString()],
+            endingText: endingText is null ? null : message => endingText[message.ToString()],
+            loadEndingMap: LoadEndingMap, race: player.Race);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -71,6 +74,7 @@ public sealed class Ultima2DosSurfaceSession
     public bool CanSave => surface.CanSave;
     public bool IsDead => surface.IsDead;
     public bool IsVictorious => surface.IsVictorious;
+    public Ultima2EndingFrame? Ending => surface.Ending;
     public Ultima2SurfaceStatus Status => surface.Status;
     /// <summary>The module's reply from the most recent step, or null when there was no reply.</summary>
     public string? LastDialogue => surface.LastDialogue;
@@ -92,6 +96,9 @@ public sealed class Ultima2DosSurfaceSession
 
     /// <summary>Advances the turn when a pending direction prompt reaches its input deadline.</summary>
     public Ultima2SurfaceResult ExpireDirection() => surface.ExpireDirection();
+
+    /// <summary>Advances the victory presentation by one redraw or message/sound event.</summary>
+    public Ultima2EndingFrame AdvanceEnding() => surface.AdvanceEnding();
 
     /// <summary>Copies the live map, actors and player fields. Snapshots when CanSave is false are for inspection.</summary>
     public Ultima2DosStart Snapshot()
@@ -121,4 +128,10 @@ public sealed class Ultima2DosSurfaceSession
 
     private Ultima2DosMapId MapId(int world, Ultima2EarthArea area) =>
         Ultima2DosMapId.ForPlayer(start.Character.Planet, world, (int)area);
+
+    private byte[] LoadEndingMap()
+    {
+        var id = Ultima2DosMapId.ForPlayer(Ultima2Surface.Earth, Ultima2Surface.EndingWorld, 0);
+        return (id == start.MapId ? start.Map : module.Map(id)).Cells;
+    }
 }

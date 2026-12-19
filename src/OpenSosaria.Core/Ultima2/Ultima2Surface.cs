@@ -36,7 +36,8 @@ internal sealed partial class Ultima2Surface(
     Func<Ultima2SettlementMessage, string?>? settlementText = null, int keys = 0,
     Ultima2CombatState combat = default, Func<Ultima2CombatMessage, int, string?>? combatText = null,
     byte packedStamina = 0, byte packedWisdom = 0, Func<Ultima2ExchangeMessage, string?>? exchangeText = null,
-    Func<Ultima2StealMessage, string?>? stealText = null)
+    Func<Ultima2StealMessage, string?>? stealText = null,
+    Func<Ultima2EndingMessage, string?>? endingText = null, Func<byte[]>? loadEndingMap = null, byte race = 0)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
