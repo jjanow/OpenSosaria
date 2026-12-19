@@ -1,17 +1,18 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
-    AwaitingDirection, Dialogue, NoResponse, AwaitingMerchantInput, MerchantResolved, Unlocked, NoDoor, NoKeys
+    AwaitingDirection, Dialogue, NoResponse, AwaitingMerchantInput, MerchantResolved, Unlocked, NoDoor, NoKeys,
+    Boarded, Dismounted
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
 
 /// <summary>Compatibility choices for differences between the Sierra manual and its IBM DOS program.</summary>
 public readonly record struct Ultima2SurfaceChoices(
-    bool ChargeBothPassKeys, bool ZeroIsFatal, bool KeepOccupiedTimeDoorClosed);
+    bool ChargeBothPassKeys, bool ZeroIsFatal, bool KeepOccupiedTimeDoorClosed, bool AllowMountedSwampTravel = false);
 
 internal sealed record Ultima2SurfaceActor(byte X, byte Y, byte HitPoints, byte Tile, byte Ground,
     byte Selector, byte DeltaX, byte DeltaY, string? Dialogue = null);
@@ -35,6 +36,7 @@ internal sealed partial class Ultima2Surface(
     internal const int PlanetX = 9;
     private const int PassFoodCost = 10;
     private const int MoveFoodCost = 19;
+    private const int MountedMoveFoodCost = 38;
     private const int SwampDamage = 5;
     private const int FieldDamage = 1000;
     private const int Ring = 0;
@@ -43,10 +45,12 @@ internal sealed partial class Ultima2Surface(
     private const byte DoorTile = 0xC0;
     private const byte DoorDisplayCode = DoorTile >> 1;
     private const byte DoorInterval = 8;
+    private const byte HorseTile = 0x44;
     private readonly Dictionary<int, Ultima2SurfaceMap> maps = new() { [world] = loadMap(world, Ultima2EarthArea.Surface) };
     private int legParalysis;
     private int armParalysis;
     private int sleep;
+    private bool alternateMovementPhase;
     private Ultima2SurfaceCommand? directionCommand;
 
     public int World { get; private set; } = world;
@@ -58,6 +62,8 @@ internal sealed partial class Ultima2Surface(
     public int HitPoints { get; private set; } = hitPoints;
     public int Food { get; private set; } = food;
     public bool IsDead { get; private set; }
+    public bool IsMounted { get; private set; }
+    public bool CanSave => !IsDead && !IsMounted && planet == Earth && Area == Ultima2EarthArea.Surface;
     public Ultima2SurfaceCommand? LastCommand { get; private set; }
     public string? LastDialogue { get; private set; }
     public byte SpawnCounter { get; private set; } = spawnCounter;
@@ -82,7 +88,8 @@ internal sealed partial class Ultima2Surface(
             Ultima2SurfaceCommand.East => (1, 0),
             Ultima2SurfaceCommand.West => (-1, 0),
             Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter or
-                Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact or Ultima2SurfaceCommand.Unlock => (0, 0),
+                Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact or Ultima2SurfaceCommand.Unlock or
+                Ultima2SurfaceCommand.Board or Ultima2SurfaceCommand.Xit => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -101,6 +108,8 @@ internal sealed partial class Ultima2Surface(
         }
         else if (sleep == 0)
         {
+            if (dx == 0 && dy == 0)
+                alternateMovementPhase = false;
             if (command == Ultima2SurfaceCommand.Unlock || command == Ultima2SurfaceCommand.Transact && settlement is not null)
             {
                 LastCommand = command;
@@ -113,8 +122,12 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Enter => Enter(centerTile),
                 Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter => Pass(command),
                 Ultima2SurfaceCommand.Transact => Ultima2SurfaceResult.Blocked,
+                Ultima2SurfaceCommand.Board => Board(centerTile),
+                Ultima2SurfaceCommand.Xit => Dismount(centerTile),
                 _ => Move(dx, dy)
             };
+            if (result == Ultima2SurfaceResult.Moved)
+                alternateMovementPhase = !alternateMovementPhase;
             LastCommand = command;
         }
 
@@ -128,6 +141,24 @@ internal sealed partial class Ultima2Surface(
         if (command == Ultima2SurfaceCommand.Pass || choices.ChargeBothPassKeys)
             Eat(PassFoodCost);
         return Ultima2SurfaceResult.Passed;
+    }
+
+    private Ultima2SurfaceResult Board(byte centerTile)
+    {
+        if (IsMounted || DisplayCode(centerTile) != (HorseTile >> 1))
+            return Ultima2SurfaceResult.Blocked;
+        Map.SetCell(X, Y, GrassTile);
+        IsMounted = true;
+        return Ultima2SurfaceResult.Boarded;
+    }
+
+    private Ultima2SurfaceResult Dismount(byte centerTile)
+    {
+        if (!IsMounted || DisplayCode(centerTile) != (GrassTile >> 1))
+            return Ultima2SurfaceResult.Blocked;
+        Map.SetCell(X, Y, HorseTile);
+        IsMounted = false;
+        return Ultima2SurfaceResult.Dismounted;
     }
 
     private Ultima2SurfaceResult Move(int dx, int dy)
@@ -152,22 +183,24 @@ internal sealed partial class Ultima2Surface(
         if (legParalysis != 0)
             return Ultima2SurfaceResult.Blocked;
 
+        var foodCost = IsMounted ? MountedMoveFoodCost : MoveFoodCost;
         if (planet == Earth && Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode &&
-            !IsDepleted(Food, MoveFoodCost))
+            !IsDepleted(Food, foodCost))
         {
             Travel(nextX, nextY);
-            Food -= MoveFoodCost;
+            Food -= foodCost;
             return Ultima2SurfaceResult.Travelled;
         }
 
-        Eat(MoveFoodCost);
+        Eat(foodCost);
         if (IsDead)
         {
             SetAttemptPosition();
             return Ultima2SurfaceResult.Died;
         }
 
-        if (terrain is (WaterTile >> 1) or (MountainTile >> 1) ||
+        if (IsMounted && terrain == (SwampTile >> 1) && !choices.AllowMountedSwampTravel ||
+            terrain is (WaterTile >> 1) or (MountainTile >> 1) ||
             terrain >= FirstBlockedDisplayCode &&
             terrain is not (>= FirstWalkableUpperDisplayCode and <= (FieldTile >> 1) or (PitTile >> 1)))
             return Ultima2SurfaceResult.Blocked;

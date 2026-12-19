@@ -4,7 +4,7 @@ namespace OpenSosaria.Data;
 
 internal readonly record struct Ultima2DosTimeDoor(int X, int Y);
 
-/// <summary>Executes headless on-foot commands from a Sierra DOS Play handoff.</summary>
+/// <summary>Executes headless foot and horseback commands from a Sierra DOS Play handoff.</summary>
 public sealed class Ultima2DosSurfaceSession
 {
     private const byte FirstDialogueSelector = 0x80;
@@ -54,6 +54,8 @@ public sealed class Ultima2DosSurfaceSession
     public int FoodHundredths => surface.Food;
     public int Gold => surface.Trade.Gold;
     public bool IsMounted => surface.IsMounted;
+    /// <summary>Whether the original DOS quit/save command is available here.</summary>
+    public bool CanSave => surface.CanSave;
     public bool IsDead => surface.IsDead;
     public Ultima2SurfaceStatus Status => surface.Status;
     /// <summary>The module's reply from the most recent step, or null when there was no reply.</summary>
@@ -66,7 +68,7 @@ public sealed class Ultima2DosSurfaceSession
     /// <summary>Answers a pending shop prompt. Ordinary movement commands wait until the transaction ends.</summary>
     public Ultima2SurfaceResult PressMerchantKey(char key) => surface.PressMerchantKey(key);
 
-    /// <summary>Copies the live map, actor table and player fields. Settlement snapshots are for inspection.</summary>
+    /// <summary>Copies the live map, actors and player fields. Snapshots when CanSave is false are for inspection.</summary>
     public Ultima2DosStart Snapshot()
     {
         var map = surface.Map;

@@ -142,6 +142,35 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(253, reloaded.Character.TimeDoorTicks);
     }
 
+    [Fact]
+    public void SurfaceHorseCommandsExposeSaveEligibilityAndOriginalKeyBytes()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        var module = LoadModule(0x45);
+        var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
+        var live = start.BeginSurface(default, randomSeed: 255);
+
+        Assert.True(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.True(live.IsMounted);
+        Assert.False(live.CanSave);
+        Assert.Equal(0x42, live.Snapshot().Character.LastKey);
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.False(live.IsMounted);
+        Assert.True(live.CanSave);
+        var snapshot = live.Snapshot();
+        Assert.Equal(0x58, snapshot.Character.LastKey);
+        Assert.Equal(39_962, snapshot.Character.FoodHundredths);
+        Assert.Equal(0x44, snapshot.Map.Cells[20 * 64 + 21]);
+        Assert.Equal(8, snapshot.Map.Cells[20 * 64 + 20]);
+        Assert.Equal(0x45, start.Map.Cells[20 * 64 + 20]);
+    }
+
     [Theory]
     [InlineData(0x17, Ultima2EarthArea.Village)]
     [InlineData(0x1A, Ultima2EarthArea.Town)]

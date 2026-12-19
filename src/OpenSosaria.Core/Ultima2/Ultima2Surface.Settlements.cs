@@ -41,7 +41,7 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult Enter(byte centerTile)
     {
-        if (Area != Ultima2EarthArea.Surface)
+        if (IsMounted || Area != Ultima2EarthArea.Surface)
             return Ultima2SurfaceResult.Blocked;
 
         var terrain = DisplayCode(centerTile);

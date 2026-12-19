@@ -38,7 +38,8 @@ internal sealed partial class Ultima2Surface
         for (var slot = Map.Actors.Length - 1; slot > 0; slot--)
         {
             var actor = Map.Actors[slot];
-            if (actor.Tile != 0)
+            if (actor.Tile != 0 && (!IsMounted || !alternateMovementPhase ||
+                actor.Tile is SeaMonsterTile or SleepCasterTile or DemonTile))
                 damage = Pursue(slot, actor, damage, forest);
         }
         return damage;

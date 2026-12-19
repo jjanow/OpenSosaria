@@ -160,6 +160,8 @@ public sealed class Ultima2DosSave
             Ultima2SurfaceCommand.Enter => 0x45,
             Ultima2SurfaceCommand.Transact => 0x54,
             Ultima2SurfaceCommand.Unlock => 0x55,
+            Ultima2SurfaceCommand.Board => 0x42,
+            Ultima2SurfaceCommand.Xit => 0x58,
             _ => LastKey
         };
         record[SpawnCounterOffset] = state.SpawnCounter;

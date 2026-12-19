@@ -214,6 +214,193 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(40_000, live.Food);
     }
 
+    [Fact]
+    public void PurchasedHorseCarriesThePlayerOutOfTownAndCanBeBoardedAgain()
+    {
+        var surface = NewMap();
+        surface.SetCell(20, 20, 0x18);
+        var town = NewMap();
+        town.SetCell(32, 61, 0x7C);
+        town.SetCell(32, 60, 0x68);
+        var trade = new Ultima2TradeState(9999, 0, 0, 0);
+        var live = Start(surface, settlement: town, trade: trade);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingMerchantInput, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(Ultima2Merchant.Horse, live.MerchantPrompt!.Merchant);
+        var price = live.MerchantPrompt!.Price!.Value;
+        Assert.Equal(Ultima2SurfaceResult.MerchantResolved, live.PressMerchantKey('Y'));
+        Assert.True(live.IsMounted);
+        Assert.Equal(9999 - price, trade.Gold);
+        Assert.Equal(39_981, live.Food);
+
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(39_943, live.Food);
+        Assert.Equal(Ultima2SurfaceResult.Left, live.Step(Ultima2SurfaceCommand.South));
+        Assert.True(live.IsMounted);
+        Assert.Equal((20, 20), (live.X, live.Y));
+        Assert.Equal(39_943, live.Food);
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal(0x44, live.Map.Cell(21, 20));
+        Assert.True(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(8, live.Map.Cell(21, 20));
+        Assert.True(live.IsMounted);
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(39_905, live.Food);
+    }
+
+    [Theory]
+    [InlineData(false, Ultima2SurfaceResult.Blocked, 20)]
+    [InlineData(true, Ultima2SurfaceResult.Moved, 21)]
+    public void MountedSwampAttemptsChargeFoodAndDamageBeforeTheTerrainDecision(bool allow,
+        Ultima2SurfaceResult expected, int x)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x47);
+        map.SetCell(21, 20, 0x04);
+        var live = Start(map, choices: new(false, false, false, allow));
+
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((x, 20), (live.X, live.Y));
+        Assert.Equal(39_962, live.Food);
+        Assert.Equal(395, live.HitPoints);
+    }
+
+    [Fact]
+    public void MountedSwampRejectionAcrossTheSeamRetainsTheValidSquare()
+    {
+        var map = NewMap();
+        map.SetCell(63, 20, 0x44);
+        map.SetCell(0, 20, 0x04);
+        var live = Start(map, x: 63);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((63, 20), (live.X, live.Y));
+        Assert.Equal(395, live.HitPoints);
+        Assert.Equal(39_962, live.Food);
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+    }
+
+    [Fact]
+    public void MountedTravelCrossesTimeDoorsAndKeepsTheHorse()
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x44);
+        map.SetCell(21, 20, 0xC0);
+        var otherMap = NewMap();
+        var live = Start(map, doorIndex: 1, doorGround: 8, otherMap: otherMap);
+
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Travelled, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(1, live.World);
+        Assert.Equal((21, 20), (live.X, live.Y));
+        Assert.True(live.IsMounted);
+        Assert.Equal(39_962, live.Food);
+        Assert.Equal(8, map.Cell(21, 20));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal(0x44, otherMap.Cell(21, 20));
+    }
+
+    [Theory]
+    [InlineData(37, false, Ultima2SurfaceResult.Died)]
+    [InlineData(38, false, Ultima2SurfaceResult.Moved)]
+    [InlineData(38, true, Ultima2SurfaceResult.Died)]
+    public void MountedFoodBoundaryUsesTheChosenZeroRule(int food, bool zeroKills, Ultima2SurfaceResult expected)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x44);
+        var live = Start(map, food: food, choices: new(false, zeroKills, false));
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(0, live.Food);
+        Assert.Equal((21, 20), (live.X, live.Y));
+    }
+
+    [Fact]
+    public void MountedCommandTerrainBranchesMatchTheDosReplays()
+    {
+        for (var raw = 0; raw <= byte.MaxValue; raw++)
+        {
+            var tile = (byte)raw;
+            var display = (raw >> 1) & 0x7E;
+            var map = NewMap();
+            map.SetCell(20, 20, 0x44);
+            map.SetCell(21, 20, tile);
+            var live = Start(map, doorIndex: 1, doorGround: 8, otherMap: NewMap());
+            Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+            var expected = display switch
+            {
+                46 => Ultima2SurfaceResult.Died,
+                96 => Ultima2SurfaceResult.Travelled,
+                0 or 2 or 8 => Ultima2SurfaceResult.Blocked,
+                < 22 or >= 34 and <= 44 or 56 => Ultima2SurfaceResult.Moved,
+                _ => Ultima2SurfaceResult.Blocked
+            };
+            Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.East));
+            Assert.Equal(expected == Ultima2SurfaceResult.Blocked ? 20 : 21, live.X);
+            Assert.Equal(expected == Ultima2SurfaceResult.Died ? 0 : 39_962, live.Food);
+            Assert.Equal(expected == Ultima2SurfaceResult.Died ? 0 : display == 2 ? 395 : 400, live.HitPoints);
+
+            var dismountMap = NewMap();
+            dismountMap.SetCell(20, 20, 0x44);
+            var dismount = Start(dismountMap);
+            Assert.Equal(Ultima2SurfaceResult.Boarded, dismount.Step(Ultima2SurfaceCommand.Board));
+            dismountMap.SetCell(20, 20, tile);
+            Assert.Equal(display == 4 ? Ultima2SurfaceResult.Dismounted : Ultima2SurfaceResult.Blocked,
+                dismount.Step(Ultima2SurfaceCommand.Xit));
+            Assert.Equal(display != 4, dismount.IsMounted);
+            Assert.Equal(display == 4 ? 0x44 : tile, dismountMap.Cell(20, 20));
+            Assert.Equal(40_000, dismount.Food);
+
+            if (display is 36 or 38 or 40)
+                continue; // Other vehicle types are beyond the horseback command replay.
+            var boardMap = NewMap();
+            boardMap.SetCell(20, 20, tile);
+            var board = Start(boardMap);
+            Assert.Equal(display == 34 ? Ultima2SurfaceResult.Boarded : Ultima2SurfaceResult.Blocked,
+                board.Step(Ultima2SurfaceCommand.Board));
+            Assert.Equal(display == 34, board.IsMounted);
+            Assert.Equal(display == 34 ? 8 : tile, boardMap.Cell(20, 20));
+            Assert.Equal(40_000, board.Food);
+        }
+    }
+
+    [Fact]
+    public void MountedOrdinaryStepsAlternateOutdoorActorsAndPassResetsThePhase()
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x44);
+        var live = Start(map);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        map.Actors[1] = new(10, 20, 20, 0x30, 8, 0, 0, 0);
+        map.Actors[2] = new(10, 25, 20, 0x3C, 8, 0, 0, 0);
+        map.SetCell(10, 20, 0x30);
+        map.SetCell(10, 25, 0x3C);
+        map.SetCell(22, 20, 0x10);
+
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((10, 20), (map.Actors[1].X, map.Actors[1].Y));
+        Assert.Equal((11, 24), (map.Actors[2].X, map.Actors[2].Y));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((10, 20), (map.Actors[1].X, map.Actors[1].Y));
+        Assert.Equal((12, 23), (map.Actors[2].X, map.Actors[2].Y));
+        Assert.Equal(Ultima2SurfaceResult.Passed, live.Step(Ultima2SurfaceCommand.Pass));
+        Assert.Equal((11, 20), (map.Actors[1].X, map.Actors[1].Y));
+        Assert.Equal((13, 22), (map.Actors[2].X, map.Actors[2].Y));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal((11, 20), (map.Actors[1].X, map.Actors[1].Y));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal((12, 21), (map.Actors[1].X, map.Actors[1].Y));
+    }
+
     private static Ultima2SurfaceMap NewMap() => new(Enumerable.Repeat((byte)8, 64 * 64).ToArray(),
         Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
 

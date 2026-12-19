@@ -49,7 +49,6 @@ internal sealed partial class Ultima2Surface
     public Ultima2TradeState Trade { get; } = trade ?? new(0, 0, 0, 0);
     public Ultima2MerchantPrompt? MerchantPrompt { get; private set; }
     public Ultima2MerchantOutcome? LastMerchantOutcome { get; private set; }
-    public bool IsMounted { get; private set; }
 
     public Ultima2SurfaceResult PressMerchantKey(char key)
     {
