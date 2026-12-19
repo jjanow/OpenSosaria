@@ -249,8 +249,14 @@ the 256-byte payload from the Player Master. Surface snapshots preserve the equi
 combat rewards, updated attributes and other inventory fields. The `rules/surface/combat-text` resource contains
 equipment menus, labels and combat replies. The `rules/surface/exchange-text` resource contains Get and Offer
 prompts and replies. The `rules/surface/steal-text` resource contains the Steal direction prompt and replies.
-The `rules/surface/ending-text` resource contains the victory announcements. These resources are decoded
-from the Program Master executable. Re-import an older module to add them.
+The `rules/surface/ending-text` resource contains the victory announcements. The
+`rules/surface/vehicle-text` resource contains Board, Xit, Fire and plane launch, flight and landing messages.
+These resources are decoded from the Program Master executable. Re-import an older module to add them.
+
+`Ultima2DosSurfaceSession.Vehicle` reports on-foot, horse, frigate or plane travel. The `IsFlying`
+property indicates the plane's active flight loop. Compass commands change heading and advance a flight
+poll, `AdvanceFlight()` advances without new input, and `LaunchLand` attempts landing. Original-format
+save eligibility requires foot travel. A vehicle snapshot is for inspection.
 
 After a killing hit against Minax, `Ultima2DosSurfaceSession.Ending` exposes the initial victory
 event. Call `AdvanceEnding()` once per presentation event to obtain the castle-collapse redraws,

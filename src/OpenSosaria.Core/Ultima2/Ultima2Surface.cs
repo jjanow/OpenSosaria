@@ -1,6 +1,6 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal, Fire, LaunchLand }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
@@ -8,7 +8,8 @@ public enum Ultima2SurfaceResult
     Boarded, Dismounted, AwaitingEquipmentInput, EquipmentReady, EquipmentNotOwned, InsufficientAttribute,
     AttackMissed, AttackHit, ActorKilled, ArmParalysed, MinaxRelocated, Victorious,
     NothingToGet, EmptyPile, GotWeapon, GotArmour, AwaitingOfferInput, OfferNoTarget, OfferInsufficientGold,
-    OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleKey, StoleArmour, StoleWeapon
+    OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleKey, StoleArmour, StoleWeapon,
+    Launched, Flying, Landed, LandingBlocked
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
@@ -37,7 +38,8 @@ internal sealed partial class Ultima2Surface(
     Ultima2CombatState combat = default, Func<Ultima2CombatMessage, int, string?>? combatText = null,
     byte packedStamina = 0, byte packedWisdom = 0, Func<Ultima2ExchangeMessage, string?>? exchangeText = null,
     Func<Ultima2StealMessage, string?>? stealText = null,
-    Func<Ultima2EndingMessage, string?>? endingText = null, Func<byte[]>? loadEndingMap = null, byte race = 0)
+    Func<Ultima2EndingMessage, string?>? endingText = null, Func<byte[]>? loadEndingMap = null, byte race = 0,
+    Func<Ultima2VehicleMessage, string?>? vehicleText = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -69,7 +71,7 @@ internal sealed partial class Ultima2Surface(
     public int HitPoints { get; private set; } = hitPoints;
     public int Food { get; private set; } = food;
     public bool IsDead { get; private set; }
-    public bool IsMounted { get; private set; }
+    public bool IsMounted => Vehicle != Ultima2Vehicle.OnFoot;
     public bool CanSave => !IsDead && !IsVictorious && !IsMounted && planet == Earth && Area == Ultima2EarthArea.Surface &&
         directionCommand is null && EquipmentPrompt is null && OfferPrompt is null;
     public Ultima2SurfaceCommand? LastCommand { get; private set; }
@@ -88,6 +90,8 @@ internal sealed partial class Ultima2Surface(
             throw new InvalidOperationException("The player has died.");
         if (IsVictorious)
             throw new InvalidOperationException("The player has won.");
+        if (IsFlying)
+            return AdvanceFlight(command);
         if (MerchantPrompt is not null)
             return Ultima2SurfaceResult.AwaitingMerchantInput;
         if (EquipmentPrompt is not null)
@@ -105,7 +109,8 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact or Ultima2SurfaceCommand.Unlock or
                 Ultima2SurfaceCommand.Board or Ultima2SurfaceCommand.Xit or Ultima2SurfaceCommand.Attack or
                 Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear or Ultima2SurfaceCommand.Get or
-                Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal => (0, 0),
+                Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal or Ultima2SurfaceCommand.Fire or
+                Ultima2SurfaceCommand.LaunchLand => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -122,6 +127,7 @@ internal sealed partial class Ultima2Surface(
             result = pending switch
             {
                 Ultima2SurfaceCommand.Attack => ResolveAttack(dx, dy),
+                Ultima2SurfaceCommand.Fire => ResolveAttack(dx, dy, firing: true),
                 Ultima2SurfaceCommand.Unlock => ResolveUnlock(dx, centerTile),
                 Ultima2SurfaceCommand.Offer => ResolveOffer(dx, dy),
                 Ultima2SurfaceCommand.Steal => ResolveSteal(dx, dy),
@@ -135,6 +141,7 @@ internal sealed partial class Ultima2Surface(
             if (dx == 0 && dy == 0)
                 alternateMovementPhase = false;
             if (command == Ultima2SurfaceCommand.Attack && armParalysis == 0 ||
+                command == Ultima2SurfaceCommand.Fire && Vehicle == Ultima2Vehicle.Frigate ||
                 command is Ultima2SurfaceCommand.Unlock or Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal ||
                 command == Ultima2SurfaceCommand.Transact && settlement is not null)
             {
@@ -142,6 +149,8 @@ internal sealed partial class Ultima2Surface(
                 directionCommand = command;
                 if (command == Ultima2SurfaceCommand.Attack)
                     LastDialogue = combatText?.Invoke(Ultima2CombatMessage.AttackPrompt, 0);
+                if (command == Ultima2SurfaceCommand.Fire)
+                    LastDialogue = VehicleMessage(Ultima2VehicleMessage.FirePrompt);
                 if (command == Ultima2SurfaceCommand.Offer)
                     LastDialogue = exchangeText?.Invoke(Ultima2ExchangeMessage.Direction);
                 if (command == Ultima2SurfaceCommand.Steal)
@@ -161,6 +170,8 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Transact => Ultima2SurfaceResult.Blocked,
                 Ultima2SurfaceCommand.Board => Board(centerTile),
                 Ultima2SurfaceCommand.Xit => Dismount(centerTile),
+                Ultima2SurfaceCommand.Fire => RefuseVehicleCommand(Ultima2VehicleMessage.FireWhat),
+                Ultima2SurfaceCommand.LaunchLand => LaunchPlane(),
                 Ultima2SurfaceCommand.Attack => ParalysedAttack(),
                 Ultima2SurfaceCommand.Get => Get(centerTile),
                 _ => Move(dx, dy)
@@ -170,7 +181,7 @@ internal sealed partial class Ultima2Surface(
             LastCommand = command;
         }
 
-        if (!IsDead && !IsVictorious)
+        if (!IsDead && !IsVictorious && !IsFlying)
             UpdateWorld(result == Ultima2SurfaceResult.Travelled ? DoorGround : centerTile);
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }
@@ -191,24 +202,6 @@ internal sealed partial class Ultima2Surface(
         if (command == Ultima2SurfaceCommand.Pass || choices.ChargeBothPassKeys)
             Eat(PassFoodCost);
         return Ultima2SurfaceResult.Passed;
-    }
-
-    private Ultima2SurfaceResult Board(byte centerTile)
-    {
-        if (IsMounted || DisplayCode(centerTile) != (HorseTile >> 1))
-            return Ultima2SurfaceResult.Blocked;
-        Map.SetCell(X, Y, GrassTile);
-        IsMounted = true;
-        return Ultima2SurfaceResult.Boarded;
-    }
-
-    private Ultima2SurfaceResult Dismount(byte centerTile)
-    {
-        if (!IsMounted || DisplayCode(centerTile) != (GrassTile >> 1))
-            return Ultima2SurfaceResult.Blocked;
-        Map.SetCell(X, Y, HorseTile);
-        IsMounted = false;
-        return Ultima2SurfaceResult.Dismounted;
     }
 
     private Ultima2SurfaceResult Move(int dx, int dy)
@@ -233,6 +226,14 @@ internal sealed partial class Ultima2Surface(
         if (legParalysis != 0)
             return Ultima2SurfaceResult.Blocked;
 
+        if (Vehicle == Ultima2Vehicle.Frigate)
+        {
+            if (terrain != (WaterTile >> 1))
+                return Ultima2SurfaceResult.Blocked;
+            (X, Y) = (nextX, nextY);
+            return Ultima2SurfaceResult.Moved;
+        }
+
         var foodCost = IsMounted ? MountedMoveFoodCost : MoveFoodCost;
         if (planet == Earth && Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode &&
             !IsDepleted(Food, foodCost))
@@ -250,6 +251,7 @@ internal sealed partial class Ultima2Surface(
         }
 
         if (IsMounted && terrain == (SwampTile >> 1) && !choices.AllowMountedSwampTravel ||
+            Vehicle == Ultima2Vehicle.Plane && terrain == (ForestTile >> 1) ||
             terrain is (WaterTile >> 1) or (MountainTile >> 1) ||
             terrain >= FirstBlockedDisplayCode &&
             terrain is not (>= FirstWalkableUpperDisplayCode and <= (FieldTile >> 1) or (PitTile >> 1)))

@@ -8,9 +8,8 @@ internal sealed partial class Ultima2Surface
     private const byte ForestTile = 0x0C;
     private const byte MountainTile = 0x10;
     private const byte FirstLocationTile = 0x14;
-    private const byte DemonTile = 0x2C;
+    private const byte SeaMonsterTile = 0x2C;
     private const byte ThiefTile = 0xFC;
-    private const byte SeaMonsterTile = 0x48;
     private const byte FieldTile = 0x5C;
     private const byte PitTile = 0x70;
     private const byte FirstFieldBlockedActorTile = 0x78;
@@ -28,7 +27,7 @@ internal sealed partial class Ultima2Surface
     private static readonly (byte Ground, byte Tile, byte HitPoints)[] SpawnTypes =
     [
         (GrassTile, 0x30, 16), (GrassTile, ThiefTile, 32), (GrassTile, LegCasterTile, 64),
-        (WaterTile, DemonTile, 64), (GrassTile, 0xF0, 128), (WaterTile, SeaMonsterTile, 160),
+        (WaterTile, SeaMonsterTile, 64), (GrassTile, 0xF0, 128), (WaterTile, FrigateTile, 160),
         (GrassTile, ArmCasterTile, 192), (GrassTile, MissileCasterTile, 224), (GrassTile, SleepCasterTile, 255)
     ];
 
@@ -38,8 +37,8 @@ internal sealed partial class Ultima2Surface
         for (var slot = Map.Actors.Length - 1; slot > 0; slot--)
         {
             var actor = Map.Actors[slot];
-            if (actor.Tile != 0 && (!IsMounted || !alternateMovementPhase ||
-                actor.Tile is SeaMonsterTile or SleepCasterTile or DemonTile))
+            if (actor.Tile != 0 && (Vehicle != Ultima2Vehicle.Horse || !alternateMovementPhase ||
+                actor.Tile is FrigateTile or SleepCasterTile or SeaMonsterTile))
                 damage = Pursue(slot, actor, damage, forest);
         }
         return damage;
@@ -138,7 +137,7 @@ internal sealed partial class Ultima2Surface
     private bool CanEnterActorCell(byte actor, int x, int y) =>
         (Area == Ultima2EarthArea.Surface || x != 0 && y != 0) && CanEnter(actor, Map.Cell(x, y));
 
-    private static bool CanEnter(byte actor, byte ground) => actor is DemonTile or SeaMonsterTile
+    private static bool CanEnter(byte actor, byte ground) => actor is SeaMonsterTile or FrigateTile
         ? ground == WaterTile
         : ground == PitTile || ground < FirstLocationTile && ground is not (WaterTile or SwampTile or MountainTile) ||
           actor < FirstFieldBlockedActorTile && ground == FieldTile;

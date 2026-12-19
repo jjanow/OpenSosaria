@@ -21,7 +21,6 @@ internal sealed partial class Ultima2Surface
     private const byte RubbleTile = 0x74;
     private const byte SettlementBorderCode = 4;
     private const byte FirstPlayerDisplayCode = 0x78;
-    private const byte HorseDisplayCode = HorseTile >> 1;
     private const byte EndingCenterCode = 0x28;
     private const int ViewCenterX = 9;
     private const int ViewCenterY = 5;
@@ -53,7 +52,7 @@ internal sealed partial class Ultima2Surface
                 {
                     RubbleBatches = frame.RubbleBatches + 1,
                     DisplayCodes = EndingView(Map.Cells, frame.Center, Area == Ultima2EarthArea.Surface,
-                        IsMounted ? HorseDisplayCode : unchecked((byte)(FirstPlayerDisplayCode + 2 * race))),
+                        IsMounted ? (byte)(VehicleTile >> 1) : unchecked((byte)(FirstPlayerDisplayCode + 2 * race))),
                     Message = null,
                     Sound = Ultima2EndingSound.Rubble
                 };

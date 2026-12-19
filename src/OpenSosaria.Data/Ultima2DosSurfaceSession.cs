@@ -43,6 +43,7 @@ public sealed class Ultima2DosSurfaceSession
         var exchangeText = module.ExchangeText();
         var stealText = module.StealText();
         var endingText = module.EndingText();
+        var vehicleText = module.VehicleText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
@@ -55,7 +56,8 @@ public sealed class Ultima2DosSurfaceSession
             exchangeText: exchangeText is null ? null : message => exchangeText[message.ToString()],
             stealText: stealText is null ? null : message => stealText[message.ToString()],
             endingText: endingText is null ? null : message => endingText[message.ToString()],
-            loadEndingMap: LoadEndingMap, race: player.Race);
+            loadEndingMap: LoadEndingMap, race: player.Race,
+            vehicleText: vehicleText is null ? null : message => vehicleText[message.ToString()]);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -70,6 +72,8 @@ public sealed class Ultima2DosSurfaceSession
     public int Torches => surface.Torches;
     public int Tools => surface.Tools;
     public bool IsMounted => surface.IsMounted;
+    public Ultima2Vehicle Vehicle => surface.Vehicle;
+    public bool IsFlying => surface.IsFlying;
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;
     public bool IsDead => surface.IsDead;
@@ -84,6 +88,9 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2OfferPrompt? OfferPrompt => surface.OfferPrompt;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
+
+    /// <summary>Advances the airborne plane one poll with no new key.</summary>
+    public Ultima2SurfaceResult AdvanceFlight() => surface.AdvanceFlight();
 
     /// <summary>Answers a pending shop prompt. Ordinary movement commands wait until the transaction ends.</summary>
     public Ultima2SurfaceResult PressMerchantKey(char key) => surface.PressMerchantKey(key);

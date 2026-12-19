@@ -168,7 +168,7 @@ internal sealed partial class Ultima2Surface
                 Food = (Food + FoodBundle) % (FoodBundle * StockLimit);
                 return FinishMerchant(Ultima2MerchantOutcome.Purchased, Ultima2MerchantMessage.SoldFood);
             case Ultima2Merchant.Horse:
-                IsMounted = true;
+                Vehicle = Ultima2Vehicle.Horse;
                 return FinishMerchant(Ultima2MerchantOutcome.Purchased, Ultima2MerchantMessage.SoldHorse);
             case Ultima2Merchant.Weapons:
                 AddStock(Trade.Weapons, prompt.ItemId!.Value, 1);

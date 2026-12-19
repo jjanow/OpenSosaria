@@ -172,6 +172,40 @@ public sealed class Ultima2DosStartupTests : IDisposable
     }
 
     [Fact]
+    public void PlaneCommandsUseImportedMessagesAndPreserveTheDosLaunchKey()
+    {
+        var original = new byte[256];
+        "Pilot"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0xA9] = original[0xAB] = 1;
+        var module = LoadModule(0x4C, withVehicleText: true);
+        var live = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2Vehicle.Plane, live.Vehicle);
+        Assert.Equal("BoardPlane", live.LastDialogue);
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Equal("LaunchPlane", live.LastDialogue);
+        Assert.True(live.IsFlying);
+        Assert.Equal(Ultima2SurfaceResult.Flying, live.AdvanceFlight());
+        Assert.Equal(Ultima2SurfaceResult.Flying, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal((20, 20), live.Position);
+        Assert.Equal(0x4C, live.Snapshot().Character.LastKey);
+        Assert.Equal(Ultima2SurfaceResult.Landed, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Equal("LandPlane", live.LastDialogue);
+        Assert.False(live.IsFlying);
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.True(live.CanSave);
+        var saved = live.Snapshot();
+        Assert.Equal(0x4C, saved.Map.Cells[20 * 64 + 20]);
+        Assert.Equal(1, saved.Character.ItemAmount(9));
+        Assert.Equal(1, saved.Character.ItemAmount(11));
+        Assert.Equal(40_000, saved.Character.FoodHundredths);
+    }
+
+    [Fact]
     public void SurfaceCombatAndEquipmentRoundTripThePlayerRecord()
     {
         var original = new byte[384];
@@ -625,7 +659,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
 
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
         bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130,
-        bool withStealText = false, bool withEnding = false)
+        bool withStealText = false, bool withEnding = false, bool withVehicleText = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -695,6 +729,12 @@ public sealed class Ultima2DosStartupTests : IDisposable
                 ["StrangeForce"] = "Strange force",
                 ["Completion"] = "Completion"
             });
+        }
+        if (withVehicleText)
+        {
+            var lines = Enum.GetValues<Ultima2VehicleMessage>().ToDictionary(message => message.ToString(),
+                message => message.ToString());
+            Add(Ultima2DosModule.VehicleTextKey, "vehicle-text", lines);
         }
         Write("module.json", new
         {

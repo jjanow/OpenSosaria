@@ -834,6 +834,217 @@ public sealed class Ultima2EarthSurfaceTests
     private static Ultima2SurfaceMap NewMap() => new(Enumerable.Repeat((byte)8, 64 * 64).ToArray(),
         Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
 
+    [Fact]
+    public void FrigateAndPlaneGroundCommandsMatchTheReplayedTileMatrix()
+    {
+        var items = new int[16];
+        items[9] = items[12] = 1;
+        for (var raw = 0; raw <= byte.MaxValue; raw++)
+        {
+            var tile = (byte)raw;
+            var display = (tile >> 1) & 0x7E;
+            foreach (var carryItems in new[] { false, true })
+            {
+                var map = NewMap();
+                map.SetCell(20, 20, tile);
+                var board = Start(map, items: carryItems ? (int[])items.Clone() : null);
+                var vehicle = display switch
+                {
+                    34 => Ultima2Vehicle.Horse,
+                    36 when carryItems => Ultima2Vehicle.Frigate,
+                    38 when carryItems => Ultima2Vehicle.Plane,
+                    _ => Ultima2Vehicle.OnFoot
+                };
+                Assert.Equal(vehicle == Ultima2Vehicle.OnFoot ? Ultima2SurfaceResult.Blocked : Ultima2SurfaceResult.Boarded,
+                    board.Step(Ultima2SurfaceCommand.Board));
+                Assert.Equal(vehicle, board.Vehicle);
+                Assert.Equal(vehicle switch { Ultima2Vehicle.Frigate => 0, Ultima2Vehicle.OnFoot => tile, _ => 8 },
+                    map.Cell(20, 20));
+                Assert.Equal(40_000, board.Food);
+            }
+
+            foreach (var (vehicle, vehicleTile) in new[] { (Ultima2Vehicle.Frigate, (byte)0x48), (Ultima2Vehicle.Plane, (byte)0x4C) })
+            {
+                var map = NewMap();
+                map.SetCell(20, 20, vehicleTile);
+                var dismount = Start(map, items: (int[])items.Clone());
+                Assert.Equal(Ultima2SurfaceResult.Boarded, dismount.Step(Ultima2SurfaceCommand.Board));
+                map.SetCell(20, 20, tile);
+                var canDismount = display == 4 || vehicle == Ultima2Vehicle.Frigate && display == 0;
+                Assert.Equal(canDismount ? Ultima2SurfaceResult.Dismounted : Ultima2SurfaceResult.Blocked,
+                    dismount.Step(Ultima2SurfaceCommand.Xit));
+                Assert.Equal(canDismount ? Ultima2Vehicle.OnFoot : vehicle, dismount.Vehicle);
+                Assert.Equal(canDismount ? vehicleTile : tile, map.Cell(20, 20));
+                Assert.Equal(40_000, dismount.Food);
+
+                map = NewMap();
+                map.SetCell(20, 20, vehicleTile);
+                map.SetCell(21, 20, tile);
+                var move = Start(map, items: (int[])items.Clone(), doorIndex: 1, doorGround: 8, otherMap: NewMap());
+                Assert.Equal(Ultima2SurfaceResult.Boarded, move.Step(Ultima2SurfaceCommand.Board));
+                var expected = (vehicle, display) switch
+                {
+                    (_, 46) => Ultima2SurfaceResult.Died,
+                    (Ultima2Vehicle.Frigate, 0) => Ultima2SurfaceResult.Moved,
+                    (Ultima2Vehicle.Frigate, _) => Ultima2SurfaceResult.Blocked,
+                    (_, 96) => Ultima2SurfaceResult.Travelled,
+                    (_, 0 or 2 or 6 or 8) => Ultima2SurfaceResult.Blocked,
+                    (_, < 22 or >= 34 and <= 44 or 56) => Ultima2SurfaceResult.Moved,
+                    _ => Ultima2SurfaceResult.Blocked
+                };
+                Assert.Equal(expected, move.Step(Ultima2SurfaceCommand.East));
+                Assert.Equal(expected == Ultima2SurfaceResult.Blocked ? 20 : 21, move.X);
+                Assert.Equal(expected == Ultima2SurfaceResult.Died ? 0 : vehicle == Ultima2Vehicle.Frigate ? 40_000 : 39_962, move.Food);
+                Assert.Equal(expected == Ultima2SurfaceResult.Died ? 0 : display == 2 ? 395 : 400, move.HitPoints);
+            }
+        }
+    }
+
+    [Fact]
+    public void PlaneFlightUsesPollsAndExactGrassWithoutAdvancingWorldTurns()
+    {
+        for (var raw = 0; raw <= byte.MaxValue; raw++)
+        {
+            var map = NewMap();
+            map.SetCell(20, 20, 0x4C);
+            var items = new int[16];
+            items[9] = items[11] = 1;
+            var live = Start(map, ticks: 20, items: items);
+            Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+            map.SetCell(20, 20, (byte)raw);
+            Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+            Assert.Equal(19, live.DoorClock);
+            Assert.True(live.IsFlying);
+            Assert.Equal(raw == 8 ? Ultima2SurfaceResult.Landed : Ultima2SurfaceResult.LandingBlocked,
+                live.Step(Ultima2SurfaceCommand.LaunchLand));
+            Assert.Equal(raw == 8 ? (20, 20) : (20, 19), (live.X, live.Y));
+            Assert.Equal(raw != 8, live.IsFlying);
+            Assert.Equal(raw == 8 ? 18 : 19, live.DoorClock);
+            if (raw != 8)
+                Assert.Equal(Ultima2SurfaceResult.Landed, live.Step(Ultima2SurfaceCommand.LaunchLand));
+            Assert.Equal(Ultima2Vehicle.Plane, live.Vehicle);
+            Assert.Equal(40_000, live.Food);
+            Assert.Equal(1, live.Items[9]);
+            Assert.Equal(1, live.Items[11]);
+        }
+
+        var terrain = NewMap();
+        terrain.SetCell(20, 0, 0x4C);
+        terrain.SetCell(20, 63, 0xC0);
+        terrain.SetCell(21, 63, 0x5C);
+        terrain.SetCell(22, 63, 0x10);
+        var tools = new int[16];
+        tools[9] = 1;
+        var flight = Start(terrain, x: 20, y: 0, ticks: 20, items: tools);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, flight.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, flight.Step(Ultima2SurfaceCommand.LaunchLand));
+        tools[11] = 1;
+        Assert.Equal(Ultima2SurfaceResult.Launched, flight.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Equal(Ultima2SurfaceResult.Flying, flight.AdvanceFlight());
+        Assert.Equal((20, 63), (flight.X, flight.Y));
+        Assert.Equal(Ultima2SurfaceResult.Flying, flight.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.Flying, flight.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal((22, 63), (flight.X, flight.Y));
+        Assert.Equal(Ultima2SurfaceResult.Flying, flight.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal((22, 0), (flight.X, flight.Y));
+        Assert.Equal(18, flight.DoorClock);
+        Assert.Equal(400, flight.HitPoints);
+        Assert.Equal(0xC0, terrain.Cell(20, 63));
+        Assert.Equal(Ultima2SurfaceResult.Landed, flight.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, flight.Step(Ultima2SurfaceCommand.Xit));
+        Assert.True(flight.CanSave);
+    }
+
+    [Fact]
+    public void FrigateFireUsesEveryDamageByteAndTheSharedKillRules()
+    {
+        for (var roll = 0; roll <= byte.MaxValue; roll++)
+        foreach (var hitPoints in new byte[] { 0, 31, 32, 64, 255 })
+        {
+            var map = NewMap();
+            map.SetCell(20, 20, 0x48);
+            var items = new int[16];
+            items[12] = 1;
+            byte nextRoll = 255;
+            var live = Start(map, items: items, random: () =>
+            {
+                var value = nextRoll;
+                nextRoll = 255;
+                return value;
+            });
+            Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+            map.Actors[31] = new(21, 20, hitPoints, 0x30, 8, 0, 0, 0);
+            map.SetCell(21, 20, 0x30);
+            Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Fire));
+            nextRoll = (byte)roll;
+            var damage = roll | 32;
+            var killed = damage > hitPoints;
+            Assert.Equal(killed ? Ultima2SurfaceResult.ActorKilled : Ultima2SurfaceResult.AttackHit,
+                live.Step(Ultima2SurfaceCommand.East));
+            var remaining = hitPoints - damage;
+            Assert.Equal(killed ? 0 : remaining < 15 ? remaining + 1 : remaining, map.Actors[31].HitPoints);
+            Assert.Equal(killed ? 0 : 0x30, map.Actors[31].Tile);
+            Assert.Equal(40_000, live.Food);
+            Assert.Equal(1, live.Items[12]);
+        }
+    }
+
+    [Fact]
+    public void FrigateDirectionExpiryAndMissCompleteOneTurn()
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x48);
+        var items = new int[16];
+        items[12] = 1;
+        var live = Start(map, ticks: 10, items: items);
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Fire));
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Fire));
+        Assert.Equal(8, live.DoorClock);
+        Assert.Equal(Ultima2SurfaceResult.Passed, live.ExpireDirection());
+        Assert.Equal(7, live.DoorClock);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Fire));
+        Assert.Equal(Ultima2SurfaceResult.AttackMissed, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(6, live.DoorClock);
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal(0x48, map.Cell(20, 20));
+        Assert.True(live.CanSave);
+    }
+
+    [Fact]
+    public void APlaneCanFlyOutOfTownAndRejectGroundedForestAcrossTheMapSeam()
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x18);
+        var town = NewMap();
+        town.SetCell(31, 62, 0x4C);
+        var items = new int[16];
+        items[9] = items[11] = 1;
+        var live = Start(map, settlement: town, items: items, ticks: 10);
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Equal(Ultima2SurfaceResult.Flying, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal((31, 63), (live.X, live.Y));
+        Assert.Equal(Ultima2SurfaceResult.Left, live.AdvanceFlight());
+        Assert.Equal(Ultima2EarthArea.Surface, live.Area);
+        Assert.Equal((20, 20), (live.X, live.Y));
+        Assert.Equal(Ultima2Vehicle.Plane, live.Vehicle);
+        Assert.False(live.IsFlying);
+        Assert.Equal(40_000, live.Food);
+        Assert.Equal(9, live.DoorClock);
+
+        var edge = NewMap();
+        edge.SetCell(63, 20, 0x4C);
+        edge.SetCell(0, 20, 0x0C);
+        var grounded = Start(edge, x: 63, items: items);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, grounded.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, grounded.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((63, 20), (grounded.X, grounded.Y));
+        Assert.Equal(39_962, grounded.Food);
+    }
+
     private static Ultima2Surface Start(Ultima2SurfaceMap map, int x = 20, int y = 20, int food = 40_000,
         byte ticks = 0, int doorIndex = 0, byte doorGround = 0, Ultima2SurfaceChoices choices = default,
         Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null, Ultima2SurfaceMap? settlement = null,

@@ -18,6 +18,7 @@ internal sealed partial class Ultima2Surface
 {
     private const int EquipmentThresholdPerId = 8;
     private const int AttackingWeaponDamage = 8;
+    private const int CannonDamageBit = 0x20;
     private const int ArmourChoices = 6;
     private const int Wand = 1;
     private const int Helm = 5;
@@ -86,19 +87,19 @@ internal sealed partial class Ultima2Surface
         return Ultima2SurfaceResult.ArmParalysed;
     }
 
-    private Ultima2SurfaceResult ResolveAttack(int dx, int dy)
+    private Ultima2SurfaceResult ResolveAttack(int dx, int dy, bool firing = false)
     {
         var x = X + dx;
         var y = Y + dy;
         var actors = Map.Actors;
         var slot = Array.FindLastIndex(actors, actor => actor.Tile != 0 && actor.X == x && actor.Y == y);
-        if (slot <= 0 || random() / 2 >= packedAttributes[(int)Ultima2Attribute.Agility])
+        if (slot <= 0 || !firing && random() / 2 >= packedAttributes[(int)Ultima2Attribute.Agility])
         {
             LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Miss, 0);
             return Ultima2SurfaceResult.AttackMissed;
         }
 
-        if (Area != Ultima2EarthArea.Surface)
+        if (!firing && Area != Ultima2EarthArea.Surface)
         {
             // [U] The manual says the guards respond to an attack. DOS alerts them on a hit.
             AlertGuards(slot);
@@ -106,8 +107,10 @@ internal sealed partial class Ultima2Surface
 
         var actor = actors[slot];
         // [U] DOS uses this damage for every target. The manual describes some impervious creatures.
-        var damage = unchecked((byte)(Weapon * AttackingWeaponDamage + packedAttributes[(int)Ultima2Attribute.Strength])) / 4;
-        LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Hit, 0);
+        var damage = firing ? random() | CannonDamageBit :
+            unchecked((byte)(Weapon * AttackingWeaponDamage + packedAttributes[(int)Ultima2Attribute.Strength])) / 4;
+        if (!firing)
+            LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Hit, 0);
         if (damage <= actor.HitPoints)
         {
             actor = actor with { HitPoints = (byte)(actor.HitPoints - damage) };

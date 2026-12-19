@@ -9,10 +9,11 @@ the fix. See also [differences from the original games](original-game-difference
 - **2026-12-19, Ultima II Steal at a map edge.** Sierra IBM DOS can inspect unrelated data past
   the surface map when the directed counter search goes outside its payload. OpenSosaria treats
   those probes as failed theft attempts. This correction is always active.
-- **2026-12-19, Ultima II mounted swamp at a map edge.** The Sierra IBM DOS edition can leave
-  an out-of-range coordinate when a horse attempts to cross the map seam into swamp. The headless
-  rule keeps the player on the original square after a rejected step. This correction is always
-  active. No retail Earth map has swamp on an outer edge.
+- **2026-12-19, Ultima II mounted terrain at a map edge.** The Sierra IBM DOS edition can leave
+  an out-of-range coordinate when a horse or grounded plane attempts to cross a map seam into swamp,
+  or a grounded plane attempts to cross into forest. The headless rule keeps the player on the original
+  square after a rejected step. This correction is always active. Some retail Galactic maps have
+  these terrains on their outer edges.
 - **2026-12-06, Ultima I chamber attributes.** The 1987 DOS retail remake uses Stamina to resolve
   Mondain's melee evasion and Intelligence to check whether player spells succeed. OpenSosaria uses
   Agility for evasion and Wisdom for casting reliability, as described by the IBM card. These rules are

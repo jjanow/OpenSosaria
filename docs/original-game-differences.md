@@ -9,10 +9,9 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-19, Ultima II Steal map bounds.** The Sierra IBM DOS edition's directed counter search
   can read beyond the surface map. OpenSosaria refuses probes outside the map payload, keeping the
   original failure roll and world update. This correction is always active.
-- **2026-12-19, Ultima II mounted swamp at a map edge.** The Sierra IBM DOS edition can leave the
-  player's coordinate outside the map after a mounted swamp rejection across its edge. OpenSosaria
-  keeps the player on the original square. This correction is always active and concerns prepared
-  maps with swamp along the edge.
+- **2026-12-19, Ultima II mounted terrain at a map edge.** The Sierra IBM DOS edition can leave the
+  player's coordinate outside the map after a mounted swamp or grounded plane forest rejection across
+  its edge. OpenSosaria keeps the player on the original square. This correction is always active.
 - **2026-12-14, Ultima II Sierra IBM DOS character creation.** Retail DOS gives Hobbits 10 Wisdom,
   limits names to 12 characters, and asks for sex before race and profession. OpenSosaria gives
   Hobbits 5 Wisdom, accepts 15-character names, and asks for race, profession, sex and name in that

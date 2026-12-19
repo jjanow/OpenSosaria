@@ -158,6 +158,38 @@ public static partial class Ultima2DosImporter
         ["Completion"] = ReadProgramText(program, 0x719C) + ReadProgramText(program, 0x71FB)
     };
 
+    private static Dictionary<string, string> DecodeVehicleText(byte[] program)
+    {
+        var board = ReadProgramText(program, 0x2EB2);
+        var xit = ReadProgramText(program, 0x4405);
+        var fire = ReadProgramText(program, 0x3504);
+        var launch = ReadProgramText(program, 0x3937);
+        return new(StringComparer.Ordinal)
+        {
+            ["BoardHorse"] = board + ReadProgramText(program, 0x2F19),
+            ["BoardFrigate"] = board + ReadProgramText(program, 0x2F7C),
+            ["BoardPlane"] = board + ReadProgramText(program, 0x2FCC),
+            ["BoardWhat"] = board + ReadProgramText(program, 0x2F03),
+            ["AlreadyAboard"] = board + ReadProgramText(program, 0x2EC2),
+            ["FrigateRefused"] = board + ReadProgramText(program, 0x2F41),
+            ["PlaneRefused"] = board + ReadProgramText(program, 0x2FA4),
+            ["Xit"] = xit,
+            ["XitWhat"] = xit + ReadProgramText(program, 0x4414),
+            ["XitBlocked"] = xit + ReadProgramText(program, 0x4443),
+            ["FirePrompt"] = fire + ReadProgramText(program, 0x3521),
+            ["FireWhat"] = fire + ReadProgramText(program, 0x3513),
+            ["LaunchWhat"] = ReadProgramText(program, 0x3802),
+            ["LaunchPlane"] = launch + ReadProgramText(program, 0x398D),
+            ["LaunchRefused"] = launch + ReadProgramText(program, 0x394F),
+            ["LandPlane"] = ReadProgramText(program, 0x3A91),
+            ["LandBlocked"] = ReadProgramText(program, 0x3AA9),
+            ["FlightNorth"] = ReadProgramText(program, 0x3A1C),
+            ["FlightSouth"] = ReadProgramText(program, 0x3A37),
+            ["FlightEast"] = ReadProgramText(program, 0x3A52),
+            ["FlightWest"] = ReadProgramText(program, 0x3A6D)
+        };
+    }
+
     private static string[] ReadProgramTextBank(byte[] program, int address, int first, int count)
     {
         var strings = new string[count];
