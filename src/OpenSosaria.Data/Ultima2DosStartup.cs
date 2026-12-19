@@ -8,6 +8,7 @@ public sealed record Ultima2DosStart(Ultima2DosSave Character, Ultima2DosMapId M
     public (int X, int Y) Position => (Character.X, Character.Y);
 
     internal Ultima2DosModule? Module { get; init; }
+    internal IReadOnlyList<Ultima2DosSavedMap> SavedMaps { get; init; } = [];
 
     public Ultima2DosSurfaceSession BeginSurface(Ultima2SurfaceChoices choices, byte randomSeed = 0) =>
         new(this, Module ?? throw new InvalidOperationException("Begin surface play from an imported module."),

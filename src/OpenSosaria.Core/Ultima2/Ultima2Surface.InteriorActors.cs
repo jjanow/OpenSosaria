@@ -16,7 +16,7 @@ internal sealed partial class Ultima2Surface
         for (var slot = map.Actors.Length - 1; slot > 0 && !IsDead; slot--)
         {
             var actor = map.Actors[slot];
-            if (actor.Monster != 0)
+            if (actor.Monster != 0 && !IsNegated(actor.X, actor.Y, actor.Floor))
                 UpdateInteriorMonster(map, slot, actor);
         }
         if (IsDead)
@@ -26,6 +26,8 @@ internal sealed partial class Ultima2Surface
         else if (--LightTurns == 0)
             AppendInteriorMessage(Ultima2InteriorMessage.TorchBurnedOut);
         Eat(InteriorFoodCost);
+        if (!IsDead && NegateTurns > 0)
+            NegateTurns--;
     }
 
     private void SpawnInteriorMonsters(Ultima2InteriorMap map)

@@ -5,6 +5,35 @@ namespace OpenSosaria.Data.Tests;
 
 public sealed class Ultima2DosStartupTests : IDisposable
 {
+    [Fact]
+    public void CampaignSaveCapturesTheQuitBoundaryAndRestoresChangedMap()
+    {
+        var module = LoadModule(0x44);
+        var startup = new Ultima2DosStartup(module);
+        var creator = startup.BeginCreation();
+        foreach (var key in "15151515151511MTEST\rY")
+            creator.Press(key);
+        startup.SaveCharacter();
+        var session = startup.Play().BeginSurface(default, 255);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, session.Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, session.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSave, session.Step(Ultima2SurfaceCommand.Quit));
+        var expected = session.Snapshot();
+        using var serialized = new MemoryStream();
+        session.CaptureSave().Write(serialized);
+        session.CompleteSave();
+        serialized.Position = 0;
+        var restored = Ultima2DosCampaignSave.Read(serialized).Open(module);
+        Assert.Equal(expected.Position, restored.Position);
+        Assert.Equal(expected.Character.TimeDoorTicks, restored.Character.TimeDoorTicks);
+        Assert.Equal((byte)0x51, restored.Character.LastKey);
+        Assert.Equal(expected.Map.Cells, restored.Map.Cells);
+        Assert.Equal(expected.Actors, restored.Actors);
+        Assert.Equal((byte)8, restored.Map.Cell(20, 20));
+        Assert.Equal((byte)0x44, restored.Map.Cell(21, 20));
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("opensosaria-ultima2-startup-");
 

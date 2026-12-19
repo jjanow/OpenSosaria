@@ -1,0 +1,262 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using OpenSosaria.Core;
+using OpenSosaria.Data;
+using SkiaSharp;
+
+namespace OpenSosaria.Client;
+
+internal sealed class Ultima2Canvas : IDisposable
+{
+    internal const int Width = 1088;
+    internal const int Height = 704;
+    internal const int ViewWidth = 640;
+    internal const int ViewHeight = 320;
+    internal const int RowHeight = 18;
+    private static readonly SKColor[] Palette =
+        [SKColors.Black, new(0, 170, 170), new(170, 0, 170), new(170, 170, 170)];
+    private readonly SKBitmap bitmap = new(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
+    private readonly SKCanvas canvas;
+    private readonly SKPaint paint = new() { IsAntialias = false };
+    private readonly SKTypeface typeface = SKTypeface.FromFamilyName("monospace");
+    private readonly SKFont font;
+    private readonly Texture2D texture;
+    private readonly SKImage[] tiles;
+    private readonly Dictionary<string, SKImage> pictures = new(StringComparer.Ordinal);
+    private readonly Ultima2DosMonsterArt monsters;
+
+    internal Ultima2Canvas(GraphicsDevice device, Ultima2DosModule module)
+    {
+        texture = new(device, Width, Height);
+        canvas = new(bitmap);
+        font = new(typeface, 16);
+        tiles = module.SurfaceTiles().Select(tile => Image(tile, Ultima2DosModule.SurfaceTileSize,
+            Ultima2DosModule.SurfaceTileSize)).ToArray();
+        foreach (var name in new[] { "PICDRA", "PICOUT", "PICTWN", "PICDNG", "PICSPA", "PICMIN" })
+        {
+            var picture = module.Picture(name);
+            pictures.Add(name, Image(picture.Pixels.Span, picture.Width, picture.Height));
+        }
+        monsters = module.DungeonMonsters();
+    }
+
+    internal void Clear() => canvas.Clear(SKColors.Black);
+    internal void Commit() => texture.SetData(bitmap.Bytes);
+    internal void Draw(SpriteBatch batch) => batch.Draw(texture, Vector2.Zero, Color.White);
+
+    internal void Text(string text, int x, int y, SKColor? color = null)
+    {
+        paint.Color = color ?? SKColors.White;
+        paint.Style = SKPaintStyle.Fill;
+        canvas.DrawText(text, x, y + 15, SKTextAlign.Left, font, paint);
+    }
+
+    internal void Button(string text, Rectangle rect, bool focused)
+    {
+        paint.Style = SKPaintStyle.Fill;
+        paint.Color = focused ? new SKColor(40, 100, 100) : new SKColor(32, 32, 32);
+        canvas.DrawRect(rect.X, rect.Y, rect.Width, rect.Height, paint);
+        Text(text, rect.X + 6, rect.Y + 4);
+    }
+
+    internal void Picture(string name)
+    {
+        if (pictures.TryGetValue(name, out var picture))
+            canvas.DrawImage(picture, new SKRect(0, 0, ViewWidth, 400), new SKSamplingOptions(SKFilterMode.Nearest));
+    }
+
+    internal void Surface(IReadOnlyList<byte> codes)
+    {
+        for (var row = 0; row < Ultima2EndingFrame.ViewHeight; row++)
+        for (var col = 0; col < Ultima2EndingFrame.ViewWidth; col++)
+        {
+            var x = col * 32;
+            var y = row * 32;
+            canvas.DrawImage(tiles[(codes[row * Ultima2EndingFrame.ViewWidth + col] & 0x7E) / 2],
+                new SKRect(x, y, x + 32, y + 32), new SKSamplingOptions(SKFilterMode.Nearest));
+        }
+    }
+
+    internal void Map(Ultima2DosMap map)
+    {
+        paint.Color = Palette[3];
+        paint.Style = SKPaintStyle.Fill;
+        for (var y = 0; y < map.Height; y++)
+        for (var x = 0; x < map.Width; x++)
+        {
+            // Each bit is one pixel of the DOS four-by-two tile pattern, top row first.
+            var pattern = map.Cell(x, y) switch
+            {
+                0x00 => 0x00,
+                0x10 or >= 0x78 and < 0xF0 => 0xFF,
+                0x0C => 0xAA,
+                0x08 => 0x82,
+                0x04 => 0x0A,
+                0x70 => 0x55,
+                _ => 0x66
+            };
+            for (var index = 0; index < 8; index++)
+                if ((pattern & (1 << index)) != 0)
+                    canvas.DrawRect(64 + x * 8 + index % 4 * 2, 32 + y * 4 + index / 4 * 2, 2, 2, paint);
+        }
+    }
+
+    internal void Stars(IReadOnlyList<(int X, int Y)> stars)
+    {
+        paint.Style = SKPaintStyle.Fill;
+        paint.Color = Palette[3];
+        foreach (var (x, y) in stars)
+            canvas.DrawRect(64 + x * 2, 32 + y * 2, 2, 2, paint);
+    }
+
+    internal void Interior(Ultima2DosStart snapshot, Ultima2InteriorState interior)
+    {
+        if (interior.LightTurns == 0)
+            return;
+        var (dx, dy) = interior.Facing switch
+        {
+            Ultima2InteriorDirection.East => (1, 0),
+            Ultima2InteriorDirection.South => (0, 1),
+            Ultima2InteriorDirection.West => (-1, 0),
+            _ => (0, -1)
+        };
+        var (x, y) = snapshot.Position;
+
+        byte Cell(int distance, int side)
+        {
+            var cx = x + dx * distance - dy * side;
+            var cy = y + dy * distance + dx * side;
+            return (uint)cx < snapshot.Map.Width && (uint)cy < snapshot.Map.Height
+                ? snapshot.Map.Cell(cx, cy, interior.Floor) : (byte)0x80;
+        }
+
+        // [~] Perspective recesses for the Client preview. The retail line endpoints
+        // and drawing order remain part of the DOS presentation comparison.
+        var distanceLimit = 7;
+        for (var distance = 1; distance <= distanceLimit; distance++)
+        {
+            var near = Recess(distance - 1);
+            var far = Recess(distance);
+            if ((Cell(distance - 1, -1) & 0x80) != 0)
+            {
+                Line(near.Left, near.Top, far.Left, far.Top);
+                Line(near.Left, near.Bottom, far.Left, far.Bottom);
+                Line(far.Left, far.Top, far.Left, far.Bottom);
+            }
+            if ((Cell(distance - 1, 1) & 0x80) != 0)
+            {
+                Line(near.Right, near.Top, far.Right, far.Top);
+                Line(near.Right, near.Bottom, far.Right, far.Bottom);
+                Line(far.Right, far.Top, far.Right, far.Bottom);
+            }
+            var cell = Cell(distance, 0);
+            if ((cell & 0x80) != 0)
+            {
+                Outline(far);
+                if ((cell & 0x40) != 0)
+                    Outline(new SKRect(far.MidX - far.Width / 4, far.Top + far.Height / 3,
+                        far.MidX + far.Width / 4, far.Bottom));
+                break;
+            }
+            if ((cell & 0x40) != 0)
+                Outline(new SKRect(far.MidX - far.Width / 5, far.MidY + far.Height / 4,
+                    far.MidX + far.Width / 5, far.Bottom));
+            if ((cell & 0x30) != 0)
+            {
+                var bottom = (cell & 0x20) != 0 ? far.Bottom : far.MidY;
+                var top = (cell & 0x10) != 0 ? far.Top : far.MidY;
+                Line(far.MidX - 12, top, far.MidX - 12, bottom);
+                Line(far.MidX + 12, top, far.MidX + 12, bottom);
+                for (var rung = 0; rung < 4; rung++)
+                    Line(far.MidX - 12, top + (bottom - top) * rung / 4,
+                        far.MidX + 12, top + (bottom - top) * rung / 4);
+            }
+            if ((cell & 7) != 0)
+            {
+                foreach (var point in monsters.Points(cell & 7, distance))
+                {
+                    // Monster art uses four-pixel CGA blocks in the 256x128 interior field.
+                    var left = 64 + point.X * 8;
+                    var top = 32 + point.Y * 8;
+                    var (first, second) = point.ColorPattern switch
+                    {
+                        0 => (3, 3), 1 => (0, 1), 2 => (2, 0), 3 => (3, 0), 4 => (0, 3), _ => (0, 0)
+                    };
+                    paint.Style = SKPaintStyle.Fill;
+                    for (var pixel = 0; pixel < 4; pixel++)
+                    {
+                        paint.Color = Palette[pixel % 2 == 0 ? first : second];
+                        canvas.DrawRect(left + pixel * 2, top, 2, 8, paint);
+                    }
+                }
+            }
+        }
+        // The ladder and chest on the player's own square are visible too.
+        var own = Cell(0, 0);
+        if ((own & 0x10) != 0)
+            DrawOwnLadder(32, 160);
+        if ((own & 0x20) != 0)
+            DrawOwnLadder(160, 288);
+        if ((own & 0x40) != 0)
+            Outline(new SKRect(260, 260, 380, 300));
+
+        void DrawOwnLadder(float top, float bottom)
+        {
+            const int left = 272;
+            const int right = 368;
+            Line(left, top, left, bottom);
+            Line(right, top, right, bottom);
+            for (var rung = 0; rung <= 4; rung++)
+            {
+                var row = top + (bottom - top) * rung / 4;
+                Line(left, row, right, row);
+            }
+        }
+
+        static SKRect Recess(int depth)
+        {
+            var halfWidth = 256f / (depth + 1);
+            var halfHeight = 128f / (depth + 1);
+            return new(320 - halfWidth, 160 - halfHeight, 320 + halfWidth, 160 + halfHeight);
+        }
+    }
+
+    private void Outline(SKRect rect)
+    {
+        Line(rect.Left, rect.Top, rect.Right, rect.Top);
+        Line(rect.Right, rect.Top, rect.Right, rect.Bottom);
+        Line(rect.Right, rect.Bottom, rect.Left, rect.Bottom);
+        Line(rect.Left, rect.Bottom, rect.Left, rect.Top);
+    }
+
+    private void Line(float x1, float y1, float x2, float y2)
+    {
+        paint.Color = Palette[3];
+        paint.StrokeWidth = 2;
+        canvas.DrawLine(x1, y1, x2, y2, paint);
+    }
+
+    private static SKImage Image(ReadOnlySpan<byte> pixels, int width, int height)
+    {
+        using var source = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Opaque);
+        var colors = new SKColor[pixels.Length];
+        for (var index = 0; index < colors.Length; index++)
+            colors[index] = Palette[pixels[index]];
+        source.Pixels = colors;
+        return SKImage.FromBitmap(source);
+    }
+
+    public void Dispose()
+    {
+        foreach (var tile in tiles)
+            tile.Dispose();
+        foreach (var picture in pictures.Values)
+            picture.Dispose();
+        font.Dispose();
+        typeface.Dispose();
+        paint.Dispose();
+        canvas.Dispose();
+        bitmap.Dispose();
+        texture.Dispose();
+    }
+}

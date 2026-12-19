@@ -6,6 +6,10 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-19, Ultima II Negate.** Sierra IBM DOS spends a strange coin and blocks ordinary exterior
+  pursuit movement for 20 exterior turns. OpenSosaria follows the manual's distance rule, freezing
+  creatures more than one square away, including wandering townsfolk and interior monsters, for 20
+  completed area turns. This rule is always active.
 - **2026-12-19, Ultima II interior map bounds.** Sierra IBM DOS may access data beyond the interior map
   through certain boundary cells or a physical ladder past floor 15. OpenSosaria refuses moves outside
   the imported floor grid. This correction is always active.

@@ -42,8 +42,11 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult Enter(byte centerTile)
     {
-        if (IsMounted || Area != Ultima2EarthArea.Surface)
-            return Ultima2SurfaceResult.Blocked;
+        LastDialogue = sharedText?.Invoke(Ultima2SharedMessage.Enter);
+        if (Area != Ultima2EarthArea.Surface)
+            return SharedReply(Ultima2SurfaceResult.Blocked, Ultima2SharedMessage.EnterWhat);
+        if (IsMounted)
+            return SharedReply(Ultima2SurfaceResult.Blocked, Ultima2SharedMessage.EnterFoot);
 
         var terrain = DisplayCode(centerTile);
         var destination = terrain switch
@@ -56,7 +59,27 @@ internal sealed partial class Ultima2Surface
             _ => Ultima2EarthArea.Surface
         };
         if (destination == Ultima2EarthArea.Surface)
-            return terrain == SignDisplayCode ? Ultima2SurfaceResult.ReadSign : Ultima2SurfaceResult.Blocked;
+        {
+            if (terrain != SignDisplayCode)
+                return SharedReply(Ultima2SurfaceResult.Blocked, Ultima2SharedMessage.EnterWhat);
+            SharedReply(Ultima2SurfaceResult.ReadSign, Ultima2SharedMessage.Sign);
+            return SharedReply(Ultima2SurfaceResult.ReadSign, World switch
+            {
+                0 => Ultima2SharedMessage.SignLegends,
+                1 => Ultima2SharedMessage.SignPrehistoric,
+                2 => Ultima2SharedMessage.SignAncient,
+                3 => Ultima2SharedMessage.SignPresent,
+                _ => Ultima2SharedMessage.SignFuture
+            });
+        }
+        SharedReply(Ultima2SurfaceResult.Entered, destination switch
+        {
+            Ultima2EarthArea.Village => Ultima2SharedMessage.EnterVillage,
+            Ultima2EarthArea.Town => Ultima2SharedMessage.EnterTown,
+            Ultima2EarthArea.Castle => Ultima2SharedMessage.EnterCastle,
+            Ultima2EarthArea.Tower => Ultima2SharedMessage.EnterTower,
+            _ => Ultima2SharedMessage.EnterDungeon
+        });
         if (destination is Ultima2EarthArea.Tower or Ultima2EarthArea.Dungeon)
             return EnterInterior(destination);
 
@@ -178,7 +201,7 @@ internal sealed partial class Ultima2Surface
         for (var slot = Map.Actors.Length - 1; slot >= 0 && !IsDead; slot--)
         {
             var actor = Map.Actors[slot];
-            if (actor.Tile == 0)
+            if (actor.Tile == 0 || IsNegated(actor.X, actor.Y))
                 continue;
 
             switch (actor.Selector)

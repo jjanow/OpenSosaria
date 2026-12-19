@@ -46,6 +46,7 @@ public sealed class Ultima2DosSurfaceSession
         var endingText = module.EndingText();
         var vehicleText = module.VehicleText();
         var interiorText = module.InteriorText();
+        var sharedText = module.SharedText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadInitialMap, timeDoors, random.Next,
@@ -64,7 +65,8 @@ public sealed class Ultima2DosSurfaceSession
             rocketX: player.ParkedRocketX, rocketY: player.ParkedRocketY,
             loadInterior: LoadInterior, readySpell: player.Spell,
             interiorText: interiorText is null ? null : interiorText.Message,
-            spellName: interiorText is null ? null : interiorText.SpellName, packedHealth: player.PackedHealth);
+            spellName: interiorText is null ? null : interiorText.SpellName, packedHealth: player.PackedHealth,
+            sharedText: sharedText is null ? null : sharedText.Message);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -85,6 +87,8 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2Vehicle Vehicle => surface.Vehicle;
     public bool IsFlying => surface.IsFlying;
     public Ultima2SpaceState? Space => surface.Space;
+    public IReadOnlyList<(int X, int Y)> Stars => surface.Stars;
+    public IReadOnlyList<byte> SurfaceView() => surface.SurfaceView();
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;
     public bool IsDead => surface.IsDead;
@@ -97,8 +101,35 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2MerchantOutcome? LastMerchantOutcome => surface.LastMerchantOutcome;
     public Ultima2EquipmentPrompt? EquipmentPrompt => surface.EquipmentPrompt;
     public Ultima2OfferPrompt? OfferPrompt => surface.OfferPrompt;
+    public Ultima2SharedPrompt? SharedPrompt => surface.SharedPrompt;
+    public bool WaitingForDirection => surface.WaitingForDirection;
+    public int NegateTurns => surface.NegateTurns;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
+
+    public Ultima2SurfaceResult PressSharedKey(char key) => surface.PressSharedKey(key);
+
+    /// <summary>Resumes play after the caller has saved the pending Quit snapshot.</summary>
+    public Ultima2SurfaceResult CompleteSave() => surface.CompleteSave();
+
+    public IReadOnlyList<string> StatusLines() =>
+        (module.SharedText() ?? throw new InvalidDataException("Re-import the module to add status text."))
+        .StatusLines(start.Character.WithSurface(surface));
+
+    /// <summary>Captures the Earth Player Disk state at the pending original Quit write.</summary>
+    public Ultima2DosCampaignSave CaptureSave()
+    {
+        if (SharedPrompt != Ultima2SharedPrompt.Save)
+            throw new InvalidOperationException("Use Quit on foot on Earth before capturing a campaign save.");
+        var maps = start.SavedMaps.ToDictionary(map => map.World);
+        foreach (var (world, map) in surface.EarthMaps)
+        {
+            var actors = map.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
+                actor.Tile, actor.Ground, actor.Selector, actor.DeltaX, actor.DeltaY)).ToArray();
+            maps[world] = new(world, (byte[])map.Cells.Clone(), actors);
+        }
+        return Ultima2DosCampaignSave.FromPlayer(start.Character.WithSurface(surface), maps.Values.ToArray());
+    }
 
     /// <summary>Advances the airborne plane one poll with no new key.</summary>
     public Ultima2SurfaceResult AdvanceFlight() => surface.AdvanceFlight();
@@ -149,6 +180,10 @@ public sealed class Ultima2DosSurfaceSession
     private Ultima2SurfaceMap LoadMap(int planet, int world, Ultima2EarthArea area)
     {
         var id = MapId(planet, world, area);
+        if (planet == Ultima2Surface.Earth && area == Ultima2EarthArea.Surface &&
+            start.SavedMaps.FirstOrDefault(saved => saved.World == world) is { } saved)
+            return ConvertMap(id, new Ultima2DosMap(Ultima2SurfaceMap.Width, Ultima2SurfaceMap.Width, 1,
+                saved.Cells), saved.Actors, area);
         return ConvertMap(id, module.Map(id), module.Actors(id), area);
     }
 
@@ -184,6 +219,9 @@ public sealed class Ultima2DosSurfaceSession
     private byte[] LoadEndingMap()
     {
         var id = Ultima2DosMapId.ForPlayer(Ultima2Surface.Earth, Ultima2Surface.EndingWorld, 0);
-        return (id == start.MapId ? start.Map : module.Map(id)).Cells;
+        if (id == start.MapId)
+            return start.Map.Cells;
+        return start.SavedMaps.FirstOrDefault(map => map.World == Ultima2Surface.EndingWorld)?.Cells ??
+            module.Map(id).Cells;
     }
 }

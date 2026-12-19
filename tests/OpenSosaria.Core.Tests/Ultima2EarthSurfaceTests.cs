@@ -4,6 +4,75 @@ namespace OpenSosaria.Core.Tests;
 
 public sealed class Ultima2EarthSurfaceTests
 {
+    [Fact]
+    public void SharedCommandsWaitForInputBeforeAdvancingTheWorld()
+    {
+        var items = new int[16];
+        items[5] = 1;
+        var live = Start(NewMap(), items: items, ticks: 8);
+        Assert.Equal(Ultima2SurfaceResult.Jumped, live.Step(Ultima2SurfaceCommand.Jump));
+        Assert.Equal(7, live.DoorClock);
+        Assert.Equal((20, 20), (live.X, live.Y));
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSharedInput, live.Step(Ultima2SurfaceCommand.Ztatus));
+        Assert.Equal(Ultima2SharedPrompt.Status, live.SharedPrompt);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSharedInput, live.Step(Ultima2SurfaceCommand.North));
+        Assert.False(live.CanSave);
+        Assert.Equal(7, live.DoorClock);
+        live.PressSharedKey(' ');
+        Assert.Equal(6, live.DoorClock);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSharedInput, live.Step(Ultima2SurfaceCommand.View));
+        Assert.Equal(Ultima2SharedPrompt.View, live.SharedPrompt);
+        Assert.Equal(0, live.Items[5]);
+        Assert.Equal(6, live.DoorClock);
+        live.PressSharedKey('A');
+        Assert.Equal(5, live.DoorClock);
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.View));
+        Assert.Equal(4, live.DoorClock);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSharedInput, live.Step(Ultima2SurfaceCommand.Yell));
+        live.PressSharedKey('A');
+        live.PressSharedKey('B');
+        Assert.Equal(4, live.DoorClock);
+        live.PressSharedKey('\r');
+        Assert.Equal(3, live.DoorClock);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSave, live.Step(Ultima2SurfaceCommand.Quit));
+        Assert.True(live.CanSave);
+        Assert.Equal(Ultima2SharedPrompt.Save, live.SharedPrompt);
+        Assert.Equal(3, live.DoorClock);
+        Assert.Equal(Ultima2SurfaceResult.Saved, live.CompleteSave());
+        Assert.Equal(2, live.DoorClock);
+        Assert.Null(live.SharedPrompt);
+        Assert.Equal(40_000, live.Food);
+    }
+
+    [Fact]
+    public void ManualNegateFreezesDistantCreaturesForTwentyTurns()
+    {
+        var map = NewMap();
+        map.Actors[1] = new(25, 20, 16, 0x30, 8, 0, 0, 0);
+        map.SetCell(25, 20, 0x30);
+        map.Actors[2] = new(19, 20, 16, 0x30, 8, 0, 0, 0);
+        map.SetCell(19, 20, 0x30);
+        var items = new int[16];
+        items[13] = 1;
+        // The adjacent actor hits every turn, but the distant actor remains frozen.
+        var live = Start(map, items: items, random: () => 0);
+        Assert.Equal(Ultima2SurfaceResult.Negated, live.Step(Ultima2SurfaceCommand.Negate));
+        Assert.Equal(19, live.NegateTurns);
+        Assert.Equal(0, live.Items[13]);
+        Assert.Equal((byte)25, map.Actors[1].X);
+        Assert.True(live.HitPoints < 400);
+        for (var turn = 0; turn < 19; turn++)
+            live.Step(Ultima2SurfaceCommand.Jump);
+        Assert.Equal(0, live.NegateTurns);
+        Assert.Equal((byte)25, map.Actors[1].X);
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Negate));
+        Assert.Equal((byte)24, map.Actors[1].X);
+    }
+
     [Theory]
     [InlineData(Ultima2SurfaceCommand.East, 63, 20, 0, 20)]
     [InlineData(Ultima2SurfaceCommand.West, 0, 20, 63, 20)]

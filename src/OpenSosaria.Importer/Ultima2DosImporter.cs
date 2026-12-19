@@ -82,8 +82,16 @@ public static partial class Ultima2DosImporter
     {
         Resources = [.. ManifestWithSpaceRules.Resources, new ResourceIndex(InteriorTextKey, InteriorTextPath)]
     };
+    private static readonly ModuleManifest ManifestWithSharedText = ManifestWithInteriorText with
+    {
+        Resources = [.. ManifestWithInteriorText.Resources, new ResourceIndex(SharedTextKey, SharedTextPath)]
+    };
     private static readonly PackManifest Pack = new("rules", IndexFor(Catalog.Where(file => file.Scope == PackId)),
         new Dictionary<string, string>());
+    private static readonly PackManifest PackWithSurfaceTiles = Pack with
+    {
+        Resources = [.. Pack.Resources, new ResourceIndex(SurfaceTilesKey, SurfaceTilesPath)]
+    };
 
     public static void Import(string programMaster, string playerMaster, string galactic, string moduleDirectory)
     {
@@ -107,7 +115,8 @@ public static partial class Ultima2DosImporter
         }
 
         output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, Version, InputIndex(), blocks.ToArray())));
-        output.Add(PackPath, Json(Pack));
+        output.Add(PackPath, Json(PackWithSurfaceTiles));
+        output.Add(SurfaceTilesPath, Json(DecodeSurfaceTiles(program)));
         output.Add(TimeDoorsPath, Json(DecodeTimeDoors(program)));
         output.Add(MerchantTextPath, Json(DecodeMerchantText(program)));
         output.Add(SettlementTextPath, Json(DecodeSettlementText(program)));
@@ -118,7 +127,8 @@ public static partial class Ultima2DosImporter
         output.Add(VehicleTextPath, Json(DecodeVehicleText(program)));
         output.Add(SpaceRulesPath, Json(DecodeSpaceRules(program)));
         output.Add(InteriorTextPath, Json(DecodeInteriorText(program)));
-        output.Add(ManifestPath, Json(ManifestWithInteriorText));
+        output.Add(SharedTextPath, Json(DecodeSharedText(program)));
+        output.Add(ManifestPath, Json(ManifestWithSharedText));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
@@ -130,7 +140,7 @@ public static partial class Ultima2DosImporter
     {
         var files = new RetailModuleFiles(moduleDirectory);
         var module = Ultima2DosModule.Load(moduleDirectory);
-        var manifest = module.HasInteriorText ? ManifestWithInteriorText : module.HasSpaceRules ? ManifestWithSpaceRules : module.HasVehicleText ? ManifestWithVehicleText : module.HasEndingText ? ManifestWithEndingText :
+        var manifest = module.HasSharedText ? ManifestWithSharedText : module.HasInteriorText ? ManifestWithInteriorText : module.HasSpaceRules ? ManifestWithSpaceRules : module.HasVehicleText ? ManifestWithVehicleText : module.HasEndingText ? ManifestWithEndingText :
             module.HasStealText ? ManifestWithStealText : module.HasExchangeText ? ManifestWithExchangeText :
             module.HasCombatText ? ManifestWithCombatText :
             module.HasSettlementText ? ManifestWithSettlementText :
@@ -147,7 +157,10 @@ public static partial class Ultima2DosImporter
         module.VehicleText();
         module.SpaceRules();
         module.InteriorText();
-        RequireJson(files.ReadJson<PackManifest>(PackPath), Pack, "DOS pack");
+        module.SharedText();
+        if (module.HasSurfaceTiles)
+            module.SurfaceTiles();
+        RequireJson(files.ReadJson<PackManifest>(PackPath), module.HasSurfaceTiles ? PackWithSurfaceTiles : Pack, "DOS pack");
         var sources = files.ReadJson<SourceManifest>(SourcePath);
         if (sources is not { Platform: "dos", Release: Release, Adapter: Adapter, ImporterVersion: Version } ||
             sources.Blocks.Length != Catalog.Length)
@@ -236,6 +249,10 @@ public static partial class Ultima2DosImporter
             RequireJson(module.SpaceRules(), DecodeSpaceRules(program), "space travel data");
         if (module.HasInteriorText)
             RequireJson(module.InteriorText(), DecodeInteriorText(program), "interior text");
+        if (module.HasSharedText)
+            RequireJson(module.SharedText(), DecodeSharedText(program), "shared command and status text");
+        if (module.HasSurfaceTiles)
+            RequireJson(module.SurfaceTiles(), DecodeSurfaceTiles(program), "surface tile pixels");
         return Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
             file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToArray();
     }

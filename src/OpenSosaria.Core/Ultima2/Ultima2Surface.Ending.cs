@@ -28,6 +28,9 @@ internal sealed partial class Ultima2Surface
 
     public Ultima2EndingFrame? Ending { get; private set; }
 
+    public IReadOnlyList<byte> SurfaceView() => EndingView(Map.Cells, (X, Y), Area == Ultima2EarthArea.Surface,
+        IsMounted ? (byte)(VehicleTile >> 1) : (byte)(FirstPlayerDisplayCode + 2 * race));
+
     private void BeginEnding()
     {
         var message = endingText?.Invoke(Ultima2EndingMessage.Death);

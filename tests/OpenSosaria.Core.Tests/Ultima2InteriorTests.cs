@@ -4,6 +4,35 @@ namespace OpenSosaria.Core.Tests;
 
 public sealed class Ultima2InteriorTests
 {
+    [Fact]
+    public void NegateFreezesMonstersOutsideTheNeighboringSquaresAndOnOtherFloors()
+    {
+        var map = InteriorMap();
+        var items = new int[16];
+        items[5] = 1;
+        items[13] = 1;
+        var live = Start(map, items: items);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        map.Actors[1] = new(9, 5, 16, 1, 0);
+        map.SetCell(0, 9, 5, 1);
+        map.Actors[2] = new(6, 5, 16, 1, 1);
+        map.SetCell(1, 6, 5, 1);
+        Assert.Equal(Ultima2SurfaceResult.Negated, live.Step(Ultima2SurfaceCommand.Negate));
+        Assert.Equal(19, live.NegateTurns);
+        Assert.Equal((byte)9, map.Actors[1].X);
+        Assert.Equal((byte)6, map.Actors[2].X);
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.View));
+        Assert.Equal(1, live.Items[5]);
+        Assert.Equal(18, live.NegateTurns);
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Quit));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSharedInput, live.Step(Ultima2SurfaceCommand.Ztatus));
+        var food = live.Food;
+        live.Step(Ultima2SurfaceCommand.Pass);
+        Assert.Equal(food, live.Food);
+        live.PressSharedKey(' ');
+        Assert.Equal(food - 10, live.Food);
+    }
+
     [Theory]
     [InlineData(false, Ultima2SurfaceCommand.Descend, Ultima2SurfaceCommand.Climb)]
     [InlineData(true, Ultima2SurfaceCommand.Climb, Ultima2SurfaceCommand.Descend)]

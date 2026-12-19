@@ -94,10 +94,14 @@ internal sealed partial class Ultima2Surface
                 Ultima2SurfaceCommand.Ignite => IgniteTorch(),
                 Ultima2SurfaceCommand.Attack => AttackInterior(),
                 Ultima2SurfaceCommand.Cast => CastSpell(),
+                Ultima2SurfaceCommand.Enter => Enter(0),
+                Ultima2SurfaceCommand.Jump or Ultima2SurfaceCommand.Negate or Ultima2SurfaceCommand.Quit or
+                Ultima2SurfaceCommand.View or Ultima2SurfaceCommand.Yell or Ultima2SurfaceCommand.Ztatus =>
+                    SharedCommand(command),
                 _ => Ultima2SurfaceResult.Blocked
             };
         }
-        if (!IsDead)
+        if (!IsDead && SharedPrompt is null)
             UpdateWorld(InteriorMap is null ? Map.Cell(X, Y) : InteriorMap.Cell(Floor, X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }

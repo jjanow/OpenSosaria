@@ -34,6 +34,22 @@ internal static class Program
         if (args is ["--render-iigs-music", var musicModule, var songName, var secondsText, var wavePath])
             return Ultima1IigsMusicRender.Run(musicModule, songName, secondsText, wavePath);
 
+        if (args is ["--preview-ultima2", var ultima2Module, var playerDirectory] &&
+            !string.IsNullOrWhiteSpace(ultima2Module) && !string.IsNullOrWhiteSpace(playerDirectory))
+        {
+            try
+            {
+                using var game = new Ultima2Game(Ultima2DosModule.Load(ultima2Module), playerDirectory);
+                game.Run();
+                return 0;
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Ultima II preview failed. {exception.Message}");
+                return 1;
+            }
+        }
+
         if (args is ["--preview-title", _, ..] &&
             (args.Length == 2 || args is [_, _, "--character-rom", var romPath] && !string.IsNullOrWhiteSpace(romPath)) &&
             !string.IsNullOrWhiteSpace(args[1]))
@@ -88,7 +104,7 @@ internal static class Program
         Console.Error.WriteLine(
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
-            "[--adapter-font <file>]]");
+            "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory>]");
         return 2;
     }
 

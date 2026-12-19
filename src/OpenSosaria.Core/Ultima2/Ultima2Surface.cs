@@ -1,6 +1,6 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal, Fire, LaunchLand, Hyperspace, Climb, Descend, Ignite, Magic, Cast }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal, Fire, LaunchLand, Hyperspace, Climb, Descend, Ignite, Magic, Cast, Jump, Negate, Quit, View, Yell, Ztatus }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
@@ -10,7 +10,8 @@ public enum Ultima2SurfaceResult
     NothingToGet, EmptyPile, GotWeapon, GotArmour, AwaitingOfferInput, OfferNoTarget, OfferInsufficientGold,
     OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleKey, StoleArmour, StoleWeapon,
     Launched, Flying, Landed, LandingBlocked, AwaitingCoordinates, Warped, LandingApproach,
-    Turned, ChangedFloor, TorchLit, NoTorch, TrapEscaped, GotGold, GotTriLithium, SpellReady, SpellCast, SpellFailed
+    Turned, ChangedFloor, TorchLit, NoTorch, TrapEscaped, GotGold, GotTriLithium, SpellReady, SpellCast, SpellFailed,
+    Jumped, Negated, AwaitingSharedInput, AwaitingSave, Saved
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle, Tower, Dungeon }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
@@ -46,7 +47,7 @@ internal sealed partial class Ultima2Surface(
     Ultima2SpaceRules? spaceRules = null, bool parkedRocket = false, int rocketX = 0, int rocketY = 0,
     Func<int, int, Ultima2EarthArea, Ultima2InteriorMap>? loadInterior = null, int readySpell = 0,
     Func<Ultima2InteriorMessage, string?>? interiorText = null, Func<int, string?>? spellName = null,
-    ushort? packedHealth = null)
+    ushort? packedHealth = null, Func<Ultima2SharedMessage, string?>? sharedText = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -85,7 +86,8 @@ internal sealed partial class Ultima2Surface(
     public bool IsDead { get; private set; }
     public bool IsMounted => Vehicle != Ultima2Vehicle.OnFoot;
     public bool CanSave => !IsDead && !IsVictorious && !IsMounted && Planet == Earth && Area == Ultima2EarthArea.Surface &&
-        directionCommand is null && EquipmentPrompt is null && OfferPrompt is null;
+        directionCommand is null && EquipmentPrompt is null && OfferPrompt is null &&
+        SharedPrompt is null or Ultima2SharedPrompt.Save;
     public Ultima2SurfaceCommand? LastCommand { get; private set; }
     public string? LastDialogue { get; private set; }
     public byte SpawnCounter { get; private set; } = spawnCounter;
@@ -94,7 +96,10 @@ internal sealed partial class Ultima2Surface(
     public byte DoorGround { get; private set; } = doorGround;
     public IReadOnlyList<int> Items => items;
     public Ultima2SurfaceMap Map => settlement ?? maps[(Planet, World)];
+    internal IEnumerable<(int World, Ultima2SurfaceMap Map)> EarthMaps =>
+        maps.Where(pair => pair.Key.Planet == Earth).Select(pair => (pair.Key.World, pair.Value));
     public Ultima2SurfaceStatus Status => new(legParalysis, armParalysis, sleep);
+    public bool WaitingForDirection => directionCommand is not null;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command)
     {
@@ -112,6 +117,9 @@ internal sealed partial class Ultima2Surface(
             return Ultima2SurfaceResult.AwaitingEquipmentInput;
         if (OfferPrompt is not null)
             return Ultima2SurfaceResult.AwaitingOfferInput;
+        if (SharedPrompt is not null)
+            return SharedPrompt == Ultima2SharedPrompt.Save
+                ? Ultima2SurfaceResult.AwaitingSave : Ultima2SurfaceResult.AwaitingSharedInput;
         if (InteriorMap is not null)
             return StepInterior(command);
 
@@ -128,7 +136,9 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal or Ultima2SurfaceCommand.Fire or
                 Ultima2SurfaceCommand.LaunchLand or Ultima2SurfaceCommand.Hyperspace or
                 Ultima2SurfaceCommand.Climb or Ultima2SurfaceCommand.Descend or Ultima2SurfaceCommand.Ignite or
-                Ultima2SurfaceCommand.Magic or Ultima2SurfaceCommand.Cast => (0, 0),
+                Ultima2SurfaceCommand.Magic or Ultima2SurfaceCommand.Cast or Ultima2SurfaceCommand.Jump or
+                Ultima2SurfaceCommand.Negate or Ultima2SurfaceCommand.Quit or Ultima2SurfaceCommand.View or
+                Ultima2SurfaceCommand.Yell or Ultima2SurfaceCommand.Ztatus => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -197,6 +207,9 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Climb => RefuseLadder(up: true),
                 Ultima2SurfaceCommand.Descend => RefuseLadder(up: false),
                 Ultima2SurfaceCommand.Ignite => InteriorReply(Ultima2SurfaceResult.Blocked, Ultima2InteriorMessage.Ignite),
+                Ultima2SurfaceCommand.Jump or Ultima2SurfaceCommand.Negate or Ultima2SurfaceCommand.Quit or
+                Ultima2SurfaceCommand.View or Ultima2SurfaceCommand.Yell or Ultima2SurfaceCommand.Ztatus =>
+                    SharedCommand(command),
                 _ => Move(dx, dy)
             };
             if (result == Ultima2SurfaceResult.Moved)
@@ -204,7 +217,7 @@ internal sealed partial class Ultima2Surface(
             LastCommand = command;
         }
 
-        if (!IsDead && !IsVictorious && !IsFlying && flight is null)
+        if (!IsDead && !IsVictorious && !IsFlying && flight is null && SharedPrompt is null)
             UpdateWorld(result == Ultima2SurfaceResult.Travelled ? DoorGround : centerTile);
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }
@@ -333,6 +346,8 @@ internal sealed partial class Ultima2Surface(
             armParalysis--;
         if (sleep > 0)
             sleep--;
+        if (NegateTurns > 0)
+            NegateTurns--;
     }
 
     private void UpdateTimeDoor()

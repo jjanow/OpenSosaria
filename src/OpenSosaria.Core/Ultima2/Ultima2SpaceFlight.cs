@@ -29,6 +29,7 @@ internal sealed class Ultima2SpaceFlight
     private const int Height = 128;
     private readonly Func<byte> worldRandom;
     private readonly (int X, int Y)[] stars = new (int, int)[StarCount];
+    public IReadOnlyList<(int X, int Y)> Stars => Array.AsReadOnly(stars);
     private int firstRandom;
     private int secondRandom;
     private bool tonePlaying;

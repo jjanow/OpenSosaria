@@ -37,7 +37,7 @@ internal sealed partial class Ultima2Surface
         for (var slot = Map.Actors.Length - 1; slot > 0; slot--)
         {
             var actor = Map.Actors[slot];
-            if (actor.Tile != 0 && (Vehicle != Ultima2Vehicle.Horse || !alternateMovementPhase ||
+            if (actor.Tile != 0 && !IsNegated(actor.X, actor.Y) && (Vehicle != Ultima2Vehicle.Horse || !alternateMovementPhase ||
                 actor.Tile is FrigateTile or SleepCasterTile or SeaMonsterTile))
                 damage = Pursue(slot, actor, damage, forest);
         }

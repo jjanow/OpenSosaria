@@ -130,6 +130,12 @@ public sealed class Ultima2DosModule
     internal const string SpaceRulesPath = "data/space-travel.json";
     internal const string InteriorTextKey = "rules/interiors/text";
     internal const string InteriorTextPath = "data/interior-text.json";
+    internal const string SharedTextKey = "rules/shared/text";
+    internal const string SharedTextPath = "data/shared-text.json";
+    internal const string SurfaceTilesKey = "image/dos/surface-tiles";
+    internal const string SurfaceTilesPath = PackDirectory + "surface-tiles.json";
+    public const int SurfaceTileSize = 16;
+    internal const int SurfaceTileCount = 64;
     internal const int EarthEraCount = 5;
     internal const int TimeDoorsPerEra = 4;
     internal const string MonsterKey = "image/dos/dungeon-monsters";
@@ -216,6 +222,14 @@ public sealed class Ultima2DosModule
     internal bool HasVehicleText => data.Contains(VehicleTextKey);
     internal bool HasSpaceRules => data.Contains(SpaceRulesKey);
     internal bool HasInteriorText => data.Contains(InteriorTextKey);
+    internal bool HasSharedText => data.Contains(SharedTextKey);
+
+    public Ultima2DosSharedText? SharedText() => HasSharedText ? data.Read(SharedTextKey, resource =>
+    {
+        var text = Deserialize<Ultima2DosSharedText>(resource);
+        text.Validate();
+        return text;
+    }) : null;
 
     internal Ultima2DosInteriorText? InteriorText() => HasInteriorText ? data.Read(InteriorTextKey, resource =>
     {
@@ -300,6 +314,18 @@ public sealed class Ultima2DosModule
     });
 
     public Ultima2DosMonsterArt DungeonMonsters() => new(MonsterGraphics());
+
+    internal bool HasSurfaceTiles => art.Contains(SurfaceTilesKey);
+
+    /// <summary>Each surface tile is one 16 by 16 array of CGA palette indices.</summary>
+    public IReadOnlyList<byte[]> SurfaceTiles() => art.Read(SurfaceTilesKey, resource =>
+    {
+        var tiles = Deserialize<byte[][]>(resource);
+        if (tiles.Length != SurfaceTileCount || tiles.Any(tile => tile is null ||
+                tile.Length != SurfaceTileSize * SurfaceTileSize || tile.Any(pixel => pixel > 3)))
+            throw new InvalidDataException("Invalid Ultima II DOS surface tiles.");
+        return tiles;
+    });
 
     internal Ultima2DosMonsterArt.MonsterGraphics MonsterGraphics()
     {
