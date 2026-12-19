@@ -444,6 +444,103 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(0xFA, bytes.ToArray()[383]);
     }
 
+    [Fact]
+    public void GetClearsThePileAndPersistsNewWeaponStock()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        var session = new Ultima2DosStartup(LoadModule(0x58, withExchanges: true), new Ultima2DosSave(original))
+            .Play().BeginSurface(default, randomSeed: 0);
+
+        Assert.Equal(Ultima2SurfaceResult.GotWeapon, session.Step(Ultima2SurfaceCommand.Get));
+        Assert.Equal("Get weapon pile", session.LastDialogue);
+        var snapshot = session.Snapshot();
+        Assert.Equal(8, snapshot.Map.Cell(20, 20));
+        Assert.Equal(1, Enumerable.Range(1, 9).Sum(snapshot.Character.WeaponAmount));
+        Assert.Equal(0x47, snapshot.Character.LastKey);
+        Assert.Equal(40_000, session.FoodHundredths);
+        Assert.Equal(Ultima2SurfaceResult.NothingToGet, session.Step(Ultima2SurfaceCommand.Get));
+    }
+
+    [Theory]
+    [InlineData(0, 5, Ultima2SurfaceResult.OfferRingNotEarned, 3, 0)]
+    [InlineData(1, 5, Ultima2SurfaceResult.OfferRewarded, 1, 0)]
+    [InlineData(1, 4, Ultima2SurfaceResult.OfferAccepted, 3, 100)]
+    [InlineData(1, 6, Ultima2SurfaceResult.OfferInsufficientGold, 3, 500)]
+    public void OfferPreservesTheRingQuestFlagAndDebitsGoldBeforeReward(byte flag, int digit,
+        Ultima2SurfaceResult expected, int ring, int gold)
+    {
+        var original = new byte[384];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 3;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x22] = 5;
+        original[0x24] = original[0x25] = 20;
+        original[0x36] = flag;
+        original[0xA0] = 3;
+        original[383] = 0xFA;
+        var session = new Ultima2DosStartup(LoadModule(0x18, withExchanges: true), new Ultima2DosSave(original))
+            .Play().BeginSurface(default, randomSeed: 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Offer));
+        Assert.Equal("Offer direction", session.LastDialogue);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingOfferInput, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal("Offer amount", session.OfferPrompt!.Text);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingOfferInput, session.PressOfferKey('!'));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingOfferInput, session.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(500, session.Gold);
+        Assert.Equal(expected, session.PressOfferKey((char)('0' + digit)));
+        Assert.Null(session.OfferPrompt);
+        Assert.Equal((31, 62), session.Position);
+        Assert.Equal(40_000, session.FoodHundredths);
+        var save = session.Snapshot().Character;
+        Assert.Equal((ring, gold, (int)flag, 0x4F), (save.ItemAmount(0), save.Gold, (int)save.RingQuestFlag, (int)save.LastKey));
+        using var stream = new MemoryStream();
+        save.Write(stream);
+        Assert.Equal(0xFA, stream.ToArray()[383]);
+    }
+
+    [Fact]
+    public void AttributeExchangeAffectsEquipmentAndSurvivesReturningToTheSurface()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 3;
+        original[0x15] = 0x11;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x22] = 5;
+        original[0x24] = original[0x25] = 20;
+        original[0x66] = 1;
+        var module = LoadModule(0x18, withExchanges: true, exchangeSelector: 132);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play()
+            .BeginSurface(default, randomSeed: 127);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, session.Step(Ultima2SurfaceCommand.Wear));
+        Assert.Equal(Ultima2SurfaceResult.InsufficientAttribute, session.PressEquipmentKey('6'));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Offer));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingOfferInput, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.OfferRewarded, session.PressOfferKey('5'));
+        Assert.Equal(31, session.Snapshot().Character.Strength);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, session.Step(Ultima2SurfaceCommand.Wear));
+        Assert.Equal(Ultima2SurfaceResult.EquipmentReady, session.PressEquipmentKey('6'));
+        Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2SurfaceResult.Left, session.Step(Ultima2SurfaceCommand.South));
+        Assert.True(session.CanSave);
+        var save = session.Snapshot().Character;
+        using var stream = new MemoryStream();
+        save.Write(stream);
+        stream.Position = 0;
+        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play().BeginSurface(default);
+        Assert.Equal(31, reloaded.Snapshot().Character.Strength);
+        Assert.Equal(6, reloaded.Armour);
+        Assert.Equal(0, reloaded.Gold);
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
@@ -451,7 +548,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
     }
 
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
-        bool withSettlementActors = false, bool withCombat = false)
+        bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -492,6 +589,18 @@ public sealed class Ultima2DosStartupTests : IDisposable
                 Enumerable.Range(0, 10).Select(id => $"Weapon {id}").ToArray(),
                 Enumerable.Range(0, 7).Select(id => $"Armour {id}").ToArray()));
         }
+        if (withExchanges)
+        {
+            AddMap(new(Ultima2DosDisk.PlayerMaster, 3, 0), "exchange-surface", 20, 20, startTile);
+            AddMap(new(Ultima2DosDisk.PlayerMaster, 3, 2), "exchange-town", 31, 62, 8);
+            var lines = Enum.GetValues<Ultima2ExchangeMessage>().ToDictionary(message => message.ToString(),
+                message => message.ToString());
+            lines["Get"] = "Get";
+            lines["WeaponPile"] = " weapon pile";
+            lines["Direction"] = "Offer direction";
+            lines["Amount"] = "Offer amount";
+            Add(Ultima2DosModule.ExchangeTextKey, "exchange-text", lines);
+        }
         Write("module.json", new
         {
             formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
@@ -520,11 +629,21 @@ public sealed class Ultima2DosStartupTests : IDisposable
             }
             if (withCombat && name == "start")
                 cells[20 * 64 + 21] = 0x60;
+            if (withExchanges && name == "exchange-town")
+            {
+                Array.Fill(cells, (byte)8);
+                cells[62 * 64 + 32] = 0x60;
+            }
             Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
             var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
             actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);
             if (withCombat && name == "start")
                 actors[31] = new(21, 20, 1, 0x60, 8, 0, 0, 0);
+            if (withExchanges && name == "exchange-town")
+            {
+                actors[31] = new(0, 0, 0, 0, 0, 0, 0, 0);
+                actors[5] = new(32, 62, 10, 0x60, 8, exchangeSelector, 0, 0);
+            }
             if (withDialogue && map.Area == (int)Ultima2EarthArea.Village)
             {
                 actors[4] = new(31, 61, 10, 0x60, 8, 0x82, 0, 0);

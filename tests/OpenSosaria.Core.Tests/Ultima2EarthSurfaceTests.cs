@@ -502,6 +502,7 @@ public sealed class Ultima2EarthSurfaceTests
     [Theory]
     [InlineData(Ultima2SurfaceCommand.Attack)]
     [InlineData(Ultima2SurfaceCommand.Unlock)]
+    [InlineData(Ultima2SurfaceCommand.Offer)]
     public void DirectionExpiryConsumesAWorldTurnWithoutFood(Ultima2SurfaceCommand command)
     {
         var live = Start(NewMap(), ticks: 5);
@@ -511,6 +512,47 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(40_000, live.Food);
         Assert.Equal(command, live.LastCommand);
         Assert.Throws<InvalidOperationException>(() => live.ExpireDirection());
+    }
+
+    [Theory]
+    [InlineData(0, Ultima2SurfaceResult.EmptyPile, 0)]
+    [InlineData(3, Ultima2SurfaceResult.GotArmour, 1)]
+    public void GetRemovesAnArmourPileEvenWhenEmpty(byte roll, Ultima2SurfaceResult expected, int stock)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x57);
+        var rolls = new Queue<byte>([roll, 255]);
+        var live = Start(map, ticks: 5, random: rolls.Dequeue);
+        Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.Get));
+        Assert.Equal(stock, live.Trade.Armour[2]);
+        Assert.Equal(8, map.Cell(20, 20));
+        Assert.Empty(rolls);
+        Assert.Equal(4, live.DoorClock);
+        Assert.Equal(40_000, live.Food);
+    }
+
+    [Fact]
+    public void OutdoorOfferHoldsTimeUntilPaymentAndIgnoresTheSlotZeroSentinel()
+    {
+        var map = NewMap();
+        map.Actors[0] = new(21, 20, 10, 0x68, 8, 129, 0, 0);
+        map.SetCell(21, 20, 0x68);
+        var trade = new Ultima2TradeState(500, 0, 0, 0);
+        var live = Start(map, ticks: 5, trade: trade);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Offer));
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.OfferNoTarget, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(4, live.DoorClock);
+        map.Actors[31] = map.Actors[0];
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Offer));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingOfferInput, live.Step(Ultima2SurfaceCommand.East));
+        Assert.False(live.CanSave);
+        Assert.Equal(4, live.DoorClock);
+        Assert.Equal(Ultima2SurfaceResult.OfferAccepted, live.PressOfferKey('5'));
+        Assert.Equal(0, trade.Gold);
+        Assert.Equal(0, trade.Weapons[8]);
+        Assert.Equal(3, live.DoorClock);
+        Assert.True(live.CanSave);
     }
 
     [Fact]

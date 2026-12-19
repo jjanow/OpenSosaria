@@ -113,6 +113,30 @@ public static partial class Ultima2DosImporter
             ReadProgramTextBank(program, LabelBank, ArmourLabel - 1, 7));
     }
 
+    private static Dictionary<string, string> DecodeExchangeText(byte[] program)
+    {
+        var addresses = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Get"] = 0x357E,
+            ["NothingToGet"] = 0x359B,
+            ["WeaponPile"] = 0x35A8,
+            ["ArmourPile"] = 0x35DE,
+            ["EmptyPile"] = 0x35D0,
+            ["Direction"] = 0x3B65,
+            ["NoRecipient"] = 0x3B93,
+            ["Amount"] = 0x3BA8,
+            ["InsufficientGold"] = 0x1FEB,
+            ["Thanks"] = 0x3BEE,
+            ["Quicksword"] = 0x3C2B,
+            ["EarnRing"] = 0x3C55,
+            ["Ring"] = 0x3C6B,
+            ["WeaponGift"] = 0x3C9F,
+            ["AttributeGift"] = 0x3CE3
+        };
+        return addresses.ToDictionary(pair => pair.Key, pair => ReadProgramText(program, pair.Value),
+            StringComparer.Ordinal);
+    }
+
     private static string[] ReadProgramTextBank(byte[] program, int address, int first, int count)
     {
         var strings = new string[count];

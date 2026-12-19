@@ -52,7 +52,7 @@ internal sealed partial class Ultima2Surface
         if (!ready && id > ArmourChoices)
             id = 0;
         var stock = ready ? Trade.Weapons : Trade.Armour;
-        var attribute = ready ? combat.PackedAgility : combat.PackedStrength;
+        var attribute = packedAttributes[(int)(ready ? Ultima2Attribute.Agility : Ultima2Attribute.Strength)];
         var result = Ultima2SurfaceResult.EquipmentReady;
         Ultima2CombatMessage message;
         if (id != 0 && stock[id - 1] == 0)
@@ -93,7 +93,7 @@ internal sealed partial class Ultima2Surface
         var y = Y + dy;
         var actors = Map.Actors;
         var slot = Array.FindLastIndex(actors, actor => actor.Tile != 0 && actor.X == x && actor.Y == y);
-        if (slot <= 0 || random() / 2 >= combat.PackedAgility)
+        if (slot <= 0 || random() / 2 >= packedAttributes[(int)Ultima2Attribute.Agility])
         {
             LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Miss, 0);
             return Ultima2SurfaceResult.AttackMissed;
@@ -109,7 +109,7 @@ internal sealed partial class Ultima2Surface
 
         var actor = actors[slot];
         // [U] DOS uses this damage for every target. The manual describes some impervious creatures.
-        var damage = unchecked((byte)(Weapon * AttackingWeaponDamage + combat.PackedStrength)) / 4;
+        var damage = unchecked((byte)(Weapon * AttackingWeaponDamage + packedAttributes[(int)Ultima2Attribute.Strength])) / 4;
         LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Hit, 0);
         if (damage <= actor.HitPoints)
         {

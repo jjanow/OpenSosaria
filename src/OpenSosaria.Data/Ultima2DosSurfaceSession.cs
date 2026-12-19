@@ -40,13 +40,17 @@ public sealed class Ultima2DosSurfaceSession
         var merchantText = module.MerchantText();
         var settlementText = module.SettlementText();
         var combatText = module.CombatText();
+        var exchangeText = module.ExchangeText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
             player.TradeState(), merchantText is null ? null : merchantText.Message,
             planet: player.Planet, ringQuestFlag: player.RingQuestFlag, playerName: player.Name,
             settlementText: settlementText is null ? null : message => settlementText[message.ToString()], keys: player.Keys,
-            combat: player.CombatState(), combatText: combatText is null ? null : combatText.Message);
+            combat: player.CombatState(), combatText: combatText is null ? null : combatText.Message,
+            packedStamina: player.PackedAttribute(Ultima2Attribute.Stamina),
+            packedWisdom: player.PackedAttribute(Ultima2Attribute.Wisdom),
+            exchangeText: exchangeText is null ? null : message => exchangeText[message.ToString()]);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -71,6 +75,7 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2MerchantPrompt? MerchantPrompt => surface.MerchantPrompt;
     public Ultima2MerchantOutcome? LastMerchantOutcome => surface.LastMerchantOutcome;
     public Ultima2EquipmentPrompt? EquipmentPrompt => surface.EquipmentPrompt;
+    public Ultima2OfferPrompt? OfferPrompt => surface.OfferPrompt;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
 
@@ -79,6 +84,9 @@ public sealed class Ultima2DosSurfaceSession
 
     /// <summary>Answers a pending Ready or Wear prompt.</summary>
     public Ultima2SurfaceResult PressEquipmentKey(char key) => surface.PressEquipmentKey(key);
+
+    /// <summary>Answers a pending Offer prompt with the amount in hundreds of gold.</summary>
+    public Ultima2SurfaceResult PressOfferKey(char key) => surface.PressOfferKey(key);
 
     /// <summary>Advances the turn when a pending direction prompt reaches its input deadline.</summary>
     public Ultima2SurfaceResult ExpireDirection() => surface.ExpireDirection();

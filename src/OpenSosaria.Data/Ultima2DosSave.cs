@@ -148,6 +148,8 @@ public sealed class Ultima2DosSave
     internal Ultima2CombatState CombatState() => new(bytes[AttributeOffset + (int)Ultima2Attribute.Strength],
         bytes[AttributeOffset + (int)Ultima2Attribute.Agility], Weapon, Experience, Torches, Tools);
 
+    internal byte PackedAttribute(Ultima2Attribute attribute) => bytes[AttributeOffset + (int)attribute];
+
     internal Ultima2DosSave WithSurface(Ultima2Surface state)
     {
         var result = new Ultima2DosSave(bytes);
@@ -172,12 +174,16 @@ public sealed class Ultima2DosSave
             Ultima2SurfaceCommand.Attack => 0x41,
             Ultima2SurfaceCommand.Ready => 0x52,
             Ultima2SurfaceCommand.Wear => 0x57,
+            Ultima2SurfaceCommand.Get => 0x47,
+            Ultima2SurfaceCommand.Offer => 0x4F,
             _ => LastKey
         };
         record[SpawnCounterOffset] = state.SpawnCounter;
         record[RingQuestFlagOffset] = state.RingQuestFlag;
         record[WeaponOffset] = (byte)state.Weapon;
         record[ArmourOffset] = (byte)state.Armour;
+        for (var index = 0; index < state.PackedAttributes.Count; index++)
+            record[AttributeOffset + index] = state.PackedAttributes[index];
         if (state.Torches != Torches)
             WriteBcd(record.Slice(TorchesOffset, 1), state.Torches);
         if (state.Keys != Keys)

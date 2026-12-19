@@ -205,7 +205,8 @@ internal sealed partial class Ultima2Surface
 
     private int Price(int index)
     {
-        var statSum = unchecked((byte)(Trade.PackedCharisma + Trade.PackedIntelligence));
+        var statSum = unchecked((byte)(packedAttributes[(int)Ultima2Attribute.Charisma] +
+            packedAttributes[(int)Ultima2Attribute.Intelligence]));
         var steps = index + 8 - (BitOperations.Log2(statSum) + 1);
         var previous = 4;
         var current = 4;

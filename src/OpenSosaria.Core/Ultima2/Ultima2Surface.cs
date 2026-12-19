@@ -1,12 +1,14 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
     AwaitingDirection, Dialogue, NoResponse, AwaitingMerchantInput, MerchantResolved, Unlocked, NoDoor, NoKeys,
     Boarded, Dismounted, AwaitingEquipmentInput, EquipmentReady, EquipmentNotOwned, InsufficientAttribute,
-    AttackMissed, AttackHit, ActorKilled, ArmParalysed, MinaxRelocated, Victorious
+    AttackMissed, AttackHit, ActorKilled, ArmParalysed, MinaxRelocated, Victorious,
+    NothingToGet, EmptyPile, GotWeapon, GotArmour, AwaitingOfferInput, OfferNoTarget, OfferInsufficientGold,
+    OfferAccepted, OfferRewarded, OfferRingNotEarned
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
@@ -32,7 +34,8 @@ internal sealed partial class Ultima2Surface(
     Func<byte> random, Ultima2TradeState? trade = null, Func<Ultima2MerchantMessage, int, string?>? merchantText = null,
     int planet = Ultima2Surface.Earth, byte ringQuestFlag = 0, string playerName = "",
     Func<Ultima2SettlementMessage, string?>? settlementText = null, int keys = 0,
-    Ultima2CombatState combat = default, Func<Ultima2CombatMessage, int, string?>? combatText = null)
+    Ultima2CombatState combat = default, Func<Ultima2CombatMessage, int, string?>? combatText = null,
+    byte packedStamina = 0, byte packedWisdom = 0, Func<Ultima2ExchangeMessage, string?>? exchangeText = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -66,7 +69,7 @@ internal sealed partial class Ultima2Surface(
     public bool IsDead { get; private set; }
     public bool IsMounted { get; private set; }
     public bool CanSave => !IsDead && !IsVictorious && !IsMounted && planet == Earth && Area == Ultima2EarthArea.Surface &&
-        directionCommand is null && EquipmentPrompt is null;
+        directionCommand is null && EquipmentPrompt is null && OfferPrompt is null;
     public Ultima2SurfaceCommand? LastCommand { get; private set; }
     public string? LastDialogue { get; private set; }
     public byte SpawnCounter { get; private set; } = spawnCounter;
@@ -87,6 +90,8 @@ internal sealed partial class Ultima2Surface(
             return Ultima2SurfaceResult.AwaitingMerchantInput;
         if (EquipmentPrompt is not null)
             return Ultima2SurfaceResult.AwaitingEquipmentInput;
+        if (OfferPrompt is not null)
+            return Ultima2SurfaceResult.AwaitingOfferInput;
 
         var (dx, dy) = command switch
         {
@@ -97,7 +102,8 @@ internal sealed partial class Ultima2Surface(
             Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter or
                 Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact or Ultima2SurfaceCommand.Unlock or
                 Ultima2SurfaceCommand.Board or Ultima2SurfaceCommand.Xit or Ultima2SurfaceCommand.Attack or
-                Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear => (0, 0),
+                Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear or Ultima2SurfaceCommand.Get or
+                Ultima2SurfaceCommand.Offer => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -115,9 +121,10 @@ internal sealed partial class Ultima2Surface(
             {
                 Ultima2SurfaceCommand.Attack => ResolveAttack(dx, dy),
                 Ultima2SurfaceCommand.Unlock => ResolveUnlock(dx, centerTile),
+                Ultima2SurfaceCommand.Offer => ResolveOffer(dx, dy),
                 _ => ResolveTransact(dx, dy)
             };
-            if (result == Ultima2SurfaceResult.AwaitingMerchantInput)
+            if (result is Ultima2SurfaceResult.AwaitingMerchantInput or Ultima2SurfaceResult.AwaitingOfferInput)
                 return result;
         }
         else if (sleep == 0)
@@ -125,12 +132,15 @@ internal sealed partial class Ultima2Surface(
             if (dx == 0 && dy == 0)
                 alternateMovementPhase = false;
             if (command == Ultima2SurfaceCommand.Attack && armParalysis == 0 ||
-                command == Ultima2SurfaceCommand.Unlock || command == Ultima2SurfaceCommand.Transact && settlement is not null)
+                command is Ultima2SurfaceCommand.Unlock or Ultima2SurfaceCommand.Offer ||
+                command == Ultima2SurfaceCommand.Transact && settlement is not null)
             {
                 LastCommand = command;
                 directionCommand = command;
                 if (command == Ultima2SurfaceCommand.Attack)
                     LastDialogue = combatText?.Invoke(Ultima2CombatMessage.AttackPrompt, 0);
+                if (command == Ultima2SurfaceCommand.Offer)
+                    LastDialogue = exchangeText?.Invoke(Ultima2ExchangeMessage.Direction);
                 return Ultima2SurfaceResult.AwaitingDirection;
             }
             if (command is Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear)
@@ -147,6 +157,7 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Board => Board(centerTile),
                 Ultima2SurfaceCommand.Xit => Dismount(centerTile),
                 Ultima2SurfaceCommand.Attack => ParalysedAttack(),
+                Ultima2SurfaceCommand.Get => Get(centerTile),
                 _ => Move(dx, dy)
             };
             if (result == Ultima2SurfaceResult.Moved)
