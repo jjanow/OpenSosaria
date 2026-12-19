@@ -83,7 +83,9 @@ internal sealed partial class Ultima2Surface
         if (destination is Ultima2EarthArea.Tower or Ultima2EarthArea.Dungeon)
             return EnterInterior(destination);
 
-        settlement = LoadArea(Planet, World, destination);
+        var location = LoadArea(Planet, World, destination);
+        WriteEarthPlayerDisk(includeMap: true);
+        settlement = location;
         entrySquare = (X, Y);
         Area = destination;
         (X, Y) = (SettlementEntryX, SettlementEntryY);
@@ -97,6 +99,7 @@ internal sealed partial class Ultima2Surface
         settlement = null;
         Area = Ultima2EarthArea.Surface;
         (X, Y) = entrySquare;
+        WriteEarthPlayerDisk(includeMap: false);
         return Ultima2SurfaceResult.Left;
     }
 

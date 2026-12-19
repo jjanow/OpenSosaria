@@ -38,7 +38,10 @@ internal sealed partial class Ultima2Surface
             throw new InvalidOperationException("Re-import the Sierra DOS module to add the space travel data.");
 
         if (Planet == Earth && Area == Ultima2EarthArea.Surface)
+        {
             RecordRocketPosition();
+            WriteEarthPlayerDisk(includeMap: true);
+        }
         items[TriLithium]--;
         flight = new Ultima2SpaceFlight(spaceRules.Planets[Planet], random);
         LastDialogue = SpaceMessage(Ultima2SpaceMessage.LaunchRocket);

@@ -11,12 +11,14 @@ public sealed class Ultima2DosSurfaceSession
     private readonly Ultima2DosStart start;
     private readonly Ultima2DosModule module;
     private readonly Ultima2Surface surface;
+    private readonly Dictionary<int, Ultima2DosSavedMap> savedMaps;
 
     internal Ultima2DosSurfaceSession(Ultima2DosStart start, Ultima2DosModule module,
         Ultima2SurfaceChoices choices, byte randomSeed)
     {
         this.start = start;
         this.module = module;
+        savedMaps = start.SavedMaps.ToDictionary(map => map.World);
         var player = start.Character;
         var supportedWorld = player.Planet switch
         {
@@ -66,7 +68,8 @@ public sealed class Ultima2DosSurfaceSession
             loadInterior: LoadInterior, readySpell: player.Spell,
             interiorText: interiorText is null ? null : interiorText.Message,
             spellName: interiorText is null ? null : interiorText.SpellName, packedHealth: player.PackedHealth,
-            sharedText: sharedText is null ? null : sharedText.Message);
+            sharedText: sharedText is null ? null : sharedText.Message,
+            writePlayerDisk: (state, includeMap) => PendingAutomaticSave = CaptureDiskWrite(state, includeMap));
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -104,13 +107,23 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2SharedPrompt? SharedPrompt => surface.SharedPrompt;
     public bool WaitingForDirection => surface.WaitingForDirection;
     public int NegateTurns => surface.NegateTurns;
+    /// <summary>The latest automatic Player Disk write, captured before the next world turn.</summary>
+    public Ultima2DosCampaignSave? PendingAutomaticSave { get; private set; }
+
+    /// <summary>Clears the pending snapshot after the caller has persisted it.</summary>
+    public void CompleteAutomaticSave() => PendingAutomaticSave = null;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
 
     public Ultima2SurfaceResult PressSharedKey(char key) => surface.PressSharedKey(key);
 
     /// <summary>Resumes play after the caller has saved the pending Quit snapshot.</summary>
-    public Ultima2SurfaceResult CompleteSave() => surface.CompleteSave();
+    public Ultima2SurfaceResult CompleteSave()
+    {
+        var result = surface.CompleteSave();
+        CompleteAutomaticSave();
+        return result;
+    }
 
     public IReadOnlyList<string> StatusLines() =>
         (module.SharedText() ?? throw new InvalidDataException("Re-import the module to add status text."))
@@ -121,14 +134,19 @@ public sealed class Ultima2DosSurfaceSession
     {
         if (SharedPrompt != Ultima2SharedPrompt.Save)
             throw new InvalidOperationException("Use Quit on foot on Earth before capturing a campaign save.");
-        var maps = start.SavedMaps.ToDictionary(map => map.World);
-        foreach (var (world, map) in surface.EarthMaps)
+        return CaptureDiskWrite(surface, includeMap: true);
+    }
+
+    private Ultima2DosCampaignSave CaptureDiskWrite(Ultima2Surface state, bool includeMap)
+    {
+        if (includeMap)
         {
+            var map = state.Map;
             var actors = map.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
                 actor.Tile, actor.Ground, actor.Selector, actor.DeltaX, actor.DeltaY)).ToArray();
-            maps[world] = new(world, (byte[])map.Cells.Clone(), actors);
+            savedMaps[state.World] = new(state.World, (byte[])map.Cells.Clone(), actors);
         }
-        return Ultima2DosCampaignSave.FromPlayer(start.Character.WithSurface(surface), maps.Values.ToArray());
+        return Ultima2DosCampaignSave.FromPlayer(start.Character.WithSurface(state), savedMaps.Values.ToArray());
     }
 
     /// <summary>Advances the airborne plane one poll with no new key.</summary>

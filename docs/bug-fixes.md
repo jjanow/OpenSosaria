@@ -70,6 +70,11 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-19, Ultima II Player Disk writes.** The Sierra DOS Client preview saved only when creating
+  a character or using Quit. It now persists the original automatic Earth writes at location entry and
+  exit, time-door travel and rocket launch. Failed writes retain their snapshot for retry.
+- **2026-12-19, Ultima II menu keyboard input.** Escape at the title menu now exits the Client, matching
+  the mouse and gamepad Exit button.
 - **2026-12-19, Ultima II direction prompts.** The headless Sierra IBM DOS session previously reported
   Quit as available during an outdoor direction prompt. Save eligibility now follows the command loop,
   which accepts direction input or expiry before returning to ordinary commands. This applies to the new

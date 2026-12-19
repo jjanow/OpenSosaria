@@ -54,8 +54,8 @@ surface combat and equipment, Get, Steal, and Offer exchanges including Enilno a
 Tower and dungeon sessions support relative movement, climbing, descending, monster combat, treasures,
 torches and spells. The graphical preview supports creation, travel and combat, the shared commands and
 status screen, and the castle-collapse and scrolling Earth victory sequence. Re-import an older module
-to add the latest rules, surface tiles and command text resources. Rule decisions and DOS presentation
-checks remain before release.
+to add the latest rules, surface tiles and command text resources. Remaining rule implementation,
+research and DOS presentation checks precede release.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima2 "Program Master" "Player Master" Galactic ultima2-module
@@ -66,7 +66,8 @@ dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --previ
 Use a separate player directory for each character. The arrow keys move or turn, the letter commands work
 as described in the manual, and Space passes. Click the on-screen commands or use the gamepad D-pad
 to move, Start to select a command and A to confirm. Press Q on foot on Earth to save to the player
-directory and continue.
+directory and continue. The original automatic Earth Player Disk writes also occur when entering or
+leaving a location, crossing a time door, or launching a rocket from the Earth surface.
 
 ### Run Ultima I
 

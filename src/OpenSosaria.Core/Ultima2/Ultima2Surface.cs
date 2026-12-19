@@ -47,7 +47,8 @@ internal sealed partial class Ultima2Surface(
     Ultima2SpaceRules? spaceRules = null, bool parkedRocket = false, int rocketX = 0, int rocketY = 0,
     Func<int, int, Ultima2EarthArea, Ultima2InteriorMap>? loadInterior = null, int readySpell = 0,
     Func<Ultima2InteriorMessage, string?>? interiorText = null, Func<int, string?>? spellName = null,
-    ushort? packedHealth = null, Func<Ultima2SharedMessage, string?>? sharedText = null)
+    ushort? packedHealth = null, Func<Ultima2SharedMessage, string?>? sharedText = null,
+    Action<Ultima2Surface, bool>? writePlayerDisk = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -96,8 +97,6 @@ internal sealed partial class Ultima2Surface(
     public byte DoorGround { get; private set; } = doorGround;
     public IReadOnlyList<int> Items => items;
     public Ultima2SurfaceMap Map => settlement ?? maps[(Planet, World)];
-    internal IEnumerable<(int World, Ultima2SurfaceMap Map)> EarthMaps =>
-        maps.Where(pair => pair.Key.Planet == Earth).Select(pair => (pair.Key.World, pair.Value));
     public Ultima2SurfaceStatus Status => new(legParalysis, armParalysis, sleep);
     public bool WaitingForDirection => directionCommand is not null;
 
@@ -191,6 +190,7 @@ internal sealed partial class Ultima2Surface(
                 return BeginEquipment(command);
             }
 
+            LastCommand = command;
             result = command switch
             {
                 Ultima2SurfaceCommand.Enter => Enter(centerTile),
@@ -214,7 +214,6 @@ internal sealed partial class Ultima2Surface(
             };
             if (result == Ultima2SurfaceResult.Moved)
                 alternateMovementPhase = !alternateMovementPhase;
-            LastCommand = command;
         }
 
         if (!IsDead && !IsVictorious && !IsFlying && flight is null && SharedPrompt is null)
@@ -277,8 +276,8 @@ internal sealed partial class Ultima2Surface(
         if (Planet == Earth && Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode &&
             !IsDepleted(Food, foodCost))
         {
-            Travel(nextX, nextY);
             Food -= foodCost;
+            Travel(nextX, nextY);
             return Ultima2SurfaceResult.Travelled;
         }
 
@@ -311,8 +310,16 @@ internal sealed partial class Ultima2Surface(
             maps.Add((Planet, destination), LoadArea(Planet, destination, Ultima2EarthArea.Surface));
 
         Map.SetCell(doorX, doorY, DoorGround);
+        (X, Y) = (doorX, doorY);
+        WriteEarthPlayerDisk(includeMap: true);
         World = destination;
         (X, Y) = timeDoors[destination][DoorIndex];
+    }
+
+    private void WriteEarthPlayerDisk(bool includeMap)
+    {
+        if (Planet == Earth)
+            writePlayerDisk?.Invoke(this, includeMap);
     }
 
     private void UpdateWorld(byte centerTile)

@@ -126,7 +126,7 @@ internal sealed class Ultima2Game : Game
                 Changed();
             return;
         }
-        if (game is null || game.IsDead)
+        if (game is null || game.IsDead || game.PendingAutomaticSave is not null)
             return;
         if (game.IsVictorious && elapsed >= PollInterval)
         {
@@ -199,8 +199,7 @@ internal sealed class Ultima2Game : Game
         if (action is StartupAction.Previous or StartupAction.Next or StartupAction.Left or StartupAction.Right)
         {
             if (page == Page.Play && game is { IsDead: false, IsVictorious: false } && !padPicker &&
-                game.SharedPrompt is null && game.EquipmentPrompt is null && game.MerchantPrompt is null &&
-                game.OfferPrompt is null && game.Space?.Phase != Ultima2SpacePhase.HyperspaceInput)
+                !HasPrompt)
                 Move(action switch
                 {
                     StartupAction.Previous => Ultima2SurfaceCommand.North,
@@ -241,7 +240,8 @@ internal sealed class Ultima2Game : Game
     }
 
     private bool HasPrompt => game is not null &&
-        (game.SharedPrompt is not null || game.MerchantPrompt is not null || game.OfferPrompt is not null ||
+        (game.PendingAutomaticSave is not null || game.SharedPrompt is not null ||
+         game.MerchantPrompt is not null || game.OfferPrompt is not null ||
          game.EquipmentPrompt is not null || game.Space?.Phase == Ultima2SpacePhase.HyperspaceInput);
 
     private void Click(Point point)
@@ -291,6 +291,8 @@ internal sealed class Ultima2Game : Game
                     BeginCreation();
                 else if (key == 'P')
                     BeginPlay();
+                else if (key == '\x1b')
+                    Exit();
                 break;
             case Page.Demo:
                 if (key == '\x1b')
@@ -320,6 +322,11 @@ internal sealed class Ultima2Game : Game
     {
         if (game is null)
             return;
+        if (game.PendingAutomaticSave is not null)
+        {
+            SaveAutomatic();
+            return;
+        }
         if (game.IsDead || game.IsVictorious)
         {
             if (key is '\r' or '\x1b')
@@ -384,6 +391,8 @@ internal sealed class Ultima2Game : Game
             AddMessage(result.ToString());
         if (result == Ultima2SurfaceResult.AwaitingSave)
             SaveGame();
+        if (game.PendingAutomaticSave is not null)
+            SaveAutomatic();
         if (showResult)
             focus = 0;
         Changed();
@@ -458,6 +467,24 @@ internal sealed class Ultima2Game : Game
             WriteSave(game!.CaptureSave(), replace: true);
             var result = game.CompleteSave();
             AddMessage(result.ToString());
+            notice = null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            notice = exception.Message;
+        }
+        Changed();
+    }
+
+    private void SaveAutomatic()
+    {
+        if (game?.PendingAutomaticSave is not { } save)
+            return;
+        try
+        {
+            WriteSave(save, replace: true);
+            game.CompleteAutomaticSave();
+            notice = null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -641,7 +668,9 @@ internal sealed class Ultima2Game : Game
             messages = yell.Take(Math.Max(0, yell.Length - scroll)).TakeLast(14);
         }
         DrawLines(messages, 8, 376);
-        if (live.IsDead || live.IsVictorious)
+        if (live.PendingAutomaticSave is not null)
+            AddButton("Retry save", SaveAutomatic);
+        else if (live.IsDead || live.IsVictorious)
         {
             if (live.IsDead)
                 canvas.Text("The player has died.", 8, 616);

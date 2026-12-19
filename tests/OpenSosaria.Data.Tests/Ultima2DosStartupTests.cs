@@ -34,6 +34,49 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal((byte)0x44, restored.Map.Cell(21, 20));
     }
 
+    [Fact]
+    public void TimeDoorWriteRetainsTheDepartureEraAndTheChargedFood()
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x38] = 6;
+        original[0x39] = 5;
+        original[0x3A] = 8;
+        var module = LoadModule(8);
+        var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
+        start.Map.Cells[20 * 64 + 21] = 0xC0;
+        start.Map.Cells[25 * 64 + 25] = 0x0C;
+        var session = start.BeginSurface(default, 255);
+
+        Assert.Equal(Ultima2SurfaceResult.Travelled, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(4, session.World);
+        Assert.Equal((3, 0), session.Position);
+        var departure = Assert.IsType<Ultima2DosCampaignSave>(session.PendingAutomaticSave);
+        using var serialized = new MemoryStream();
+        departure.Write(serialized);
+        serialized.Position = 0;
+        var restored = Ultima2DosCampaignSave.Read(serialized).Open(module);
+        Assert.Equal(2, restored.MapId.World);
+        Assert.Equal((21, 20), restored.Position);
+        Assert.Equal(39_981, restored.Character.FoodHundredths);
+        Assert.Equal(5, restored.Character.TimeDoorTicks);
+        Assert.Equal(0x05, restored.Character.LastKey);
+        Assert.Equal(8, restored.Map.Cell(21, 20));
+        Assert.Equal(0x0C, restored.Map.Cell(25, 25));
+        session.CompleteAutomaticSave();
+        Assert.Null(session.PendingAutomaticSave);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingSave, session.Step(Ultima2SurfaceCommand.Quit));
+        var destination = session.CaptureSave().Open(module);
+        Assert.Equal(4, destination.MapId.World);
+        Assert.Equal(4, destination.Character.TimeDoorTicks);
+        Assert.Equal(restored.Map.Cells, destination.SavedMaps.Single(map => map.World == 2).Cells);
+        Assert.Equal(restored.Actors, destination.SavedMaps.Single(map => map.World == 2).Actors);
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("opensosaria-ultima2-startup-");
 
@@ -216,6 +259,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal("BoardPlane", live.LastDialogue);
         Assert.False(live.CanSave);
         Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Null(live.PendingAutomaticSave);
         Assert.Equal("LaunchPlane", live.LastDialogue);
         Assert.True(live.IsFlying);
         Assert.Equal(Ultima2SurfaceResult.Flying, live.AdvanceFlight());
@@ -252,6 +296,15 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
         Assert.Equal("BoardRocket", live.LastDialogue);
         Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        var departure = Assert.IsType<Ultima2DosCampaignSave>(live.PendingAutomaticSave).Open(module);
+        Assert.Equal((20, 20), departure.Position);
+        Assert.Equal(2, departure.MapId.World);
+        Assert.Equal(8, departure.Character.ItemAmount(15));
+        Assert.Equal((1, 20, 20), ((int)departure.Character.ParkedRocketFlag,
+            departure.Character.ParkedRocketX, departure.Character.ParkedRocketY));
+        Assert.Equal(0x4C, departure.Character.LastKey);
+        Assert.Equal(Ultima2SurfaceResult.Boarded, departure.BeginSurface(default, 255).Step(Ultima2SurfaceCommand.Board));
+        live.CompleteAutomaticSave();
         Assert.False(live.CanSave);
         Assert.Equal(10, live.Space!.OrbitPlanet);
         Assert.Equal(Ultima2SurfaceResult.LandingBlocked, live.Step(Ultima2SurfaceCommand.LaunchLand));
@@ -268,8 +321,10 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(0x50, live.Snapshot().Map.Cell(1, 8));
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
         Assert.Equal(Ultima2SurfaceResult.Launched, live.Step(Ultima2SurfaceCommand.LaunchLand));
+        Assert.Null(live.PendingAutomaticSave);
         Warp("666");
         Land();
+        Assert.Null(live.PendingAutomaticSave);
         Assert.Equal(0, live.Planet);
         Assert.Equal(4, live.World);
         Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 4, 0), live.Snapshot().MapId);
@@ -325,8 +380,10 @@ public sealed class Ultima2DosStartupTests : IDisposable
 
         Assert.Equal(0x50, live.Snapshot().Map.Cell(19, 20));
         Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Null(live.PendingAutomaticSave);
         Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.South));
         Assert.Equal(Ultima2SurfaceResult.Left, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Null(live.PendingAutomaticSave);
         Assert.Equal((20, 20), live.Position);
         Assert.Equal(0x50, live.Snapshot().Map.Cell(19, 20));
         Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.West));
@@ -410,6 +467,14 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal((31, 62), session.Position);
         Assert.Equal(area, session.Area);
+        var entrySave = Assert.IsType<Ultima2DosCampaignSave>(session.PendingAutomaticSave).Open(module);
+        Assert.Equal(start.Position, entrySave.Position);
+        Assert.Equal(start.MapId, entrySave.MapId);
+        Assert.Equal(0x45, entrySave.Character.LastKey);
+        Assert.Equal(5, entrySave.Character.TimeDoorTicks);
+        Assert.Equal(40_000, entrySave.Character.FoodHundredths);
+        Assert.Equal(16, entrySave.Map.Cell(25, 25));
+        session.CompleteAutomaticSave();
         var inside = session.Snapshot();
         Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 2, (int)area), inside.MapId);
         Assert.Equal((byte)area, inside.Character.Area);
@@ -421,6 +486,13 @@ public sealed class Ultima2DosStartupTests : IDisposable
 
         Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.South));
         Assert.Equal(Ultima2SurfaceResult.Left, session.Step(Ultima2SurfaceCommand.South));
+        var exitSave = Assert.IsType<Ultima2DosCampaignSave>(session.PendingAutomaticSave).Open(module);
+        Assert.Equal(start.Position, exitSave.Position);
+        Assert.Equal(39_981, exitSave.Character.FoodHundredths);
+        Assert.Equal(5, exitSave.Character.TimeDoorTicks);
+        Assert.Equal(0x19, exitSave.Character.LastKey);
+        Assert.Equal(entrySave.Map.Cells, exitSave.Map.Cells);
+        Assert.Equal(entrySave.Actors, exitSave.Actors);
         var outside = session.Snapshot();
         Assert.Equal(start.MapId, outside.MapId);
         Assert.Equal((20, 20), outside.Position);
@@ -802,6 +874,11 @@ public sealed class Ultima2DosStartupTests : IDisposable
         var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default, 255);
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2EarthArea.Dungeon, session.Area);
+        var entry = Assert.IsType<Ultima2DosCampaignSave>(session.PendingAutomaticSave).Open(module);
+        Assert.Equal((20, 20), entry.Position);
+        Assert.Equal(40_000, entry.Character.FoodHundredths);
+        Assert.Equal(1, entry.Character.Torches);
+        session.CompleteAutomaticSave();
         Assert.False(session.CanSave);
         var inside = session.Snapshot();
         Assert.Equal(new Ultima2DosMapId(Ultima2DosDisk.PlayerMaster, 2, 5), inside.MapId);
@@ -811,6 +888,11 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, session.Step(Ultima2SurfaceCommand.Magic));
         Assert.Equal(Ultima2SurfaceResult.SpellReady, session.PressEquipmentKey('3'));
         Assert.Equal(Ultima2SurfaceResult.Left, session.Step(Ultima2SurfaceCommand.Climb));
+        var exit = Assert.IsType<Ultima2DosCampaignSave>(session.PendingAutomaticSave).Open(module);
+        Assert.Equal(entry.Map.Cells, exit.Map.Cells);
+        Assert.Equal(0, exit.Character.Torches);
+        Assert.Equal(3, exit.Character.Spell);
+        Assert.Equal(0x4B, exit.Character.LastKey);
         Assert.True(session.CanSave);
         Assert.Equal((20, 20), session.Position);
         var outside = session.Snapshot();

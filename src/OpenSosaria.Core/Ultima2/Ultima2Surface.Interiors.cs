@@ -58,6 +58,7 @@ internal sealed partial class Ultima2Surface
     {
         var map = loadInterior?.Invoke(Planet, World, destination) ??
             throw new InvalidOperationException("The interior map loader is unavailable.");
+        WriteEarthPlayerDisk(includeMap: true);
         entrySquare = (X, Y);
         InteriorMap = map;
         Area = destination;
