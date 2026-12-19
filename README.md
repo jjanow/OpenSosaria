@@ -49,9 +49,9 @@ Deliberate departures from the DOS edition are listed in the [differences log](d
 three disks into a separate directory. The importer verifies the Program Master executable as an
 edition identifier and reads the maps, actors, dialogue, player record and CGA artwork from those
 directories. Headless sessions cover character creation, Earth travel on foot and horseback, time doors,
-settlement dialogue and commerce, surface combat and equipment, Get, and Offer exchanges including
+settlement dialogue and commerce, surface combat and equipment, Get, Steal, and Offer exchanges including
 Enilno and the ring quest with its flag from a prepared Planet X state. Re-import an older module to add
-the combat, equipment and exchange text. The full game and graphical client are in development.
+the combat, equipment, exchange and Steal text. The full game and graphical client are in development.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima2 "Program Master" "Player Master" Galactic ultima2-module

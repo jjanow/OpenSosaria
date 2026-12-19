@@ -6,6 +6,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-19, Ultima II Steal at a map edge.** Sierra IBM DOS can inspect unrelated data past
+  the surface map when the directed counter search goes outside its payload. OpenSosaria treats
+  those probes as failed theft attempts. This correction is always active.
 - **2026-12-19, Ultima II mounted swamp at a map edge.** The Sierra IBM DOS edition can leave
   an out-of-range coordinate when a horse attempts to cross the map seam into swamp. The headless
   rule keeps the player on the original square after a rejected step. This correction is always

@@ -41,6 +41,7 @@ public sealed class Ultima2DosSurfaceSession
         var settlementText = module.SettlementText();
         var combatText = module.CombatText();
         var exchangeText = module.ExchangeText();
+        var stealText = module.StealText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
             player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadMap, timeDoors, random.Next,
@@ -50,7 +51,8 @@ public sealed class Ultima2DosSurfaceSession
             combat: player.CombatState(), combatText: combatText is null ? null : combatText.Message,
             packedStamina: player.PackedAttribute(Ultima2Attribute.Stamina),
             packedWisdom: player.PackedAttribute(Ultima2Attribute.Wisdom),
-            exchangeText: exchangeText is null ? null : message => exchangeText[message.ToString()]);
+            exchangeText: exchangeText is null ? null : message => exchangeText[message.ToString()],
+            stealText: stealText is null ? null : message => stealText[message.ToString()]);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);

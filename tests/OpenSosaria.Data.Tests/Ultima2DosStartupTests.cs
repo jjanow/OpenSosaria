@@ -541,6 +541,51 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(0, reloaded.Gold);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StealUsesImportedRepliesAndPersistsWeaponStock(bool withStealText)
+    {
+        var original = new byte[256];
+        "Traveller"u8.CopyTo(original);
+        original[0x11] = 3;
+        original[0x13] = 2;
+        original[0x1B] = original[0x1D] = 4;
+        original[0x22] = 4;
+        original[0x24] = original[0x25] = 20;
+        original[0x2B] = 2;
+        original[0x42] = 1;
+        var module = LoadModule(0x18, withWeaponCounter: true, withStealText: withStealText);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play()
+            .BeginSurface(default, randomSeed: 0);
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
+        for (var step = 0; step < 31; step++)
+            Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.North));
+        var food = session.FoodHundredths;
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Steal));
+        Assert.Equal(withStealText ? "Choose theft direction" : null, session.LastDialogue);
+        Assert.Equal(Ultima2SurfaceResult.StoleWeapon, session.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(withStealText ? "Weapon taken" : null, session.LastDialogue);
+        Assert.Equal(food, session.FoodHundredths);
+        var save = session.Snapshot().Character;
+        Assert.Equal(1, save.WeaponAmount(4));
+        Assert.Equal(2, save.Weapon);
+        Assert.Equal(400, save.Gold);
+        Assert.Equal(0x53, save.LastKey);
+
+        for (var step = 0; step < 32; step++)
+            Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2SurfaceResult.Left, session.Step(Ultima2SurfaceCommand.South));
+        Assert.True(session.CanSave);
+        using var stream = new MemoryStream();
+        session.Snapshot().Character.Write(stream);
+        stream.Position = 0;
+        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play().BeginSurface(default);
+        Assert.Equal(1, reloaded.Snapshot().Character.WeaponAmount(4));
+        Assert.Equal(2, reloaded.Weapon);
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
@@ -548,7 +593,8 @@ public sealed class Ultima2DosStartupTests : IDisposable
     }
 
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
-        bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130)
+        bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130,
+        bool withStealText = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -601,6 +647,14 @@ public sealed class Ultima2DosStartupTests : IDisposable
             lines["Amount"] = "Offer amount";
             Add(Ultima2DosModule.ExchangeTextKey, "exchange-text", lines);
         }
+        if (withStealText)
+        {
+            var lines = Enum.GetValues<Ultima2StealMessage>().ToDictionary(message => message.ToString(),
+                message => message.ToString());
+            lines["Direction"] = "Choose theft direction";
+            lines["Weapon"] = "Weapon taken";
+            Add(Ultima2DosModule.StealTextKey, "steal-text", lines);
+        }
         Write("module.json", new
         {
             formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
@@ -636,7 +690,8 @@ public sealed class Ultima2DosStartupTests : IDisposable
             }
             Add(map.Key("map"), name, new Ultima2DosMap(64, 64, 1, cells));
             var actors = Enumerable.Repeat(new Ultima2DosActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray();
-            actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);
+            if (!withWeaponCounter || map.Area != (int)Ultima2EarthArea.Town)
+                actors[31] = new(1, 2, 31, 4, 5, 6, 7, 8);
             if (withCombat && name == "start")
                 actors[31] = new(21, 20, 1, 0x60, 8, 0, 0, 0);
             if (withExchanges && name == "exchange-town")

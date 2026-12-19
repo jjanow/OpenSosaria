@@ -248,8 +248,8 @@ record, including its trailer when present. The module's `save/base/player` cont
 the 256-byte payload from the Player Master. Surface snapshots preserve the equipped weapon and armour,
 combat rewards, updated attributes and other inventory fields. The `rules/surface/combat-text` resource contains
 equipment menus, labels and combat replies. The `rules/surface/exchange-text` resource contains Get and Offer
-prompts and replies. Both are decoded from the Program Master executable. Re-import an older module to add
-the exchange text.
+prompts and replies. The `rules/surface/steal-text` resource contains the Steal direction prompt and replies.
+All three are decoded from the Program Master executable. Re-import an older module to add these resources.
 
 The DOS pack provides six 320 × 200, 2-bit CGA screens as `indexed8` pixels and
 dungeon monster point lists. The `ultima2-dos-retail-files-v1` adapter consumes 107

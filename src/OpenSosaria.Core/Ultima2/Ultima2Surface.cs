@@ -1,6 +1,6 @@
 namespace OpenSosaria.Core;
 
-public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer }
+public enum Ultima2SurfaceCommand { North, South, East, West, Pass, PassLetter, Enter, Transact, Unlock, Board, Xit, Attack, Ready, Wear, Get, Offer, Steal }
 public enum Ultima2SurfaceResult
 {
     Moved, Blocked, Passed, Asleep, Travelled, Died, Entered, Left, ReadSign,
@@ -8,7 +8,7 @@ public enum Ultima2SurfaceResult
     Boarded, Dismounted, AwaitingEquipmentInput, EquipmentReady, EquipmentNotOwned, InsufficientAttribute,
     AttackMissed, AttackHit, ActorKilled, ArmParalysed, MinaxRelocated, Victorious,
     NothingToGet, EmptyPile, GotWeapon, GotArmour, AwaitingOfferInput, OfferNoTarget, OfferInsufficientGold,
-    OfferAccepted, OfferRewarded, OfferRingNotEarned
+    OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleKey, StoleArmour, StoleWeapon
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
@@ -35,7 +35,8 @@ internal sealed partial class Ultima2Surface(
     int planet = Ultima2Surface.Earth, byte ringQuestFlag = 0, string playerName = "",
     Func<Ultima2SettlementMessage, string?>? settlementText = null, int keys = 0,
     Ultima2CombatState combat = default, Func<Ultima2CombatMessage, int, string?>? combatText = null,
-    byte packedStamina = 0, byte packedWisdom = 0, Func<Ultima2ExchangeMessage, string?>? exchangeText = null)
+    byte packedStamina = 0, byte packedWisdom = 0, Func<Ultima2ExchangeMessage, string?>? exchangeText = null,
+    Func<Ultima2StealMessage, string?>? stealText = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -103,7 +104,7 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Enter or Ultima2SurfaceCommand.Transact or Ultima2SurfaceCommand.Unlock or
                 Ultima2SurfaceCommand.Board or Ultima2SurfaceCommand.Xit or Ultima2SurfaceCommand.Attack or
                 Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear or Ultima2SurfaceCommand.Get or
-                Ultima2SurfaceCommand.Offer => (0, 0),
+                Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal => (0, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(command))
         };
 
@@ -122,6 +123,7 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Attack => ResolveAttack(dx, dy),
                 Ultima2SurfaceCommand.Unlock => ResolveUnlock(dx, centerTile),
                 Ultima2SurfaceCommand.Offer => ResolveOffer(dx, dy),
+                Ultima2SurfaceCommand.Steal => ResolveSteal(dx, dy),
                 _ => ResolveTransact(dx, dy)
             };
             if (result is Ultima2SurfaceResult.AwaitingMerchantInput or Ultima2SurfaceResult.AwaitingOfferInput)
@@ -132,7 +134,7 @@ internal sealed partial class Ultima2Surface(
             if (dx == 0 && dy == 0)
                 alternateMovementPhase = false;
             if (command == Ultima2SurfaceCommand.Attack && armParalysis == 0 ||
-                command is Ultima2SurfaceCommand.Unlock or Ultima2SurfaceCommand.Offer ||
+                command is Ultima2SurfaceCommand.Unlock or Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal ||
                 command == Ultima2SurfaceCommand.Transact && settlement is not null)
             {
                 LastCommand = command;
@@ -141,6 +143,8 @@ internal sealed partial class Ultima2Surface(
                     LastDialogue = combatText?.Invoke(Ultima2CombatMessage.AttackPrompt, 0);
                 if (command == Ultima2SurfaceCommand.Offer)
                     LastDialogue = exchangeText?.Invoke(Ultima2ExchangeMessage.Direction);
+                if (command == Ultima2SurfaceCommand.Steal)
+                    LastDialogue = stealText?.Invoke(Ultima2StealMessage.Direction);
                 return Ultima2SurfaceResult.AwaitingDirection;
             }
             if (command is Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear)

@@ -19,6 +19,7 @@ internal sealed partial class Ultima2Surface
     private const int SettlementEntryX = 31;
     private const int SettlementEntryY = 62;
     private const byte PursuingActor = 1;
+    private const int GuardSlots = 8;
     private const byte ApproachingActor = 2;
     private const byte FirstWanderingActor = 3;
     private const byte FirstDialogueActor = 128;
@@ -194,6 +195,14 @@ internal sealed partial class Ultima2Surface
                 Damage(MinaxDamage);
         }
         return damage;
+    }
+
+    private void AlertGuards(int slot)
+    {
+        var actors = Map.Actors;
+        for (var guard = 0; guard < GuardSlots; guard++)
+            actors[guard] = actors[guard] with { Selector = PursuingActor };
+        actors[slot] = actors[slot] with { Selector = PursuingActor };
     }
 
     private void Wander(int slot, Ultima2SurfaceActor actor)

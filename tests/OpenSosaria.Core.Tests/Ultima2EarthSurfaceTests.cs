@@ -503,6 +503,7 @@ public sealed class Ultima2EarthSurfaceTests
     [InlineData(Ultima2SurfaceCommand.Attack)]
     [InlineData(Ultima2SurfaceCommand.Unlock)]
     [InlineData(Ultima2SurfaceCommand.Offer)]
+    [InlineData(Ultima2SurfaceCommand.Steal)]
     public void DirectionExpiryConsumesAWorldTurnWithoutFood(Ultima2SurfaceCommand command)
     {
         var live = Start(NewMap(), ticks: 5);
@@ -553,6 +554,111 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(0, trade.Weapons[8]);
         Assert.Equal(3, live.DoorClock);
         Assert.True(live.CanSave);
+    }
+
+    [Theory]
+    [InlineData(0x14, 32, 31, 3, 0x7C, 0x68, 0, 0, 0, 0, Ultima2SurfaceResult.StoleKey, 1)]
+    [InlineData(0x18, 31, 31, 3, 0x80, 0x68, 127, 7, 0, 0, Ultima2SurfaceResult.StoleWeapon, 2)]
+    [InlineData(0x18, 32, 31, 0, 0xFF, 0x68, 127, 127, 3, 0, Ultima2SurfaceResult.StoleArmour, 3)]
+    [InlineData(0x14, 31, 31, 3, 0x7C, 0x68, 0, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 32, 32, 3, 0x7C, 0x68, 0, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x20, 32, 31, 3, 0x7C, 0x68, 0, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 31, 31, 0, 0x7C, 0x68, 128, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 31, 31, 0, 0x7C, 0x68, 127, 128, 0, 0, Ultima2SurfaceResult.StealFailed, 3)]
+    [InlineData(0x18, 31, 31, 3, 0x7C, 0x68, 128, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 31, 31, 3, 0x7D, 0x68, 0, 0, 0, 0, Ultima2SurfaceResult.StealFailed, 1)]
+    [InlineData(0x18, 31, 31, 3, 0x7C, 0x69, 0, 0, 0, 0, Ultima2SurfaceResult.StealFailed, 1)]
+    [InlineData(0x18, 31, 31, 3, 0x7C, 0x68, 0, 0, 0, 1, Ultima2SurfaceResult.StealFailed, 2)]
+    public void StealTestsTheCounterProfessionGuardAndShopBeforeAwardingStock(byte entrance, int x, int y,
+        int profession, byte counter, byte merchant, byte first, byte second, byte third, byte guardSelector,
+        Ultima2SurfaceResult expected, int expectedRolls)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, entrance);
+        var trade = new Ultima2TradeState(123, profession, 0, 0);
+        Array.Fill(trade.Weapons, 99);
+        Array.Fill(trade.Armour, 99);
+        var rolls = new Queue<byte>();
+        var live = Start(map, settlement: NewMap(), trade: trade, keys: 99, random: () => rolls.Dequeue());
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        while (live.Y > y)
+            Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.North));
+        if (live.X < x)
+            Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        live.Map.SetCell(x, y - 1, counter);
+        live.Map.SetCell(x, y - 2, merchant);
+        live.Map.Actors[0] = live.Map.Actors[0] with { Selector = guardSelector };
+
+        foreach (var roll in new[] { first, second, third }.Take(expectedRolls))
+            rolls.Enqueue(roll);
+        var food = live.Food;
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Steal));
+        Assert.Equal(expectedRolls, rolls.Count);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Pass));
+        Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Empty(rolls);
+        Assert.Equal(food, live.Food);
+        Assert.Equal((counter, merchant), (live.Map.Cell(x, y - 1), live.Map.Cell(x, y - 2)));
+        Assert.Equal(123, trade.Gold);
+        Assert.Equal(expected == Ultima2SurfaceResult.StoleKey ? 0 : 99, live.Keys);
+        Assert.Equal(expected == Ultima2SurfaceResult.StoleWeapon ? 0 : 99, trade.Weapons[7]);
+        Assert.Equal(expected == Ultima2SurfaceResult.StoleArmour ? 0 : 99, trade.Armour[3]);
+        Assert.Equal(expected == Ultima2SurfaceResult.StoleWeapon ? 8 * 99 : 9 * 99, trade.Weapons.Sum());
+        Assert.Equal(expected == Ultima2SurfaceResult.StoleArmour ? 5 * 99 : 6 * 99, trade.Armour.Sum());
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(8, true)]
+    [InlineData(7, false)]
+    public void FailedStealAlertsOnlyTheFirstEightSettlementSlotsOnTheCatchRoll(byte roll, bool caught)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x18);
+        var rolls = new Queue<byte>([roll]);
+        var live = Start(map, settlement: NewMap(), random: rolls.Dequeue);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        live.Step(Ultima2SurfaceCommand.Steal);
+        Assert.Equal(Ultima2SurfaceResult.StealFailed, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Empty(rolls);
+        Assert.All(live.Map.Actors.Take(8), actor => Assert.Equal(caught ? 1 : 0, actor.Selector));
+        Assert.All(live.Map.Actors.Skip(8), actor => Assert.Equal(0, actor.Selector));
+    }
+
+    [Fact]
+    public void OutdoorStealFailureNeverAlertsActorsAndAdvancesTime()
+    {
+        var map = NewMap();
+        var rolls = new Queue<byte>([0, 255]);
+        var live = Start(map, ticks: 5, random: rolls.Dequeue);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Steal));
+        Assert.False(live.CanSave);
+        Assert.Equal(Ultima2SurfaceResult.StealFailed, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Empty(rolls);
+        Assert.All(map.Actors, actor => Assert.Equal(0, actor.Selector));
+        Assert.Equal(4, live.DoorClock);
+        Assert.Equal(40_000, live.Food);
+        Assert.True(live.CanSave);
+    }
+
+    [Fact]
+    public void StealUsesTheRawLinearMapProbeButRefusesReadsOutsideThePayload()
+    {
+        var map = NewMap();
+        map.SetCell(0, 21, 0x7C);
+        map.SetCell(1, 21, 0x68);
+        var rolls = new Queue<byte>([0, 0, 1, 255]);
+        var live = Start(map, x: 63, y: 20, random: rolls.Dequeue);
+        live.Step(Ultima2SurfaceCommand.Steal);
+        Assert.Equal(Ultima2SurfaceResult.StealFailed, live.Step(Ultima2SurfaceCommand.East));
+        // The aliased counter and merchant pass the shop check, so both profession rolls occur.
+        Assert.Empty(rolls);
+
+        rolls = new Queue<byte>([1, 255]);
+        live = Start(NewMap(), x: 63, y: 63, random: rolls.Dequeue);
+        live.Step(Ultima2SurfaceCommand.Steal);
+        Assert.Equal(Ultima2SurfaceResult.StealFailed, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Empty(rolls);
     }
 
     [Fact]

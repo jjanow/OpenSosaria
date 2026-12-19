@@ -137,6 +137,20 @@ public static partial class Ultima2DosImporter
             StringComparer.Ordinal);
     }
 
+    private static Dictionary<string, string> DecodeStealText(byte[] program)
+    {
+        var addresses = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Direction"] = 0x3E5C,
+            ["Failed"] = 0x3EB5,
+            ["Key"] = 0x3F14,
+            ["Armour"] = 0x3F31,
+            ["Weapon"] = 0x3F5C
+        };
+        return addresses.ToDictionary(pair => pair.Key, pair => ReadProgramText(program, pair.Value),
+            StringComparer.Ordinal);
+    }
+
     private static string[] ReadProgramTextBank(byte[] program, int address, int first, int count)
     {
         var strings = new string[count];

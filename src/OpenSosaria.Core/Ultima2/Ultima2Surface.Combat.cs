@@ -18,7 +18,6 @@ internal sealed partial class Ultima2Surface
 {
     private const int EquipmentThresholdPerId = 8;
     private const int AttackingWeaponDamage = 8;
-    private const int GuardSlots = 8;
     private const int ArmourChoices = 6;
     private const int Wand = 1;
     private const int Helm = 5;
@@ -102,9 +101,7 @@ internal sealed partial class Ultima2Surface
         if (Area != Ultima2EarthArea.Surface)
         {
             // [U] The manual says the guards respond to an attack. DOS alerts them on a hit.
-            for (var guard = 0; guard < GuardSlots; guard++)
-                actors[guard] = actors[guard] with { Selector = PursuingActor };
-            actors[slot] = actors[slot] with { Selector = PursuingActor };
+            AlertGuards(slot);
         }
 
         var actor = actors[slot];
