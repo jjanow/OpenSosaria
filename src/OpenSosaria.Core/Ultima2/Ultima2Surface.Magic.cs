@@ -5,6 +5,7 @@ internal sealed partial class Ultima2Surface
     private const int Staff = 2;
     private const int FirstClericSpell = 4;
     private const int FirstWizardSpell = 7;
+    private const int WisdomPerSpellLevel = 8;
 
     public int Spell { get; private set; } = readySpell;
 
@@ -26,9 +27,9 @@ internal sealed partial class Ultima2Surface
             return InteriorReply(Ultima2SurfaceResult.SpellFailed, Ultima2InteriorMessage.NeedWandOrStaff);
         if (Spell <= 0 || Spell > Trade.Spells.Length || Trade.Spells[Spell - 1] == 0)
             return InteriorReply(Ultima2SurfaceResult.SpellFailed, Ultima2InteriorMessage.NoSpell);
+        if (PackedAmount(packedWisdom) < Spell * WisdomPerSpellLevel)
+            return MagicFailed();
         Trade.Spells[Spell - 1]--;
-        // [U] Atari ST and Macintosh require Wisdom >= eight times the spell ID.
-        // The DOS spell effects retain their observed failure conditions pending a decision.
         return Spell switch
         {
             1 => MagicalLight(),

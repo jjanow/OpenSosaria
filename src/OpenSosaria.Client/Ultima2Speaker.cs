@@ -1,0 +1,222 @@
+using Microsoft.Xna.Framework.Audio;
+using OpenSosaria.Core;
+using OpenSosaria.Data;
+
+namespace OpenSosaria.Client;
+
+internal enum Ultima2SpeakerCue { Presents, Credits, Dragon, Plane, Rubble, StrangeForce }
+
+/// <summary>The measured IBM PC speaker signals for the title, fixed aircraft note and ending.</summary>
+internal sealed class Ultima2Speaker : IDisposable
+{
+    private const int CpuClocksPerPitClock = 4;
+    private const int PulseClocksPerStep = 18;
+    private readonly Dictionary<Ultima2SpeakerCue, SoundEffect> effects = [];
+    private SoundEffectInstance? current;
+    private DynamicSoundEffectInstance? spacePlayback;
+    private int spaceHalfWaveClocks;
+    private bool spaceHigh;
+    private bool unavailable;
+
+    internal void Play(Ultima2SpeakerCue cue)
+    {
+        if (unavailable)
+            return;
+        try
+        {
+            Stop();
+            if (!effects.TryGetValue(cue, out var effect))
+            {
+                effect = new SoundEffect(PcSpeaker.Synthesize(Periods(cue)), PcSpeaker.SampleRate, AudioChannels.Mono);
+                effects.Add(cue, effect);
+            }
+            current = effect.CreateInstance();
+            current.Play();
+        }
+        catch (NoAudioHardwareException)
+        {
+            unavailable = true;
+        }
+    }
+
+    internal void Stop()
+    {
+        current?.Dispose();
+        current = null;
+        StopSpace();
+    }
+
+    internal void StopSpace()
+    {
+        spacePlayback?.Dispose();
+        spacePlayback = null;
+        spaceHalfWaveClocks = 0;
+        spaceHigh = false;
+    }
+
+    internal static TimeSpan WarpFrameInterval(Ultima2WarpFrame frame) => SpaceInterval(frame.DelayCount, frame.Sweep, frame.Trails);
+
+    private static TimeSpan SpaceInterval(int delay, bool sweep, bool trails) =>
+        TimeSpan.FromMilliseconds(sweep ? trails ? 12.64 : 16.01 : 15 + 0.0625 * delay);
+
+    internal void PlayWarp(IReadOnlyList<Ultima2WarpFrame> frames)
+    {
+        Stop();
+        if (unavailable)
+            return;
+        var periods = new List<int> { 0 };
+        foreach (var frame in frames)
+            AppendSpacePeriods(periods, frame.SpeakerDivisors, frame.DelayCount, frame.Sweep, frame.Trails);
+        SubmitSpace(PcSpeaker.Synthesize(periods.ToArray()), warp: true);
+    }
+
+    internal void PlaySpaceFrame(IReadOnlyList<int> divisors)
+    {
+        if (unavailable || divisors.Count == 0)
+            return;
+        var periods = new List<int> { 0 };
+        AppendSpacePeriods(periods, divisors, 128, sweep: false, trails: false);
+        SubmitSpace(PcSpeaker.Synthesize(periods.ToArray()), warp: false);
+    }
+
+    private void AppendSpacePeriods(List<int> periods, IReadOnlyList<int> divisors, int delay, bool sweep, bool trails)
+    {
+        var total = (int)Math.Round(SpaceInterval(delay, sweep, trails).TotalSeconds * Ultima1DosAudio.ClockRate);
+        var tail = (int)Math.Round(delay * 0.0000625 * Ultima1DosAudio.ClockRate);
+        var active = total - tail;
+        for (var star = 0; star < divisors.Count; star++)
+        {
+            var duration = active * (star + 1) / divisors.Count - active * star / divisors.Count;
+            if (star == divisors.Count - 1)
+                duration += tail;
+            AppendSpaceTone(periods, divisors[star], duration);
+        }
+    }
+
+    private void AppendSpaceTone(List<int> periods, int divisor, int clocks)
+    {
+        if (divisor == 0)
+        {
+            spaceHigh = false;
+            spaceHalfWaveClocks = 0;
+            AppendLevel(periods, high: false, clocks);
+            return;
+        }
+        if (spaceHalfWaveClocks == 0)
+        {
+            spaceHigh = true;
+            spaceHalfWaveClocks = divisor * CpuClocksPerPitClock / 2;
+        }
+        while (clocks > 0)
+        {
+            var span = Math.Min(clocks, spaceHalfWaveClocks);
+            AppendLevel(periods, spaceHigh, span);
+            clocks -= span;
+            spaceHalfWaveClocks -= span;
+            if (spaceHalfWaveClocks == 0)
+            {
+                spaceHigh = !spaceHigh;
+                spaceHalfWaveClocks = divisor * CpuClocksPerPitClock / 2;
+            }
+        }
+    }
+
+    private static void AppendLevel(List<int> periods, bool high, int clocks)
+    {
+        if ((periods.Count % 2 == 0) == high)
+            periods[^1] += clocks;
+        else
+            periods.Add(clocks);
+    }
+
+    private void SubmitSpace(byte[] pcm, bool warp)
+    {
+        try
+        {
+            spacePlayback ??= new DynamicSoundEffectInstance(PcSpeaker.SampleRate, AudioChannels.Mono);
+            if (!warp && spacePlayback.PendingBufferCount > 3)
+                return;
+            // Buffer the complete measured warp in reasonably sized pieces. Normal flight
+            // adds one short frame at a time to the same playback stream.
+            const int chunk = PcSpeaker.SampleRate * sizeof(short) / 10;
+            for (var offset = 0; offset < pcm.Length; offset += chunk)
+                spacePlayback.SubmitBuffer(pcm, offset, Math.Min(chunk, pcm.Length - offset));
+            if (spacePlayback.State != SoundState.Playing)
+                spacePlayback.Play();
+        }
+        catch (NoAudioHardwareException)
+        {
+            unavailable = true;
+        }
+    }
+
+    internal static int[] Periods(Ultima2SpeakerCue cue) => cue switch
+    {
+        Ultima2SpeakerCue.Presents => Pulses(256, 3231, 277),
+        Ultima2SpeakerCue.Credits => Pulses(272, 3087, 277),
+        Ultima2SpeakerCue.Dragon => Pulses(282, 2961, 277),
+        Ultima2SpeakerCue.Plane => [325, 0x4000 * CpuClocksPerPitClock / 2, 13700],
+        Ultima2SpeakerCue.Rubble => Rubble(),
+        Ultima2SpeakerCue.StrangeForce => TransitionPair(),
+        _ => throw new ArgumentOutOfRangeException(nameof(cue))
+    };
+
+    private static int[] Pulses(int repeats, int period, int initialDelay)
+    {
+        const int highestStep = 11;
+        const int steps = highestStep * 2 - 1;
+        var periods = new List<int>(steps * repeats * 2 + 1) { initialDelay };
+        for (var stage = 0; stage < steps; stage++)
+        {
+            var step = stage < highestStep ? stage + 1 : steps - stage;
+            var high = step * PulseClocksPerStep;
+            for (var pulse = 0; pulse < repeats; pulse++)
+            {
+                periods.Add(high);
+                periods.Add(period - high);
+            }
+            // Time taken to change the outer sweep counter on the measured 8088.
+            periods[^1] += stage < highestStep - 1 ? 28 : stage == highestStep - 1 ? 17 : 24;
+        }
+        return periods.ToArray();
+    }
+
+    private static int[] TransitionPair()
+    {
+        var first = Pulses(144, 2331, 326);
+        var second = (int[])first.Clone();
+        // Both sequences end low and begin low. Join the two adjacent low intervals.
+        first[^1] += second[0];
+        return [.. first, .. second.Skip(1)];
+    }
+
+    private static int[] Rubble()
+    {
+        const int firstDivisor = 512;
+        const int lastDivisor = 12288;
+        const int divisorStep = 32;
+        const int updates = 3584;
+        const int updateClocks = 293;
+        const int steps = (lastDivisor - firstDivisor) / divisorStep;
+        var totalClocks = updates * updateClocks;
+        var periods = new List<int> { 374 };
+        // Mode 3 applies a new count at the next half-wave, while divisor writes continue
+        // throughout the sweep. Reload the latest count at each half-wave boundary.
+        for (var elapsed = 0; elapsed < totalClocks;)
+        {
+            var position = elapsed / updateClocks % (2 * steps);
+            var divisor = firstDivisor + Math.Min(position, 2 * steps - position) * divisorStep;
+            var duration = Math.Min(divisor * CpuClocksPerPitClock / 2, totalClocks - elapsed);
+            periods.Add(duration);
+            elapsed += duration;
+        }
+        return periods.ToArray();
+    }
+
+    public void Dispose()
+    {
+        Stop();
+        foreach (var effect in effects.Values)
+            effect.Dispose();
+    }
+}

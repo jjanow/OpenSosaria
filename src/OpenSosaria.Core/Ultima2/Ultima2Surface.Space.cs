@@ -15,6 +15,8 @@ internal sealed partial class Ultima2Surface
         flight.OrbitPlanet, items[TriLithium], flight.DigitsEntered, flight.ViewCenter, flight.OffCourse);
     public IReadOnlyList<(int X, int Y)> Stars => flight?.Stars ?? [];
     public IReadOnlyList<(int X, int Y)> SpacePixels => flight?.LitPixels ?? [];
+    public IReadOnlyList<int> SpaceSpeakerDivisors => flight?.SpeakerDivisors ?? [];
+    public IReadOnlyList<Ultima2WarpFrame> TakeWarpFrames() => flight?.TakeWarpFrames() ?? [];
 
     private static Ultima2SurfaceMap PrepareSurfaceMap(Ultima2SurfaceMap map, bool parked, int x, int y)
     {

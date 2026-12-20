@@ -91,6 +91,8 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2SpaceState? Space => surface.Space;
     public IReadOnlyList<(int X, int Y)> Stars => surface.Stars;
     public IReadOnlyList<(int X, int Y)> SpacePixels => surface.SpacePixels;
+    public IReadOnlyList<int> SpaceSpeakerDivisors => surface.SpaceSpeakerDivisors;
+    public IReadOnlyList<Ultima2WarpFrame> TakeWarpFrames() => surface.TakeWarpFrames();
     public IReadOnlyList<byte> SurfaceView() => surface.SurfaceView();
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;

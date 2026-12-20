@@ -92,6 +92,10 @@ public static partial class Ultima2DosImporter
     {
         Resources = [.. Pack.Resources, new ResourceIndex(SurfaceTilesKey, SurfaceTilesPath)]
     };
+    private static readonly PackManifest PackWithInteriorGeometry = PackWithSurfaceTiles with
+    {
+        Resources = [.. PackWithSurfaceTiles.Resources, new ResourceIndex(InteriorGeometryKey, InteriorGeometryPath)]
+    };
 
     public static void Import(string programMaster, string playerMaster, string galactic, string moduleDirectory)
     {
@@ -115,8 +119,9 @@ public static partial class Ultima2DosImporter
         }
 
         output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, Version, InputIndex(), blocks.ToArray())));
-        output.Add(PackPath, Json(PackWithSurfaceTiles));
+        output.Add(PackPath, Json(PackWithInteriorGeometry));
         output.Add(SurfaceTilesPath, Json(DecodeSurfaceTiles(program)));
+        output.Add(InteriorGeometryPath, Json(DecodeInteriorGeometry(program)));
         output.Add(TimeDoorsPath, Json(DecodeTimeDoors(program)));
         output.Add(MerchantTextPath, Json(DecodeMerchantText(program)));
         output.Add(SettlementTextPath, Json(DecodeSettlementText(program)));
@@ -160,7 +165,9 @@ public static partial class Ultima2DosImporter
         module.SharedText();
         if (module.HasSurfaceTiles)
             module.SurfaceTiles();
-        RequireJson(files.ReadJson<PackManifest>(PackPath), module.HasSurfaceTiles ? PackWithSurfaceTiles : Pack, "DOS pack");
+        module.InteriorGeometry();
+        RequireJson(files.ReadJson<PackManifest>(PackPath), module.HasInteriorGeometry ? PackWithInteriorGeometry :
+            module.HasSurfaceTiles ? PackWithSurfaceTiles : Pack, "DOS pack");
         var sources = files.ReadJson<SourceManifest>(SourcePath);
         if (sources is not { Platform: "dos", Release: Release, Adapter: Adapter, ImporterVersion: Version } ||
             sources.Blocks.Length != Catalog.Length)
@@ -256,9 +263,21 @@ public static partial class Ultima2DosImporter
         if (module.HasInteriorText)
             RequireJson(module.InteriorText(), DecodeInteriorText(program), "interior text");
         if (module.HasSharedText)
-            RequireJson(module.SharedText(), DecodeSharedText(program), "shared command and status text");
+        {
+            var actual = module.SharedText()!;
+            var expected = DecodeSharedText(program);
+            if (!actual.HasTitleCards)
+                foreach (var key in Ultima2DosSharedText.TitleCardKeys)
+                    expected.Startup.Remove(key);
+            if (!actual.HasHudText)
+                foreach (var key in Ultima2DosSharedText.HudKeys)
+                    expected.Status.Remove(key);
+            RequireJson(actual, expected, "shared command and status text");
+        }
         if (module.HasSurfaceTiles)
             RequireJson(module.SurfaceTiles(), DecodeSurfaceTiles(program), "surface tile pixels");
+        if (module.HasInteriorGeometry)
+            RequireJson(module.InteriorGeometry(), DecodeInteriorGeometry(program), "interior geometry");
         return Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
             file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToArray();
     }

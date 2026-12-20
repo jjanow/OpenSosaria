@@ -59,7 +59,7 @@ public sealed class Ultima2EarthSurfaceTests
         var items = new int[16];
         items[13] = 1;
         // The adjacent actor hits every turn, but the distant actor remains frozen.
-        var live = Start(map, items: items, random: () => 0);
+        var live = Start(map, items: items, random: () => 2);
         Assert.Equal(Ultima2SurfaceResult.Negated, live.Step(Ultima2SurfaceCommand.Negate));
         Assert.Equal(19, live.NegateTurns);
         Assert.Equal(0, live.Items[13]);
@@ -160,7 +160,7 @@ public sealed class Ultima2EarthSurfaceTests
         terrain.SetCell(20, 20, 0x0C);
         terrain.Actors[31] = new(22, 20, 36, 0x30, 8, 0, 0, 0);
         terrain.SetCell(22, 20, 0x30);
-        var rolls = new Queue<byte>([255, 0, 255, 255]);
+        var rolls = new Queue<byte>([255, 0, 2, 0, 255, 255]);
         var live = Start(terrain, random: rolls.Dequeue);
         Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
         Assert.Equal(385, live.HitPoints);
@@ -647,20 +647,20 @@ public sealed class Ultima2EarthSurfaceTests
     }
 
     [Theory]
-    [InlineData(0x14, 32, 31, 3, 0x7C, 0x68, 0, 0, 0, 0, Ultima2SurfaceResult.StoleFood, 1)]
-    [InlineData(0x18, 31, 31, 3, 0x80, 0x68, 127, 7, 0, 0, Ultima2SurfaceResult.StoleWeapon, 2)]
-    [InlineData(0x18, 32, 31, 0, 0xFF, 0x68, 127, 127, 3, 0, Ultima2SurfaceResult.StoleArmour, 3)]
-    [InlineData(0x14, 31, 31, 3, 0x7C, 0x68, 0, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
-    [InlineData(0x18, 32, 32, 3, 0x7C, 0x68, 0, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
-    [InlineData(0x20, 32, 31, 3, 0x7C, 0x68, 0, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
-    [InlineData(0x18, 31, 31, 0, 0x7C, 0x68, 128, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
-    [InlineData(0x18, 31, 31, 0, 0x7C, 0x68, 127, 128, 0, 0, Ultima2SurfaceResult.StealFailed, 3)]
-    [InlineData(0x18, 31, 31, 3, 0x7C, 0x68, 128, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
-    [InlineData(0x18, 31, 31, 3, 0x7D, 0x68, 0, 0, 0, 0, Ultima2SurfaceResult.StealFailed, 1)]
-    [InlineData(0x18, 31, 31, 3, 0x7C, 0x69, 0, 0, 0, 0, Ultima2SurfaceResult.StealFailed, 1)]
-    [InlineData(0x18, 31, 31, 3, 0x7C, 0x68, 0, 0, 0, 1, Ultima2SurfaceResult.StealFailed, 2)]
-    public void StealTestsTheCounterProfessionGuardAndShopBeforeAwardingStock(byte entrance, int x, int y,
-        int profession, byte counter, byte merchant, byte first, byte second, byte third, byte guardSelector,
+    [InlineData(0x14, 32, 31, 3, 0x00, 0x7C, 0x68, 0, 0, 0, Ultima2SurfaceResult.StoleFood, 1)]
+    [InlineData(0x18, 31, 31, 3, 0x43, 0x80, 0x68, 129, 7, 0, Ultima2SurfaceResult.StoleWeapon, 2)]
+    [InlineData(0x18, 32, 31, 0, 0x43, 0xFF, 0x68, 43, 3, 0, Ultima2SurfaceResult.StoleArmour, 2)]
+    [InlineData(0x18, 31, 31, 3, 0x86, 0x7C, 0x68, 255, 7, 0, Ultima2SurfaceResult.StoleWeapon, 2)]
+    [InlineData(0x14, 31, 31, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 32, 32, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x20, 32, 31, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 31, 31, 0, 0x43, 0x7C, 0x68, 44, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 31, 31, 3, 0x43, 0x7C, 0x68, 130, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 31, 31, 3, 0x43, 0x7D, 0x68, 0, 0, 0, Ultima2SurfaceResult.StealFailed, 1)]
+    [InlineData(0x18, 31, 31, 3, 0x43, 0x7C, 0x69, 0, 0, 0, Ultima2SurfaceResult.StealFailed, 1)]
+    [InlineData(0x18, 31, 31, 3, 0x43, 0x7C, 0x68, 0, 0, 1, Ultima2SurfaceResult.StealFailed, 2)]
+    public void StealTestsTheCounterAgilityProfessionGuardAndShopBeforeAwardingStock(byte entrance, int x, int y,
+        int profession, byte packedAgility, byte counter, byte merchant, byte first, byte second, byte guardSelector,
         Ultima2SurfaceResult expected, int expectedRolls)
     {
         var map = NewMap();
@@ -669,7 +669,8 @@ public sealed class Ultima2EarthSurfaceTests
         Array.Fill(trade.Weapons, 99);
         Array.Fill(trade.Armour, 99);
         var rolls = new Queue<byte>();
-        var live = Start(map, settlement: NewMap(), trade: trade, keys: 99, random: () => rolls.Dequeue());
+        var live = Start(map, settlement: NewMap(), trade: trade, keys: 99, random: () => rolls.Dequeue(),
+            combat: new(0, packedAgility, 0, 0, 0, 0));
         Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
         while (live.Y > y)
             Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.North));
@@ -679,7 +680,7 @@ public sealed class Ultima2EarthSurfaceTests
         live.Map.SetCell(x, y - 2, merchant);
         live.Map.Actors[0] = live.Map.Actors[0] with { Selector = guardSelector };
 
-        foreach (var roll in new[] { first, second, third }.Take(expectedRolls))
+        foreach (var roll in new[] { first, second }.Take(expectedRolls))
             rolls.Enqueue(roll);
         var food = live.Food;
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Steal));
@@ -834,7 +835,7 @@ public sealed class Ultima2EarthSurfaceTests
         var map = NewMap();
         map.Actors[31] = new(21, 20, 32, 0x30, 8, 0, 0, 0);
         map.SetCell(21, 20, 0x30);
-        var rolls = new Queue<byte>([255, 0, 255]);
+        var rolls = new Queue<byte>([255, 0, 8, 0, 255]);
         var trade = new Ultima2TradeState(0, 0, 0, 0);
         trade.Armour[0] = 1;
         var live = Start(map, random: rolls.Dequeue, trade: trade, combat: new(0x35, 0x35, 0, 0, 0, 0));
@@ -842,6 +843,32 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(Ultima2SurfaceResult.EquipmentReady, live.PressEquipmentKey('1'));
         Assert.Equal(400, live.HitPoints);
         Assert.Equal(1, live.Armour);
+        Assert.Empty(rolls);
+    }
+
+    [Theory]
+    [InlineData(0x35, 3, 0, 0, false)]
+    [InlineData(0x35, 4, 0, 0, true)]
+    [InlineData(0x99, 9, 0, 0, false)]
+    [InlineData(0x99, 10, 0, 0, true)]
+    [InlineData(0x35, 4, 2, 1, false)]
+    [InlineData(0x35, 4, 2, 2, true)]
+    [InlineData(0x35, 4, 2, 7, false)]
+    public void SurfaceDefenceUsesDecimalAgilityThenEquippedArmour(byte packedAgility, byte dodgeRoll,
+        int armour, byte armourRoll, bool hit)
+    {
+        var map = NewMap();
+        map.Actors[31] = new(21, 20, 32, 0x30, 8, 0, 0, 0);
+        map.SetCell(21, 20, 0x30);
+        var rolls = new Queue<byte>([255, 0, (byte)(dodgeRoll * 2)]);
+        if (dodgeRoll >= (packedAgility >> 4) + 1)
+            rolls.Enqueue(armourRoll);
+        rolls.Enqueue(255);
+        if (hit)
+            rolls.Enqueue(255);
+        var live = Start(map, random: rolls.Dequeue, armour: armour, combat: new(0, packedAgility, 0, 0, 0, 0));
+        live.Step(Ultima2SurfaceCommand.Pass);
+        Assert.Equal(hit ? 398 : 400, live.HitPoints);
         Assert.Empty(rolls);
     }
 

@@ -23,6 +23,9 @@ internal sealed partial class Ultima2Surface
     private const int CloseRange = 3;
     private const int RetreatHitPoints = 15;
     private const int RecoverHitPoints = 16;
+    private const int SurfaceDodgeRolls = 33;
+    private const int AgilityPerDodge = 10;
+    private const int ArmourRolls = 7;
 
     private static readonly (byte Ground, byte Tile, byte HitPoints)[] SpawnTypes =
     [
@@ -73,14 +76,17 @@ internal sealed partial class Ultima2Surface
             if (items[item] > 0)
                 items[item]--;
         }
-        var roll = random();
-        // [?] Research the manual's Stamina defence rule in other editions. DOS uses the armour ID.
-        if (roll >= 128 || (roll & 7) < Armour)
+        if (DefenceRoll(SurfaceDodgeRolls) < PackedAmount(combat.PackedAgility) / AgilityPerDodge + 1 ||
+            random() % ArmourRolls < Armour)
             return damage;
 
         var hit = actor.HitPoints / 4 + 1;
         return (damage + hit) * (forest ? 2 : 1) & 255;
     }
+
+    // FM Towns draws a 15-bit integer before reducing it to the requested range.
+    // Keep the DOS general random generator as the source for both defence tests.
+    private int DefenceRoll(int outcomes) => ((random() << 7) | (random() >> 1)) % outcomes;
 
     private int ApplySpecialAttack(byte tile, int damage)
     {

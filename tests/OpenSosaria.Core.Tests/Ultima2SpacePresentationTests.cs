@@ -11,6 +11,14 @@ public sealed class Ultima2SpacePresentationTests
         var flight = new Ultima2SpaceFlight(new(6, 6, 6), () => 0);
         flight.Warp(1, initialLaunch: true);
         Assert.Equal("7062e819c556290dd166cf3b7655f68043de7cceea47360fd66d6137c5bab6ad", Digest());
+        var launch = flight.TakeWarpFrames();
+        Assert.Equal(319, launch.Count);
+        Assert.All(launch.Take(128), frame => Assert.True(frame.Trails && frame.Sweep));
+        Assert.Equal(512, launch[127].SpeakerDivisors[^1]);
+        Assert.Equal(513, launch[128].SpeakerDivisors[0]);
+        Assert.Equal(126, launch[^1].DelayCount);
+        Assert.Equal(flight.LitPixels, launch[^1].Pixels);
+        Assert.Empty(flight.TakeWarpFrames());
         flight.Poll(256);
         Assert.Equal("d7f770e26a4d58bc61df5327a1481b357f7427a3ddfafe61497c0a955f289b7d", Digest());
         flight.Steer(Ultima2SurfaceCommand.West);
@@ -21,6 +29,12 @@ public sealed class Ultima2SpacePresentationTests
         flight.Poll(3);
         flight.Warp(1, initialLaunch: false);
         Assert.Equal("608375f30cf6640e703e2a9fa56f2a22b1fb3fdc683e13c5df7e6442694e40ea", Digest());
+        var warp = flight.TakeWarpFrames();
+        Assert.Equal(509, warp.Count);
+        Assert.Equal(128, warp[0].DelayCount);
+        Assert.Equal(3, warp[125].DelayCount);
+        Assert.Equal(2, warp[126].DelayCount);
+        Assert.Equal(flight.LitPixels, warp[^1].Pixels);
 
         string Digest() => Convert.ToHexStringLower(SHA256.HashData(flight.LitPixels
             .OrderBy(point => point.X).ThenBy(point => point.Y)

@@ -42,10 +42,15 @@ public static partial class Ultima2DosImporter
             ["Spells"] = 0x472B,
             ["Items"] = 0x4784,
             ["Plural"] = 0x47B2,
-            ["Separator"] = 0x47B7
+            ["Separator"] = 0x47B7,
+            ["HitPoints"] = 0x5009, ["Food"] = 0x5034,
+            ["Experience"] = 0x505F, ["Gold"] = 0x5080, ["Command"] = 0x7F4
         };
         var startup = new Dictionary<string, int>
         {
+            ["Presents1"] = 0x14A, ["Presents2"] = 0x165,
+            ["Credits1"] = 0x19A, ["Credits2"] = 0x1AE,
+            ["Credits3"] = 0x1D1, ["Credits4"] = 0x1F7,
             ["Title"] = 0x263,
             ["Title1"] = 0x27A,
             ["Title2"] = 0x28F,

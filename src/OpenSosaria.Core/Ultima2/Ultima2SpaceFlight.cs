@@ -7,6 +7,9 @@ public enum Ultima2SpacePhase { Orbit, HyperspaceInput, Landing }
 public sealed record Ultima2SpaceState(Ultima2SpacePhase Phase, Ultima2SpaceCoordinates Coordinates,
     int OrbitPlanet, int Fuel, int DigitsEntered, (int X, int Y) ViewCenter, bool OffCourse);
 
+public sealed record Ultima2WarpFrame(IReadOnlyList<(int X, int Y)> Pixels, IReadOnlyList<int> SpeakerDivisors,
+    int DelayCount, bool Sweep, bool Trails);
+
 internal enum Ultima2SpaceMessage
 {
     BoardRocket, BoardRefused, LaunchRefused, LaunchRocket, Exploded, HyperWhat, NoFuel,
@@ -31,12 +34,16 @@ internal sealed class Ultima2SpaceFlight
     private readonly Func<byte> worldRandom;
     private readonly (int X, int Y)[] stars = new (int, int)[StarCount];
     private readonly HashSet<(int X, int Y)> litPixels = [];
+    private readonly int[] speakerDivisors = new int[StarCount];
+    private List<Ultima2WarpFrame> warpFrames = [];
     public IReadOnlyList<(int X, int Y)> Stars => Array.AsReadOnly(stars);
     public IReadOnlyList<(int X, int Y)> LitPixels => Array.AsReadOnly(litPixels.ToArray());
+    public IReadOnlyList<int> SpeakerDivisors => Array.AsReadOnly(speakerDivisors);
     private int firstRandom;
     private int secondRandom;
     private bool tonePlaying;
     private int toneCountdown;
+    private int toneDivisor;
     public Ultima2SpaceCoordinates Coordinates { get; private set; }
     public int OrbitPlanet { get; set; }
     public bool OffCourse { get; private set; }
@@ -91,21 +98,24 @@ internal sealed class Ultima2SpaceFlight
 
     public void Warp(int fuel, bool initialLaunch)
     {
+        warpFrames = [];
         ViewCenter = (Width / 2, Height / 2);
         if (!initialLaunch)
         {
             ResetRandom();
-            Poll(126);
+            Poll(126, frames: warpFrames, delayStart: 128, delayStep: -1);
             ResetRandom();
-            Poll(64);
+            Poll(64, frames: warpFrames, delayStart: 2);
         }
         ResetRandom();
-        Poll(128, varyTone: false, eraseOld: false);
+        toneDivisor = 0x2200;
+        tonePlaying = true;
+        Poll(128, varyTone: false, eraseOld: false, frames: warpFrames, delayStart: 0, sweepStep: -1);
         ResetRandom();
-        Poll(128, varyTone: false);
+        Poll(128, varyTone: false, frames: warpFrames, delayStart: 1, sweepStep: 1);
         tonePlaying = true;
         toneCountdown = 1;
-        Poll(63);
+        Poll(63, frames: warpFrames, delayStart: 2, delayStep: 2);
 
         // The chosen DOS rule tests the low two bits of its packed decimal fuel count.
         OffCourse = (fuel % 10 & 3) == 3;
@@ -114,7 +124,15 @@ internal sealed class Ultima2SpaceFlight
         Phase = Ultima2SpacePhase.Orbit;
     }
 
-    public void Poll(int count = 1, bool varyTone = true, bool eraseOld = true)
+    public IReadOnlyList<Ultima2WarpFrame> TakeWarpFrames()
+    {
+        var frames = warpFrames;
+        warpFrames = [];
+        return frames.AsReadOnly();
+    }
+
+    public void Poll(int count = 1, bool varyTone = true, bool eraseOld = true,
+        List<Ultima2WarpFrame>? frames = null, int delayStart = 128, int delayStep = 0, int sweepStep = 0)
     {
         for (var frame = 0; frame < count; frame++)
         {
@@ -128,9 +146,14 @@ internal sealed class Ultima2SpaceFlight
                 y = MoveOutward(y, ViewCenter.Y);
                 stars[i] = (uint)x < Width && (uint)y < Height ? (x, y) : NewStar();
                 litPixels.Add(stars[i]);
-                if (varyTone && --toneCountdown == 0)
+                if (sweepStep != 0)
+                    toneDivisor += sweepStep;
+                else if (varyTone && --toneCountdown == 0)
                     ChangeTone();
+                speakerDivisors[i] = tonePlaying ? toneDivisor : 0;
             }
+            frames?.Add(new(LitPixels, Array.AsReadOnly((int[])speakerDivisors.Clone()),
+                delayStart + frame * delayStep, sweepStep != 0, !eraseOld));
         }
     }
 
@@ -159,7 +182,7 @@ internal sealed class Ultima2SpaceFlight
     {
         tonePlaying = !tonePlaying;
         if (tonePlaying)
-            _ = worldRandom();
+            toneDivisor = ((worldRandom() & 31) + 1) * 256;
         toneCountdown = tonePlaying ? 24 : 224;
     }
 

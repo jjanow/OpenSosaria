@@ -8,6 +8,8 @@ internal sealed partial class Ultima2Surface
     private const int Gremlin = 5;
     private const int SleepCaster = 7;
     private const int StolenFood = 10_000;
+    private const int DefenceArmourBonus = 8;
+    private const int BaseInteriorDefence = 40;
 
     private void UpdateInterior()
     {
@@ -114,8 +116,8 @@ internal sealed partial class Ultima2Surface
                     return;
             }
         }
-        var roll = random();
-        if (roll >= 128 || (roll & 7) < Armour)
+        var defence = PackedAmount(packedStamina) / 2 + DefenceArmourBonus * Armour + BaseInteriorDefence - (Floor + 1);
+        if (DefenceRoll(byte.MaxValue) + 1 <= defence)
             return;
         DamagePacked(0, (random() & 0x77) + ((4 * Floor) & 0x77));
     }

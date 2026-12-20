@@ -792,6 +792,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         "Traveller"u8.CopyTo(original);
         original[0x11] = 3;
         original[0x13] = 2;
+        original[0x16] = 0x99;
         original[0x1B] = original[0x1D] = 4;
         original[0x22] = 4;
         original[0x24] = original[0x25] = 20;

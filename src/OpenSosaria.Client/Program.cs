@@ -34,12 +34,16 @@ internal static class Program
         if (args is ["--render-iigs-music", var musicModule, var songName, var secondsText, var wavePath])
             return Ultima1IigsMusicRender.Run(musicModule, songName, secondsText, wavePath);
 
-        if (args is ["--preview-ultima2", var ultima2Module, var playerDirectory] &&
+        if (args is ["--preview-ultima2", var ultima2Module, var playerDirectory, ..] &&
+            (args.Length == 3 || args is [_, _, _, "--adapter-font", var fontPath] && !string.IsNullOrWhiteSpace(fontPath)) &&
             !string.IsNullOrWhiteSpace(ultima2Module) && !string.IsNullOrWhiteSpace(playerDirectory))
         {
             try
             {
-                using var game = new Ultima2Game(Ultima2DosModule.Load(ultima2Module), playerDirectory);
+                using var game = new Ultima2Game(Ultima2DosModule.Load(ultima2Module), playerDirectory)
+                {
+                    AdapterFont = args.Length == 5 ? DosAdapterFont.Load(args[4]) : null
+                };
                 game.Run();
                 return 0;
             }
@@ -104,7 +108,7 @@ internal static class Program
         Console.Error.WriteLine(
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
-            "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory>]");
+            "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>]]");
         return 2;
     }
 

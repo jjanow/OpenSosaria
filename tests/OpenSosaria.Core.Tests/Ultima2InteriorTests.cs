@@ -210,6 +210,35 @@ public sealed class Ultima2InteriorTests
     }
 
     [Theory]
+    [InlineData(1, 0x07, 0x08)]
+    [InlineData(2, 0x15, 0x16)]
+    [InlineData(3, 0x23, 0x24)]
+    [InlineData(4, 0x31, 0x32)]
+    [InlineData(5, 0x39, 0x40)]
+    [InlineData(6, 0x47, 0x48)]
+    [InlineData(7, 0x55, 0x56)]
+    [InlineData(8, 0x63, 0x64)]
+    [InlineData(9, 0x71, 0x72)]
+    public void CastingRequiresDecimalWisdomBeforeConsumingStock(int spell, byte belowMinimum, byte minimum)
+    {
+        foreach (var wisdom in new[] { belowMinimum, minimum })
+        {
+            var trade = new Ultima2TradeState(0, spell < 7 ? 1 : 2, 0, 0);
+            trade.Spells[spell - 1] = 1;
+            var items = new int[16];
+            items[1] = 1;
+            var live = Start(InteriorMap(), trade: trade, items: items, packedWisdom: wisdom);
+            live.Step(Ultima2SurfaceCommand.Enter);
+            live.Step(Ultima2SurfaceCommand.Magic);
+            live.PressEquipmentKey((char)('0' + spell));
+            var result = live.Step(Ultima2SurfaceCommand.Cast);
+            if (wisdom == belowMinimum)
+                Assert.Equal(Ultima2SurfaceResult.SpellFailed, result);
+            Assert.Equal(wisdom == minimum ? 0 : 1, trade.Spells[spell - 1]);
+        }
+    }
+
+    [Theory]
     [InlineData(0, 31)]
     [InlineData(100, 33)]
     [InlineData(1500, 73)]
@@ -244,11 +273,43 @@ public sealed class Ultima2InteriorTests
         var live = Start(map, random: () => rolls.TryDequeue(out var roll) ? roll : (byte)255);
         live.Step(Ultima2SurfaceCommand.Enter);
         // Thirty vacant slots try the walled border, then the adjacent actor hits.
-        foreach (var roll in Enumerable.Repeat((byte)255, 60).Concat(new byte[] { 0, 0, 0x77 }))
+        foreach (var roll in Enumerable.Repeat((byte)255, 60).Concat(new byte[] { 0, 0, 80, 0x77 }))
             rolls.Enqueue(roll);
         live.Step(Ultima2SurfaceCommand.Descend);
         Assert.Equal(0x031F, live.PackedHealth);
         Assert.Equal(325, live.HitPoints);
+    }
+
+    [Theory]
+    [InlineData(0x55, 2, 0, 82, false)]
+    [InlineData(0x55, 2, 0, 83, true)]
+    [InlineData(0x55, 2, 1, 81, false)]
+    [InlineData(0x55, 2, 1, 82, true)]
+    [InlineData(0x99, 6, 1, 135, false)]
+    [InlineData(0x99, 6, 1, 136, true)]
+    public void InteriorDefenceUsesDecimalStaminaArmourAndDepth(byte packedStamina, int armour, int floor,
+        int defenceRoll, bool hit)
+    {
+        var map = InteriorMap();
+        map.SetCell(0, 5, 5, 0x20);
+        var rolls = new Queue<byte>();
+        var live = Start(map, random: () => rolls.TryDequeue(out var roll) ? roll : (byte)255,
+            packedStamina: packedStamina, armour: armour);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        if (floor == 1)
+            live.Step(Ultima2SurfaceCommand.Descend);
+        map.SetCell(floor, 6, 5, 1);
+        map.Actors[31] = new(6, 5, 25, 1, (byte)floor);
+        foreach (var roll in Enumerable.Repeat((byte)255, 60))
+            rolls.Enqueue(roll);
+        rolls.Enqueue(255);
+        rolls.Enqueue((byte)((defenceRoll - 1) >> 7));
+        rolls.Enqueue((byte)((defenceRoll - 1) << 1));
+        if (hit)
+            rolls.Enqueue(0x10);
+        live.Step(Ultima2SurfaceCommand.Pass);
+        Assert.Equal(hit ? 390 - 4 * floor : 400, live.HitPoints);
+        Assert.Empty(rolls);
     }
 
     private static Ultima2InteriorMap InteriorMap()
@@ -268,13 +329,15 @@ public sealed class Ultima2InteriorTests
     }
 
     private static Ultima2Surface Start(Ultima2InteriorMap map, bool tower = false, Func<byte>? random = null,
-        Ultima2TradeState? trade = null, int[]? items = null, Ultima2CombatState combat = default)
+        Ultima2TradeState? trade = null, int[]? items = null, Ultima2CombatState combat = default,
+        byte packedWisdom = 0x99, byte packedStamina = 0, int armour = 0)
     {
         var surface = new Ultima2SurfaceMap(Enumerable.Repeat((byte)8, 4096).ToArray(),
             Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
         surface.SetCell(20, 20, tower ? (byte)0x1C : (byte)0x24);
-        return new(2, 20, 20, 400, 40_000, 0, items ?? new int[16], 0, 0, 0, 8,
+        return new(2, 20, 20, 400, 40_000, armour, items ?? new int[16], 0, 0, 0, 8,
             (_, _) => surface, Enumerable.Repeat(new[] { (0, 0), (1, 0), (2, 0), (3, 0) }, 5).ToArray(),
-            random ?? (() => 255), trade, combat: combat, loadInterior: (_, _, _) => map);
+            random ?? (() => 255), trade, combat: combat, packedWisdom: packedWisdom, packedStamina: packedStamina,
+            loadInterior: (_, _, _) => map);
     }
 }

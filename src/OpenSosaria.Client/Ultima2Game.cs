@@ -8,7 +8,7 @@ namespace OpenSosaria.Client;
 
 internal sealed class Ultima2Game : Game
 {
-    private enum Page { Banner, Menu, Demo, Creation, Play }
+    private enum Page { Presents, Credits, Banner, Menu, Demo, Creation, Play }
     private sealed record Button(string Label, Rectangle Bounds, Action Activate);
 
     private static readonly (char Key, Ultima2SurfaceCommand Command)[] Commands =
@@ -23,9 +23,12 @@ internal sealed class Ultima2Game : Game
         ('V', Ultima2SurfaceCommand.View), ('W', Ultima2SurfaceCommand.Wear), ('X', Ultima2SurfaceCommand.Xit),
         ('Y', Ultima2SurfaceCommand.Yell), ('Z', Ultima2SurfaceCommand.Ztatus)
     ];
-    private static readonly string?[] DemoPictures = ["PICOUT", "PICTWN", null, "PICDNG", "PICSPA", "PICMIN"];
-    // [~] Provisional title interval until the title timing comparison.
-    private static readonly TimeSpan DemoInterval = TimeSpan.FromSeconds(4);
+    private static readonly (string Picture, int Caption, int SecondColumn)[] DemoScenes =
+        [("PICOUT", 1, 0), ("PICTWN", 2, 2), ("PICDNG", 4, 1), ("PICSPA", 5, 1), ("PICMIN", 6, 8)];
+    private static readonly TimeSpan PresentsInterval = TimeSpan.FromMilliseconds(3640);
+    private static readonly TimeSpan CreditsInterval = TimeSpan.FromMilliseconds(3695);
+    private static readonly TimeSpan DragonInterval = TimeSpan.FromMilliseconds(4910);
+    private static readonly TimeSpan DemoInterval = TimeSpan.FromMilliseconds(3893);
     private static readonly TimeSpan DirectionDeadline = TimeSpan.FromSeconds(5.44);
     private static readonly TimeSpan InteriorDeadline = TimeSpan.FromSeconds(7.30);
     // [~] The measured coast and northbound flight timings vary with the scene's redraw cost.
@@ -45,14 +48,22 @@ internal sealed class Ultima2Game : Game
     private readonly StartupControls controls = new();
     private readonly List<Button> buttons = [];
     private readonly List<string> history = [];
+    private readonly List<string> commandHistory = [];
+    private readonly Ultima2Speaker speaker = new();
     private Ultima2Canvas canvas = null!;
     private SpriteBatch sprites = null!;
     private Ultima2DosStartup? startup;
     private Ultima2CharacterCreation? creation;
     private Ultima2DosSurfaceSession? game;
     private IReadOnlyList<byte>? endingView;
+    private IReadOnlyList<Ultima2WarpFrame> warpFrames = [];
+    private int warpFrame;
+    private bool warpStarted;
+    private string? warpMessage;
     private Page page;
     private int demoIndex;
+    private bool demoLoop;
+    private bool titleEscape;
     private int focus;
     private int scroll;
     private int tilePhase;
@@ -62,12 +73,14 @@ internal sealed class Ultima2Game : Game
     private bool dirty = true;
     private TimeSpan elapsed;
     private string? notice;
+    internal DosAdapterFont? AdapterFont { get; init; }
 
     internal Ultima2Game(Ultima2DosModule module, string saveDirectory)
     {
         this.module = module;
         labels = module.SharedText() ?? throw new InvalidDataException(
             "Re-import the Ultima II module to add the title and shared command text.");
+        page = labels.HasTitleCards ? Page.Presents : Page.Banner;
         this.saveDirectory = saveDirectory;
         savePath = Path.Combine(saveDirectory, "PLAYER.U2.json");
         _ = new GraphicsDeviceManager(this)
@@ -89,8 +102,9 @@ internal sealed class Ultima2Game : Game
 
     protected override void LoadContent()
     {
-        canvas = new(GraphicsDevice, module);
+        canvas = new(GraphicsDevice, module) { AdapterFont = AdapterFont };
         sprites = new(GraphicsDevice);
+        PlayTitleCue();
     }
 
     protected override void Update(GameTime gameTime)
@@ -121,25 +135,46 @@ internal sealed class Ultima2Game : Game
     {
         sprites?.Dispose();
         canvas?.Dispose();
+        speaker.Dispose();
         base.UnloadContent();
     }
 
     private void Advance()
     {
-        if (page == Page.Banner && elapsed >= DemoInterval)
+        if (page == Page.Presents && elapsed >= PresentsInterval)
         {
-            Show(Page.Menu);
+            Show(titleEscape ? Page.Menu : Page.Credits);
+            return;
+        }
+        if (page == Page.Credits && elapsed >= CreditsInterval)
+        {
+            Show(titleEscape ? Page.Menu : Page.Banner);
+            return;
+        }
+        if (page == Page.Banner && elapsed >= DragonInterval)
+        {
+            Show(demoLoop && !titleEscape ? Page.Demo : Page.Menu);
             return;
         }
         if (page == Page.Demo && elapsed >= DemoInterval)
         {
-            if (++demoIndex == DemoPictures.Length)
-                Show(Page.Menu);
+            if (++demoIndex == DemoScenes.Length)
+            {
+                demoIndex = 0;
+                Show(labels.HasTitleCards ? Page.Presents : Page.Banner);
+            }
             else
                 Changed();
             return;
         }
-        if (game is null || game.IsDead || game.PendingAutomaticSave is not null)
+        if (game is null || game.PendingAutomaticSave is not null)
+            return;
+        if (warpFrames.Count != 0)
+        {
+            AdvanceWarp();
+            return;
+        }
+        if (game.IsDead)
             return;
         if (game.Ending is { } ending)
         {
@@ -156,6 +191,10 @@ internal sealed class Ultima2Game : Game
             var frame = game.AdvanceEnding();
             endingView = frame.DisplayCodes ?? endingView;
             AddMessage(frame.Message);
+            if (frame.Phase == Ultima2EndingPhase.Collapse && frame.RubbleBatches < Ultima2EndingFrame.CollapseBatchCount)
+                speaker.Play(Ultima2SpeakerCue.Rubble);
+            else if (frame.Phase == Ultima2EndingPhase.StrangeForce)
+                speaker.Play(Ultima2SpeakerCue.StrangeForce);
             Changed();
             if (frame.Phase == ending.Phase)
                 elapsed = remainder;
@@ -200,6 +239,34 @@ internal sealed class Ultima2Game : Game
         tilePhase = (tilePhase + redraws) % Ultima2Canvas.AnimationPhases;
         idleRedraws = due;
         dirty = true;
+    }
+
+    private void AdvanceWarp()
+    {
+        if (!warpStarted)
+        {
+            speaker.PlayWarp(warpFrames);
+            warpStarted = true;
+            elapsed = TimeSpan.Zero;
+            dirty = true;
+            return;
+        }
+        while (warpFrame < warpFrames.Count)
+        {
+            var interval = Ultima2Speaker.WarpFrameInterval(warpFrames[warpFrame]);
+            if (elapsed < interval)
+                return;
+            elapsed -= interval;
+            warpFrame++;
+            dirty = true;
+        }
+        warpFrames = [];
+        warpStarted = false;
+        AddMessage(warpMessage);
+        warpMessage = null;
+        if (game!.IsDead)
+            speaker.StopSpace();
+        Changed();
     }
 
     private bool HandleKey(Keys key)
@@ -327,18 +394,24 @@ internal sealed class Ultima2Game : Game
     {
         if (page == Page.Play && game?.WaitingForDirection == true)
             return;
+        if (warpFrames.Count != 0 && game?.PendingAutomaticSave is null)
+            return;
         notice = null;
         if (key is >= 'a' and <= 'z')
             key = char.ToUpperInvariant(key);
         switch (page)
         {
+            case Page.Presents:
+            case Page.Credits:
             case Page.Banner:
-                Show(Page.Menu);
-                break;
+                if (key == '\x1b')
+                    titleEscape = true;
+                return;
             case Page.Menu:
                 if (key == 'D')
                 {
                     demoIndex = 0;
+                    demoLoop = true;
                     Show(Page.Demo);
                 }
                 else if (key == 'C')
@@ -351,9 +424,7 @@ internal sealed class Ultima2Game : Game
             case Page.Demo:
                 if (key == '\x1b')
                     Show(Page.Menu);
-                else if (++demoIndex == DemoPictures.Length)
-                    Show(Page.Menu);
-                break;
+                return;
             case Page.Creation:
                 if (key == '\x1b')
                 {
@@ -429,7 +500,7 @@ internal sealed class Ultima2Game : Game
 
     private void Command(Ultima2SurfaceCommand command)
     {
-        if (game is null || game.IsDead || game.IsVictorious || HasPrompt)
+        if (game is null || game.IsDead || game.IsVictorious || HasPrompt || warpFrames.Count != 0)
             return;
         ushort emptyDirectionPolls = 0;
         if (game.WaitingForDirection)
@@ -448,7 +519,15 @@ internal sealed class Ultima2Game : Game
     {
         if (game is null)
             return;
-        if (game.LastDialogue is { Length: > 0 } dialogue && game.SharedPrompt != Ultima2SharedPrompt.Yell)
+        var animation = game.TakeWarpFrames();
+        if (animation.Count != 0)
+        {
+            warpFrames = animation;
+            warpFrame = 0;
+            warpStarted = false;
+            warpMessage = game.LastDialogue;
+        }
+        else if (game.LastDialogue is { Length: > 0 } dialogue && game.SharedPrompt != Ultima2SharedPrompt.Yell)
             AddMessage(dialogue);
         else if (showResult && result is not (Ultima2SurfaceResult.AwaitingSharedInput or Ultima2SurfaceResult.AwaitingSave))
             AddMessage(result.ToString());
@@ -456,6 +535,14 @@ internal sealed class Ultima2Game : Game
             SaveGame();
         if (game.PendingAutomaticSave is not null)
             SaveAutomatic();
+        if (result == Ultima2SurfaceResult.Victorious)
+            speaker.Play(Ultima2SpeakerCue.Rubble);
+        else if (game.IsFlying)
+            speaker.Play(Ultima2SpeakerCue.Plane);
+        else if (warpFrames.Count == 0 && !game.IsDead && game.Space is { Phase: not Ultima2SpacePhase.Landing })
+            speaker.PlaySpaceFrame(game.SpaceSpeakerDivisors);
+        else
+            speaker.StopSpace();
         if (!game.WaitingForDirection && !HasPrompt)
             displayedTilePhase = tilePhase;
         if (showResult)
@@ -513,6 +600,7 @@ internal sealed class Ultima2Game : Game
                 start = new Ultima2DosStartup(module).Play();
             game = start.BeginSurface(unchecked((byte)Environment.TickCount));
             history.Clear();
+            commandHistory.Clear();
             endingView = null;
             tilePhase = displayedTilePhase = 0;
             Show(Page.Play);
@@ -580,11 +668,31 @@ internal sealed class Ultima2Game : Game
     private void Show(Page next)
     {
         page = next;
+        titleEscape = false;
+        if (next == Page.Menu)
+            demoLoop = false;
         if (next != Page.Play)
+        {
             game = null;
+            warpFrames = [];
+            warpMessage = null;
+            warpStarted = false;
+        }
         focus = scroll = 0;
         padPicker = false;
         Changed();
+        PlayTitleCue();
+    }
+
+    private void PlayTitleCue()
+    {
+        switch (page)
+        {
+            case Page.Presents: speaker.Play(Ultima2SpeakerCue.Presents); break;
+            case Page.Credits: speaker.Play(Ultima2SpeakerCue.Credits); break;
+            case Page.Banner: speaker.Play(Ultima2SpeakerCue.Dragon); break;
+            default: speaker.Stop(); break;
+        }
     }
 
     private void Changed()
@@ -598,14 +706,18 @@ internal sealed class Ultima2Game : Game
     {
         if (string.IsNullOrWhiteSpace(message))
             return;
-        history.AddRange(PreviewTextGrid.Wrap(message.Replace("\r\n", "\n").Replace('\r', '\n'), 64));
+        var lines = message.Replace("\r\n", "\n").Replace('\r', '\n');
+        history.AddRange(PreviewTextGrid.Wrap(lines, 64));
+        commandHistory.AddRange(PreviewTextGrid.Wrap(lines, 30));
+        if (commandHistory.Count > 4)
+            commandHistory.RemoveRange(0, commandHistory.Count - 4);
         scroll = 0;
     }
 
     private void Scroll(int direction)
     {
         var limit = game?.SharedPrompt == Ultima2SharedPrompt.Status
-            ? Math.Max(0, game.StatusLines().Count - 32)
+            ? Math.Max(0, StatusRows().Count - 25)
             : game?.SharedPrompt == Ultima2SharedPrompt.Yell
             ? Math.Max(0, PreviewTextGrid.Wrap((game.LastDialogue ?? "").Replace('\r', '\n'), 64).Count() - 14)
             : Math.Max(0, history.Count - 14);
@@ -619,19 +731,30 @@ internal sealed class Ultima2Game : Game
         buttons.Clear();
         switch (page)
         {
+            case Page.Presents:
+                TitleCell("Presents1", 12, 10);
+                TitleCell("Presents2", 11, 12);
+                AddButton("Menu", () => Press('\x1b'));
+                break;
+            case Page.Credits:
+                TitleCell("Credits1", 16, 8);
+                TitleCell("Credits2", 9, 10);
+                TitleCell("Credits3", 7, 12);
+                TitleCell("Credits4", 12, 14);
+                AddButton("Menu", () => Press('\x1b'));
+                break;
             case Page.Banner:
                 canvas.Picture("PICDRA");
-                AddButton("Continue", () => Press('\r'));
+                AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Menu:
                 DrawMenu();
                 break;
             case Page.Demo:
-                if (DemoPictures[demoIndex] is { } picture)
-                    canvas.Picture(picture);
-                canvas.Text(labels.Startup[$"Demo{demoIndex + 1}a"].Trim(), 16, 410);
-                canvas.Text(labels.Startup[$"Demo{demoIndex + 1}b"].Trim(), 16, 434);
-                AddButton("Next", () => Press(' '));
+                var scene = DemoScenes[demoIndex];
+                canvas.Picture(scene.Picture);
+                TitleCell($"Demo{scene.Caption}a", 0, 23);
+                TitleCell($"Demo{scene.Caption}b", scene.SecondColumn, 24);
                 AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Creation:
@@ -652,14 +775,24 @@ internal sealed class Ultima2Game : Game
 
     private void DrawMenu()
     {
-        DrawLines(new[] { "Title", "Title1", "Title2", "Title3", "Copyright", "Publisher", "", "Type",
-                "Demo", "Play", "Create", "Choice" }.Select(key => key.Length == 0 ? "" : labels.Startup[key]),
-            96, 60, 26);
+        TitleCell("Title", 15, 1);
+        TitleCell("Title1", 16, 3);
+        TitleCell("Title2", 16, 5);
+        TitleCell("Title3", 14, 7);
+        TitleCell("Copyright", 8, 22);
+        TitleCell("Publisher", 11, 23);
+        TitleCell("Type", 5, 11);
+        TitleCell("Demo", 6, 13);
+        TitleCell("Play", 6, 15);
+        TitleCell("Create", 6, 17);
+        TitleCell("Choice", 5, 19);
         AddButton("D  Demo", () => Press('D'));
         AddButton("P  Play", () => Press('P'));
         AddButton("C  Create", () => Press('C'));
         AddButton("Exit", Exit);
     }
+
+    private void TitleCell(string key, int column, int row) => canvas.TextCells(labels.Startup[key], column, row);
 
     private void DrawCreation()
     {
@@ -695,10 +828,18 @@ internal sealed class Ultima2Game : Game
     private void DrawPlay()
     {
         var live = game!;
+        if (warpFrames.Count != 0 && live.PendingAutomaticSave is null)
+        {
+            canvas.Starfield(warpFrames[warpFrame].Pixels);
+            DrawHud(live, false);
+            return;
+        }
         if (live.SharedPrompt == Ultima2SharedPrompt.Status)
         {
-            var lines = live.StatusLines();
-            DrawLines(lines.Skip(Math.Min(scroll, Math.Max(0, lines.Count - 32))).Take(32), 8, 8);
+            var lines = StatusRows();
+            var row = 0;
+            foreach (var line in lines.Skip(Math.Min(scroll, Math.Max(0, lines.Count - 25))).Take(25))
+                canvas.TextCells(line, 0, row++);
             AddButton("Continue", () => Press(' '));
             AddButton("Scroll down", () => Scroll(1));
             AddButton("Scroll up", () => Scroll(-1));
@@ -718,27 +859,26 @@ internal sealed class Ultima2Game : Game
         else
             canvas.Surface(live.SurfaceView(), displayedTilePhase);
 
-        canvas.Text($"H.P. {live.HitPoints:D4}   FOOD {live.FoodHundredths / 100:D4}   " +
-            $"EXP. {live.Experience:D4}   GOLD {live.Gold:D4}", 8, 330);
+        DrawHud(live, !HasPrompt && !live.WaitingForDirection && !live.IsDead && !live.IsVictorious);
         if (live.Interior is { } state)
-            canvas.Text($"{live.Area}   Floor {state.Floor:D2}   {state.Facing}", 8, 350);
+            canvas.Text($"{live.Area}   Floor {state.Floor:D2}   {state.Facing}", 8, 400);
         else if (live.Space is { } space)
-            canvas.Text($"{space.Coordinates.Xeno},{space.Coordinates.Yako},{space.Coordinates.Zabo}   Fuel {space.Fuel:D2}", 8, 350);
+            canvas.Text($"{space.Coordinates.Xeno},{space.Coordinates.Yako},{space.Coordinates.Zabo}   Fuel {space.Fuel:D2}", 8, 400);
         else
-            canvas.Text($"{live.Area}   {live.Position.X:D2},{live.Position.Y:D2}", 8, 350);
+            canvas.Text($"{live.Area}   {live.Position.X:D2},{live.Position.Y:D2}", 8, 400);
         var messages = history.Take(Math.Max(0, history.Count - scroll)).TakeLast(14);
         if (live.SharedPrompt == Ultima2SharedPrompt.Yell)
         {
             var yell = PreviewTextGrid.Wrap((live.LastDialogue ?? "").Replace('\r', '\n'), 64).ToArray();
             messages = yell.Take(Math.Max(0, yell.Length - scroll)).TakeLast(14);
         }
-        DrawLines(messages, 8, 376);
+        DrawLines(messages, 8, 426);
         if (live.PendingAutomaticSave is not null)
             AddButton("Retry save", SaveAutomatic);
         else if (live.IsDead || live.IsVictorious)
         {
             if (live.IsDead)
-                canvas.Text("The player has died.", 8, 616);
+                canvas.Text("The player has died.", 8, 680);
             AddButton("Menu", () => Press('\r'));
         }
         else if (live.SharedPrompt == Ultima2SharedPrompt.Save)
@@ -772,6 +912,27 @@ internal sealed class Ultima2Game : Game
         }
         AddButton("Older", () => Scroll(1));
         AddButton("Newer", () => Scroll(-1));
+    }
+
+    private IReadOnlyList<string> StatusRows() => game!.StatusLines()
+        .SelectMany(line => PreviewTextGrid.Wrap(line, 40)).ToArray();
+
+    private void DrawHud(Ultima2DosSurfaceSession live, bool commandPrompt)
+    {
+        string Label(string key, string fallback) => labels.Status.GetValueOrDefault(key, fallback);
+        canvas.TextCells(Label("HitPoints", "H.P.=") + $"{live.HitPoints:D4}", 30, 20);
+        canvas.TextCells(Label("Food", "FOOD=") + $"{live.FoodHundredths / 100:D4}", 30, 21);
+        canvas.TextCells(Label("Experience", "EXP.=") + $"{live.Experience:D4}", 30, 22);
+        canvas.TextCells(Label("Gold", "GOLD=") + $"{live.Gold:D4}", 30, 23);
+        var rows = live.SharedPrompt == Ultima2SharedPrompt.Yell
+            ? PreviewTextGrid.Wrap((live.LastDialogue ?? "").Replace('\r', '\n'), 30)
+            : commandHistory;
+        var visible = rows.TakeLast(commandPrompt ? 3 : 4).ToArray();
+        var row = 24 - visible.Length - (commandPrompt ? 1 : 0);
+        foreach (var line in visible)
+            canvas.TextCells(line, 0, row++);
+        if (commandPrompt)
+            canvas.TextCells(Label("Command", "CMD: "), 0, row);
     }
 
     private void DrawLines(IEnumerable<string> lines, int x, int y, int spacing = Ultima2Canvas.RowHeight)

@@ -5,7 +5,7 @@ internal enum Ultima2StealMessage { Direction, Failed, Food, Armour, Weapon }
 internal sealed partial class Ultima2Surface
 {
     private const int ThiefProfession = 3;
-    private const int StealRollLimit = 128;
+    private const int ThiefAgilityMultiplier = 3;
     private const int ShopQuadrant = Ultima2SurfaceMap.Width / 2;
 
     private Ultima2SurfaceResult ResolveSteal(int dx, int dy, ushort emptyDirectionPolls)
@@ -14,8 +14,10 @@ internal sealed partial class Ultima2Surface
             StealProbe(dx, dy, 2) != MerchantTile)
             return FailedSteal(emptyDirectionPolls);
 
-        // [U] The ST and Macintosh Agility threshold is documented; the DOS rolls apply pending a decision.
-        if (Trade.Profession != ThiefProfession && random() >= StealRollLimit || random() >= StealRollLimit ||
+        var agility = PackedAmount(combat.PackedAgility);
+        if (Trade.Profession == ThiefProfession)
+            agility *= ThiefAgilityMultiplier;
+        if (random() > agility ||
             Map.Actors[0].Selector == PursuingActor || Y >= ShopQuadrant)
             return FailedSteal(emptyDirectionPolls);
 

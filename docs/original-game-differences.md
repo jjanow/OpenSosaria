@@ -6,6 +6,13 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-20, Ultima II combat defence.** Sierra IBM DOS checks only armour. OpenSosaria uses
+  the FM Towns Agility dodge and armour check on the surface and its Stamina, armour and depth
+  threshold in towers and dungeons. The selected rules are always active.
+- **2026-12-19, Ultima II attributes.** Sierra IBM DOS uses profession-only chances for theft and
+  has no Wisdom requirement for spells. OpenSosaria follows the Atari ST and Macintosh rules for both
+  attributes. A theft roll must be at most decimal Agility, tripled for a thief. Casting requires
+  decimal Wisdom of at least eight times the spell ID before consuming stock. Both rules are always active.
 - **2026-12-19, Ultima II guard pursuit.** Sierra IBM DOS changes guard and target behaviour on a successful
   melee hit in a settlement. OpenSosaria sets guards and any targeted actor to pursuit on a resolved hit
   or miss, following the manual. This rule is always active.

@@ -6,6 +6,12 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-20, Ultima II combat defence.** Sierra IBM DOS ignores the manual's Stamina defence
+  attribute. OpenSosaria applies the original FM Towns interior Stamina threshold and surface
+  Agility dodge with their armour checks in normal play.
+- **2026-12-19, Ultima II attributes.** Sierra IBM DOS ignores Agility for stealing and Wisdom for
+  casting despite the manual's descriptions. OpenSosaria uses the thresholds verified in the Atari ST and
+  Macintosh editions for those actions. Both fixes are always active.
 - **2026-12-19, Ultima II guard pursuit.** Sierra IBM DOS alerts settlement guards only when an attack
   hits its target. OpenSosaria also alerts them on a resolved miss, as described by the manual.
   This rule is always active.
@@ -76,6 +82,10 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-20, Ultima II presentation.** The Sierra DOS Client preview omitted the first two title
+  cards, displayed a demo scene skipped by the retail program, and replaced wireframe geometry
+  with approximate outlines. The Client now uses the imported title text and geometry, the five
+  original demo scenes, and the nearest visible monster's packed CGA colour pattern.
 - **2026-12-19, Ultima II village theft.** The Sierra DOS session treated the village theft reward as a key.
   Original DOS replays confirm that the reward is 100 food, with the original decimal wrap and unchanged keys.
   Existing imported theft messages continue to work.

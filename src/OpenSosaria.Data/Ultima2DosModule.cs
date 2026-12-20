@@ -94,7 +94,7 @@ public sealed class Ultima2DosMonsterArt
         private static void ValidateShape(MonsterShape? shape, int size)
         {
             if (shape is null || shape.Points.Length * 2L + 1 + shape.Gap.Length != size ||
-                shape.Points.Any(point => point is { X: 0 } or { Y: > 31 } or { ColorPattern: > 7 }))
+                shape.Points.Any(point => point is { X: 0 or > 63 } or { Y: > 31 } or { ColorPattern: > 7 }))
                 throw new InvalidDataException("Invalid DOS monster point list.");
         }
     }
@@ -134,6 +134,8 @@ public sealed class Ultima2DosModule
     internal const string SharedTextPath = "data/shared-text.json";
     internal const string SurfaceTilesKey = "image/dos/surface-tiles";
     internal const string SurfaceTilesPath = PackDirectory + "surface-tiles.json";
+    internal const string InteriorGeometryKey = "image/dos/interior-geometry";
+    internal const string InteriorGeometryPath = PackDirectory + "interior-geometry.json";
     public const int SurfaceTileSize = 16;
     internal const int SurfaceTileCount = 64;
     internal const int EarthEraCount = 5;
@@ -320,6 +322,14 @@ public sealed class Ultima2DosModule
     public Ultima2DosMonsterArt DungeonMonsters() => new(MonsterGraphics());
 
     internal bool HasSurfaceTiles => art.Contains(SurfaceTilesKey);
+    internal bool HasInteriorGeometry => art.Contains(InteriorGeometryKey);
+
+    public Ultima2DosInteriorGeometry? InteriorGeometry() => HasInteriorGeometry ? art.Read(InteriorGeometryKey, resource =>
+    {
+        var geometry = Deserialize<Ultima2DosInteriorGeometry>(resource);
+        geometry.Validate();
+        return geometry;
+    }) : null;
 
     /// <summary>Each surface tile is one 16 by 16 array of CGA palette indices.</summary>
     public IReadOnlyList<byte[]> SurfaceTiles() => art.Read(SurfaceTilesKey, resource =>

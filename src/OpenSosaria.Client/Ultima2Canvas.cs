@@ -29,6 +29,8 @@ internal sealed class Ultima2Canvas : IDisposable
     private readonly SKImage[] fieldFrames;
     private readonly Dictionary<string, SKImage> pictures = new(StringComparer.Ordinal);
     private readonly Ultima2DosMonsterArt monsters;
+    private readonly Ultima2DosInteriorGeometry? interiorGeometry;
+    internal DosAdapterFont? AdapterFont { get; init; }
 
     internal Ultima2Canvas(GraphicsDevice device, Ultima2DosModule module)
     {
@@ -46,6 +48,7 @@ internal sealed class Ultima2Canvas : IDisposable
             pictures.Add(name, Image(picture.Pixels.Span, picture.Width, picture.Height));
         }
         monsters = module.DungeonMonsters();
+        interiorGeometry = module.InteriorGeometry();
     }
 
     internal void Clear() => canvas.Clear(SKColors.Black);
@@ -57,6 +60,30 @@ internal sealed class Ultima2Canvas : IDisposable
         paint.Color = color ?? SKColors.White;
         paint.Style = SKPaintStyle.Fill;
         canvas.DrawText(text, x, y + 15, SKTextAlign.Left, font, paint);
+    }
+
+    internal void TextCells(string text, int column, int row)
+    {
+        const int scale = 2;
+        const int cell = DosAdapterFont.GlyphSize * scale;
+        paint.Style = SKPaintStyle.Fill;
+        for (var index = 0; index < text.Length; index++)
+        {
+            var x = (column + index) * cell;
+            var y = row * cell;
+            paint.Color = Palette[0];
+            canvas.DrawRect(x, y, cell, cell, paint);
+            if (AdapterFont is { } adapter && DosAdapterFont.Code(text[index]) is { } code)
+            {
+                paint.Color = Palette[3];
+                for (var glyphY = 0; glyphY < DosAdapterFont.GlyphSize; glyphY++)
+                for (var glyphX = 0; glyphX < DosAdapterFont.GlyphSize; glyphX++)
+                    if (adapter.Pixel(code, glyphY, glyphX))
+                        canvas.DrawRect(x + glyphX * scale, y + glyphY * scale, scale, scale, paint);
+            }
+            else
+                Text(text[index].ToString(), x, y, Palette[3]);
+        }
     }
 
     internal void Button(string text, Rectangle rect, bool focused)
@@ -128,6 +155,13 @@ internal sealed class Ultima2Canvas : IDisposable
     {
         if (interior.LightTurns == 0)
             return;
+        if (interiorGeometry is { } geometry)
+        {
+            var pixels = Ultima2InteriorPixels.Draw(geometry, monsters, snapshot.Map, snapshot.Position, interior);
+            using var image = Image(pixels, Ultima2DosInteriorGeometry.Width, Ultima2DosInteriorGeometry.Height);
+            canvas.DrawImage(image, new SKRect(32, 32, 544, 288), new SKSamplingOptions(SKFilterMode.Nearest));
+            return;
+        }
         var (dx, dy) = interior.Facing switch
         {
             Ultima2InteriorDirection.East => (1, 0),
@@ -145,8 +179,7 @@ internal sealed class Ultima2Canvas : IDisposable
                 ? snapshot.Map.Cell(cx, cy, interior.Floor) : (byte)0x80;
         }
 
-        // [~] Perspective recesses for the Client preview. The retail line endpoints
-        // and drawing order remain part of the DOS presentation comparison.
+        // Earlier modules do not have the imported line endpoint tables.
         var distanceLimit = 7;
         for (var distance = 1; distance <= distanceLimit; distance++)
         {

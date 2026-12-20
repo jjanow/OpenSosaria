@@ -9,6 +9,13 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
     string[] Weapons, string[] Armour, string[] Spells, string[] Items, string[] Attributes,
     string[] Races, string[] Professions)
 {
+    internal static readonly string[] TitleCardKeys = ["Presents1", "Presents2", "Credits1", "Credits2", "Credits3", "Credits4"];
+    internal static readonly string[] HudKeys = ["HitPoints", "Food", "Experience", "Gold", "Command"];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasTitleCards => TitleCardKeys.All(key => !string.IsNullOrEmpty(Startup.GetValueOrDefault(key)));
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasHudText => HudKeys.All(key => !string.IsNullOrEmpty(Status.GetValueOrDefault(key)));
+
     internal void Validate()
     {
         if (Lines is null || Enum.GetValues<Ultima2SharedMessage>().Any(message =>
@@ -20,6 +27,8 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
                 "Demo", "Play", "Create", "Choice", "Generation", "Points", "Demo1a", "Demo1b", "Demo2a", "Demo2b",
                 "Demo3a", "Demo3b", "Demo4a", "Demo4b", "Demo5a", "Demo5b", "Demo6a", "Demo6b" }
                 .Any(key => string.IsNullOrEmpty(Startup.GetValueOrDefault(key))) ||
+            TitleCardKeys.Any(Startup.ContainsKey) && !HasTitleCards ||
+            HudKeys.Any(Status.ContainsKey) && !HasHudText ||
             !Valid(Weapons, 10) || !Valid(Armour, 7) || !Valid(Spells, 10) || !Valid(Items, 16) ||
             !Valid(Attributes, 6) || !Valid(Races, 4) || !Valid(Professions, 4))
             throw new InvalidDataException("Invalid Ultima II DOS shared command and status text.");
