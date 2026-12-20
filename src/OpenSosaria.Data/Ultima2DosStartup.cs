@@ -10,9 +10,9 @@ public sealed record Ultima2DosStart(Ultima2DosSave Character, Ultima2DosMapId M
     internal Ultima2DosModule? Module { get; init; }
     internal IReadOnlyList<Ultima2DosSavedMap> SavedMaps { get; init; } = [];
 
-    public Ultima2DosSurfaceSession BeginSurface(Ultima2SurfaceChoices choices, byte randomSeed = 0) =>
+    public Ultima2DosSurfaceSession BeginSurface(byte randomSeed = 0) =>
         new(this, Module ?? throw new InvalidOperationException("Begin surface play from an imported module."),
-            choices, randomSeed);
+            randomSeed);
 }
 
 /// <summary>Creates or opens a player record against an imported Sierra DOS module.</summary>

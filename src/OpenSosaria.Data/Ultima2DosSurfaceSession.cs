@@ -13,8 +13,7 @@ public sealed class Ultima2DosSurfaceSession
     private readonly Ultima2Surface surface;
     private readonly Dictionary<int, Ultima2DosSavedMap> savedMaps;
 
-    internal Ultima2DosSurfaceSession(Ultima2DosStart start, Ultima2DosModule module,
-        Ultima2SurfaceChoices choices, byte randomSeed)
+    internal Ultima2DosSurfaceSession(Ultima2DosStart start, Ultima2DosModule module, byte randomSeed)
     {
         this.start = start;
         this.module = module;
@@ -51,10 +50,10 @@ public sealed class Ultima2DosSurfaceSession
         var sharedText = module.SharedText();
         surface = new Ultima2Surface(player.World, player.X, player.Y, player.HitPoints, player.FoodHundredths,
             player.Armour, Enumerable.Range(0, 16).Select(player.ItemAmount).ToArray(), player.SpawnCounter,
-            player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, choices, LoadInitialMap, timeDoors, random.Next,
+            player.TimeDoorIndex, player.TimeDoorTicks, player.TimeDoorGround, LoadInitialMap, timeDoors, random.Next,
             player.TradeState(), merchantText is null ? null : merchantText.Message,
             planet: player.Planet, ringQuestFlag: player.RingQuestFlag, playerName: player.Name,
-            settlementText: settlementText is null ? null : message => settlementText[message.ToString()], keys: player.Keys,
+            settlementText: settlementText is null ? null : message => settlementText.GetValueOrDefault(message.ToString()), keys: player.Keys,
             combat: player.CombatState(), combatText: combatText is null ? null : combatText.Message,
             packedStamina: player.PackedAttribute(Ultima2Attribute.Stamina),
             packedWisdom: player.PackedAttribute(Ultima2Attribute.Wisdom),
@@ -91,6 +90,7 @@ public sealed class Ultima2DosSurfaceSession
     public bool IsFlying => surface.IsFlying;
     public Ultima2SpaceState? Space => surface.Space;
     public IReadOnlyList<(int X, int Y)> Stars => surface.Stars;
+    public IReadOnlyList<(int X, int Y)> SpacePixels => surface.SpacePixels;
     public IReadOnlyList<byte> SurfaceView() => surface.SurfaceView();
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;
@@ -113,7 +113,8 @@ public sealed class Ultima2DosSurfaceSession
     /// <summary>Clears the pending snapshot after the caller has persisted it.</summary>
     public void CompleteAutomaticSave() => PendingAutomaticSave = null;
 
-    public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command) => surface.Step(command);
+    public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command, ushort emptyDirectionPolls = 0) =>
+        surface.Step(command, emptyDirectionPolls);
 
     public Ultima2SurfaceResult PressSharedKey(char key) => surface.PressSharedKey(key);
 

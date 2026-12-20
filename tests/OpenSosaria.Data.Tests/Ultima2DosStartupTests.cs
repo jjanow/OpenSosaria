@@ -14,7 +14,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         foreach (var key in "15151515151511MTEST\rY")
             creator.Press(key);
         startup.SaveCharacter();
-        var session = startup.Play().BeginSurface(default, 255);
+        var session = startup.Play().BeginSurface(255);
         Assert.Equal(Ultima2SurfaceResult.Boarded, session.Step(Ultima2SurfaceCommand.Board));
         Assert.Equal(Ultima2SurfaceResult.Moved, session.Step(Ultima2SurfaceCommand.East));
         Assert.Equal(Ultima2SurfaceResult.Dismounted, session.Step(Ultima2SurfaceCommand.Xit));
@@ -49,7 +49,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
         start.Map.Cells[20 * 64 + 21] = 0xC0;
         start.Map.Cells[25 * 64 + 25] = 0x0C;
-        var session = start.BeginSurface(default, 255);
+        var session = start.BeginSurface(255);
 
         Assert.Equal(Ultima2SurfaceResult.Travelled, session.Step(Ultima2SurfaceCommand.East));
         Assert.Equal(4, session.World);
@@ -192,7 +192,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[^1] = 123;
         var module = LoadModule();
         var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
-        var live = start.BeginSurface(new(false, false, false));
+        var live = start.BeginSurface();
 
         Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.West));
         Assert.Equal(Ultima2SurfaceResult.Passed, live.Step(Ultima2SurfaceCommand.Pass));
@@ -224,7 +224,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x24] = original[0x25] = 20;
         var module = LoadModule(0x45);
         var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
-        var live = start.BeginSurface(default, randomSeed: 255);
+        var live = start.BeginSurface(randomSeed: 255);
 
         Assert.True(live.CanSave);
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
@@ -253,7 +253,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x24] = original[0x25] = 20;
         original[0xA9] = original[0xAB] = 1;
         var module = LoadModule(0x4C, withVehicleText: true);
-        var live = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default);
+        var live = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface();
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
         Assert.Equal(Ultima2Vehicle.Plane, live.Vehicle);
         Assert.Equal("BoardPlane", live.LastDialogue);
@@ -291,7 +291,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0xAF] = 8;
         original[0x39] = 6;
         var module = LoadModule(0x50, withSpaceRules: true);
-        var live = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default, 255);
+        var live = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(255);
 
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
         Assert.Equal("BoardRocket", live.LastDialogue);
@@ -303,7 +303,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal((1, 20, 20), ((int)departure.Character.ParkedRocketFlag,
             departure.Character.ParkedRocketX, departure.Character.ParkedRocketY));
         Assert.Equal(0x4C, departure.Character.LastKey);
-        Assert.Equal(Ultima2SurfaceResult.Boarded, departure.BeginSurface(default, 255).Step(Ultima2SurfaceCommand.Board));
+        Assert.Equal(Ultima2SurfaceResult.Boarded, departure.BeginSurface(255).Step(Ultima2SurfaceCommand.Board));
         live.CompleteAutomaticSave();
         Assert.False(live.CanSave);
         Assert.Equal(10, live.Space!.OrbitPlanet);
@@ -337,7 +337,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.Equal(4, saved.Character.ItemAmount(15));
         Assert.Equal(40_000, saved.Character.FoodHundredths);
         Assert.Equal(0x50, saved.Map.Cell(1, 8));
-        var resumed = saved.BeginSurface(default);
+        var resumed = saved.BeginSurface();
         Assert.Equal(Ultima2SurfaceResult.Boarded, resumed.Step(Ultima2SurfaceCommand.Board));
 
         void Warp(string digits)
@@ -376,7 +376,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x35] = 20;
         original[0xA7] = 1;
         var live = new Ultima2DosStartup(LoadModule(withSettlementActors: true, withSpaceRules: true),
-            new Ultima2DosSave(original)).Play().BeginSurface(default, 255);
+            new Ultima2DosSave(original)).Play().BeginSurface(255);
 
         Assert.Equal(0x50, live.Snapshot().Map.Cell(19, 20));
         Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
@@ -410,7 +410,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x41] = original[0x49] = original[0x61] = original[0x62] = 1;
         original[^1] = 123;
         var module = LoadModule(8, withCombat: true);
-        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface();
 
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Attack));
         Assert.Equal("Attack direction", session.LastDialogue);
@@ -462,7 +462,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         var module = LoadModule(tile);
         var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
         start.Map.Cells[25 * 64 + 25] = 16;
-        var session = start.BeginSurface(default, randomSeed: 255);
+        var session = start.BeginSurface(randomSeed: 255);
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal((31, 62), session.Position);
@@ -516,7 +516,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x24] = original[0x25] = 20;
         var module = LoadModule(0x17, withDialogue: true);
         var start = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play();
-        var session = start.BeginSurface(default, randomSeed: 255);
+        var session = start.BeginSurface(randomSeed: 255);
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
@@ -554,8 +554,12 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x23] = goldLow;
         original[0x24] = original[0x25] = 20;
         var session = new Ultima2DosStartup(LoadModule(0x20, withSettlementActors: true), new Ultima2DosSave(original))
-            .Play().BeginSurface(default, randomSeed: 255);
+            .Play().BeginSurface(randomSeed: 255);
 
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal("Choose a direction.", session.LastDialogue);
+        Assert.Equal(Ultima2SurfaceResult.NoResponse, session.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal("No reply.", session.LastDialogue);
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Transact));
         Assert.Equal(Ultima2SurfaceResult.Dialogue, session.Step(Ultima2SurfaceCommand.East));
@@ -586,7 +590,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x39] = 1;
         original[0x3A] = 8;
         var session = new Ultima2DosStartup(LoadModule(0x20, withSettlementActors: true), new Ultima2DosSave(original))
-            .Play().BeginSurface(default, randomSeed: 255);
+            .Play().BeginSurface(randomSeed: 255);
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(disk, session.Snapshot().MapId.Disk);
@@ -615,7 +619,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x24] = original[0x25] = 20;
         original[0x2F] = keys;
         var session = new Ultima2DosStartup(LoadModule(0x20, withSettlementActors: true), new Ultima2DosSave(original))
-            .Play().BeginSurface(default, randomSeed: 255);
+            .Play().BeginSurface(randomSeed: 255);
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Unlock));
@@ -648,7 +652,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x42] = 1;
         original[383] = 0xFA;
         var module = LoadModule(0x18, withWeaponCounter: true);
-        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface();
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         for (var step = 0; step < 31; step++)
@@ -690,7 +694,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x1B] = original[0x1D] = 4;
         original[0x24] = original[0x25] = 20;
         var session = new Ultima2DosStartup(LoadModule(0x58, withExchanges: true), new Ultima2DosSave(original))
-            .Play().BeginSurface(default, randomSeed: 0);
+            .Play().BeginSurface(randomSeed: 0);
 
         Assert.Equal(Ultima2SurfaceResult.GotWeapon, session.Step(Ultima2SurfaceCommand.Get));
         Assert.Equal("Get weapon pile", session.LastDialogue);
@@ -720,7 +724,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0xA0] = 3;
         original[383] = 0xFA;
         var session = new Ultima2DosStartup(LoadModule(0x18, withExchanges: true), new Ultima2DosSave(original))
-            .Play().BeginSurface(default, randomSeed: 255);
+            .Play().BeginSurface(randomSeed: 255);
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Offer));
@@ -754,7 +758,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x66] = 1;
         var module = LoadModule(0x18, withExchanges: true, exchangeSelector: 132);
         var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play()
-            .BeginSurface(default, randomSeed: 127);
+            .BeginSurface(randomSeed: 127);
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2SurfaceResult.AwaitingEquipmentInput, session.Step(Ultima2SurfaceCommand.Wear));
@@ -772,16 +776,17 @@ public sealed class Ultima2DosStartupTests : IDisposable
         using var stream = new MemoryStream();
         save.Write(stream);
         stream.Position = 0;
-        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play().BeginSurface(default);
+        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play().BeginSurface();
         Assert.Equal(31, reloaded.Snapshot().Character.Strength);
         Assert.Equal(6, reloaded.Armour);
         Assert.Equal(0, reloaded.Gold);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void StealUsesImportedRepliesAndPersistsWeaponStock(bool withStealText)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void StealUsesImportedRepliesAndPersistsWeaponStock(bool withStealText, bool legacyStealText)
     {
         var original = new byte[256];
         "Traveller"u8.CopyTo(original);
@@ -792,9 +797,12 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x24] = original[0x25] = 20;
         original[0x2B] = 2;
         original[0x42] = 1;
-        var module = LoadModule(0x18, withWeaponCounter: true, withStealText: withStealText);
+        var module = LoadModule(0x18, withWeaponCounter: true, withStealText: withStealText,
+            legacyStealText: legacyStealText);
+        if (withStealText)
+            Assert.Equal("Food taken", module.StealText()!["Food"]);
         var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play()
-            .BeginSurface(default, randomSeed: 0);
+            .BeginSurface(randomSeed: 0);
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         for (var step = 0; step < 31; step++)
@@ -818,7 +826,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         using var stream = new MemoryStream();
         session.Snapshot().Character.Write(stream);
         stream.Position = 0;
-        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play().BeginSurface(default);
+        var reloaded = new Ultima2DosStartup(module, Ultima2DosSave.Read(stream)).Play().BeginSurface();
         Assert.Equal(1, reloaded.Snapshot().Character.WeaponAmount(4));
         Assert.Equal(2, reloaded.Weapon);
     }
@@ -835,7 +843,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x24] = original[0x25] = 20;
         original[0x2B] = 4;
         var session = new Ultima2DosStartup(LoadModule(0x20, withEnding: true), new Ultima2DosSave(original))
-            .Play().BeginSurface(default);
+            .Play().BeginSurface();
 
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, session.Step(Ultima2SurfaceCommand.Attack));
@@ -871,7 +879,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
         original[0x24] = original[0x25] = 20;
         original[0x2E] = 1;
         var module = LoadModule(0x24, withInteriors: true);
-        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(default, 255);
+        var session = new Ultima2DosStartup(module, new Ultima2DosSave(original)).Play().BeginSurface(255);
         Assert.Equal(Ultima2SurfaceResult.Entered, session.Step(Ultima2SurfaceCommand.Enter));
         Assert.Equal(Ultima2EarthArea.Dungeon, session.Area);
         var entry = Assert.IsType<Ultima2DosCampaignSave>(session.PendingAutomaticSave).Open(module);
@@ -904,7 +912,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
         bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130,
         bool withStealText = false, bool withEnding = false, bool withVehicleText = false, bool withSpaceRules = false,
-        bool withInteriors = false)
+        bool withInteriors = false, bool legacyStealText = false)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -936,6 +944,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
             var lines = Enum.GetValues<Ultima2SettlementMessage>().ToDictionary(message => message.ToString(),
                 _ => "A fixed reply.");
             lines["NoResponse"] = "No reply.";
+            lines["TransactPrompt"] = "Choose a direction.";
             lines["TributeGreeting"] = "Hello ";
             lines["TributeRequest"] = ".\rTribute.";
             lines["TributeAward"] = " Award ";
@@ -975,6 +984,9 @@ public sealed class Ultima2DosStartupTests : IDisposable
                 message => message.ToString());
             lines["Direction"] = "Choose theft direction";
             lines["Weapon"] = "Weapon taken";
+            lines["Food"] = "Food taken";
+            if (legacyStealText)
+                lines = lines.ToDictionary(pair => pair.Key == "Food" ? "Key" : pair.Key, pair => pair.Value);
             Add(Ultima2DosModule.StealTextKey, "steal-text", lines);
         }
         if (withEnding)

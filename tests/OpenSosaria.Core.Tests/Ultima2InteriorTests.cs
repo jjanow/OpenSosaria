@@ -184,6 +184,32 @@ public sealed class Ultima2InteriorTests
     }
 
     [Theory]
+    [InlineData(0, 1, false)]
+    [InlineData(1, 1, true)]
+    [InlineData(2, 1, true)]
+    [InlineData(3, 1, false)]
+    [InlineData(1, 4, true)]
+    [InlineData(2, 4, false)]
+    [InlineData(1, 7, false)]
+    [InlineData(2, 7, true)]
+    public void CastingChecksLocationAndProfessionBeforeConsumingStock(int profession, int spell, bool permitted)
+    {
+        var map = InteriorMap();
+        var trade = new Ultima2TradeState(0, profession, 0, 0);
+        trade.Spells[spell - 1] = 2;
+        var items = new int[16];
+        items[1] = 1;
+        var live = Start(map, trade: trade, items: items);
+        live.Step(Ultima2SurfaceCommand.Magic);
+        live.PressEquipmentKey((char)('0' + spell));
+        Assert.Equal(Ultima2SurfaceResult.SpellFailed, live.Step(Ultima2SurfaceCommand.Cast));
+        Assert.Equal(2, trade.Spells[spell - 1]);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        live.Step(Ultima2SurfaceCommand.Cast);
+        Assert.Equal(permitted ? 1 : 2, trade.Spells[spell - 1]);
+    }
+
+    [Theory]
     [InlineData(0, 31)]
     [InlineData(100, 33)]
     [InlineData(1500, 73)]
@@ -247,7 +273,7 @@ public sealed class Ultima2InteriorTests
         var surface = new Ultima2SurfaceMap(Enumerable.Repeat((byte)8, 4096).ToArray(),
             Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
         surface.SetCell(20, 20, tower ? (byte)0x1C : (byte)0x24);
-        return new(2, 20, 20, 400, 40_000, 0, items ?? new int[16], 0, 0, 0, 8, default,
+        return new(2, 20, 20, 400, 40_000, 0, items ?? new int[16], 0, 0, 0, 8,
             (_, _) => surface, Enumerable.Repeat(new[] { (0, 0), (1, 0), (2, 0), (3, 0) }, 5).ToArray(),
             random ?? (() => 255), trade, combat: combat, loadInterior: (_, _, _) => map);
     }

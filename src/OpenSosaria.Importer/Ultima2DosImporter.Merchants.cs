@@ -68,6 +68,7 @@ public static partial class Ultima2DosImporter
     {
         var addresses = new Dictionary<string, int>(StringComparer.Ordinal)
         {
+            ["TransactPrompt"] = 0x3F87,
             ["NoResponse"] = 0x3FDD,
             ["Guard"] = 0x4017,
             ["Jester"] = 0x403F,
@@ -143,7 +144,7 @@ public static partial class Ultima2DosImporter
         {
             ["Direction"] = 0x3E5C,
             ["Failed"] = 0x3EB5,
-            ["Key"] = 0x3F14,
+            ["Food"] = 0x3F14,
             ["Armour"] = 0x3F31,
             ["Weapon"] = 0x3F5C
         };

@@ -9,6 +9,7 @@ public sealed record Ultima2EndingFrame(Ultima2EndingPhase Phase, int RubbleBatc
 {
     public const int ViewWidth = 20;
     public const int ViewHeight = 10;
+    public const int CollapseBatchCount = 64;
 }
 
 internal enum Ultima2EndingMessage { Death, StrangeForce, Completion }
@@ -16,7 +17,6 @@ internal enum Ultima2EndingMessage { Death, StrangeForce, Completion }
 internal sealed partial class Ultima2Surface
 {
     internal const int EndingWorld = 3;
-    private const int CollapseBatches = 64;
     private const int PlacementsPerBatch = 64;
     private const byte RubbleTile = 0x74;
     private const byte SettlementBorderCode = 4;
@@ -47,7 +47,7 @@ internal sealed partial class Ultima2Surface
         LastDialogue = null;
         if (frame.Phase == Ultima2EndingPhase.Collapse)
         {
-            if (frame.RubbleBatches < CollapseBatches)
+            if (frame.RubbleBatches < Ultima2EndingFrame.CollapseBatchCount)
             {
                 for (var placement = 0; placement < PlacementsPerBatch; placement++)
                     Map.SetCell(Wrap(random()), Wrap(random()), RubbleTile);
@@ -84,7 +84,7 @@ internal sealed partial class Ultima2Surface
         center.Y = Wrap(center.Y + 1);
         if (center.Y % 4 == 0)
             center.X = Wrap(center.X + 1);
-        return Ending = new(Ultima2EndingPhase.WorldScroll, CollapseBatches, center,
+        return Ending = new(Ultima2EndingPhase.WorldScroll, Ultima2EndingFrame.CollapseBatchCount, center,
             EndingView(endingWorldCells!, center, true, EndingCenterCode), LastDialogue,
             firstScroll ? Ultima2EndingSound.StrangeForce : Ultima2EndingSound.None);
     }

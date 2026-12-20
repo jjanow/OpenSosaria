@@ -1,6 +1,6 @@
 namespace OpenSosaria.Core;
 
-internal enum Ultima2StealMessage { Direction, Failed, Key, Armour, Weapon }
+internal enum Ultima2StealMessage { Direction, Failed, Food, Armour, Weapon }
 
 internal sealed partial class Ultima2Surface
 {
@@ -8,22 +8,22 @@ internal sealed partial class Ultima2Surface
     private const int StealRollLimit = 128;
     private const int ShopQuadrant = Ultima2SurfaceMap.Width / 2;
 
-    private Ultima2SurfaceResult ResolveSteal(int dx, int dy)
+    private Ultima2SurfaceResult ResolveSteal(int dx, int dy, ushort emptyDirectionPolls)
     {
         if (StealProbe(dx, dy, 1) is not (PlainCounterTile or >= FirstDecoratedCounterTile) ||
             StealProbe(dx, dy, 2) != MerchantTile)
-            return FailedSteal();
+            return FailedSteal(emptyDirectionPolls);
 
-        // [?] Research the manual's Agility rule in other editions. DOS tests profession and random bytes.
+        // [U] The ST and Macintosh Agility threshold is documented; the DOS rolls apply pending a decision.
         if (Trade.Profession != ThiefProfession && random() >= StealRollLimit || random() >= StealRollLimit ||
             Map.Actors[0].Selector == PursuingActor || Y >= ShopQuadrant)
-            return FailedSteal();
+            return FailedSteal(emptyDirectionPolls);
 
         if (Area == Ultima2EarthArea.Village && X >= ShopQuadrant)
         {
-            Keys = (Keys + 1) % StockLimit;
-            LastDialogue = stealText?.Invoke(Ultima2StealMessage.Key);
-            return Ultima2SurfaceResult.StoleKey;
+            Food = (Food + FoodBundle) % (FoodBundle * StockLimit);
+            LastDialogue = stealText?.Invoke(Ultima2StealMessage.Food);
+            return Ultima2SurfaceResult.StoleFood;
         }
 
         if (Area == Ultima2EarthArea.Town)
@@ -40,7 +40,7 @@ internal sealed partial class Ultima2Surface
             return Ultima2SurfaceResult.StoleArmour;
         }
 
-        return FailedSteal();
+        return FailedSteal(emptyDirectionPolls);
     }
 
     private byte? StealProbe(int dx, int dy, int distance)
@@ -51,14 +51,23 @@ internal sealed partial class Ultima2Surface
         return index < Map.Cells.Length ? Map.Cells[index] : null;
     }
 
-    private Ultima2SurfaceResult FailedSteal()
+    private Ultima2SurfaceResult FailedSteal(ushort emptyDirectionPolls)
     {
         LastDialogue = stealText?.Invoke(Ultima2StealMessage.Failed);
         if ((random() & 7) == 0 && Area != Ultima2EarthArea.Surface)
         {
-            // The direction-poll high byte is zero for immediate headless input.
-            // Delayed DOS input's additional selector write belongs to the direction-timing work.
-            AlertGuards(0);
+            var pursuitIndex = emptyDirectionPolls >> 8;
+            AlertGuards(pursuitIndex);
+
+            // The next two fields after the selector array are the saved movement deltas.
+            // Limit the delayed write to the actor table.
+            var actors = Map.Actors;
+            var field = pursuitIndex / actors.Length;
+            var slot = pursuitIndex % actors.Length;
+            if (field == 1)
+                actors[slot] = actors[slot] with { DeltaX = PursuingActor };
+            else if (field == 2)
+                actors[slot] = actors[slot] with { DeltaY = PursuingActor };
         }
         return Ultima2SurfaceResult.StealFailed;
     }

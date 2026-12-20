@@ -27,9 +27,12 @@ internal sealed class Ultima2SpaceFlight
     private const int StarCount = 64;
     private const int Width = 256;
     private const int Height = 128;
+    private const int ReticleRadius = 3;
     private readonly Func<byte> worldRandom;
     private readonly (int X, int Y)[] stars = new (int, int)[StarCount];
+    private readonly HashSet<(int X, int Y)> litPixels = [];
     public IReadOnlyList<(int X, int Y)> Stars => Array.AsReadOnly(stars);
+    public IReadOnlyList<(int X, int Y)> LitPixels => Array.AsReadOnly(litPixels.ToArray());
     private int firstRandom;
     private int secondRandom;
     private bool tonePlaying;
@@ -50,16 +53,22 @@ internal sealed class Ultima2SpaceFlight
             stars[i] = NewStar();
     }
 
-    public void ResetHeading() => ViewCenter = (Width / 2, Height / 2);
+    public void ResetHeading() => SetHeading((Width / 2, Height / 2));
 
-    public void Steer(Ultima2SurfaceCommand command) => ViewCenter = command switch
+    public void Steer(Ultima2SurfaceCommand command) => SetHeading(command switch
     {
         Ultima2SurfaceCommand.North => (Width / 2, 16),
         Ultima2SurfaceCommand.South => (Width / 2, 111),
         Ultima2SurfaceCommand.East => (223, Height / 2),
         Ultima2SurfaceCommand.West => (32, Height / 2),
         _ => (Width / 2, Height / 2)
-    };
+    });
+
+    private void SetHeading((int X, int Y) center)
+    {
+        Reticle(lit: false);
+        ViewCenter = center;
+    }
 
     public void BeginCoordinates()
     {
@@ -82,7 +91,7 @@ internal sealed class Ultima2SpaceFlight
 
     public void Warp(int fuel, bool initialLaunch)
     {
-        ResetHeading();
+        ViewCenter = (Width / 2, Height / 2);
         if (!initialLaunch)
         {
             ResetRandom();
@@ -91,7 +100,7 @@ internal sealed class Ultima2SpaceFlight
             Poll(64);
         }
         ResetRandom();
-        Poll(128, varyTone: false);
+        Poll(128, varyTone: false, eraseOld: false);
         ResetRandom();
         Poll(128, varyTone: false);
         tonePlaying = true;
@@ -105,17 +114,42 @@ internal sealed class Ultima2SpaceFlight
         Phase = Ultima2SpacePhase.Orbit;
     }
 
-    public void Poll(int count = 1, bool varyTone = true)
+    public void Poll(int count = 1, bool varyTone = true, bool eraseOld = true)
     {
         for (var frame = 0; frame < count; frame++)
-        for (var i = 0; i < stars.Length; i++)
         {
-            var (x, y) = stars[i];
-            x = MoveOutward(x, ViewCenter.X);
-            y = MoveOutward(y, ViewCenter.Y);
-            stars[i] = (uint)x < Width && (uint)y < Height ? (x, y) : NewStar();
-            if (varyTone && --toneCountdown == 0)
-                ChangeTone();
+            Reticle(lit: true);
+            for (var i = 0; i < stars.Length; i++)
+            {
+                if (eraseOld)
+                    litPixels.Remove(stars[i]);
+                var (x, y) = stars[i];
+                x = MoveOutward(x, ViewCenter.X);
+                y = MoveOutward(y, ViewCenter.Y);
+                stars[i] = (uint)x < Width && (uint)y < Height ? (x, y) : NewStar();
+                litPixels.Add(stars[i]);
+                if (varyTone && --toneCountdown == 0)
+                    ChangeTone();
+            }
+        }
+    }
+
+    private void Reticle(bool lit)
+    {
+        for (var offset = -ReticleRadius; offset <= ReticleRadius; offset++)
+        {
+            var horizontal = (ViewCenter.X + offset, ViewCenter.Y);
+            var vertical = (ViewCenter.X, ViewCenter.Y + offset);
+            if (lit)
+            {
+                litPixels.Add(horizontal);
+                litPixels.Add(vertical);
+            }
+            else
+            {
+                litPixels.Remove(horizontal);
+                litPixels.Remove(vertical);
+            }
         }
     }
 

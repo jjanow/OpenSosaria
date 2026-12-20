@@ -13,6 +13,9 @@ internal sealed class Ultima2Canvas : IDisposable
     internal const int ViewWidth = 640;
     internal const int ViewHeight = 320;
     internal const int RowHeight = 18;
+    internal const int AnimationPhases = Ultima2DosModule.SurfaceTileSize;
+    private const int WaterTileIndex = 0;
+    private const int FieldTileIndex = 0x2E / 2;
     private static readonly SKColor[] Palette =
         [SKColors.Black, new(0, 170, 170), new(170, 0, 170), new(170, 170, 170)];
     private readonly SKBitmap bitmap = new(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
@@ -22,6 +25,8 @@ internal sealed class Ultima2Canvas : IDisposable
     private readonly SKFont font;
     private readonly Texture2D texture;
     private readonly SKImage[] tiles;
+    private readonly SKImage[] waterFrames;
+    private readonly SKImage[] fieldFrames;
     private readonly Dictionary<string, SKImage> pictures = new(StringComparer.Ordinal);
     private readonly Ultima2DosMonsterArt monsters;
 
@@ -30,8 +35,11 @@ internal sealed class Ultima2Canvas : IDisposable
         texture = new(device, Width, Height);
         canvas = new(bitmap);
         font = new(typeface, 16);
-        tiles = module.SurfaceTiles().Select(tile => Image(tile, Ultima2DosModule.SurfaceTileSize,
+        var tilePixels = module.SurfaceTiles();
+        tiles = tilePixels.Select(tile => Image(tile, Ultima2DosModule.SurfaceTileSize,
             Ultima2DosModule.SurfaceTileSize)).ToArray();
+        waterFrames = AnimatedFrames(tilePixels[WaterTileIndex], 4);
+        fieldFrames = AnimatedFrames(tilePixels[FieldTileIndex], 1);
         foreach (var name in new[] { "PICDRA", "PICOUT", "PICTWN", "PICDNG", "PICSPA", "PICMIN" })
         {
             var picture = module.Picture(name);
@@ -65,14 +73,21 @@ internal sealed class Ultima2Canvas : IDisposable
             canvas.DrawImage(picture, new SKRect(0, 0, ViewWidth, 400), new SKSamplingOptions(SKFilterMode.Nearest));
     }
 
-    internal void Surface(IReadOnlyList<byte> codes)
+    internal void Surface(IReadOnlyList<byte> codes, int animationPhase)
     {
         for (var row = 0; row < Ultima2EndingFrame.ViewHeight; row++)
         for (var col = 0; col < Ultima2EndingFrame.ViewWidth; col++)
         {
             var x = col * 32;
             var y = row * 32;
-            canvas.DrawImage(tiles[(codes[row * Ultima2EndingFrame.ViewWidth + col] & 0x7E) / 2],
+            var index = (codes[row * Ultima2EndingFrame.ViewWidth + col] & 0x7E) / 2;
+            var tile = index switch
+            {
+                WaterTileIndex => waterFrames[animationPhase % waterFrames.Length],
+                FieldTileIndex => fieldFrames[animationPhase % fieldFrames.Length],
+                _ => tiles[index]
+            };
+            canvas.DrawImage(tile,
                 new SKRect(x, y, x + 32, y + 32), new SKSamplingOptions(SKFilterMode.Nearest));
         }
     }
@@ -101,12 +116,12 @@ internal sealed class Ultima2Canvas : IDisposable
         }
     }
 
-    internal void Stars(IReadOnlyList<(int X, int Y)> stars)
+    internal void Starfield(IReadOnlyList<(int X, int Y)> pixels)
     {
         paint.Style = SKPaintStyle.Fill;
         paint.Color = Palette[3];
-        foreach (var (x, y) in stars)
-            canvas.DrawRect(64 + x * 2, 32 + y * 2, 2, 2, paint);
+        foreach (var (x, y) in pixels)
+            canvas.DrawRect(32 + x * 2, 32 + y * 2, 2, 2, paint);
     }
 
     internal void Interior(Ultima2DosStart snapshot, Ultima2InteriorState interior)
@@ -246,10 +261,30 @@ internal sealed class Ultima2Canvas : IDisposable
         return SKImage.FromBitmap(source);
     }
 
+    private static SKImage[] AnimatedFrames(byte[] pixels, int rowsPerStep)
+    {
+        var size = Ultima2DosModule.SurfaceTileSize;
+        var frames = new SKImage[size / rowsPerStep];
+        for (var phase = 0; phase < frames.Length; phase++)
+            frames[phase] = Image(RotateTileRows(pixels, phase * rowsPerStep), size, size);
+        return frames;
+    }
+
+    internal static byte[] RotateTileRows(ReadOnlySpan<byte> pixels, int rows)
+    {
+        var offset = rows * Ultima2DosModule.SurfaceTileSize;
+        var result = new byte[pixels.Length];
+        pixels[offset..].CopyTo(result);
+        pixels[..offset].CopyTo(result.AsSpan(pixels.Length - offset));
+        return result;
+    }
+
     public void Dispose()
     {
         foreach (var tile in tiles)
             tile.Dispose();
+        foreach (var frame in waterFrames.Concat(fieldFrames))
+            frame.Dispose();
         foreach (var picture in pictures.Values)
             picture.Dispose();
         font.Dispose();

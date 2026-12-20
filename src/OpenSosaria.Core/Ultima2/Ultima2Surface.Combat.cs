@@ -96,16 +96,13 @@ internal sealed partial class Ultima2Surface
         var y = Y + dy;
         var actors = Map.Actors;
         var slot = Array.FindLastIndex(actors, actor => actor.Tile != 0 && actor.X == x && actor.Y == y);
+        if (!firing && Area != Ultima2EarthArea.Surface)
+            AlertGuards(Math.Max(slot, 0));
+
         if (slot <= 0 || !firing && random() / 2 >= packedAttributes[(int)Ultima2Attribute.Agility])
         {
             LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Miss, 0);
             return Ultima2SurfaceResult.AttackMissed;
-        }
-
-        if (!firing && Area != Ultima2EarthArea.Surface)
-        {
-            // TODO: Alert guards on missed attacks too, as settled in the surface combat spec.
-            AlertGuards(slot);
         }
 
         var actor = actors[slot];

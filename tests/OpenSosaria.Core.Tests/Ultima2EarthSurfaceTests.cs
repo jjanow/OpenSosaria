@@ -95,27 +95,30 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(39_981, moved.Food);
     }
 
-    [Theory]
-    [InlineData(false, false, false, 20, false, 0xC0)]
-    [InlineData(true, true, true, 10, true, 8)]
-    public void EachManualChoiceChangesItsOwnBranch(bool chargeBoth, bool zeroKills, bool protectDoor,
-        int remainingAfterLetter, bool diesAtZero, int doorTile)
+    [Fact]
+    public void SettledPassFoodDeathAndOccupiedDoorRulesApplyToEverySession()
     {
-        var choices = new Ultima2SurfaceChoices(chargeBoth, zeroKills, protectDoor);
-        var letter = Start(NewMap(), food: 20, choices: choices);
+        var letter = Start(NewMap(), food: 20);
         Assert.Equal(Ultima2SurfaceResult.Passed, letter.Step(Ultima2SurfaceCommand.PassLetter));
-        Assert.Equal(remainingAfterLetter, letter.Food);
+        Assert.Equal(10, letter.Food);
+        Assert.Equal(Ultima2SurfaceResult.Died, letter.Step(Ultima2SurfaceCommand.PassLetter));
 
-        var space = Start(NewMap(), food: 10, choices: choices, ticks: 1);
+        var space = Start(NewMap(), food: 10, ticks: 1);
         space.Step(Ultima2SurfaceCommand.Pass);
-        Assert.Equal(diesAtZero, space.IsDead);
+        Assert.True(space.IsDead);
         Assert.Equal(0, space.Food);
-        Assert.Equal(diesAtZero ? 1 : 8, space.DoorClock);
+        Assert.Equal(1, space.DoorClock);
 
-        var door = Start(NewMap(), ticks: 1, x: 21, y: 20, choices: choices);
+        var door = Start(NewMap(), ticks: 1, x: 21, y: 20);
         door.Step(Ultima2SurfaceCommand.Pass);
-        Assert.Equal(doorTile, door.Map.Cell(21, 20));
+        Assert.Equal(8, door.Map.Cell(21, 20));
         Assert.Equal(1, door.DoorIndex);
+
+        var swamp = NewMap();
+        swamp.SetCell(21, 20, 0x04);
+        var fatal = Start(swamp, hitPoints: 5);
+        Assert.Equal(Ultima2SurfaceResult.Died, fatal.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(0, fatal.HitPoints);
     }
 
     [Fact]
@@ -325,37 +328,34 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(39_905, live.Food);
     }
 
-    [Theory]
-    [InlineData(false, Ultima2SurfaceResult.Blocked, 20)]
-    [InlineData(true, Ultima2SurfaceResult.Moved, 21)]
-    public void MountedSwampAttemptsChargeFoodAndDamageBeforeTheTerrainDecision(bool allow,
-        Ultima2SurfaceResult expected, int x)
+    [Fact]
+    public void MountedSwampMovementChargesFoodAndDamage()
     {
         var map = NewMap();
         map.SetCell(20, 20, 0x47);
         map.SetCell(21, 20, 0x04);
-        var live = Start(map, choices: new(false, false, false, allow));
+        var live = Start(map);
 
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
-        Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.East));
-        Assert.Equal((x, 20), (live.X, live.Y));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((21, 20), (live.X, live.Y));
         Assert.Equal(39_962, live.Food);
         Assert.Equal(395, live.HitPoints);
     }
 
     [Fact]
-    public void MountedSwampRejectionAcrossTheSeamRetainsTheValidSquare()
+    public void MountedSwampMovementAcrossTheSeamWrapsTheCoordinate()
     {
         var map = NewMap();
         map.SetCell(63, 20, 0x44);
         map.SetCell(0, 20, 0x04);
         var live = Start(map, x: 63);
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
-        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.East));
-        Assert.Equal((63, 20), (live.X, live.Y));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((0, 20), (live.X, live.Y));
         Assert.Equal(395, live.HitPoints);
         Assert.Equal(39_962, live.Food);
-        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal(Ultima2SurfaceResult.Blocked, live.Step(Ultima2SurfaceCommand.Xit));
     }
 
     [Fact]
@@ -379,22 +379,22 @@ public sealed class Ultima2EarthSurfaceTests
     }
 
     [Theory]
-    [InlineData(37, false, Ultima2SurfaceResult.Died)]
-    [InlineData(38, false, Ultima2SurfaceResult.Moved)]
-    [InlineData(38, true, Ultima2SurfaceResult.Died)]
-    public void MountedFoodBoundaryUsesTheChosenZeroRule(int food, bool zeroKills, Ultima2SurfaceResult expected)
+    [InlineData(37, Ultima2SurfaceResult.Died)]
+    [InlineData(38, Ultima2SurfaceResult.Died)]
+    [InlineData(39, Ultima2SurfaceResult.Moved)]
+    public void MountedFoodBoundaryUsesTheSettledZeroRule(int food, Ultima2SurfaceResult expected)
     {
         var map = NewMap();
         map.SetCell(20, 20, 0x44);
-        var live = Start(map, food: food, choices: new(false, zeroKills, false));
+        var live = Start(map, food: food);
         Assert.Equal(Ultima2SurfaceResult.Boarded, live.Step(Ultima2SurfaceCommand.Board));
         Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.East));
-        Assert.Equal(0, live.Food);
+        Assert.Equal(expected == Ultima2SurfaceResult.Died ? 0 : 1, live.Food);
         Assert.Equal((21, 20), (live.X, live.Y));
     }
 
     [Fact]
-    public void MountedCommandTerrainBranchesMatchTheDosReplays()
+    public void MountedCommandTerrainBranchesMatchTheSettledRules()
     {
         for (var raw = 0; raw <= byte.MaxValue; raw++)
         {
@@ -409,7 +409,7 @@ public sealed class Ultima2EarthSurfaceTests
             {
                 46 => Ultima2SurfaceResult.Died,
                 96 => Ultima2SurfaceResult.Travelled,
-                0 or 2 or 8 => Ultima2SurfaceResult.Blocked,
+                0 or 8 => Ultima2SurfaceResult.Blocked,
                 < 22 or >= 34 and <= 44 or 56 => Ultima2SurfaceResult.Moved,
                 _ => Ultima2SurfaceResult.Blocked
             };
@@ -573,6 +573,7 @@ public sealed class Ultima2EarthSurfaceTests
     [InlineData(Ultima2SurfaceCommand.Unlock)]
     [InlineData(Ultima2SurfaceCommand.Offer)]
     [InlineData(Ultima2SurfaceCommand.Steal)]
+    [InlineData(Ultima2SurfaceCommand.Transact)]
     public void DirectionExpiryConsumesAWorldTurnWithoutFood(Ultima2SurfaceCommand command)
     {
         var live = Start(NewMap(), ticks: 5);
@@ -582,6 +583,26 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(40_000, live.Food);
         Assert.Equal(command, live.LastCommand);
         Assert.Throws<InvalidOperationException>(() => live.ExpireDirection());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OutdoorTransactAlwaysGivesNoResponseAfterADirection(bool hasActor)
+    {
+        var map = NewMap();
+        if (hasActor)
+        {
+            map.Actors[31] = new(21, 20, 100, 0x68, 8, 128, 0, 0, "Reply");
+            map.SetCell(21, 20, 0x68);
+        }
+        var live = Start(map, ticks: 5);
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Transact));
+        Assert.Equal(5, live.DoorClock);
+        Assert.Equal(Ultima2SurfaceResult.NoResponse, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal((20, 20), (live.X, live.Y));
+        Assert.Equal(4, live.DoorClock);
+        Assert.Equal(40_000, live.Food);
     }
 
     [Theory]
@@ -626,7 +647,7 @@ public sealed class Ultima2EarthSurfaceTests
     }
 
     [Theory]
-    [InlineData(0x14, 32, 31, 3, 0x7C, 0x68, 0, 0, 0, 0, Ultima2SurfaceResult.StoleKey, 1)]
+    [InlineData(0x14, 32, 31, 3, 0x7C, 0x68, 0, 0, 0, 0, Ultima2SurfaceResult.StoleFood, 1)]
     [InlineData(0x18, 31, 31, 3, 0x80, 0x68, 127, 7, 0, 0, Ultima2SurfaceResult.StoleWeapon, 2)]
     [InlineData(0x18, 32, 31, 0, 0xFF, 0x68, 127, 127, 3, 0, Ultima2SurfaceResult.StoleArmour, 3)]
     [InlineData(0x14, 31, 31, 3, 0x7C, 0x68, 0, 1, 0, 0, Ultima2SurfaceResult.StealFailed, 2)]
@@ -666,10 +687,10 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Pass));
         Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.North));
         Assert.Empty(rolls);
-        Assert.Equal(food, live.Food);
+        Assert.Equal(expected == Ultima2SurfaceResult.StoleFood ? food + 10_000 : food, live.Food);
         Assert.Equal((counter, merchant), (live.Map.Cell(x, y - 1), live.Map.Cell(x, y - 2)));
         Assert.Equal(123, trade.Gold);
-        Assert.Equal(expected == Ultima2SurfaceResult.StoleKey ? 0 : 99, live.Keys);
+        Assert.Equal(99, live.Keys);
         Assert.Equal(expected == Ultima2SurfaceResult.StoleWeapon ? 0 : 99, trade.Weapons[7]);
         Assert.Equal(expected == Ultima2SurfaceResult.StoleArmour ? 0 : 99, trade.Armour[3]);
         Assert.Equal(expected == Ultima2SurfaceResult.StoleWeapon ? 8 * 99 : 9 * 99, trade.Weapons.Sum());
@@ -692,6 +713,54 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Empty(rolls);
         Assert.All(live.Map.Actors.Take(8), actor => Assert.Equal(caught ? 1 : 0, actor.Selector));
         Assert.All(live.Map.Actors.Skip(8), actor => Assert.Equal(0, actor.Selector));
+    }
+
+    [Theory]
+    [InlineData(8, 8, 0)]
+    [InlineData(31, 31, 0)]
+    [InlineData(32, 0, 1)]
+    [InlineData(63, 31, 1)]
+    [InlineData(64, 0, 2)]
+    [InlineData(95, 31, 2)]
+    [InlineData(96, -1, -1)]
+    [InlineData(255, -1, -1)]
+    public void DelayedStealCatchWritesWithinTheActorTable(int pursuitIndex, int slot, int field)
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x18);
+        var live = Start(map, settlement: NewMap(), random: () => 0);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        live.Step(Ultima2SurfaceCommand.Steal);
+        Assert.Equal(Ultima2SurfaceResult.StealFailed,
+            live.Step(Ultima2SurfaceCommand.North, (ushort)(pursuitIndex * 256 + 255)));
+
+        for (var index = 0; index < live.Map.Actors.Length; index++)
+        {
+            var actor = live.Map.Actors[index];
+            Assert.Equal(index < 8 || field == 0 && index == slot ? 1 : 0, actor.Selector);
+            Assert.Equal(field == 1 && index == slot ? 1 : 0, actor.DeltaX);
+            Assert.Equal(field == 2 && index == slot ? 1 : 0, actor.DeltaY);
+        }
+    }
+
+    [Fact]
+    public void VillageFoodTheftWrapsTheHundredsByteAndPreservesKeys()
+    {
+        var map = NewMap();
+        map.SetCell(20, 20, 0x14);
+        var live = Start(map, food: 999_999, keys: 42, settlement: NewMap(),
+            trade: new Ultima2TradeState(0, 3, 0, 0), random: () => 0);
+        live.Step(Ultima2SurfaceCommand.Enter);
+        for (var step = 0; step < 31; step++)
+            live.Step(Ultima2SurfaceCommand.North);
+        live.Step(Ultima2SurfaceCommand.East);
+        live.Map.SetCell(32, 30, 0x7C);
+        live.Map.SetCell(32, 29, 0x68);
+        var food = live.Food;
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Steal));
+        Assert.Equal(Ultima2SurfaceResult.StoleFood, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(food - 990_000, live.Food);
+        Assert.Equal(42, live.Keys);
     }
 
     [Fact]
@@ -756,7 +825,7 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(Ultima2SurfaceResult.ArmParalysed, live.Step(Ultima2SurfaceCommand.Attack));
         Assert.Equal(1, live.Status.ArmParalysis);
         Assert.Equal(3, live.DoorClock);
-        Assert.Equal(40_000, live.Food);
+        Assert.Equal(39_990, live.Food);
     }
 
     [Fact]
@@ -777,15 +846,19 @@ public sealed class Ultima2EarthSurfaceTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void AHitAlertsSettlementGuardsAndAMissLeavesThemIdle(bool hit)
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ResolvedAttacksAlertSettlementGuards(bool hit, bool hasTarget)
     {
         var map = NewMap();
         map.SetCell(20, 20, 0x18);
         var town = NewMap();
-        town.SetCell(32, 62, 0x68);
-        town.Actors[31] = new(32, 62, 100, 0x68, 8, 0, 0, 0);
+        if (hasTarget)
+        {
+            town.SetCell(32, 62, 0x68);
+            town.Actors[31] = new(32, 62, 100, 0x68, 8, 0, 0, 0);
+        }
         town.Actors[0] = new(10, 10, 100, 0x60, 8, 0, 0, 0);
         town.SetCell(10, 10, 0x60);
         var rolls = new Queue<byte>([hit ? (byte)0 : (byte)255]);
@@ -795,8 +868,8 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Attack));
         Assert.Equal(hit ? Ultima2SurfaceResult.AttackHit : Ultima2SurfaceResult.AttackMissed,
             live.Step(Ultima2SurfaceCommand.East));
-        Assert.All(live.Map.Actors.Take(8), actor => Assert.Equal(hit ? 1 : 0, actor.Selector));
-        Assert.Equal(hit ? 1 : 0, live.Map.Actors[31].Selector);
+        Assert.All(live.Map.Actors.Take(8), actor => Assert.Equal(1, actor.Selector));
+        Assert.Equal(hasTarget ? 1 : 0, live.Map.Actors[31].Selector);
     }
 
     [Theory]
@@ -1077,7 +1150,7 @@ public sealed class Ultima2EarthSurfaceTests
                     (Ultima2Vehicle.Frigate, 0) => Ultima2SurfaceResult.Moved,
                     (Ultima2Vehicle.Frigate or Ultima2Vehicle.Rocket, _) => Ultima2SurfaceResult.Blocked,
                     (_, 96) => Ultima2SurfaceResult.Travelled,
-                    (_, 0 or 2 or 6 or 8) => Ultima2SurfaceResult.Blocked,
+                    (_, 0 or 6 or 8) => Ultima2SurfaceResult.Blocked,
                     (_, < 22 or >= 34 and <= 44 or 56) => Ultima2SurfaceResult.Moved,
                     _ => Ultima2SurfaceResult.Blocked
                 };
@@ -1235,11 +1308,11 @@ public sealed class Ultima2EarthSurfaceTests
     }
 
     private static Ultima2Surface Start(Ultima2SurfaceMap map, int x = 20, int y = 20, int food = 40_000,
-        byte ticks = 0, int doorIndex = 0, byte doorGround = 0, Ultima2SurfaceChoices choices = default,
+        byte ticks = 0, int doorIndex = 0, byte doorGround = 0, int hitPoints = 400,
         Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null, Ultima2SurfaceMap? settlement = null,
         Ultima2TradeState? trade = null, int armour = 0, int keys = 0, int[]? items = null, Ultima2CombatState combat = default,
         Ultima2SpaceRules? spaceRules = null) =>
-        new(2, x, y, 400, food, armour, items ?? new int[16], 0, doorIndex, ticks, doorGround, choices,
+        new(2, x, y, hitPoints, food, armour, items ?? new int[16], 0, doorIndex, ticks, doorGround,
             (era, area) => area == Ultima2EarthArea.Surface
                 ? era == 2 ? map : otherMap ?? throw new InvalidOperationException()
                 : new((byte[])settlement!.Cells.Clone(), (Ultima2SurfaceActor[])settlement.Actors.Clone()),

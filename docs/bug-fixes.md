@@ -6,28 +6,34 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-19, Ultima II guard pursuit.** Sierra IBM DOS alerts settlement guards only when an attack
+  hits its target. OpenSosaria also alerts them on a resolved miss, as described by the manual.
+  This rule is always active.
 - **2026-12-19, Ultima II spell casting.** Sierra IBM DOS allows characters to cast spells outside their
-  profession's school and can expend a spell outdoors. The OpenSosaria Client enforces the manual's
+  profession's school and can expend a spell outdoors. OpenSosaria enforces the manual's
   profession, school and location restrictions before charging spell stock.
 - **2026-12-19, Ultima II mounted swamp travel.** Sierra IBM DOS charges damage and food on a horse or
-  grounded plane's rejected swamp step. The OpenSosaria Client permits the step after charging the
+  grounded plane's rejected swamp step. OpenSosaria permits the step after charging the
   normal costs, in accordance with the manual's swamp rule.
 - **2026-12-19, Ultima II time door opening.** Sierra IBM DOS can open a time door beneath the player.
-  The OpenSosaria Client skips the scheduled opening on an occupied player square.
+  OpenSosaria skips the scheduled opening on an occupied player square.
 - **2026-12-19, Ultima II death at zero.** Sierra IBM DOS can permit a character to live with exactly
-  zero food or hit points. The OpenSosaria Client treats depletion to zero as fatal, as the manual states.
+  zero food or hit points. OpenSosaria treats depletion to zero as fatal, as the manual states.
 - **2026-12-19, Ultima II Pass food.** Sierra IBM DOS lets the player avoid the normal food cost of passing
-  a surface turn by pressing P. The OpenSosaria Client charges the same 0.10 food for either Pass key.
+  a surface turn by pressing P. OpenSosaria charges the same 0.10 food for either Pass key.
 - **2026-12-19, Ultima II interior map bounds.** Sierra IBM DOS physical ladders can descend or climb
   beyond the sixteen imported floors, and exceptional boundary cell values can permit a walk outside
   the floor. OpenSosaria rejects coordinates and floor indices outside the interior map. Always active.
 - **2026-12-19, Ultima II Steal at a map edge.** Sierra IBM DOS can inspect unrelated data past
   the surface map when the directed counter search goes outside its payload. OpenSosaria treats
   those probes as failed theft attempts. This correction is always active.
+- **2026-12-19, Ultima II delayed Steal input.** Sierra IBM DOS can write a pursuit byte beyond the
+  actor table after a delayed direction and an unsuccessful theft. OpenSosaria limits the write to
+  the actor selectors and saved movement deltas. This correction is always active.
 - **2026-12-19, Ultima II mounted terrain at a map edge.** The Sierra IBM DOS edition can leave
   an out-of-range coordinate when a horse or grounded plane attempts to cross a map seam into swamp,
-  or a grounded plane attempts to cross into forest. The headless rule keeps the player on the original
-  square after a rejected step. This correction is always active. Some retail Galactic maps have
+  or a grounded plane attempts to cross into forest. OpenSosaria wraps the permitted swamp step
+  normally and keeps the player on the original square after a forest rejection. Some retail Galactic maps have
   these terrains on their outer edges.
 - **2026-12-06, Ultima I chamber attributes.** The 1987 DOS retail remake uses Stamina to resolve
   Mondain's melee evasion and Intelligence to check whether player spells succeed. OpenSosaria uses
@@ -70,6 +76,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-19, Ultima II village theft.** The Sierra DOS session treated the village theft reward as a key.
+  Original DOS replays confirm that the reward is 100 food, with the original decimal wrap and unchanged keys.
+  Existing imported theft messages continue to work.
 - **2026-12-19, Ultima II Player Disk writes.** The Sierra DOS Client preview saved only when creating
   a character or using Quit. It now persists the original automatic Earth writes at location entry and
   exit, time-door travel and rocket launch. Failed writes retain their snapshot for retry.

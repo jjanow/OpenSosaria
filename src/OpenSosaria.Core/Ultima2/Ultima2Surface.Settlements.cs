@@ -5,7 +5,7 @@ namespace OpenSosaria.Core;
 internal enum Ultima2SettlementMessage
 {
     NoResponse, Guard, Jester, Merchant, Fighter, Cleric, Wizard, Thief,
-    TributeGreeting, TributeRequest, TributeAward, NoDoor, NoKeys
+    TributeGreeting, TributeRequest, TributeAward, NoDoor, NoKeys, TransactPrompt
 }
 
 internal sealed partial class Ultima2Surface
@@ -105,6 +105,9 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult ResolveTransact(int dx, int dy)
     {
+        if (Area == Ultima2EarthArea.Surface)
+            return NoResponse();
+
         var x = X + dx;
         var y = Y + dy;
         var actors = Map.Actors;
@@ -233,7 +236,8 @@ internal sealed partial class Ultima2Surface
         var actors = Map.Actors;
         for (var guard = 0; guard < GuardSlots; guard++)
             actors[guard] = actors[guard] with { Selector = PursuingActor };
-        actors[slot] = actors[slot] with { Selector = PursuingActor };
+        if ((uint)slot < actors.Length)
+            actors[slot] = actors[slot] with { Selector = PursuingActor };
     }
 
     private void Wander(int slot, Ultima2SurfaceActor actor)

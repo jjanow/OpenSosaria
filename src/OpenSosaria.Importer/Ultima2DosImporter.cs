@@ -234,7 +234,13 @@ public static partial class Ultima2DosImporter
         if (module.HasMerchantText)
             RequireJson(module.MerchantText(), DecodeMerchantText(program), "settlement merchant text");
         if (module.HasSettlementText)
-            RequireJson(module.SettlementText(), DecodeSettlementText(program), "settlement actor text");
+        {
+            var actual = module.SettlementText()!;
+            var expected = DecodeSettlementText(program);
+            if (!actual.ContainsKey("TransactPrompt"))
+                expected.Remove("TransactPrompt");
+            RequireJson(actual, expected, "settlement actor text");
+        }
         if (module.HasCombatText)
             RequireJson(module.CombatText(), DecodeCombatText(program), "surface combat text");
         if (module.HasExchangeText)

@@ -24,10 +24,20 @@ internal sealed class Ultima2Game : Game
         ('Y', Ultima2SurfaceCommand.Yell), ('Z', Ultima2SurfaceCommand.Ztatus)
     ];
     private static readonly string?[] DemoPictures = ["PICOUT", "PICTWN", null, "PICDNG", "PICSPA", "PICMIN"];
-    // [~] Provisional Client intervals until the original hardware polling and redraw checks.
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(55);
-    private static readonly TimeSpan CommandDeadline = TimeSpan.FromSeconds(4);
+    // [~] Provisional title interval until the title timing comparison.
     private static readonly TimeSpan DemoInterval = TimeSpan.FromSeconds(4);
+    private static readonly TimeSpan DirectionDeadline = TimeSpan.FromSeconds(5.44);
+    private static readonly TimeSpan InteriorDeadline = TimeSpan.FromSeconds(7.30);
+    // [~] The measured coast and northbound flight timings vary with the scene's redraw cost.
+    private static readonly TimeSpan SurfaceDeadline = TimeSpan.FromSeconds(18.26);
+    private static readonly TimeSpan FlightPollInterval = TimeSpan.FromMilliseconds(77);
+    private static readonly TimeSpan StarPollInterval = TimeSpan.FromMilliseconds(23);
+    private static readonly TimeSpan LandingPollInterval = TimeSpan.FromMilliseconds(93);
+    private static readonly TimeSpan CollapseInterval = TimeSpan.FromMilliseconds(280);
+    private static readonly TimeSpan TransitionCueInterval = TimeSpan.FromMilliseconds(1485);
+    private static readonly TimeSpan ScrollInterval = TimeSpan.FromMilliseconds(100);
+    private const int SurfaceIdleRedrawCount = 256;
+    private const int DirectionPollCount = ushort.MaxValue + 1;
     private readonly Ultima2DosModule module;
     private readonly Ultima2DosSharedText labels;
     private readonly string saveDirectory;
@@ -45,6 +55,9 @@ internal sealed class Ultima2Game : Game
     private int demoIndex;
     private int focus;
     private int scroll;
+    private int tilePhase;
+    private int displayedTilePhase;
+    private int idleRedraws;
     private bool padPicker;
     private bool dirty = true;
     private TimeSpan elapsed;
@@ -128,26 +141,65 @@ internal sealed class Ultima2Game : Game
         }
         if (game is null || game.IsDead || game.PendingAutomaticSave is not null)
             return;
-        if (game.IsVictorious && elapsed >= PollInterval)
+        if (game.Ending is { } ending)
         {
+            var interval = ending.Phase switch
+            {
+                Ultima2EndingPhase.Collapse when ending.RubbleBatches < Ultima2EndingFrame.CollapseBatchCount => CollapseInterval,
+                Ultima2EndingPhase.Collapse => TimeSpan.Zero,
+                Ultima2EndingPhase.StrangeForce => TransitionCueInterval * 2 + ScrollInterval,
+                _ => ScrollInterval
+            };
+            if (elapsed < interval)
+                return;
+            var remainder = elapsed - interval;
             var frame = game.AdvanceEnding();
             endingView = frame.DisplayCodes ?? endingView;
             AddMessage(frame.Message);
             Changed();
+            if (frame.Phase == ending.Phase)
+                elapsed = remainder;
         }
-        else if ((game.IsFlying || game.Space is not null) && elapsed >= PollInterval)
+        else if (game.IsFlying || game.Space is not null)
         {
-            var result = game.IsFlying ? game.AdvanceFlight() : game.AdvanceSpace();
+            var flying = game.IsFlying;
+            var spacePhase = game.Space?.Phase;
+            var interval = flying ? FlightPollInterval : spacePhase == Ultima2SpacePhase.Landing
+                ? LandingPollInterval : StarPollInterval;
+            if (elapsed < interval)
+                return;
+            var remainder = elapsed - interval;
+            var result = flying ? game.AdvanceFlight() : game.AdvanceSpace();
             Resolve(result, showResult: false);
+            if (flying && game.IsFlying || spacePhase is not null && spacePhase == game.Space?.Phase)
+                elapsed = remainder;
         }
         else if (game.SharedPrompt is null && game.EquipmentPrompt is null && game.MerchantPrompt is null &&
-                 game.OfferPrompt is null && elapsed >= CommandDeadline && !game.IsVictorious)
+                 game.OfferPrompt is null && !game.IsVictorious && !game.IsFlying && game.Space is null)
         {
-            if (game.WaitingForDirection)
+            if (game.WaitingForDirection && elapsed >= DirectionDeadline)
                 Resolve(game.ExpireDirection());
-            else
-                Resolve(game.Step(Ultima2SurfaceCommand.PassLetter), showResult: false);
+            else if (!game.WaitingForDirection)
+            {
+                if (game.Interior is null)
+                    AnimateSurfaceIdle();
+                if (elapsed >= (game.Interior is null ? SurfaceDeadline : InteriorDeadline))
+                    Resolve(game.Step(Ultima2SurfaceCommand.PassLetter), showResult: false);
+            }
         }
+    }
+
+    private void AnimateSurfaceIdle()
+    {
+        var due = Math.Min(SurfaceIdleRedrawCount, (int)(elapsed / SurfaceDeadline * SurfaceIdleRedrawCount));
+        var redraws = due - idleRedraws;
+        if (redraws == 0)
+            return;
+        // The original redraws the current frame before rotating the image rows.
+        displayedTilePhase = (tilePhase + redraws - 1) % Ultima2Canvas.AnimationPhases;
+        tilePhase = (tilePhase + redraws) % Ultima2Canvas.AnimationPhases;
+        idleRedraws = due;
+        dirty = true;
     }
 
     private bool HandleKey(Keys key)
@@ -273,6 +325,8 @@ internal sealed class Ultima2Game : Game
 
     private void Press(char key)
     {
+        if (page == Page.Play && game?.WaitingForDirection == true)
+            return;
         notice = null;
         if (key is >= 'a' and <= 'z')
             key = char.ToUpperInvariant(key);
@@ -377,8 +431,17 @@ internal sealed class Ultima2Game : Game
     {
         if (game is null || game.IsDead || game.IsVictorious || HasPrompt)
             return;
+        ushort emptyDirectionPolls = 0;
+        if (game.WaitingForDirection)
+        {
+            if (command is not (Ultima2SurfaceCommand.North or Ultima2SurfaceCommand.South or
+                Ultima2SurfaceCommand.East or Ultima2SurfaceCommand.West))
+                return;
+            emptyDirectionPolls = (ushort)Math.Clamp((int)(elapsed / DirectionDeadline * DirectionPollCount),
+                0, ushort.MaxValue);
+        }
         padPicker = false;
-        Resolve(game.Step(command));
+        Resolve(game.Step(command, emptyDirectionPolls));
     }
 
     private void Resolve(Ultima2SurfaceResult result, bool showResult = true)
@@ -393,6 +456,8 @@ internal sealed class Ultima2Game : Game
             SaveGame();
         if (game.PendingAutomaticSave is not null)
             SaveAutomatic();
+        if (!game.WaitingForDirection && !HasPrompt)
+            displayedTilePhase = tilePhase;
         if (showResult)
             focus = 0;
         Changed();
@@ -446,11 +511,10 @@ internal sealed class Ultima2Game : Game
             }
             else
                 start = new Ultima2DosStartup(module).Play();
-            // Apply the manual's travel rules while their recorded DOS discrepancies
-            // remain open. The remaining rule choices are carried by the Core profile.
-            game = start.BeginSurface(new(true, true, true, true), unchecked((byte)Environment.TickCount));
+            game = start.BeginSurface(unchecked((byte)Environment.TickCount));
             history.Clear();
             endingView = null;
+            tilePhase = displayedTilePhase = 0;
             Show(Page.Play);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -526,6 +590,7 @@ internal sealed class Ultima2Game : Game
     private void Changed()
     {
         elapsed = TimeSpan.Zero;
+        idleRedraws = 0;
         dirty = true;
     }
 
@@ -645,13 +710,13 @@ internal sealed class Ultima2Game : Game
             AddButton("Continue", () => Press(' '));
         }
         else if (live.IsVictorious && endingView is not null)
-            canvas.Surface(endingView);
+            canvas.Surface(endingView, displayedTilePhase);
         else if (live.Space is { Phase: not Ultima2SpacePhase.Landing })
-            canvas.Stars(live.Stars);
+            canvas.Starfield(live.SpacePixels);
         else if (live.Interior is { } interior)
             canvas.Interior(live.Snapshot(), interior);
         else
-            canvas.Surface(live.SurfaceView());
+            canvas.Surface(live.SurfaceView(), displayedTilePhase);
 
         canvas.Text($"H.P. {live.HitPoints:D4}   FOOD {live.FoodHundredths / 100:D4}   " +
             $"EXP. {live.Experience:D4}   GOLD {live.Gold:D4}", 8, 330);

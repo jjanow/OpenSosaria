@@ -269,6 +269,9 @@ public sealed class Ultima2DosModule
     internal Dictionary<string, string>? StealText() => HasStealText ? data.Read(StealTextKey, resource =>
     {
         var lines = Deserialize<Dictionary<string, string>>(resource);
+        // Earlier imports labelled the original food reward as a key reward.
+        if (!lines.ContainsKey("Food") && lines.ContainsKey("Key"))
+            lines = lines.ToDictionary(pair => pair.Key == "Key" ? "Food" : pair.Key, pair => pair.Value);
         if (Enum.GetValues<Ultima2StealMessage>().Any(message => lines.GetValueOrDefault(message.ToString()) is null))
             throw new InvalidDataException("Invalid Ultima II DOS surface Steal text.");
         return lines;
@@ -292,7 +295,8 @@ public sealed class Ultima2DosModule
     internal Dictionary<string, string>? SettlementText() => HasSettlementText ? data.Read(SettlementTextKey, resource =>
     {
         var lines = Deserialize<Dictionary<string, string>>(resource);
-        if (Enum.GetValues<Ultima2SettlementMessage>().Any(message => lines.GetValueOrDefault(message.ToString()) is null))
+        if (Enum.GetValues<Ultima2SettlementMessage>().Any(message => message != Ultima2SettlementMessage.TransactPrompt &&
+                lines.GetValueOrDefault(message.ToString()) is null))
             throw new InvalidDataException("Invalid Ultima II DOS settlement actor text.");
         return lines;
     }) : null;

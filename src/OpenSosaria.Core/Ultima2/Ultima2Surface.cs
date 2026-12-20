@@ -8,18 +8,13 @@ public enum Ultima2SurfaceResult
     Boarded, Dismounted, AwaitingEquipmentInput, EquipmentReady, EquipmentNotOwned, InsufficientAttribute,
     AttackMissed, AttackHit, ActorKilled, ArmParalysed, MinaxRelocated, Victorious,
     NothingToGet, EmptyPile, GotWeapon, GotArmour, AwaitingOfferInput, OfferNoTarget, OfferInsufficientGold,
-    OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleKey, StoleArmour, StoleWeapon,
+    OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleFood, StoleArmour, StoleWeapon,
     Launched, Flying, Landed, LandingBlocked, AwaitingCoordinates, Warped, LandingApproach,
     Turned, ChangedFloor, TorchLit, NoTorch, TrapEscaped, GotGold, GotTriLithium, SpellReady, SpellCast, SpellFailed,
     Jumped, Negated, AwaitingSharedInput, AwaitingSave, Saved
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle, Tower, Dungeon }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
-
-/// <summary>Compatibility choices for differences between the Sierra manual and its IBM DOS program.</summary>
-public readonly record struct Ultima2SurfaceChoices(
-    bool ChargeBothPassKeys, bool ZeroIsFatal, bool KeepOccupiedTimeDoorClosed, bool AllowMountedSwampTravel = false,
-    bool AllowUnrestrictedMagic = false, bool ConsumeOutdoorSpells = false);
 
 internal sealed record Ultima2SurfaceActor(byte X, byte Y, byte HitPoints, byte Tile, byte Ground,
     byte Selector, byte DeltaX, byte DeltaY, string? Dialogue = null);
@@ -34,7 +29,7 @@ internal sealed record Ultima2SurfaceMap(byte[] Cells, Ultima2SurfaceActor[] Act
 internal sealed partial class Ultima2Surface(
     int world, int x, int y, int hitPoints, int food, int armour, int[] items,
     byte spawnCounter, int doorIndex, byte doorClock, byte doorGround,
-    Ultima2SurfaceChoices choices, Func<int, Ultima2EarthArea, Ultima2SurfaceMap> loadMap, (int X, int Y)[][] timeDoors,
+    Func<int, Ultima2EarthArea, Ultima2SurfaceMap> loadMap, (int X, int Y)[][] timeDoors,
     Func<byte> random, Ultima2TradeState? trade = null, Func<Ultima2MerchantMessage, int, string?>? merchantText = null,
     int planet = Ultima2Surface.Earth, byte ringQuestFlag = 0, string playerName = "",
     Func<Ultima2SettlementMessage, string?>? settlementText = null, int keys = 0,
@@ -100,7 +95,7 @@ internal sealed partial class Ultima2Surface(
     public Ultima2SurfaceStatus Status => new(legParalysis, armParalysis, sleep);
     public bool WaitingForDirection => directionCommand is not null;
 
-    public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command)
+    public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command, ushort emptyDirectionPolls = 0)
     {
         if (IsDead)
             throw new InvalidOperationException("The player has died.");
@@ -157,7 +152,7 @@ internal sealed partial class Ultima2Surface(
                 Ultima2SurfaceCommand.Fire => ResolveAttack(dx, dy, firing: true),
                 Ultima2SurfaceCommand.Unlock => ResolveUnlock(dx, centerTile),
                 Ultima2SurfaceCommand.Offer => ResolveOffer(dx, dy),
-                Ultima2SurfaceCommand.Steal => ResolveSteal(dx, dy),
+                Ultima2SurfaceCommand.Steal => ResolveSteal(dx, dy, emptyDirectionPolls),
                 _ => ResolveTransact(dx, dy)
             };
             if (result is Ultima2SurfaceResult.AwaitingMerchantInput or Ultima2SurfaceResult.AwaitingOfferInput)
@@ -169,8 +164,8 @@ internal sealed partial class Ultima2Surface(
                 alternateMovementPhase = false;
             if (command == Ultima2SurfaceCommand.Attack && armParalysis == 0 ||
                 command == Ultima2SurfaceCommand.Fire && Vehicle == Ultima2Vehicle.Frigate ||
-                command is Ultima2SurfaceCommand.Unlock or Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal ||
-                command == Ultima2SurfaceCommand.Transact && settlement is not null)
+                command is Ultima2SurfaceCommand.Unlock or Ultima2SurfaceCommand.Offer or Ultima2SurfaceCommand.Steal or
+                    Ultima2SurfaceCommand.Transact)
             {
                 LastCommand = command;
                 directionCommand = command;
@@ -182,6 +177,8 @@ internal sealed partial class Ultima2Surface(
                     LastDialogue = exchangeText?.Invoke(Ultima2ExchangeMessage.Direction);
                 if (command == Ultima2SurfaceCommand.Steal)
                     LastDialogue = stealText?.Invoke(Ultima2StealMessage.Direction);
+                if (command == Ultima2SurfaceCommand.Transact)
+                    LastDialogue = settlementText?.Invoke(Ultima2SettlementMessage.TransactPrompt);
                 return Ultima2SurfaceResult.AwaitingDirection;
             }
             if (command is Ultima2SurfaceCommand.Ready or Ultima2SurfaceCommand.Wear or Ultima2SurfaceCommand.Magic)
@@ -194,8 +191,7 @@ internal sealed partial class Ultima2Surface(
             result = command switch
             {
                 Ultima2SurfaceCommand.Enter => Enter(centerTile),
-                Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter => Pass(command),
-                Ultima2SurfaceCommand.Transact => Ultima2SurfaceResult.Blocked,
+                Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter => Pass(),
                 Ultima2SurfaceCommand.Board => Board(centerTile),
                 Ultima2SurfaceCommand.Xit => Dismount(centerTile),
                 Ultima2SurfaceCommand.Fire => RefuseVehicleCommand(Ultima2VehicleMessage.FireWhat),
@@ -232,10 +228,9 @@ internal sealed partial class Ultima2Surface(
         return IsDead ? Ultima2SurfaceResult.Died : Ultima2SurfaceResult.Passed;
     }
 
-    private Ultima2SurfaceResult Pass(Ultima2SurfaceCommand command)
+    private Ultima2SurfaceResult Pass()
     {
-        if (command == Ultima2SurfaceCommand.Pass || choices.ChargeBothPassKeys)
-            Eat(PassFoodCost);
+        Eat(PassFoodCost);
         return Ultima2SurfaceResult.Passed;
     }
 
@@ -288,8 +283,7 @@ internal sealed partial class Ultima2Surface(
             return Ultima2SurfaceResult.Died;
         }
 
-        if (IsMounted && terrain == (SwampTile >> 1) && !choices.AllowMountedSwampTravel ||
-            Vehicle == Ultima2Vehicle.Plane && terrain == (ForestTile >> 1) ||
+        if (Vehicle == Ultima2Vehicle.Plane && terrain == (ForestTile >> 1) ||
             terrain is (WaterTile >> 1) or (MountainTile >> 1) ||
             terrain >= FirstBlockedDisplayCode &&
             terrain is not (>= FirstWalkableUpperDisplayCode and <= (FieldTile >> 1) or (PitTile >> 1)))
@@ -372,13 +366,13 @@ internal sealed partial class Ultima2Surface(
         DoorIndex = (DoorIndex + 1) % doors.Length;
         var (nextX, nextY) = doors[DoorIndex];
         var ground = Map.Cell(nextX, nextY);
-        if (ground >= FirstLocationTile || choices.KeepOccupiedTimeDoorClosed && (nextX, nextY) == (X, Y))
+        if (ground >= FirstLocationTile || (nextX, nextY) == (X, Y))
             return;
         DoorGround = ground;
         Map.SetCell(nextX, nextY, DoorTile);
     }
 
-    private bool IsDepleted(int value, int amount) => value < amount || choices.ZeroIsFatal && value == amount;
+    private static bool IsDepleted(int value, int amount) => value <= amount;
     private void Eat(int amount)
     {
         if (IsDepleted(Food, amount))
@@ -398,7 +392,7 @@ internal sealed partial class Ultima2Surface(
         var (lowResult, borrow) = SubtractHealthByte(PackedHealth & 255, low, false);
         var (highResult, depleted) = SubtractHealthByte(PackedHealth >> 8, high, borrow);
         PackedHealth = (ushort)(highResult << 8 | lowResult);
-        if (depleted || choices.ZeroIsFatal && PackedHealth == 0)
+        if (depleted || PackedHealth == 0)
             Die();
     }
 

@@ -14,6 +14,7 @@ internal sealed partial class Ultima2Surface
     public Ultima2SpaceState? Space => flight is null ? null : new(flight.Phase, flight.Coordinates,
         flight.OrbitPlanet, items[TriLithium], flight.DigitsEntered, flight.ViewCenter, flight.OffCourse);
     public IReadOnlyList<(int X, int Y)> Stars => flight?.Stars ?? [];
+    public IReadOnlyList<(int X, int Y)> SpacePixels => flight?.LitPixels ?? [];
 
     private static Ultima2SurfaceMap PrepareSurfaceMap(Ultima2SurfaceMap map, bool parked, int x, int y)
     {

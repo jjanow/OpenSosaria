@@ -20,20 +20,15 @@ internal sealed partial class Ultima2Surface
     private Ultima2SurfaceResult CastSpell()
     {
         LastDialogue = interiorText?.Invoke(Ultima2InteriorMessage.Cast) + spellName?.Invoke(Spell);
-        // The settled manual rule restricts casting by location and profession. DOS comparisons
-        // can allow the attempted cast and outdoor spell consumption.
-        if (InteriorMap is null && !choices.ConsumeOutdoorSpells ||
-            !choices.AllowUnrestrictedMagic && !CanCastSchool())
+        if (InteriorMap is null || !CanCastSchool())
             return MagicFailed();
         if (items[Wand] == 0 && items[Staff] == 0)
             return InteriorReply(Ultima2SurfaceResult.SpellFailed, Ultima2InteriorMessage.NeedWandOrStaff);
         if (Spell <= 0 || Spell > Trade.Spells.Length || Trade.Spells[Spell - 1] == 0)
             return InteriorReply(Ultima2SurfaceResult.SpellFailed, Ultima2InteriorMessage.NoSpell);
         Trade.Spells[Spell - 1]--;
-        if (InteriorMap is null)
-            return MagicFailed();
-        // [?] Research the manual's Wisdom success rule in other editions. The decoded DOS spell
-        // effects retain their observed failure conditions.
+        // [U] Atari ST and Macintosh require Wisdom >= eight times the spell ID.
+        // The DOS spell effects retain their observed failure conditions pending a decision.
         return Spell switch
         {
             1 => MagicalLight(),

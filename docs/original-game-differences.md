@@ -6,22 +6,25 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-19, Ultima II guard pursuit.** Sierra IBM DOS changes guard and target behaviour on a successful
+  melee hit in a settlement. OpenSosaria sets guards and any targeted actor to pursuit on a resolved hit
+  or miss, following the manual. This rule is always active.
 - **2026-12-19, Ultima II spell casting.** Sierra IBM DOS permits any profession to attempt a stocked spell
-  with a wand or staff, and can consume spells outdoors before failing. The OpenSosaria Client restricts
+  with a wand or staff, and can consume spells outdoors before failing. OpenSosaria restricts
   casting to clerics and wizards in towers and dungeons, enforces their spell schools, and refuses outdoor
   casting before consuming a spell, following the manual. These restrictions are active in normal play.
 - **2026-12-19, Ultima II mounted swamp travel.** Sierra IBM DOS deducts five hit points and 0.38 food
-  when a horse or grounded plane attempts to enter swamp, then rejects the step. The OpenSosaria
-  Client accepts the step with the same costs if the player survives and is able to move.
+  when a horse or grounded plane attempts to enter swamp, then rejects the step. OpenSosaria
+  accepts the step with the same costs if the player survives and is able to move.
   This rule is active in normal play.
 - **2026-12-19, Ultima II time door opening.** Sierra IBM DOS opens a scheduled time door on eligible
-  terrain occupied by the player. The OpenSosaria Client keeps that square closed during the scheduled
+  terrain occupied by the player. OpenSosaria keeps that square closed during the scheduled
   opening, following the manual. This rule is active in normal play.
 - **2026-12-19, Ultima II death at zero.** Sierra IBM DOS can leave a character alive when a subtraction
-  brings food or hit points to exactly zero. The OpenSosaria Client ends the game at zero, following
+  brings food or hit points to exactly zero. OpenSosaria ends the game at zero, following
   the manual. This rule is active in normal play.
 - **2026-12-19, Ultima II Pass food.** Sierra IBM DOS charges 0.10 food when the player passes with Space
-  and no food when passing with P. The OpenSosaria Client charges 0.10 for either surface Pass key,
+  and no food when passing with P. OpenSosaria charges 0.10 for either surface Pass key,
   following the manual's equivalent commands. This rule is active in normal play.
 - **2026-12-19, Ultima II Negate.** Sierra IBM DOS spends a strange coin and blocks ordinary exterior
   pursuit movement for 20 exterior turns. OpenSosaria follows the manual's distance rule, freezing
@@ -33,9 +36,13 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-19, Ultima II Steal map bounds.** The Sierra IBM DOS edition's directed counter search
   can read beyond the surface map. OpenSosaria refuses probes outside the map payload, keeping the
   original failure roll and world update. This correction is always active.
+- **2026-12-19, Ultima II delayed Steal input.** Sierra IBM DOS derives an extra pursuit-write index
+  from the direction poll counter. OpenSosaria preserves writes into actor selectors and movement
+  deltas, and skips writes beyond the actor table. This correction is always active.
 - **2026-12-19, Ultima II mounted terrain at a map edge.** The Sierra IBM DOS edition can leave the
   player's coordinate outside the map after a mounted swamp or grounded plane forest rejection across
-  its edge. OpenSosaria keeps the player on the original square. This correction is always active.
+  its edge. OpenSosaria wraps the permitted swamp step normally and retains the original square
+  after a forest rejection. This correction is always active.
 - **2026-12-14, Ultima II Sierra IBM DOS character creation.** Retail DOS gives Hobbits 10 Wisdom,
   limits names to 12 characters, and asks for sex before race and profession. OpenSosaria gives
   Hobbits 5 Wisdom, accepts 15-character names, and asks for race, profession, sex and name in that
