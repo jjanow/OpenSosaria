@@ -49,25 +49,25 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
                 Status[character.Sex == 'M' ? "Male" : "Female"] + " " +
                 Label(Races, character.Race) + " " + Label(Professions, character.Profession),
             "",
-            Pair(" " + Status["Weapon"] + Label(Weapons, character.Weapon), Status["Torches"] + Number(character.Torches)),
-            Pair(" " + Status["Armour"] + Label(Armour, character.Armour), Status["Keys"] + Number(character.Keys)),
-            Pair(" " + Status["Spell"] + Label(Spells, character.Spell), Status["Tools"] + Number(character.Tools)),
-            AttributeRow(0, character.Strength, 2, character.Stamina, 4, character.Wisdom),
-            AttributeRow(1, character.Agility, 3, character.Charisma, 5, character.Intelligence),
+            Pair(" " + Status["Weapon"] + Label(Weapons, character.Weapon), 29, Status["Torches"] + Number(character.Torches)),
+            Pair(" " + Status["Armour"] + Label(Armour, character.Armour), 32, Status["Keys"] + Number(character.Keys)),
+            Pair("    " + Status["Spell"] + Label(Spells, character.Spell), 31, Status["Tools"] + Number(character.Tools)),
+            Pair(Pair(" " + Attribute(0, character.Strength), 16, Attribute(2, character.Stamina)), 30, Attribute(4, character.Wisdom)),
+            Pair(Pair("  " + Attribute(1, character.Agility), 15, Attribute(3, character.Charisma)), 29, Attribute(5, character.Intelligence)),
             ""
         };
-        Stock(Status["Weapons"], Weapons, character.WeaponAmount, 1, plural: true);
-        Stock(Status["Armours"], Armour, character.ArmourAmount, 1, plural: false);
-        Stock(Status["Spells"], Spells, character.SpellAmount, 1, plural: true);
-        Stock(Status["Items"], Items, character.ItemAmount, 0, plural: true, singularId: 3);
+        Stock(9, Status["Weapons"], Weapons, character.WeaponAmount, 1, plural: true);
+        Stock(12, Status["Armours"], Armour, character.ArmourAmount, 1, plural: false);
+        Stock(14, Status["Spells"], Spells, character.SpellAmount, 1, plural: true);
+        Stock(18, Status["Items"], Items, character.ItemAmount, 0, plural: true, singularId: 3);
         return rows;
 
-        string AttributeRow(int a, int first, int b, int second, int c, int third) =>
-            (" " + Attributes[a] + "-" + Number(first)).PadRight(15) +
-            (Attributes[b] + "-" + Number(second)).PadRight(15) + Attributes[c] + "-" + Number(third);
+        string Attribute(int id, int value) => Attributes[id] + "-" + Number(value);
 
-        void Stock(string heading, string[] labels, Func<int, int> amount, int first, bool plural, int singularId = -1)
+        void Stock(int startRow, string heading, string[] labels, Func<int, int> amount, int first, bool plural, int singularId = -1)
         {
+            while (rows.Count < startRow)
+                rows.Add("");
             var line = " " + heading;
             for (var id = first; id < labels.Length; id++)
             {
@@ -76,21 +76,22 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
                     continue;
                 var entry = labels[id] + (plural && id != singularId ? Status["Plural"] : "") +
                     Status["Separator"] + Number(quantity) + " ";
-                if (line.Length + entry.Length > 39)
-                {
-                    rows.Add(line.TrimEnd());
-                    line = " ";
-                }
                 line += entry;
             }
+            // Column 38 is the last printable column. The original continues at column 1,
+            // even when that splits an inventory label in the middle of a word.
+            while (line.Length > 39)
+            {
+                rows.Add(line[..39].TrimEnd());
+                line = " " + line[39..];
+            }
             rows.Add(line.TrimEnd());
-            rows.Add("");
         }
     }
 
     private static string Number(int value) => value.ToString("D2", CultureInfo.InvariantCulture);
     private static string Label(string[] labels, int index) =>
         (uint)index < labels.Length ? labels[index] : "?";
-    private static string Pair(string left, string right) =>
-        left.PadRight(Math.Max(left.Length + 1, 39 - right.Length)) + right;
+    private static string Pair(string left, int column, string right) =>
+        left.PadRight(Math.Max(left.Length, column)) + right;
 }

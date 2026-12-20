@@ -13,6 +13,7 @@ internal sealed class Ultima2Speaker : IDisposable
     private const int PulseClocksPerStep = 18;
     private readonly Dictionary<Ultima2SpeakerCue, SoundEffect> effects = [];
     private SoundEffectInstance? current;
+    private SoundEffect? sequenceEffect;
     private DynamicSoundEffectInstance? spacePlayback;
     private int spaceHalfWaveClocks;
     private bool spaceHigh;
@@ -43,7 +44,33 @@ internal sealed class Ultima2Speaker : IDisposable
     {
         current?.Dispose();
         current = null;
+        sequenceEffect?.Dispose();
+        sequenceEffect = null;
         StopSpace();
+    }
+
+    internal void PlayEffects(IReadOnlyList<Ultima2SoundCue> cues)
+    {
+        if (unavailable || cues.Count == 0)
+            return;
+        try
+        {
+            Stop();
+            var sequence = new List<int> { 0 };
+            foreach (var cue in cues)
+            {
+                var periods = Periods(cue);
+                for (var index = 0; index < periods.Length; index++)
+                    AppendLevel(sequence, index % 2 == 1, periods[index]);
+            }
+            sequenceEffect = new SoundEffect(PcSpeaker.Synthesize(sequence.ToArray()), PcSpeaker.SampleRate, AudioChannels.Mono);
+            current = sequenceEffect.CreateInstance();
+            current.Play();
+        }
+        catch (NoAudioHardwareException)
+        {
+            unavailable = true;
+        }
     }
 
     internal void StopSpace()
@@ -161,6 +188,18 @@ internal sealed class Ultima2Speaker : IDisposable
         _ => throw new ArgumentOutOfRangeException(nameof(cue))
     };
 
+    internal static int[] Periods(Ultima2SoundCue cue) => cue switch
+    {
+        Ultima2SoundCue.Attack => Pulses(20, 4635, 326),
+        Ultima2SoundCue.Impact => Rubble(),
+        Ultima2SoundCue.MonsterApproach => Sweep(768, 4096, 2, 512, 293.2),
+        Ultima2SoundCue.Damage => Sweep(2048, 6144, 71, 2048, 293.4),
+        Ultima2SoundCue.Trap => Sweep(256, 16384, 1, 4096, 2454),
+        Ultima2SoundCue.Cast => Pulses(52, 3483, 326),
+        Ultima2SoundCue.SpellRefused => Refusal(),
+        _ => throw new ArgumentOutOfRangeException(nameof(cue))
+    };
+
     private static int[] Pulses(int repeats, int period, int initialDelay)
     {
         const int highestStep = 11;
@@ -207,6 +246,52 @@ internal sealed class Ultima2Speaker : IDisposable
             var position = elapsed / updateClocks % (2 * steps);
             var divisor = firstDivisor + Math.Min(position, 2 * steps - position) * divisorStep;
             var duration = Math.Min(divisor * CpuClocksPerPitClock / 2, totalClocks - elapsed);
+            periods.Add(duration);
+            elapsed += duration;
+        }
+        return periods.ToArray();
+    }
+
+    private static int[] Sweep(int first, int last, int step, int updates, double updateClocks)
+    {
+        var counts = new (int Divisor, int Duration)[updates];
+        var divisor = first;
+        var rising = true;
+        for (var index = 0; index < counts.Length; index++)
+        {
+            counts[index] = (divisor, (int)Math.Round((index + 1) * updateClocks) - (int)Math.Round(index * updateClocks));
+            divisor = rising ? Math.Min(last, divisor + step) : Math.Max(first, divisor - step);
+            if (divisor == last)
+                rising = false;
+            else if (divisor == first)
+                rising = true;
+        }
+        return PitWave(counts, 374);
+    }
+
+    private static int[] Refusal()
+    {
+        var counts = new (int Divisor, int Duration)[65];
+        for (var index = 0; index < counts.Length; index++)
+        {
+            var divisor = 2048 - index * 32;
+            counts[index] = (divisor == 0 ? 65536 : divisor, 77 + 18 * (256 - index));
+        }
+        return PitWave(counts, 235);
+    }
+
+    /// <summary>Mode 3 reloads the current PIT count at the next half-wave.</summary>
+    private static int[] PitWave((int Divisor, int Duration)[] updates, int initialDelay)
+    {
+        var total = updates.Sum(update => update.Duration);
+        var periods = new List<int> { initialDelay };
+        var index = 0;
+        var nextUpdate = updates[0].Duration;
+        for (var elapsed = 0; elapsed < total;)
+        {
+            while (elapsed >= nextUpdate)
+                nextUpdate += updates[++index].Duration;
+            var duration = Math.Min(updates[index].Divisor * CpuClocksPerPitClock / 2, total - elapsed);
             periods.Add(duration);
             elapsed += duration;
         }

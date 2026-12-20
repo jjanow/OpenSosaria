@@ -12,6 +12,7 @@ public sealed class Ultima2DosSurfaceSession
     private readonly Ultima2DosModule module;
     private readonly Ultima2Surface surface;
     private readonly Dictionary<int, Ultima2DosSavedMap> savedMaps;
+    private readonly List<Ultima2SoundCue> soundCues = [];
 
     internal Ultima2DosSurfaceSession(Ultima2DosStart start, Ultima2DosModule module, byte randomSeed)
     {
@@ -68,7 +69,8 @@ public sealed class Ultima2DosSurfaceSession
             interiorText: interiorText is null ? null : interiorText.Message,
             spellName: interiorText is null ? null : interiorText.SpellName, packedHealth: player.PackedHealth,
             sharedText: sharedText is null ? null : sharedText.Message,
-            writePlayerDisk: (state, includeMap) => PendingAutomaticSave = CaptureDiskWrite(state, includeMap));
+            writePlayerDisk: (state, includeMap) => PendingAutomaticSave = CaptureDiskWrite(state, includeMap),
+            sound: soundCues.Add);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -94,6 +96,12 @@ public sealed class Ultima2DosSurfaceSession
     public IReadOnlyList<int> SpaceSpeakerDivisors => surface.SpaceSpeakerDivisors;
     public IReadOnlyList<Ultima2WarpFrame> TakeWarpFrames() => surface.TakeWarpFrames();
     public IReadOnlyList<byte> SurfaceView() => surface.SurfaceView();
+    public IReadOnlyList<Ultima2SoundCue> TakeSoundCues()
+    {
+        var cues = soundCues.ToArray();
+        soundCues.Clear();
+        return cues;
+    }
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;
     public bool IsDead => surface.IsDead;
@@ -116,14 +124,14 @@ public sealed class Ultima2DosSurfaceSession
     public void CompleteAutomaticSave() => PendingAutomaticSave = null;
 
     public Ultima2SurfaceResult Step(Ultima2SurfaceCommand command, ushort emptyDirectionPolls = 0) =>
-        surface.Step(command, emptyDirectionPolls);
+        RunCommand(() => surface.Step(command, emptyDirectionPolls));
 
-    public Ultima2SurfaceResult PressSharedKey(char key) => surface.PressSharedKey(key);
+    public Ultima2SurfaceResult PressSharedKey(char key) => RunCommand(() => surface.PressSharedKey(key));
 
     /// <summary>Resumes play after the caller has saved the pending Quit snapshot.</summary>
     public Ultima2SurfaceResult CompleteSave()
     {
-        var result = surface.CompleteSave();
+        var result = RunCommand(surface.CompleteSave);
         CompleteAutomaticSave();
         return result;
     }
@@ -153,25 +161,31 @@ public sealed class Ultima2DosSurfaceSession
     }
 
     /// <summary>Advances the airborne plane one poll with no new key.</summary>
-    public Ultima2SurfaceResult AdvanceFlight() => surface.AdvanceFlight();
+    public Ultima2SurfaceResult AdvanceFlight() => RunCommand(() => surface.AdvanceFlight());
 
     /// <summary>Advances a rocket's space or landing poll with no input.</summary>
-    public Ultima2SurfaceResult AdvanceSpace() => surface.AdvanceSpace();
+    public Ultima2SurfaceResult AdvanceSpace() => RunCommand(() => surface.AdvanceSpace());
 
     /// <summary>Enters a hyperspace digit, or acknowledges touchdown during a landing approach.</summary>
-    public Ultima2SurfaceResult PressSpaceKey(char key) => surface.AdvanceSpace(key: key);
+    public Ultima2SurfaceResult PressSpaceKey(char key) => RunCommand(() => surface.AdvanceSpace(key: key));
 
     /// <summary>Answers a pending shop prompt. Ordinary movement commands wait until the transaction ends.</summary>
-    public Ultima2SurfaceResult PressMerchantKey(char key) => surface.PressMerchantKey(key);
+    public Ultima2SurfaceResult PressMerchantKey(char key) => RunCommand(() => surface.PressMerchantKey(key));
 
     /// <summary>Answers a pending Ready, Wear or Magic prompt.</summary>
-    public Ultima2SurfaceResult PressEquipmentKey(char key) => surface.PressEquipmentKey(key);
+    public Ultima2SurfaceResult PressEquipmentKey(char key) => RunCommand(() => surface.PressEquipmentKey(key));
 
     /// <summary>Answers a pending Offer prompt with the amount in hundreds of gold.</summary>
-    public Ultima2SurfaceResult PressOfferKey(char key) => surface.PressOfferKey(key);
+    public Ultima2SurfaceResult PressOfferKey(char key) => RunCommand(() => surface.PressOfferKey(key));
 
     /// <summary>Advances the turn when a pending direction prompt reaches its input deadline.</summary>
-    public Ultima2SurfaceResult ExpireDirection() => surface.ExpireDirection();
+    public Ultima2SurfaceResult ExpireDirection() => RunCommand(surface.ExpireDirection);
+
+    private Ultima2SurfaceResult RunCommand(Func<Ultima2SurfaceResult> action)
+    {
+        soundCues.Clear();
+        return action();
+    }
 
     /// <summary>Advances the victory presentation by one redraw or message/sound event.</summary>
     public Ultima2EndingFrame AdvanceEnding() => surface.AdvanceEnding();

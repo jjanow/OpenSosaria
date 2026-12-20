@@ -6,6 +6,7 @@
   <data name="food" xml:space="preserve"><value>Food </value></data>
   <data name="hit-points" xml:space="preserve"><value>HP </value></data>
   <data name="gold" xml:space="preserve"><value>Gold </value></data>
+  <data name="stole-horse" xml:space="preserve"><value>You stole a horse!</value></data>
   <data name="north" xml:space="preserve"><value>North</value></data>
   <data name="east" xml:space="preserve"><value>East</value></data>
   <data name="west" xml:space="preserve"><value>West</value></data>

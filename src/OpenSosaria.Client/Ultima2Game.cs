@@ -8,6 +8,8 @@ namespace OpenSosaria.Client;
 
 internal sealed class Ultima2Game : Game
 {
+    private static readonly System.Resources.ResourceManager CommandText =
+        new("OpenSosaria.Client.CommandHudText", typeof(Ultima2Game).Assembly);
     private enum Page { Presents, Credits, Banner, Menu, Demo, Creation, Play }
     private sealed record Button(string Label, Rectangle Bounds, Action Activate);
 
@@ -31,15 +33,12 @@ internal sealed class Ultima2Game : Game
     private static readonly TimeSpan DemoInterval = TimeSpan.FromMilliseconds(3893);
     private static readonly TimeSpan DirectionDeadline = TimeSpan.FromSeconds(5.44);
     private static readonly TimeSpan InteriorDeadline = TimeSpan.FromSeconds(7.30);
-    // [~] The measured coast and northbound flight timings vary with the scene's redraw cost.
-    private static readonly TimeSpan SurfaceDeadline = TimeSpan.FromSeconds(18.26);
-    private static readonly TimeSpan FlightPollInterval = TimeSpan.FromMilliseconds(77);
     private static readonly TimeSpan StarPollInterval = TimeSpan.FromMilliseconds(23);
-    private static readonly TimeSpan LandingPollInterval = TimeSpan.FromMilliseconds(93);
     private static readonly TimeSpan CollapseInterval = TimeSpan.FromMilliseconds(280);
     private static readonly TimeSpan TransitionCueInterval = TimeSpan.FromMilliseconds(1485);
-    private static readonly TimeSpan ScrollInterval = TimeSpan.FromMilliseconds(100);
-    private const int SurfaceIdleRedrawCount = 256;
+    private static readonly TimeSpan FirstScrollInterval = TimeSpan.FromMilliseconds(100);
+    private const int SurfaceIdleRedrawCount = 64;
+    private const int SurfaceMapLastCoordinate = 63;
     private const int DirectionPollCount = ushort.MaxValue + 1;
     private readonly Ultima2DosModule module;
     private readonly Ultima2DosSharedText labels;
@@ -56,6 +55,8 @@ internal sealed class Ultima2Game : Game
     private Ultima2CharacterCreation? creation;
     private Ultima2DosSurfaceSession? game;
     private IReadOnlyList<byte>? endingView;
+    private IReadOnlyList<byte>? previousSurfaceView;
+    private TimeSpan movingRedrawInterval;
     private IReadOnlyList<Ultima2WarpFrame> warpFrames = [];
     private int warpFrame;
     private bool warpStarted;
@@ -69,6 +70,7 @@ internal sealed class Ultima2Game : Game
     private int tilePhase;
     private int displayedTilePhase;
     private int idleRedraws;
+    private TimeSpan? surfaceRedrawInterval;
     private bool padPicker;
     private bool dirty = true;
     private TimeSpan elapsed;
@@ -182,13 +184,15 @@ internal sealed class Ultima2Game : Game
             {
                 Ultima2EndingPhase.Collapse when ending.RubbleBatches < Ultima2EndingFrame.CollapseBatchCount => CollapseInterval,
                 Ultima2EndingPhase.Collapse => TimeSpan.Zero,
-                Ultima2EndingPhase.StrangeForce => TransitionCueInterval * 2 + ScrollInterval,
-                _ => ScrollInterval
+                Ultima2EndingPhase.StrangeForce => TransitionCueInterval * 2 + FirstScrollInterval,
+                _ => movingRedrawInterval
             };
             if (elapsed < interval)
                 return;
             var remainder = elapsed - interval;
             var frame = game.AdvanceEnding();
+            if (frame.Phase == Ultima2EndingPhase.WorldScroll && frame.DisplayCodes is { } view)
+                movingRedrawInterval = MovingRedrawInterval(endingView, view, Motion.Flyover, Ultima2EarthArea.Surface, frame.Center);
             endingView = frame.DisplayCodes ?? endingView;
             AddMessage(frame.Message);
             if (frame.Phase == Ultima2EndingPhase.Collapse && frame.RubbleBatches < Ultima2EndingFrame.CollapseBatchCount)
@@ -203,8 +207,7 @@ internal sealed class Ultima2Game : Game
         {
             var flying = game.IsFlying;
             var spacePhase = game.Space?.Phase;
-            var interval = flying ? FlightPollInterval : spacePhase == Ultima2SpacePhase.Landing
-                ? LandingPollInterval : StarPollInterval;
+            var interval = flying || spacePhase == Ultima2SpacePhase.Landing ? movingRedrawInterval : StarPollInterval;
             if (elapsed < interval)
                 return;
             var remainder = elapsed - interval;
@@ -220,17 +223,70 @@ internal sealed class Ultima2Game : Game
                 Resolve(game.ExpireDirection());
             else if (!game.WaitingForDirection)
             {
+                var deadline = InteriorDeadline;
                 if (game.Interior is null)
-                    AnimateSurfaceIdle();
-                if (elapsed >= (game.Interior is null ? SurfaceDeadline : InteriorDeadline))
+                {
+                    surfaceRedrawInterval ??= SurfaceRedrawInterval(game.SurfaceView(), game.Area, game.Position);
+                    AnimateSurfaceIdle(surfaceRedrawInterval.Value);
+                    deadline = surfaceRedrawInterval.Value * SurfaceIdleRedrawCount;
+                }
+                if (elapsed >= deadline)
                     Resolve(game.Step(Ultima2SurfaceCommand.PassLetter), showResult: false);
             }
         }
     }
 
-    private void AnimateSurfaceIdle()
+    internal static TimeSpan SurfaceRedrawInterval(IReadOnlyList<byte> view, Ultima2EarthArea area, (int X, int Y) position)
     {
-        var due = Math.Min(SurfaceIdleRedrawCount, (int)(elapsed / SurfaceDeadline * SurfaceIdleRedrawCount));
+        // IBM 5150 measurements include 256 empty BIOS polls and the redraw/row rotation.
+        // Only the two animated pictures are copied again when the camera is stationary.
+        var animatedTiles = view.Count(code => code is Ultima2Canvas.WaterDisplayCode or Ultima2Canvas.FieldDisplayCode);
+        return TimeSpan.FromMilliseconds(44.15 + SettlementRedrawAdjustment(area, position) + 0.4294 * animatedTiles);
+    }
+
+    internal enum Motion { Plane, Landing, Flyover }
+
+    internal static TimeSpan MovingRedrawInterval(IReadOnlyList<byte>? previous, IReadOnlyList<byte> view, Motion motion,
+        Ultima2EarthArea area, (int X, int Y) position)
+    {
+        var copiedTiles = 0;
+        var cachedWater = 0;
+        for (var index = 0; index < view.Count; index++)
+        {
+            var code = view[index];
+            if (previous is null || previous[index] != code || code == Ultima2Canvas.FieldDisplayCode ||
+                code == Ultima2Canvas.WaterDisplayCode && motion != Motion.Plane)
+                copiedTiles++;
+            else if (code == Ultima2Canvas.WaterDisplayCode)
+                cachedWater++;
+        }
+        var milliseconds = motion switch
+        {
+            Motion.Plane => 31.62,
+            Motion.Landing => 21.78,
+            _ => 21.73
+        };
+        return TimeSpan.FromMilliseconds(milliseconds + 0.4294 * copiedTiles + 0.0031 * cachedWater +
+            SettlementRedrawAdjustment(area, position));
+    }
+
+    private static double SettlementRedrawAdjustment(Ultima2EarthArea area, (int X, int Y) position)
+    {
+        if (area == Ultima2EarthArea.Surface)
+            return 0;
+        const int left = Ultima2EndingFrame.ViewWidth / 2 - 1;
+        const int top = Ultima2EndingFrame.ViewHeight / 2;
+        var width = Ultima2EndingFrame.ViewWidth - Math.Max(0, left - position.X) -
+            Math.Max(0, position.X + left + 1 - SurfaceMapLastCoordinate);
+        var height = Ultima2EndingFrame.ViewHeight - Math.Max(0, top - position.Y) -
+            Math.Max(0, position.Y + top - 1 - SurfaceMapLastCoordinate);
+        var outOfMap = Ultima2EndingFrame.ViewWidth * Ultima2EndingFrame.ViewHeight - width * height;
+        return 0.85 - 0.0344 * outOfMap;
+    }
+
+    private void AnimateSurfaceIdle(TimeSpan interval)
+    {
+        var due = Math.Min(SurfaceIdleRedrawCount, (int)(elapsed / interval));
         var redraws = due - idleRedraws;
         if (redraws == 0)
             return;
@@ -529,12 +585,24 @@ internal sealed class Ultima2Game : Game
         }
         else if (game.LastDialogue is { Length: > 0 } dialogue && game.SharedPrompt != Ultima2SharedPrompt.Yell)
             AddMessage(dialogue);
+        else if (result == Ultima2SurfaceResult.StoleHorse)
+            AddMessage(CommandText.GetString("stole-horse"));
         else if (showResult && result is not (Ultima2SurfaceResult.AwaitingSharedInput or Ultima2SurfaceResult.AwaitingSave))
             AddMessage(result.ToString());
         if (result == Ultima2SurfaceResult.AwaitingSave)
             SaveGame();
         if (game.PendingAutomaticSave is not null)
             SaveAutomatic();
+        if (game.Interior is null && (game.Space is null || game.Space.Phase == Ultima2SpacePhase.Landing))
+        {
+            var view = game.SurfaceView();
+            if (game.IsFlying || game.Space?.Phase == Ultima2SpacePhase.Landing)
+                movingRedrawInterval = MovingRedrawInterval(previousSurfaceView, view,
+                    game.IsFlying ? Motion.Plane : Motion.Landing, game.Area, game.Position);
+            previousSurfaceView = view;
+        }
+        else
+            previousSurfaceView = null;
         if (result == Ultima2SurfaceResult.Victorious)
             speaker.Play(Ultima2SpeakerCue.Rubble);
         else if (game.IsFlying)
@@ -542,7 +610,10 @@ internal sealed class Ultima2Game : Game
         else if (warpFrames.Count == 0 && !game.IsDead && game.Space is { Phase: not Ultima2SpacePhase.Landing })
             speaker.PlaySpaceFrame(game.SpaceSpeakerDivisors);
         else
+        {
             speaker.StopSpace();
+            speaker.PlayEffects(game.TakeSoundCues());
+        }
         if (!game.WaitingForDirection && !HasPrompt)
             displayedTilePhase = tilePhase;
         if (showResult)
@@ -599,6 +670,7 @@ internal sealed class Ultima2Game : Game
             else
                 start = new Ultima2DosStartup(module).Play();
             game = start.BeginSurface(unchecked((byte)Environment.TickCount));
+            previousSurfaceView = game.SurfaceView();
             history.Clear();
             commandHistory.Clear();
             endingView = null;
@@ -699,6 +771,7 @@ internal sealed class Ultima2Game : Game
     {
         elapsed = TimeSpan.Zero;
         idleRedraws = 0;
+        surfaceRedrawInterval = null;
         dirty = true;
     }
 
@@ -792,7 +865,8 @@ internal sealed class Ultima2Game : Game
         AddButton("Exit", Exit);
     }
 
-    private void TitleCell(string key, int column, int row) => canvas.TextCells(labels.Startup[key], column, row);
+    private void TitleCell(string key, int column, int row) =>
+        canvas.TextCells(labels.Startup[key], column, row, textMode: page != Page.Demo);
 
     private void DrawCreation()
     {
@@ -839,7 +913,7 @@ internal sealed class Ultima2Game : Game
             var lines = StatusRows();
             var row = 0;
             foreach (var line in lines.Skip(Math.Min(scroll, Math.Max(0, lines.Count - 25))).Take(25))
-                canvas.TextCells(line, 0, row++);
+                canvas.TextCells(line, 0, row++, textMode: true);
             AddButton("Continue", () => Press(' '));
             AddButton("Scroll down", () => Scroll(1));
             AddButton("Scroll up", () => Scroll(-1));

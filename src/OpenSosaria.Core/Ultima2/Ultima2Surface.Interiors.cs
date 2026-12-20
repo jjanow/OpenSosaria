@@ -124,6 +124,9 @@ internal sealed partial class Ultima2Surface
             return Ultima2SurfaceResult.Moved;
         LightTurns = 0;
         AppendInteriorMessage(Ultima2InteriorMessage.Trap);
+        sound?.Invoke(Ultima2SoundCue.Trap);
+        for (var repeat = 0; repeat < 4; repeat++)
+            sound?.Invoke(Ultima2SoundCue.Damage);
         if (Tools == 0)
         {
             Die();
@@ -243,6 +246,7 @@ internal sealed partial class Ultima2Surface
     private Ultima2SurfaceResult AttackInterior()
     {
         LastDialogue = combatText?.Invoke(Ultima2CombatMessage.AttackPrompt, 0);
+        sound?.Invoke(Ultima2SoundCue.Attack);
         var (dx, dy) = Forward;
         var map = InteriorMap!;
         if (!Ultima2InteriorMap.Contains(Floor, X + dx, Y + dy) ||
@@ -252,6 +256,7 @@ internal sealed partial class Ultima2Surface
         if (slot <= 0 || random() / 2 >= packedAttributes[(int)Ultima2Attribute.Agility])
             return InteriorReply(Ultima2SurfaceResult.AttackMissed, Ultima2InteriorMessage.AttackMiss);
         AppendInteriorMessage(Ultima2InteriorMessage.AttackHit);
+        sound?.Invoke(Ultima2SoundCue.Impact);
         var damage = unchecked((byte)(Weapon * AttackingWeaponDamage + packedAttributes[(int)Ultima2Attribute.Strength])) / 4;
         return DamageInteriorMonster(slot, damage);
     }

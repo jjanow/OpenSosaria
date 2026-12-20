@@ -116,9 +116,11 @@ internal sealed partial class Ultima2Surface
                     return;
             }
         }
+        sound?.Invoke(Ultima2SoundCue.MonsterApproach);
         var defence = PackedAmount(packedStamina) / 2 + DefenceArmourBonus * Armour + BaseInteriorDefence - (Floor + 1);
         if (DefenceRoll(byte.MaxValue) + 1 <= defence)
             return;
+        sound?.Invoke(Ultima2SoundCue.Damage);
         DamagePacked(0, (random() & 0x77) + ((4 * Floor) & 0x77));
     }
 }

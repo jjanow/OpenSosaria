@@ -11,9 +11,10 @@ public enum Ultima2SurfaceResult
     OfferAccepted, OfferRewarded, OfferRingNotEarned, StealFailed, StoleFood, StoleArmour, StoleWeapon,
     Launched, Flying, Landed, LandingBlocked, AwaitingCoordinates, Warped, LandingApproach,
     Turned, ChangedFloor, TorchLit, NoTorch, TrapEscaped, GotGold, GotTriLithium, SpellReady, SpellCast, SpellFailed,
-    Jumped, Negated, AwaitingSharedInput, AwaitingSave, Saved
+    Jumped, Negated, AwaitingSharedInput, AwaitingSave, Saved, StoleHorse
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle, Tower, Dungeon }
+public enum Ultima2SoundCue { Attack, Impact, MonsterApproach, Damage, Trap, Cast, SpellRefused }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
 
 internal sealed record Ultima2SurfaceActor(byte X, byte Y, byte HitPoints, byte Tile, byte Ground,
@@ -43,7 +44,7 @@ internal sealed partial class Ultima2Surface(
     Func<int, int, Ultima2EarthArea, Ultima2InteriorMap>? loadInterior = null, int readySpell = 0,
     Func<Ultima2InteriorMessage, string?>? interiorText = null, Func<int, string?>? spellName = null,
     ushort? packedHealth = null, Func<Ultima2SharedMessage, string?>? sharedText = null,
-    Action<Ultima2Surface, bool>? writePlayerDisk = null)
+    Action<Ultima2Surface, bool>? writePlayerDisk = null, Action<Ultima2SoundCue>? sound = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;

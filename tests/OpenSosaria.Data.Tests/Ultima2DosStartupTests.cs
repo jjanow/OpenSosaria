@@ -6,6 +6,47 @@ namespace OpenSosaria.Data.Tests;
 public sealed class Ultima2DosStartupTests : IDisposable
 {
     [Fact]
+    public void StatusUsesOriginalColumnsAndContinuesStockAtColumnOne()
+    {
+        var status = new Dictionary<string, string>
+        {
+            ["Level"] = "\rRank ", ["Male"] = "M", ["Female"] = "F",
+            ["Weapon"] = "  W-", ["Armour"] = "  A-", ["Spell"] = "S-",
+            ["Torches"] = "T-", ["Keys"] = "K-", ["Tools"] = "U-",
+            ["Weapons"] = "W: ", ["Armours"] = "A: ", ["Spells"] = "S: ", ["Items"] = "I: ",
+            ["Plural"] = "s", ["Separator"] = "-"
+        };
+        var weapons = new string[] { "None", new string('w', 30), "Next" };
+        var text = new Ultima2DosSharedText([], status, [], weapons, ["None", "A"], ["None", "S"],
+            ["Item"], ["P", "Q", "R", "S", "T", "U"], ["Race"], ["Class"]);
+        var bytes = new byte[256];
+        "Test"u8.CopyTo(bytes);
+        bytes[0x10] = (byte)'M';
+        bytes[0x15] = bytes[0x16] = bytes[0x17] = bytes[0x18] = bytes[0x19] = bytes[0x1A] = 0x12;
+        bytes[0x2B] = 2;
+        bytes[0x2C] = bytes[0x2D] = 1;
+        bytes[0x41] = bytes[0x42] = bytes[0x61] = bytes[0x81] = bytes[0xA0] = 1;
+
+        var rows = text.StatusLines(new Ultima2DosSave(bytes));
+
+        Assert.Equal(" Test", rows[0]);
+        Assert.Equal(" Rank 00 M Race Class", rows[1]);
+        Assert.StartsWith("T-", rows[3][29..]);
+        Assert.StartsWith("K-", rows[4][32..]);
+        Assert.StartsWith("S-S", rows[5][4..]);
+        Assert.StartsWith("U-", rows[5][31..]);
+        Assert.StartsWith("R-12", rows[6][16..]);
+        Assert.StartsWith("T-12", rows[6][30..]);
+        Assert.StartsWith("S-12", rows[7][15..]);
+        Assert.StartsWith("U-12", rows[7][29..]);
+        Assert.Equal(" W: " + new string('w', 30) + "s-01", rows[9]);
+        Assert.Equal(" Nexts-01", rows[10]);
+        Assert.Equal(" A: A-01", rows[12]);
+        Assert.Equal(" S: Ss-01", rows[14]);
+        Assert.Equal(" I: Items-01", rows[18]);
+    }
+
+    [Fact]
     public void CampaignSaveCapturesTheQuitBoundaryAndRestoresChangedMap()
     {
         var module = LoadModule(0x44);

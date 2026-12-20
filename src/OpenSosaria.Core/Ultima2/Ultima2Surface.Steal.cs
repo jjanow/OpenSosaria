@@ -17,8 +17,17 @@ internal sealed partial class Ultima2Surface
         var agility = PackedAmount(combat.PackedAgility);
         if (Trade.Profession == ThiefProfession)
             agility *= ThiefAgilityMultiplier;
-        if (random() > agility ||
-            Map.Actors[0].Selector == PursuingActor || Y >= ShopQuadrant)
+        if (random() > agility || Map.Actors[0].Selector == PursuingActor)
+            return FailedSteal(emptyDirectionPolls);
+
+        if (Area == Ultima2EarthArea.Town && X >= ShopQuadrant && Y >= ShopQuadrant &&
+            Vehicle == Ultima2Vehicle.OnFoot)
+        {
+            Vehicle = Ultima2Vehicle.Horse;
+            return Ultima2SurfaceResult.StoleHorse;
+        }
+
+        if (Y >= ShopQuadrant)
             return FailedSteal(emptyDirectionPolls);
 
         if (Area == Ultima2EarthArea.Village && X >= ShopQuadrant)

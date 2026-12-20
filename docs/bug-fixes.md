@@ -6,6 +6,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-20, Ultima II transport theft.** Sierra IBM DOS omits the transport target listed in the
+  manual. Steal at the southeast town horse seller now has a horse reward for an on-foot character,
+  using the existing theft and pursuit checks. This rule is always active.
 - **2026-12-20, Ultima II combat defence.** Sierra IBM DOS ignores the manual's Stamina defence
   attribute. OpenSosaria applies the original FM Towns interior Stamina threshold and surface
   Agility dodge with their armour checks in normal play.
@@ -82,6 +85,17 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-20, Ultima II interior sound.** The Sierra DOS Client omitted the original attack,
+  monster attack, trap and casting speaker cues. It now synthesizes the measured IBM PC routines
+  and plays the cues in their original branch order.
+- **2026-12-20, Ultima II surface idle timing.** The Sierra DOS Client used a fixed 256-redraw idle
+  period. The original starts its redraw counter at C0 hex, allowing 64 redraws, and the redraw
+  duration depends on visible animated tiles. The Client now follows the original count and the
+  measured IBM PC redraw costs.
+- **2026-12-20, Ultima II View and Ztatus presentation.** The Sierra DOS Client placed the full-map
+  display 16 pixels too far right, used approximate status columns, and wrapped inventory whole words.
+  View now starts at the original CGA coordinate. Ztatus uses the original column and row positions,
+  wraps at the original character boundary, and uses the bright white text mode colour.
 - **2026-12-20, Ultima II presentation.** The Sierra DOS Client preview omitted the first two title
   cards, displayed a demo scene skipped by the retail program, and replaced wireframe geometry
   with approximate outlines. The Client now uses the imported title text and geometry, the five

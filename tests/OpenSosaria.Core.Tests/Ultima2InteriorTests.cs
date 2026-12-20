@@ -109,7 +109,8 @@ public sealed class Ultima2InteriorTests
         trade.Spells[0] = 2;
         var items = new int[16];
         items[1] = 1;
-        var live = Start(map, trade: trade, items: items, combat: new(0x60, 0x60, 0, 0, 1, 0));
+        var cues = new List<Ultima2SoundCue>();
+        var live = Start(map, trade: trade, items: items, combat: new(0x60, 0x60, 0, 0, 1, 0), sound: cues.Add);
         live.Step(Ultima2SurfaceCommand.Enter);
         Assert.Equal(Ultima2SurfaceResult.TorchLit, live.Step(Ultima2SurfaceCommand.Ignite));
         Assert.Equal(149, live.Interior!.Value.LightTurns);
@@ -122,6 +123,7 @@ public sealed class Ultima2InteriorTests
         Assert.Equal(149, live.Interior!.Value.LightTurns);
         Assert.Equal(1, trade.Spells[0]);
         Assert.Equal(1, live.Spell);
+        Assert.Equal(new[] { Ultima2SoundCue.Cast }, cues);
     }
 
     [Fact]
@@ -131,7 +133,8 @@ public sealed class Ultima2InteriorTests
         map.SetCell(0, 5, 5, 0x20);
         var trap = false;
         var random = () => trap ? (byte)0 : (byte)255;
-        var live = Start(map, random: random, combat: new(0, 0, 0, 0, 1, 1));
+        var cues = new List<Ultima2SoundCue>();
+        var live = Start(map, random: random, combat: new(0, 0, 0, 0, 1, 1), sound: cues.Add);
         live.Step(Ultima2SurfaceCommand.Enter);
         live.Step(Ultima2SurfaceCommand.Descend);
         live.Step(Ultima2SurfaceCommand.Ignite);
@@ -139,6 +142,8 @@ public sealed class Ultima2InteriorTests
         Assert.Equal(Ultima2SurfaceResult.TrapEscaped, live.Step(Ultima2SurfaceCommand.North));
         Assert.Equal(0, live.Tools);
         Assert.Equal(0, live.Interior!.Value.LightTurns);
+        Assert.Equal(new[] { Ultima2SoundCue.Trap, Ultima2SoundCue.Damage, Ultima2SoundCue.Damage,
+            Ultima2SoundCue.Damage, Ultima2SoundCue.Damage }, cues.Take(5));
     }
 
     [Fact]
@@ -148,9 +153,11 @@ public sealed class Ultima2InteriorTests
         map.Actors[1] = new(6, 5, 20, 1, 0);
         map.SetCell(0, 6, 5, 0x11);
         var rolls = new Queue<byte>();
+        var cues = new List<Ultima2SoundCue>();
         var live = Start(map, random: () => rolls.TryDequeue(out var roll) ? roll : (byte)255,
-            combat: new(0x60, 0x60, 2, 0, 0, 0));
+            combat: new(0x60, 0x60, 2, 0, 0, 0), sound: cues.Add);
         live.Step(Ultima2SurfaceCommand.Enter);
+        cues.Clear();
         rolls.Enqueue(0);
         rolls.Enqueue(0);
         rolls.Enqueue(0);
@@ -158,6 +165,7 @@ public sealed class Ultima2InteriorTests
         Assert.Equal(0x10, map.Cell(0, 6, 5));
         Assert.Equal(0, map.Actors[1].Monster);
         Assert.Equal(1, live.Trade.Gold);
+        Assert.Equal(new[] { Ultima2SoundCue.Attack, Ultima2SoundCue.Impact }, cues);
     }
 
     [Fact]
@@ -330,7 +338,7 @@ public sealed class Ultima2InteriorTests
 
     private static Ultima2Surface Start(Ultima2InteriorMap map, bool tower = false, Func<byte>? random = null,
         Ultima2TradeState? trade = null, int[]? items = null, Ultima2CombatState combat = default,
-        byte packedWisdom = 0x99, byte packedStamina = 0, int armour = 0)
+        byte packedWisdom = 0x99, byte packedStamina = 0, int armour = 0, Action<Ultima2SoundCue>? sound = null)
     {
         var surface = new Ultima2SurfaceMap(Enumerable.Repeat((byte)8, 4096).ToArray(),
             Enumerable.Repeat(new Ultima2SurfaceActor(0, 0, 0, 0, 0, 0, 0, 0), 32).ToArray());
@@ -338,6 +346,6 @@ public sealed class Ultima2InteriorTests
         return new(2, 20, 20, 400, 40_000, armour, items ?? new int[16], 0, 0, 0, 8,
             (_, _) => surface, Enumerable.Repeat(new[] { (0, 0), (1, 0), (2, 0), (3, 0) }, 5).ToArray(),
             random ?? (() => 255), trade, combat: combat, packedWisdom: packedWisdom, packedStamina: packedStamina,
-            loadInterior: (_, _, _) => map);
+            loadInterior: (_, _, _) => map, sound: sound);
     }
 }

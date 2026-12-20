@@ -652,7 +652,11 @@ public sealed class Ultima2EarthSurfaceTests
     [InlineData(0x18, 32, 31, 0, 0x43, 0xFF, 0x68, 43, 3, 0, Ultima2SurfaceResult.StoleArmour, 2)]
     [InlineData(0x18, 31, 31, 3, 0x86, 0x7C, 0x68, 255, 7, 0, Ultima2SurfaceResult.StoleWeapon, 2)]
     [InlineData(0x14, 31, 31, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
-    [InlineData(0x18, 32, 32, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 32, 32, 3, 0x43, 0x7C, 0x68, 129, 1, 0, Ultima2SurfaceResult.StoleHorse, 1)]
+    [InlineData(0x18, 32, 32, 3, 0x43, 0x7C, 0x68, 130, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 32, 32, 3, 0x43, 0x7C, 0x68, 0, 1, 1, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x18, 31, 32, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
+    [InlineData(0x14, 32, 32, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
     [InlineData(0x20, 32, 31, 3, 0x43, 0x7C, 0x68, 0, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
     [InlineData(0x18, 31, 31, 0, 0x43, 0x7C, 0x68, 44, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
     [InlineData(0x18, 31, 31, 3, 0x43, 0x7C, 0x68, 130, 1, 0, Ultima2SurfaceResult.StealFailed, 2)]
@@ -688,6 +692,8 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Pass));
         Assert.Equal(expected, live.Step(Ultima2SurfaceCommand.North));
         Assert.Empty(rolls);
+        Assert.Equal(expected == Ultima2SurfaceResult.StoleHorse ? Ultima2Vehicle.Horse : Ultima2Vehicle.OnFoot,
+            live.Vehicle);
         Assert.Equal(expected == Ultima2SurfaceResult.StoleFood ? food + 10_000 : food, live.Food);
         Assert.Equal((counter, merchant), (live.Map.Cell(x, y - 1), live.Map.Cell(x, y - 2)));
         Assert.Equal(123, trade.Gold);
@@ -696,6 +702,37 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Equal(expected == Ultima2SurfaceResult.StoleArmour ? 0 : 99, trade.Armour[3]);
         Assert.Equal(expected == Ultima2SurfaceResult.StoleWeapon ? 8 * 99 : 9 * 99, trade.Weapons.Sum());
         Assert.Equal(expected == Ultima2SurfaceResult.StoleArmour ? 5 * 99 : 6 * 99, trade.Armour.Sum());
+    }
+
+    [Fact]
+    public void StolenHorseCanLeaveTownAndDismountButCannotReplaceAnExistingMount()
+    {
+        var surface = NewMap();
+        surface.SetCell(20, 20, 0x18);
+        var town = NewMap();
+        town.SetCell(32, 61, 0x7C);
+        town.SetCell(32, 60, 0x68);
+        var trade = new Ultima2TradeState(0, 3, 0, 0);
+        var live = Start(surface, settlement: town, trade: trade, random: () => 7,
+            combat: new(0, 0x43, 0, 0, 0, 0));
+
+        Assert.Equal(Ultima2SurfaceResult.Entered, live.Step(Ultima2SurfaceCommand.Enter));
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Steal));
+        Assert.Equal(Ultima2SurfaceResult.StoleHorse, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(Ultima2Vehicle.Horse, live.Vehicle);
+        Assert.Equal(0, trade.Gold);
+
+        Assert.Equal(Ultima2SurfaceResult.AwaitingDirection, live.Step(Ultima2SurfaceCommand.Steal));
+        Assert.Equal(Ultima2SurfaceResult.StealFailed, live.Step(Ultima2SurfaceCommand.North));
+        Assert.Equal(Ultima2Vehicle.Horse, live.Vehicle);
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2SurfaceResult.Left, live.Step(Ultima2SurfaceCommand.South));
+        Assert.Equal(Ultima2Vehicle.Horse, live.Vehicle);
+        Assert.Equal(Ultima2SurfaceResult.Moved, live.Step(Ultima2SurfaceCommand.East));
+        Assert.Equal(Ultima2SurfaceResult.Dismounted, live.Step(Ultima2SurfaceCommand.Xit));
+        Assert.Equal(0x44, live.Map.Cell(21, 20));
+        Assert.True(live.CanSave);
     }
 
     [Theory]

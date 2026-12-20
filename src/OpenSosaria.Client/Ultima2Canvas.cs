@@ -14,8 +14,10 @@ internal sealed class Ultima2Canvas : IDisposable
     internal const int ViewHeight = 320;
     internal const int RowHeight = 18;
     internal const int AnimationPhases = Ultima2DosModule.SurfaceTileSize;
-    private const int WaterTileIndex = 0;
-    private const int FieldTileIndex = 0x2E / 2;
+    internal const byte WaterDisplayCode = 0;
+    internal const byte FieldDisplayCode = 0x2E;
+    private const int WaterTileIndex = WaterDisplayCode / 2;
+    private const int FieldTileIndex = FieldDisplayCode / 2;
     private static readonly SKColor[] Palette =
         [SKColors.Black, new(0, 170, 170), new(170, 0, 170), new(170, 170, 170)];
     private readonly SKBitmap bitmap = new(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
@@ -62,7 +64,7 @@ internal sealed class Ultima2Canvas : IDisposable
         canvas.DrawText(text, x, y + 15, SKTextAlign.Left, font, paint);
     }
 
-    internal void TextCells(string text, int column, int row)
+    internal void TextCells(string text, int column, int row, bool textMode = false)
     {
         const int scale = 2;
         const int cell = DosAdapterFont.GlyphSize * scale;
@@ -75,14 +77,14 @@ internal sealed class Ultima2Canvas : IDisposable
             canvas.DrawRect(x, y, cell, cell, paint);
             if (AdapterFont is { } adapter && DosAdapterFont.Code(text[index]) is { } code)
             {
-                paint.Color = Palette[3];
+                paint.Color = textMode ? SKColors.White : Palette[3];
                 for (var glyphY = 0; glyphY < DosAdapterFont.GlyphSize; glyphY++)
                 for (var glyphX = 0; glyphX < DosAdapterFont.GlyphSize; glyphX++)
                     if (adapter.Pixel(code, glyphY, glyphX))
                         canvas.DrawRect(x + glyphX * scale, y + glyphY * scale, scale, scale, paint);
             }
             else
-                Text(text[index].ToString(), x, y, Palette[3]);
+                Text(text[index].ToString(), x, y, textMode ? SKColors.White : Palette[3]);
         }
     }
 
@@ -139,7 +141,7 @@ internal sealed class Ultima2Canvas : IDisposable
             };
             for (var index = 0; index < 8; index++)
                 if ((pattern & (1 << index)) != 0)
-                    canvas.DrawRect(64 + x * 8 + index % 4 * 2, 32 + y * 4 + index / 4 * 2, 2, 2, paint);
+                    canvas.DrawRect(32 + x * 8 + index % 4 * 2, 32 + y * 4 + index / 4 * 2, 2, 2, paint);
         }
     }
 

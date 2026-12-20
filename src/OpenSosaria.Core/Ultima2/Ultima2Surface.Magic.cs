@@ -24,12 +24,13 @@ internal sealed partial class Ultima2Surface
         if (InteriorMap is null || !CanCastSchool())
             return MagicFailed();
         if (items[Wand] == 0 && items[Staff] == 0)
-            return InteriorReply(Ultima2SurfaceResult.SpellFailed, Ultima2InteriorMessage.NeedWandOrStaff);
+            return MagicFailed(Ultima2InteriorMessage.NeedWandOrStaff);
         if (Spell <= 0 || Spell > Trade.Spells.Length || Trade.Spells[Spell - 1] == 0)
-            return InteriorReply(Ultima2SurfaceResult.SpellFailed, Ultima2InteriorMessage.NoSpell);
+            return MagicFailed(Ultima2InteriorMessage.NoSpell);
         if (PackedAmount(packedWisdom) < Spell * WisdomPerSpellLevel)
             return MagicFailed();
         Trade.Spells[Spell - 1]--;
+        sound?.Invoke(Ultima2SoundCue.Cast);
         return Spell switch
         {
             1 => MagicalLight(),
@@ -92,5 +93,9 @@ internal sealed partial class Ultima2Surface
         return DamageInteriorMonster(slot, damage);
     }
 
-    private Ultima2SurfaceResult MagicFailed() => InteriorReply(Ultima2SurfaceResult.SpellFailed, Ultima2InteriorMessage.SpellFailed);
+    private Ultima2SurfaceResult MagicFailed(Ultima2InteriorMessage message = Ultima2InteriorMessage.SpellFailed)
+    {
+        sound?.Invoke(Ultima2SoundCue.SpellRefused);
+        return InteriorReply(Ultima2SurfaceResult.SpellFailed, message);
+    }
 }

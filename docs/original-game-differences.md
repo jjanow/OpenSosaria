@@ -6,6 +6,10 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-20, Ultima II transport theft.** Sierra IBM DOS has no transport theft reward even though
+  the manual lists transport. An on-foot character can steal a horse at the southeast town horse
+  seller using the normal Steal roll and catch rules. Success mounts the character at no cost.
+  This rule is always active.
 - **2026-12-20, Ultima II combat defence.** Sierra IBM DOS checks only armour. OpenSosaria uses
   the FM Towns Agility dodge and armour check on the surface and its Stamina, armour and depth
   threshold in towers and dungeons. The selected rules are always active.
