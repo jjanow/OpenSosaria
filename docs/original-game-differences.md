@@ -6,6 +6,12 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-20, Ultima II disk and display timing.** Sierra IBM DOS reads physical floppy disks,
+  with delays that vary as the heads seek and the sectors rotate. OpenSosaria reads the imported
+  files and waits for representative transfer times measured on an IBM 5150 with PC DOS 1.10.
+  The imported disks are selected automatically. Picture and interior redraws appear as completed
+  frames and the original speaker cues play during the measured intervals. This presentation is
+  always active in the DOS pack.
 - **2026-12-20, Ultima II transport theft.** Sierra IBM DOS has no transport theft reward even though
   the manual lists transport. An on-foot character can steal a horse at the southeast town horse
   seller using the normal Steal roll and catch rules. Success mounts the character at no cost.

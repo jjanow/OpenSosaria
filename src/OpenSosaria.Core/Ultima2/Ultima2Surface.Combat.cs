@@ -86,7 +86,8 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult ParalysedAttack()
     {
-        LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Paralysed, 0);
+        LastDialogue = combatText is null ? null : combatText(Ultima2CombatMessage.AttackPrompt, 0) +
+            combatText(Ultima2CombatMessage.Paralysed, 0);
         return Ultima2SurfaceResult.ArmParalysed;
     }
 

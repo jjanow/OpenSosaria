@@ -4,6 +4,25 @@ namespace OpenSosaria.Client.Tests;
 
 public sealed class Ultima2SurfacePresentationTests
 {
+    [Fact]
+    public void CommandWindowWrapsCharactersAndScrollsAtTheRetailCursor()
+    {
+        var window = new Ultima2CommandWindow();
+        window.Write("CMD: NORTH--CANNOT MOVE\rCMD: ");
+        window.Write("TALK-NORTH\rTARGET DOES NOT REPLY\rCMD: ");
+        Assert.Equal(new[] { "CMD: NORTH--CANNOT MOVE", "CMD: TALK-NORTH", "TARGET DOES NOT REPLY", "CMD:" },
+            window.Lines.Select(line => line.TrimEnd()));
+        Assert.Equal(5, window.Column);
+        Assert.Equal(3, window.Row);
+
+        window.Write("1234567890123456789012345678901234567890\r");
+        Assert.Equal(new[] { "TARGET DOES NOT REPLY", "CMD: 1234567890123456789012345", "678901234567890", "" },
+            window.Lines.Select(line => line.TrimEnd()));
+        window.Write("A\nB\r");
+        Assert.Equal(new[] { "678901234567890", "A", " B", "" }, window.Lines.Select(line => line.TrimEnd()));
+        Assert.Equal(0, window.Column);
+    }
+
     [Theory]
     [InlineData(Ultima2SoundCue.Attack, 408.10)]
     [InlineData(Ultima2SoundCue.Impact, 220.25)]
@@ -49,6 +68,22 @@ public sealed class Ultima2SurfacePresentationTests
         view[109] = 0x26;
         var interval = Ultima2Game.MovingRedrawInterval(view, view, (Ultima2Game.Motion)motion, Ultima2EarthArea.Surface, (20, 20));
         Assert.InRange(interval.TotalMilliseconds, milliseconds - 0.1, milliseconds + 0.1);
+    }
+
+    [Theory]
+    [InlineData(32, 32, 2, 0, 259.042)]
+    [InlineData(1, 1, 1, 0, 253.800)]
+    [InlineData(32, 32, 2, 197, 343.565)]
+    [InlineData(1, 1, 1, 70, 283.765)]
+    public void CollapseRedrawWaitIncludesTheMeasuredCueAndMapWork(int x, int y, int changed, int water, double milliseconds)
+    {
+        var before = Enumerable.Repeat((byte)0, water).Concat(Enumerable.Repeat((byte)4, 200 - water)).ToArray();
+        var after = (byte[])before.Clone();
+        for (var index = 0; index < changed; index++)
+            after[water + index] = 0x3A;
+        var interval = Ultima2Game.MovingRedrawInterval(before, after, Ultima2Game.Motion.Collapse,
+            Ultima2EarthArea.Castle, (x, y));
+        Assert.InRange(interval.TotalMilliseconds, milliseconds - 0.11, milliseconds + 0.11);
     }
 
     [Theory]

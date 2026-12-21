@@ -11,10 +11,14 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
 {
     internal static readonly string[] TitleCardKeys = ["Presents1", "Presents2", "Credits1", "Credits2", "Credits3", "Credits4"];
     internal static readonly string[] HudKeys = ["HitPoints", "Food", "Experience", "Gold", "Command"];
+    internal static readonly string[] CommandWindowKeys = ["North", "South", "East", "West", "Pass", "InvalidMove",
+        "UnlockDirection", "Fuel", "Xeno", "Yako", "Zabo"];
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasTitleCards => TitleCardKeys.All(key => !string.IsNullOrEmpty(Startup.GetValueOrDefault(key)));
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasHudText => HudKeys.All(key => !string.IsNullOrEmpty(Status.GetValueOrDefault(key)));
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasCommandWindowText => CommandWindowKeys.All(key => !string.IsNullOrEmpty(Status.GetValueOrDefault(key)));
 
     internal void Validate()
     {
@@ -29,6 +33,7 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
                 .Any(key => string.IsNullOrEmpty(Startup.GetValueOrDefault(key))) ||
             TitleCardKeys.Any(Startup.ContainsKey) && !HasTitleCards ||
             HudKeys.Any(Status.ContainsKey) && !HasHudText ||
+            CommandWindowKeys.Any(Status.ContainsKey) && !HasCommandWindowText ||
             !Valid(Weapons, 10) || !Valid(Armour, 7) || !Valid(Spells, 10) || !Valid(Items, 16) ||
             !Valid(Attributes, 6) || !Valid(Races, 4) || !Valid(Professions, 4))
             throw new InvalidDataException("Invalid Ultima II DOS shared command and status text.");

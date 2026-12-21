@@ -87,6 +87,7 @@ internal sealed partial class Ultima2Surface
     private Ultima2SurfaceResult CompleteSharedCommand(Ultima2SurfaceResult result)
     {
         SharedPrompt = null;
+        LastDialogue = null;
         UpdateWorld(InteriorMap is null ? Map.Cell(X, Y) : InteriorMap.Cell(Floor, X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }

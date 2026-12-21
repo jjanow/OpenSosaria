@@ -15,11 +15,20 @@ internal static class Ultima2InteriorPixels
     private const byte MonsterMask = 7;
 
     internal static byte[] Draw(Ultima2DosInteriorGeometry geometry, Ultima2DosMonsterArt monsters,
-        Ultima2DosMap map, (int X, int Y) position, Ultima2InteriorState interior)
+        Ultima2DosMap map, (int X, int Y) position, Ultima2InteriorState interior) =>
+        Draw(geometry, monsters, map, position, interior, out _);
+
+    internal static byte[] Draw(Ultima2DosInteriorGeometry geometry, Ultima2DosMonsterArt monsters,
+        Ultima2DosMap map, (int X, int Y) position, Ultima2InteriorState interior, out TimeSpan drawingInterval)
     {
         var pixels = new byte[Width * Height];
         if (interior.LightTurns == 0)
+        {
+            drawingInterval = TimeSpan.FromMilliseconds(53.88);
             return pixels;
+        }
+        // Fit to the IBM 5150 measurements for the same wireframe segments and monster blocks.
+        var milliseconds = 55.16;
         var (dx, dy) = interior.Facing switch
         {
             Ultima2InteriorDirection.East => (1, 0),
@@ -31,6 +40,7 @@ internal static class Ultima2InteriorPixels
         var depth = 0;
         for (; depth < DepthCount; depth++)
         {
+            milliseconds += 0.1314;
             var centre = Cell(depth, 0);
             if ((centre & Wall) != 0)
             {
@@ -64,6 +74,7 @@ internal static class Ultima2InteriorPixels
                 continue;
             foreach (var point in monsters.Points(monster, distance))
             {
+                milliseconds += 0.1449;
                 var pattern = geometry.MonsterPatterns[point.ColorPattern];
                 var x = point.X * 4;
                 var y = point.Y * 4;
@@ -73,6 +84,7 @@ internal static class Ultima2InteriorPixels
             }
             break;
         }
+        drawingInterval = TimeSpan.FromMilliseconds(milliseconds);
         return pixels;
 
         byte Cell(int distance, int side)
@@ -85,7 +97,13 @@ internal static class Ultima2InteriorPixels
         void DrawFeature(int distance, Ultima2InteriorFeature feature)
         {
             foreach (var line in geometry.Depths[distance][feature])
+            {
+                var dx = Math.Abs(line.X2 - line.X1);
+                var dy = Math.Abs(line.Y2 - line.Y1);
+                var step = dy == 0 ? 0.07377 : dx == 0 ? 0.07364 : 0.07815;
+                milliseconds += 0.07706 + Math.Max(dx, dy) * step;
                 Plot(pixels, line);
+            }
         }
 
         void Side(int distance, byte cell, Ultima2InteriorFeature wall, Ultima2InteriorFeature opening, Ultima2InteriorFeature door)

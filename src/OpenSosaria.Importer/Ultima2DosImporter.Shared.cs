@@ -44,7 +44,10 @@ public static partial class Ultima2DosImporter
             ["Plural"] = 0x47B2,
             ["Separator"] = 0x47B7,
             ["HitPoints"] = 0x5009, ["Food"] = 0x5034,
-            ["Experience"] = 0x505F, ["Gold"] = 0x5080, ["Command"] = 0x7F4
+            ["Experience"] = 0x505F, ["Gold"] = 0x5080, ["Command"] = 0x7F4,
+            ["North"] = 0x8C9, ["South"] = 0x8F0, ["East"] = 0x93D, ["West"] = 0x917,
+            ["Pass"] = 0x874, ["InvalidMove"] = 0x972, ["UnlockDirection"] = 0x4222,
+            ["Fuel"] = 0x6870, ["Xeno"] = 0x688A, ["Yako"] = 0x68A4, ["Zabo"] = 0x68BE
         };
         var startup = new Dictionary<string, int>
         {

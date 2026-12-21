@@ -13,6 +13,9 @@ internal sealed partial class Ultima2Surface
 
     private void UpdateInterior()
     {
+        // The DOS turn begins on a new line before the monster and light messages.
+        if (interiorText is not null)
+            LastDialogue += "\r";
         var map = InteriorMap!;
         SpawnInteriorMonsters(map);
         for (var slot = map.Actors.Length - 1; slot > 0 && !IsDead; slot--)

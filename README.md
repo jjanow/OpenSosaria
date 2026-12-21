@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v1.1.3](https://github.com/jjanow/OpenSosaria/releases/tag/v1.1.3) plays Akalabeth and Ultima I.**
+**[OpenSosaria v1.2.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.2.0) plays Akalabeth, Ultima I and Ultima II.**
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
@@ -45,17 +45,18 @@ through knighthood.
 reads its 25 files. The DOS presentation is the default; the Apple IIGS Vitesse presentation is optional.
 Deliberate departures from the DOS edition are listed in the [differences log](docs/original-game-differences.md).
 
-**Ultima II has a data importer for the 1983 Sierra IBM DOS retail edition.** Extract each of your
+**Ultima II plays from startup through the Minax ending in the 1983 Sierra IBM DOS retail edition.** Extract each of your
 three disks into a separate directory. The importer verifies the Program Master executable as an
 edition identifier and reads the maps, actors, dialogue, player record and CGA artwork from those
 directories. Headless sessions cover character creation, Earth travel on foot, horseback, by frigate and plane, time doors,
 rocket launch, hyperspace, travel to the nine other planets and return to Earth, settlement dialogue and commerce,
 surface combat and equipment, Get, Steal, and Offer exchanges including Enilno and the Planet X ring quest.
 Tower and dungeon sessions support relative movement, climbing, descending, monster combat, treasures,
-torches and spells. The graphical preview supports creation, travel and combat, the shared commands and
-status screen, and the castle-collapse and scrolling Earth victory sequence. Re-import an older module
-to add the latest rules, surface tiles and command text resources. Remaining rule implementation,
-research and DOS presentation checks precede release.
+torches and spells. The Client includes the CGA title and demo, original command and status text,
+PC speaker cues, timed disk transfers, and the castle-collapse and scrolling Earth victory sequence.
+The Sierra DOS presentation is included in v1.2.0. The PC-9801 Pony Canyon pack is planned for a
+point release. Re-import older modules into a new directory for all presentation resources. Existing
+player directories can continue with the fresh module.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima2 "Program Master" "Player Master" Galactic ultima2-module
@@ -67,7 +68,9 @@ Use a separate player directory for each character. The arrow keys move or turn,
 as described in the manual, and Space passes. Click the on-screen commands or use the gamepad D-pad
 to move, Start to select a command and A to confirm. Press Q on foot on Earth to save to the player
 directory and continue. The original automatic Earth Player Disk writes also occur when entering or
-leaving a location, crossing a time door, or launching a rocket from the Earth surface.
+leaving a location, crossing a time door, or launching a rocket from the Earth surface. The Client
+holds input through the measured IBM PC disk transfers, interior redraws and speaker cues. Supply
+`--adapter-font <file>` with your own 2,048-byte DOS adapter font for the original text glyphs.
 
 ### Run Ultima I
 

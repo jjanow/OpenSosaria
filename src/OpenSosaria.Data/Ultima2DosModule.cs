@@ -240,7 +240,7 @@ public sealed class Ultima2DosModule
         return text;
     }) : null;
 
-    internal Ultima2SpaceRules? SpaceRules() => HasSpaceRules ? data.Read(SpaceRulesKey, resource =>
+    public Ultima2SpaceRules? SpaceRules() => HasSpaceRules ? data.Read(SpaceRulesKey, resource =>
     {
         var rules = Deserialize<Ultima2SpaceRules>(resource);
         if (rules.Planets.Length != 10 || rules.PlanetNames.Length != rules.Planets.Length ||

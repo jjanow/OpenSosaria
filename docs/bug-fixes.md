@@ -85,6 +85,14 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-20, Ultima II command presentation.** The Sierra DOS Client used a word-wrapped history
+  for the command area and omitted some echoes. It now uses the original character cursor, scrolling,
+  numeric and directional echo, prompts, and space status columns.
+- **2026-12-20, Ultima II presentation timing.** Interior turns previously showed the finished view
+  and accepted another command while the speaker cues were still playing. Collapse redraws used a
+  fixed interval and imported disk reads and writes appeared immediately. The Client now follows the
+  measured interior and collapse redraw costs, cue and response order, settlement flight pacing, and
+  representative IBM PC floppy transfer times.
 - **2026-12-20, Ultima II interior sound.** The Sierra DOS Client omitted the original attack,
   monster attack, trap and casting speaker cues. It now synthesizes the measured IBM PC routines
   and plays the cues in their original branch order.

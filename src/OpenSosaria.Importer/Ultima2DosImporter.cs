@@ -272,6 +272,9 @@ public static partial class Ultima2DosImporter
             if (!actual.HasHudText)
                 foreach (var key in Ultima2DosSharedText.HudKeys)
                     expected.Status.Remove(key);
+            if (!actual.HasCommandWindowText)
+                foreach (var key in Ultima2DosSharedText.CommandWindowKeys)
+                    expected.Status.Remove(key);
             RequireJson(actual, expected, "shared command and status text");
         }
         if (module.HasSurfaceTiles)

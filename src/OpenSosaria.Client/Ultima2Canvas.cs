@@ -153,6 +153,16 @@ internal sealed class Ultima2Canvas : IDisposable
             canvas.DrawRect(32 + x * 2, 32 + y * 2, 2, 2, paint);
     }
 
+    internal TimeSpan InteriorRedrawInterval(Ultima2DosStart snapshot, Ultima2InteriorState interior)
+    {
+        if (interiorGeometry is { } geometry)
+        {
+            Ultima2InteriorPixels.Draw(geometry, monsters, snapshot.Map, snapshot.Position, interior, out var interval);
+            return interval;
+        }
+        return TimeSpan.FromMilliseconds(interior.LightTurns == 0 ? 53.88 : 208.71);
+    }
+
     internal void Interior(Ultima2DosStart snapshot, Ultima2InteriorState interior)
     {
         if (interior.LightTurns == 0)

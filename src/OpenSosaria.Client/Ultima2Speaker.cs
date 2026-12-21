@@ -49,6 +49,9 @@ internal sealed class Ultima2Speaker : IDisposable
         StopSpace();
     }
 
+    internal static TimeSpan EffectInterval(IReadOnlyList<Ultima2SoundCue> cues) =>
+        TimeSpan.FromSeconds(cues.Sum(cue => Periods(cue).Sum(period => (long)period)) / (double)Ultima1DosAudio.ClockRate);
+
     internal void PlayEffects(IReadOnlyList<Ultima2SoundCue> cues)
     {
         if (unavailable || cues.Count == 0)
@@ -224,8 +227,8 @@ internal sealed class Ultima2Speaker : IDisposable
     {
         var first = Pulses(144, 2331, 326);
         var second = (int[])first.Clone();
-        // Both sequences end low and begin low. Join the two adjacent low intervals.
-        first[^1] += second[0];
+        // Both sequences end low and begin low. The original loads the ending map between them.
+        first[^1] += second[0] + (int)Math.Round(Ultima2DiskTiming.EndingMapRead.TotalSeconds * Ultima1DosAudio.ClockRate);
         return [.. first, .. second.Skip(1)];
     }
 
