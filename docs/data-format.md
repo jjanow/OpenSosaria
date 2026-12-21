@@ -256,6 +256,13 @@ planet names and rocket command messages.
 The `rules/interiors/text` resource contains tower and dungeon command messages and spell names.
 These resources are decoded from the Program Master executable. Re-import an older module to add them.
 
+The experimental `pc98-pony-canyon` presentation pack adds `image/pc98/art` and `audio/pc98/music`.
+The art resource contains indexed raster images, preserve masks, custom glyphs, title and ending scenes,
+and the native wireframe line endpoints. The music resource contains expanded score events and instrument
+records. Its source set retains the original presentation data files and fingerprints of the executables
+from which the labels and geometry are read. The importer verifies the source bytes and re-decodes the
+presentation resources for comparison. The Client selects the preview explicitly with `--pc98-presentation`.
+
 `Ultima2DosSurfaceSession.Vehicle` reports on-foot, horse, frigate, plane or rocket travel. The `IsFlying`
 property indicates the plane's active flight loop. Compass commands change heading and advance a flight
 poll, `AdvanceFlight()` advances without new input, and `LaunchLand` attempts landing. Original-format

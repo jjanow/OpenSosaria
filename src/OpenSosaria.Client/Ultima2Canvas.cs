@@ -32,9 +32,10 @@ internal sealed class Ultima2Canvas : IDisposable
     private readonly Dictionary<string, SKImage> pictures = new(StringComparer.Ordinal);
     private readonly Ultima2DosMonsterArt monsters;
     private readonly Ultima2DosInteriorGeometry? interiorGeometry;
+    private readonly Ultima2Pc98Canvas? pc98;
     internal DosAdapterFont? AdapterFont { get; init; }
 
-    internal Ultima2Canvas(GraphicsDevice device, Ultima2DosModule module)
+    internal Ultima2Canvas(GraphicsDevice device, Ultima2DosModule module, Ultima2Pc98Art? pc98Art = null)
     {
         texture = new(device, Width, Height);
         canvas = new(bitmap);
@@ -51,6 +52,7 @@ internal sealed class Ultima2Canvas : IDisposable
         }
         monsters = module.DungeonMonsters();
         interiorGeometry = module.InteriorGeometry();
+        pc98 = pc98Art is null ? null : new Ultima2Pc98Canvas(pc98Art);
     }
 
     internal void Clear() => canvas.Clear(SKColors.Black);
@@ -75,16 +77,18 @@ internal sealed class Ultima2Canvas : IDisposable
             var y = row * cell;
             paint.Color = Palette[0];
             canvas.DrawRect(x, y, cell, cell, paint);
+            if (pc98 is not null && pc98.DrawGlyph(canvas, text[index], x, y, SKColors.White))
+                continue;
             if (AdapterFont is { } adapter && DosAdapterFont.Code(text[index]) is { } code)
             {
-                paint.Color = textMode ? SKColors.White : Palette[3];
+                paint.Color = textMode || pc98 is not null ? SKColors.White : Palette[3];
                 for (var glyphY = 0; glyphY < DosAdapterFont.GlyphSize; glyphY++)
                 for (var glyphX = 0; glyphX < DosAdapterFont.GlyphSize; glyphX++)
                     if (adapter.Pixel(code, glyphY, glyphX))
                         canvas.DrawRect(x + glyphX * scale, y + glyphY * scale, scale, scale, paint);
             }
             else
-                Text(text[index].ToString(), x, y, textMode ? SKColors.White : Palette[3]);
+                Text(text[index].ToString(), x, y, textMode || pc98 is not null ? SKColors.White : Palette[3]);
         }
     }
 
@@ -98,12 +102,22 @@ internal sealed class Ultima2Canvas : IDisposable
 
     internal void Picture(string name)
     {
+        if (pc98 is not null && name == "PICDRA")
+        {
+            pc98.Title(canvas, 0);
+            return;
+        }
         if (pictures.TryGetValue(name, out var picture))
             canvas.DrawImage(picture, new SKRect(0, 0, ViewWidth, 400), new SKSamplingOptions(SKFilterMode.Nearest));
     }
 
     internal void Surface(IReadOnlyList<byte> codes, int animationPhase)
     {
+        if (pc98 is not null)
+        {
+            pc98.DrawSurface(canvas, codes, animationPhase);
+            return;
+        }
         for (var row = 0; row < Ultima2EndingFrame.ViewHeight; row++)
         for (var col = 0; col < Ultima2EndingFrame.ViewWidth; col++)
         {
@@ -121,9 +135,17 @@ internal sealed class Ultima2Canvas : IDisposable
         }
     }
 
+    internal void Pc98Frame(bool commands = false) => pc98?.Frame(canvas, commands);
+    internal void Pc98Origin() => pc98?.Origin(canvas);
+    internal void Pc98Death() => pc98?.Death(canvas);
+    internal void Pc98Title(int frame) => pc98?.Title(canvas, frame);
+    internal void Pc98CreditsBars() => pc98?.CreditsBars(canvas);
+    internal void Pc98Ending(int page) => pc98?.Ending(canvas, page);
+
     internal void Map(Ultima2DosMap map)
     {
-        paint.Color = Palette[3];
+        pc98?.Frame(canvas, commands: true);
+        paint.Color = pc98 is null ? Palette[3] : SKColors.White;
         paint.Style = SKPaintStyle.Fill;
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
@@ -147,8 +169,9 @@ internal sealed class Ultima2Canvas : IDisposable
 
     internal void Starfield(IReadOnlyList<(int X, int Y)> pixels)
     {
+        pc98?.Frame(canvas, commands: true);
         paint.Style = SKPaintStyle.Fill;
-        paint.Color = Palette[3];
+        paint.Color = pc98 is null ? Palette[3] : SKColors.White;
         foreach (var (x, y) in pixels)
             canvas.DrawRect(32 + x * 2, 32 + y * 2, 2, 2, paint);
     }
@@ -165,6 +188,11 @@ internal sealed class Ultima2Canvas : IDisposable
 
     internal void Interior(Ultima2DosStart snapshot, Ultima2InteriorState interior)
     {
+        if (pc98 is not null)
+        {
+            pc98.Interior(canvas, snapshot, interior);
+            return;
+        }
         if (interior.LightTurns == 0)
             return;
         if (interiorGeometry is { } geometry)
@@ -326,6 +354,7 @@ internal sealed class Ultima2Canvas : IDisposable
 
     public void Dispose()
     {
+        pc98?.Dispose();
         foreach (var tile in tiles)
             tile.Dispose();
         foreach (var frame in waterFrames.Concat(fieldFrames))

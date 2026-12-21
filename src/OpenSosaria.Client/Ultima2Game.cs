@@ -36,10 +36,12 @@ internal sealed class Ultima2Game : Game
     private static readonly TimeSpan StarPollInterval = TimeSpan.FromMilliseconds(23);
     private static readonly TimeSpan TransitionCueInterval = TimeSpan.FromMilliseconds(1485);
     private static readonly TimeSpan FirstScrollInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan Pc98TitleTick = TimeSpan.FromSeconds(2.0 * 0xD649 / 1_996_800);
     private const int SurfaceIdleRedrawCount = 64;
     private const int SurfaceMapLastCoordinate = 63;
     private const int DirectionPollCount = ushort.MaxValue + 1;
     private readonly Ultima2DosModule module;
+    private readonly Ultima2Pc98Art? pc98Art;
     private readonly Ultima2DosSharedText labels;
     private readonly string saveDirectory;
     private readonly string savePath;
@@ -78,6 +80,10 @@ internal sealed class Ultima2Game : Game
     private int demoIndex;
     private bool demoLoop;
     private bool titleEscape;
+    private int pc98TitleFrame;
+    private int pc98TitleCycles;
+    private int pc98EndingScene = -1;
+    private TimeSpan pc98TitleWait;
     private int focus;
     private int scroll;
     private int tilePhase;
@@ -90,12 +96,13 @@ internal sealed class Ultima2Game : Game
     private string? notice;
     internal DosAdapterFont? AdapterFont { get; init; }
 
-    internal Ultima2Game(Ultima2DosModule module, string saveDirectory)
+    internal Ultima2Game(Ultima2DosModule module, string saveDirectory, Ultima2Pc98Art? pc98Art = null)
     {
         this.module = module;
+        this.pc98Art = pc98Art;
         labels = module.SharedText() ?? throw new InvalidDataException(
             "Re-import the Ultima II module to add the title and shared command text.");
-        page = labels.HasTitleCards ? Page.Presents : Page.Banner;
+        page = pc98Art is not null ? Page.Credits : labels.HasTitleCards ? Page.Presents : Page.Banner;
         this.saveDirectory = saveDirectory;
         savePath = Path.Combine(saveDirectory, "PLAYER.U2.json");
         _ = new GraphicsDeviceManager(this)
@@ -117,7 +124,7 @@ internal sealed class Ultima2Game : Game
 
     protected override void LoadContent()
     {
-        canvas = new(GraphicsDevice, module) { AdapterFont = AdapterFont };
+        canvas = new(GraphicsDevice, module, pc98Art) { AdapterFont = AdapterFont };
         sprites = new(GraphicsDevice);
         StartPagePlayback();
     }
@@ -156,6 +163,11 @@ internal sealed class Ultima2Game : Game
 
     private void Advance()
     {
+        if (pc98Art is not null && page is (Page.Credits or Page.Presents or Page.Banner))
+        {
+            AdvancePc98Title();
+            return;
+        }
         if (pageDelay > TimeSpan.Zero)
         {
             if (elapsed < pageDelay)
@@ -224,6 +236,15 @@ internal sealed class Ultima2Game : Game
         }
         if (game.IsDead)
             return;
+        if (pc98EndingScene >= 0 && pc98Art is not null)
+        {
+            if (elapsed >= Pc98TitleTick * 400 && pc98EndingScene + 1 < pc98Art.EndingScenes.Length)
+            {
+                pc98EndingScene++;
+                Changed();
+            }
+            return;
+        }
         if (game.Ending is { } ending)
         {
             if (pendingCollapseView is not null)
@@ -252,7 +273,11 @@ internal sealed class Ultima2Game : Game
             var remainder = elapsed - interval;
             var frame = game.AdvanceEnding();
             if (frame.Phase == Ultima2EndingPhase.WorldScroll && frame.DisplayCodes is { } view)
+            {
                 movingRedrawInterval = MovingRedrawInterval(endingView, view, Motion.Flyover, Ultima2EarthArea.Surface, frame.Center);
+                if (pc98Art is not null)
+                    pc98EndingScene = 0;
+            }
             endingView = frame.DisplayCodes ?? endingView;
             AddMessage(frame.Message);
             if (frame.Phase == Ultima2EndingPhase.StrangeForce)
@@ -294,6 +319,33 @@ internal sealed class Ultima2Game : Game
                     Resolve(game.Step(Ultima2SurfaceCommand.PassLetter), showResult: false);
                 }
             }
+        }
+    }
+
+    private void AdvancePc98Title()
+    {
+        if (elapsed < pc98TitleWait)
+            return;
+        if (page == Page.Credits)
+            Show(Page.Presents);
+        else if (page == Page.Presents)
+            Show(Page.Banner);
+        else if (pc98TitleCycles == 6)
+            Show(Page.Presents);
+        else
+        {
+            elapsed -= pc98TitleWait;
+            pc98TitleFrame++;
+            if (pc98TitleFrame == 6)
+            {
+                pc98TitleCycles++;
+                pc98TitleFrame = 0; // The last patch restores the first image.
+                pc98TitleWait = Pc98TitleTick * (pc98TitleCycles == 6 ? Random.Shared.Next(1, 19) :
+                    Random.Shared.Next(1, 37) + 3);
+            }
+            else
+                pc98TitleWait = Pc98TitleTick * 3;
+            dirty = true;
         }
     }
 
@@ -370,8 +422,9 @@ internal sealed class Ultima2Game : Game
         if (redraws == 0)
             return;
         // The original redraws the current frame before rotating the image rows.
-        displayedTilePhase = (tilePhase + redraws - 1) % Ultima2Canvas.AnimationPhases;
-        tilePhase = (tilePhase + redraws) % Ultima2Canvas.AnimationPhases;
+        var phases = pc98Art is null ? Ultima2Canvas.AnimationPhases : Ultima2Pc98Art.TileSize * 2;
+        displayedTilePhase = (tilePhase + redraws - 1) % phases;
+        tilePhase = (tilePhase + redraws) % phases;
         idleRedraws = due;
         dirty = true;
     }
@@ -383,7 +436,7 @@ internal sealed class Ultima2Game : Game
             if (warpEngagementFrame == 0)
             {
                 commandWindow.Reset();
-                commandWindow.Width = 32;
+                commandWindow.Width = pc98Art is null ? 32 : 30;
                 AddMessage(warpEngaged);
                 warpEngaged = null;
             }
@@ -558,7 +611,9 @@ internal sealed class Ultima2Game : Game
             case Page.Presents:
             case Page.Credits:
             case Page.Banner:
-                if (key == '\x1b')
+                if (pc98Art is not null)
+                    Show(Page.Menu);
+                else if (key == '\x1b')
                     titleEscape = true;
                 return;
             case Page.Menu:
@@ -1033,6 +1088,7 @@ internal sealed class Ultima2Game : Game
         if (next != Page.Play)
         {
             game = null;
+            pc98EndingScene = -1;
             warpFrames = [];
             warpMessage = null;
             warpEngaged = null;
@@ -1047,6 +1103,19 @@ internal sealed class Ultima2Game : Game
 
     private void StartPagePlayback()
     {
+        if (pc98Art is not null && page is (Page.Credits or Page.Presents or Page.Banner))
+        {
+            pageDelay = TimeSpan.Zero;
+            pc98TitleFrame = pc98TitleCycles = 0;
+            pc98TitleWait = Pc98TitleTick * (page switch
+            {
+                Page.Credits => 150,
+                Page.Presents => 50,
+                _ => Random.Shared.Next(1, 37) + 3
+            });
+            speaker.Stop();
+            return;
+        }
         pageDelay = page switch
         {
             Page.Banner => hasShownDragon ? Ultima2DiskTiming.ReturningDragonRead : Ultima2DiskTiming.InitialDragonRead,
@@ -1094,7 +1163,7 @@ internal sealed class Ultima2Game : Game
 
     private void BeginSpacePrompt()
     {
-        commandWindow.Width = 32;
+        commandWindow.Width = pc98Art is null ? 32 : 30;
         commandWindow.PositionAtPrompt();
         commandWindow.Write(HudLabel("Command", "CMD: "));
     }
@@ -1108,7 +1177,7 @@ internal sealed class Ultima2Game : Game
             if (game?.IsVictorious == true)
                 commandWindow.Width = 40;
             else if (game?.Space is not null)
-                commandWindow.Width = 32;
+                commandWindow.Width = pc98Art is null ? 32 : 30;
             commandWindow.Write(message);
         }
         if (string.IsNullOrWhiteSpace(message))
@@ -1121,7 +1190,7 @@ internal sealed class Ultima2Game : Game
     private void Scroll(int direction)
     {
         var limit = game?.SharedPrompt == Ultima2SharedPrompt.Status
-            ? Math.Max(0, StatusRows().Count - 25)
+            ? Math.Max(0, StatusRows().Count - StatusPageRows)
             : game?.SharedPrompt == Ultima2SharedPrompt.Yell
             ? Math.Max(0, PreviewTextGrid.Wrap((game.LastDialogue ?? "").Replace('\r', '\n'), 64).Count() - 14)
             : Math.Max(0, history.Count - 14);
@@ -1142,19 +1211,41 @@ internal sealed class Ultima2Game : Game
         switch (page)
         {
             case Page.Presents:
-                TitleCell("Presents1", 12, 10);
-                TitleCell("Presents2", 11, 12);
+                if (pc98Art is not null)
+                {
+                    canvas.Pc98Origin();
+                    canvas.TextCells(pc98Art.Presents, 14, 13);
+                }
+                else
+                {
+                    TitleCell("Presents1", 12, 10);
+                    TitleCell("Presents2", 11, 12);
+                }
                 AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Credits:
-                TitleCell("Credits1", 16, 8);
-                TitleCell("Credits2", 9, 10);
-                TitleCell("Credits3", 7, 12);
-                TitleCell("Credits4", 12, 14);
+                if (pc98Art is not null)
+                {
+                    canvas.Pc98CreditsBars();
+                    ReadOnlySpan<int> columns = [16, 5, 2, 1, 6, 5, 5];
+                    ReadOnlySpan<int> rows = [2, 6, 12, 16, 18, 20, 22];
+                    for (var index = 0; index < pc98Art.Credits.Length; index++)
+                        canvas.TextCells(pc98Art.Credits[index], columns[index], rows[index]);
+                }
+                else
+                {
+                    TitleCell("Credits1", 16, 8);
+                    TitleCell("Credits2", 9, 10);
+                    TitleCell("Credits3", 7, 12);
+                    TitleCell("Credits4", 12, 14);
+                }
                 AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Banner:
-                canvas.Picture("PICDRA");
+                if (pc98Art is not null)
+                    canvas.Pc98Title(pc98TitleFrame);
+                else
+                    canvas.Picture("PICDRA");
                 AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Menu:
@@ -1185,17 +1276,29 @@ internal sealed class Ultima2Game : Game
 
     private void DrawMenu()
     {
-        TitleCell("Title", 15, 1);
-        TitleCell("Title1", 16, 3);
-        TitleCell("Title2", 16, 5);
-        TitleCell("Title3", 14, 7);
-        TitleCell("Copyright", 8, 22);
-        TitleCell("Publisher", 11, 23);
-        TitleCell("Type", 5, 11);
-        TitleCell("Demo", 6, 13);
-        TitleCell("Play", 6, 15);
-        TitleCell("Create", 6, 17);
-        TitleCell("Choice", 5, 19);
+        if (pc98Art is not null)
+        {
+            canvas.Pc98Frame();
+            canvas.TextCells("*** " + pc98Art.Credits[0] + " ***", 11, 6);
+            canvas.TextCells(labels.Startup["Create"].Trim(), 6, 13);
+            canvas.TextCells(labels.Startup["Play"].Trim(), 6, 15);
+            canvas.TextCells(labels.Startup["Demo"].Trim(), 6, 17);
+            canvas.TextCells(labels.Startup["Choice"].Trim(), 6, 20);
+        }
+        else
+        {
+            TitleCell("Title", 15, 1);
+            TitleCell("Title1", 16, 3);
+            TitleCell("Title2", 16, 5);
+            TitleCell("Title3", 14, 7);
+            TitleCell("Copyright", 8, 22);
+            TitleCell("Publisher", 11, 23);
+            TitleCell("Type", 5, 11);
+            TitleCell("Demo", 6, 13);
+            TitleCell("Play", 6, 15);
+            TitleCell("Create", 6, 17);
+            TitleCell("Choice", 5, 19);
+        }
         AddButton("D  Demo", () => Press('D'));
         AddButton("P  Play", () => Press('P'));
         AddButton("C  Create", () => Press('C'));
@@ -1208,19 +1311,24 @@ internal sealed class Ultima2Game : Game
     private void DrawCreation()
     {
         var current = creation!;
-        canvas.Text(labels.Startup["Generation"].Trim(), 16, 20);
-        canvas.Text(labels.Startup["Points"].Trim() + current.PointsRemaining, 16, 48);
-        for (var index = 0; index < current.Attributes.Count; index++)
-            canvas.Text(labels.Attributes[index].PadRight(16) + current.Attributes[index].ToString("D2"),
-                16, 90 + index * 24);
-        canvas.Text($"Race: {labels.Races[current.RaceIndex]}", 16, 244);
-        canvas.Text($"Profession: {labels.Professions[current.ProfessionIndex]}", 16, 270);
-        canvas.Text($"Sex: {current.Sex}", 16, 296);
-        canvas.Text($"Name: {current.Name}", 16, 322);
-        canvas.Text(current.Step == Ultima2CreationStep.Attributes ? labels.Attributes[(int)current.SelectedAttribute] :
-            current.Step.ToString(), 16, 368);
-        if (current.AllocationRejected)
-            canvas.Text("Allocate at least ten points to each attribute.", 16, 396);
+        if (pc98Art is not null)
+            DrawPc98Creation(current);
+        else
+        {
+            canvas.Text(labels.Startup["Generation"].Trim(), 16, 20);
+            canvas.Text(labels.Startup["Points"].Trim() + current.PointsRemaining, 16, 48);
+            for (var index = 0; index < current.Attributes.Count; index++)
+                canvas.Text(labels.Attributes[index].PadRight(16) + current.Attributes[index].ToString("D2"),
+                    16, 90 + index * 24);
+            canvas.Text($"Race: {labels.Races[current.RaceIndex]}", 16, 244);
+            canvas.Text($"Profession: {labels.Professions[current.ProfessionIndex]}", 16, 270);
+            canvas.Text($"Sex: {current.Sex}", 16, 296);
+            canvas.Text($"Name: {current.Name}", 16, 322);
+            canvas.Text(current.Step == Ultima2CreationStep.Attributes ? labels.Attributes[(int)current.SelectedAttribute] :
+                current.Step.ToString(), 16, 368);
+            if (current.AllocationRejected)
+                canvas.Text("Allocate at least ten points to each attribute.", 16, 396);
+        }
         switch (current.Step)
         {
             case Ultima2CreationStep.Attributes: Digits(); break;
@@ -1236,9 +1344,43 @@ internal sealed class Ultima2Game : Game
         AddButton("Menu", () => Press('\x1b'));
     }
 
+    private void DrawPc98Creation(Ultima2CharacterCreation current)
+    {
+        canvas.Pc98Frame();
+        canvas.TextCells(labels.Startup["Generation"].Trim(), 5, 1);
+        canvas.TextCells(labels.Startup["Points"].Trim(), 6, 4);
+        canvas.TextCells(current.PointsRemaining.ToString("D2"), 33, 4);
+        for (var index = 0; index < current.Attributes.Count; index++)
+        {
+            var selected = current.Step == Ultima2CreationStep.Attributes && index == (int)current.SelectedAttribute;
+            canvas.TextCells(selected ? ">" : " ", 9, 6 + index);
+            canvas.TextCells(labels.Attributes[index].Trim().PadRight(17) + current.Attributes[index].ToString("D2"),
+                10, 6 + index);
+        }
+        canvas.TextCells($"Race: {labels.Races[current.RaceIndex]}", 10, 13);
+        canvas.TextCells($"Profession: {labels.Professions[current.ProfessionIndex]}", 10, 14);
+        canvas.TextCells($"Sex: {current.Sex}", 10, 15);
+        canvas.TextCells($"Name: {current.Name}", 10, 16);
+        canvas.TextCells(current.Step == Ultima2CreationStep.Attributes ? labels.Attributes[(int)current.SelectedAttribute] :
+            current.Step.ToString(), 10, 19);
+        if (current.AllocationRejected)
+        {
+            var row = 21;
+            foreach (var line in PreviewTextGrid.Wrap("Allocate at least ten points to each attribute.", 34))
+                canvas.TextCells(line, 3, row++);
+        }
+    }
+
     private void DrawPlay()
     {
         var live = game!;
+        if (pc98EndingScene >= 0)
+        {
+            canvas.Pc98Ending(pc98EndingScene);
+            DrawLines(history.TakeLast(14), 8, 426);
+            AddButton("Menu", () => Press('\r'));
+            return;
+        }
         if (warpFrames.Count != 0 && live.PendingAutomaticSave is null && turnDelay == TimeSpan.Zero)
         {
             canvas.Starfield(warpFrames[warpFrame].Pixels);
@@ -1248,9 +1390,13 @@ internal sealed class Ultima2Game : Game
         if (live.SharedPrompt == Ultima2SharedPrompt.Status)
         {
             var lines = StatusRows();
-            var row = 0;
-            foreach (var line in lines.Skip(Math.Min(scroll, Math.Max(0, lines.Count - 25))).Take(25))
-                canvas.TextCells(line, 0, row++, textMode: true);
+            canvas.Pc98Frame(commands: pc98Art is not null);
+            var inset = pc98Art is null ? 0 : 1;
+            var row = inset;
+            foreach (var line in lines.Skip(Math.Min(scroll, Math.Max(0, lines.Count - StatusPageRows))).Take(StatusPageRows))
+                canvas.TextCells(line, inset, row++, textMode: true);
+            if (pc98Art is not null)
+                DrawHud(live);
             AddButton("Continue", () => Press(' '));
             AddButton("Scroll down", () => Scroll(1));
             AddButton("Scroll up", () => Scroll(-1));
@@ -1286,6 +1432,8 @@ internal sealed class Ultima2Game : Game
         else
             canvas.Surface(live.SurfaceView(), displayedTilePhase);
 
+        if (live.IsDead)
+            canvas.Pc98Death();
         DrawHud(live);
         if (live.Interior is { } state)
             canvas.Text($"{live.Area}   Floor {state.Floor:D2}   {state.Facing}", 8, 400);
@@ -1341,23 +1489,40 @@ internal sealed class Ultima2Game : Game
         AddButton("Newer", () => Scroll(-1));
     }
 
+    private int StatusPageRows => pc98Art is null ? 25 : 18;
+
     private IReadOnlyList<string> StatusRows() => game!.StatusLines()
-        .SelectMany(line => PreviewTextGrid.Wrap(line, 40)).ToArray();
+        .SelectMany(line => PreviewTextGrid.Wrap(line, pc98Art is null ? 40 : 38)).ToArray();
 
     private void DrawHud(Ultima2DosSurfaceSession live)
     {
-        var row = 20;
+        var pc98Surface = pc98Art is not null;
+        var row = pc98Surface ? 21 : 20;
         foreach (var line in commandWindow.Lines)
-            canvas.TextCells(line, 0, row++);
+            canvas.TextCells(pc98Surface && commandWindow.Width <= 30 ? line[..30] : line, 0, row++);
         if (live.IsVictorious)
             return;
         if (live.Space is { } space && !(diskTransition && warpFrames.Count > 0))
         {
             var coordinates = warpCoordinates ?? space.Coordinates;
+            if (pc98Art is not null)
+            {
+                var values = new[] { space.Fuel, coordinates.Xeno, coordinates.Yako, coordinates.Zabo };
+                for (var index = 0; index < values.Length; index++)
+                    canvas.TextCells($"{pc98Art.SpaceLabels[index]}{values[index],4}", 31, 21 + index);
+                return;
+            }
             canvas.TextCells(HudLabel("Fuel", "  FUEL=").TrimStart() + $"{space.Fuel:D2}", 32, 20);
             canvas.TextCells(HudLabel("Xeno", "  XENO=").TrimStart() + $"{coordinates.Xeno:D2}", 32, 21);
             canvas.TextCells(HudLabel("Yako", "  YAKO=").TrimStart() + $"{coordinates.Yako:D2}", 32, 22);
             canvas.TextCells(HudLabel("Zabo", "  ZABO=").TrimStart() + $"{coordinates.Zabo:D2}", 32, 23);
+            return;
+        }
+        if (pc98Art is not null)
+        {
+            var values = new[] { live.HitPoints, live.FoodHundredths / 100, live.Experience, live.Gold };
+            for (var index = 0; index < values.Length; index++)
+                canvas.TextCells($"{pc98Art.CounterLabels[index]}{values[index],4}", 31, 21 + index);
             return;
         }
         canvas.TextCells(HudLabel("HitPoints", "H.P.=") + $"{live.HitPoints:D4}", 30, 20);

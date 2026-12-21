@@ -5,6 +5,20 @@ namespace OpenSosaria.Core.Tests;
 public sealed class Ultima2EarthSurfaceTests
 {
     [Fact]
+    public void SurfaceViewCarriesTerrainUnderActorsAndAcrossWorldEdges()
+    {
+        var map = NewMap();
+        map.SetCell(1, 20, 0x48);
+        map.Actors[1] = new(1, 20, 10, 0x48, 0, 0, 0, 0);
+        map.SetCell(54, 20, 0x10);
+        var view = Assert.IsType<Ultima2SurfaceView>(Start(map, x: 0, y: 20).SurfaceView());
+        Assert.Equal(0x24, view[5 * Ultima2EndingFrame.ViewWidth + 10]);
+        Assert.Equal(0, view.GroundAt(10, 5));
+        Assert.Equal(4, view.GroundAt(9, 5));
+        Assert.Equal(8, view.GroundAt(-1, 5));
+    }
+
+    [Fact]
     public void SharedCommandsWaitForInputBeforeAdvancingTheWorld()
     {
         var items = new int[16];

@@ -35,14 +35,16 @@ internal static class Program
             return Ultima1IigsMusicRender.Run(musicModule, songName, secondsText, wavePath);
 
         if (args is ["--preview-ultima2", var ultima2Module, var playerDirectory, ..] &&
-            (args.Length == 3 || args is [_, _, _, "--adapter-font", var fontPath] && !string.IsNullOrWhiteSpace(fontPath)) &&
+            TryReadUltima2Options(args.AsSpan(3), out var pc98, out var ultima2FontPath) &&
             !string.IsNullOrWhiteSpace(ultima2Module) && !string.IsNullOrWhiteSpace(playerDirectory))
         {
             try
             {
-                using var game = new Ultima2Game(Ultima2DosModule.Load(ultima2Module), playerDirectory)
+                var art = pc98 ? Ultima2Pc98Presentation.Load(ultima2Module) ??
+                    throw new InvalidDataException("Import the Pony Canyon PC-9801 Program files first.") : null;
+                using var game = new Ultima2Game(Ultima2DosModule.Load(ultima2Module), playerDirectory, art)
                 {
-                    AdapterFont = args.Length == 5 ? DosAdapterFont.Load(args[4]) : null
+                    AdapterFont = ultima2FontPath is null ? null : DosAdapterFont.Load(ultima2FontPath)
                 };
                 game.Run();
                 return 0;
@@ -108,8 +110,30 @@ internal static class Program
         Console.Error.WriteLine(
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
-            "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>]]");
+            "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] [--pc98-presentation]]");
         return 2;
+    }
+
+    private static bool TryReadUltima2Options(ReadOnlySpan<string> options, out bool pc98, out string? fontPath)
+    {
+        pc98 = false;
+        fontPath = null;
+        while (!options.IsEmpty)
+        {
+            if (options[0] == "--pc98-presentation" && !pc98)
+            {
+                pc98 = true;
+                options = options[1..];
+            }
+            else if (options is ["--adapter-font", var path, ..] && fontPath is null && !string.IsNullOrWhiteSpace(path))
+            {
+                fontPath = path;
+                options = options[2..];
+            }
+            else
+                return false;
+        }
+        return true;
     }
 
     // --clock freezes the local time the session reads, so the clock-seeded dungeon contents can be repeated in

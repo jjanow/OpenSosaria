@@ -13,24 +13,26 @@ internal static class Program
             Console.WriteLine("  verify <retail-akalabeth.d13> <module-directory>");
             Console.WriteLine("  import <ultima1-dos-program-directory> <empty-module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
             Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
-            Console.WriteLine("  import-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <empty-module-directory>");
-            Console.WriteLine("  verify-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <module-directory>");
+            Console.WriteLine("  import-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <empty-module-directory> [--pc98-program-directory <directory>]");
+            Console.WriteLine("  verify-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <module-directory> [--pc98-program-directory <directory>]");
             return 0;
         }
 
         try
         {
-            if (args is ["import-ultima2" or "verify-ultima2", var programMaster, var playerMaster, var galactic, var ultima2Module])
+            if (args is ["import-ultima2" or "verify-ultima2", var programMaster, var playerMaster, var galactic, var ultima2Module, ..] &&
+                (args.Length == 5 || args is [_, _, _, _, _, "--pc98-program-directory", _]))
             {
+                var pc98 = args.Length == 7 ? args[6] : null;
                 if (args[0] == "import-ultima2")
                 {
-                    Ultima2DosImporter.Import(programMaster, playerMaster, galactic, ultima2Module);
+                    Ultima2DosImporter.Import(programMaster, playerMaster, galactic, ultima2Module, pc98);
                     Console.WriteLine($"Imported retail Ultima II DOS files into '{ultima2Module}'.");
                 }
                 else
                 {
-                    foreach (var block in Ultima2DosImporter.Verify(programMaster, playerMaster, galactic, ultima2Module))
-                        PrintBlock("rules", block.Id, block.Length, block.ContainsOpaqueRanges);
+                    foreach (var block in Ultima2DosImporter.Verify(programMaster, playerMaster, galactic, ultima2Module, pc98))
+                        PrintBlock(block.SourceSet, block.Id, block.Length, block.ContainsOpaqueRanges);
                 }
                 return 0;
             }

@@ -54,8 +54,11 @@ surface combat and equipment, Get, Steal, and Offer exchanges including Enilno a
 Tower and dungeon sessions support relative movement, climbing, descending, monster combat, treasures,
 torches and spells. The Client includes the CGA title and demo, original command and status text,
 PC speaker cues, timed disk transfers, and the castle-collapse and scrolling Earth victory sequence.
-The Sierra DOS presentation is included in v1.2.0. The PC-9801 Pony Canyon pack is planned for a
-point release. Re-import older modules into a new directory for all presentation resources. Existing
+The Sierra DOS presentation is included in v1.2.0. Current development includes an experimental
+PC-9801 Pony Canyon graphics preview. Extract the Program disk into a separate directory and append
+`--pc98-program-directory <directory>` to both import and verify. Launch with `--pc98-presentation`.
+Music resources import, and FM/PSG playback and presentation comparisons remain in development.
+Re-import older modules into a new directory for all presentation resources. Existing
 player directories can continue with the fresh module.
 
 ```sh

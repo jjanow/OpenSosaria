@@ -29,7 +29,7 @@ internal sealed partial class Ultima2Surface
     public Ultima2EndingFrame? Ending { get; private set; }
 
     public IReadOnlyList<byte> SurfaceView() => EndingView(Map.Cells, (X, Y), Area == Ultima2EarthArea.Surface,
-        IsMounted ? (byte)(VehicleTile >> 1) : (byte)(FirstPlayerDisplayCode + 2 * race));
+        IsMounted ? (byte)(VehicleTile >> 1) : (byte)(FirstPlayerDisplayCode + 2 * race), Map.Actors, Planet);
 
     private void BeginEnding()
     {
@@ -55,7 +55,8 @@ internal sealed partial class Ultima2Surface
                 {
                     RubbleBatches = frame.RubbleBatches + 1,
                     DisplayCodes = EndingView(Map.Cells, frame.Center, Area == Ultima2EarthArea.Surface,
-                        IsMounted ? (byte)(VehicleTile >> 1) : unchecked((byte)(FirstPlayerDisplayCode + 2 * race))),
+                        IsMounted ? (byte)(VehicleTile >> 1) : unchecked((byte)(FirstPlayerDisplayCode + 2 * race)),
+                        Map.Actors, Planet),
                     Message = null,
                     Sound = Ultima2EndingSound.Rubble
                 };
@@ -89,21 +90,43 @@ internal sealed partial class Ultima2Surface
             firstScroll ? Ultima2EndingSound.StrangeForce : Ultima2EndingSound.None);
     }
 
-    private static IReadOnlyList<byte> EndingView(byte[] cells, (int X, int Y) center, bool wraps, byte centerCode)
+    private IReadOnlyList<byte> EndingView(byte[] cells, (int X, int Y) center, bool wraps, byte centerCode,
+        Ultima2SurfaceActor[]? actors = null, int viewPlanet = Earth)
     {
-        var view = new byte[Ultima2EndingFrame.ViewWidth * Ultima2EndingFrame.ViewHeight];
-        for (var row = 0; row < Ultima2EndingFrame.ViewHeight; row++)
-        for (var column = 0; column < Ultima2EndingFrame.ViewWidth; column++)
+        const int width = Ultima2EndingFrame.ViewWidth;
+        const int height = Ultima2EndingFrame.ViewHeight;
+        var view = new byte[width * height];
+        var ground = new byte[(width + 2) * (height + 2)];
+        var actorGround = new Dictionary<int, byte>();
+        foreach (var actor in actors ?? [])
+        {
+            var index = actor.Y * Ultima2SurfaceMap.Width + actor.X;
+            if (actor.Tile != 0 && (uint)index < cells.Length && cells[index] == actor.Tile)
+                actorGround[index] = actor.Ground;
+        }
+        for (var row = -1; row <= height; row++)
+        for (var column = -1; column <= width; column++)
         {
             var x = center.X + column - ViewCenterX;
             var y = center.Y + row - ViewCenterY;
-            view[row * Ultima2EndingFrame.ViewWidth + column] = wraps ||
-                (uint)x < Ultima2SurfaceMap.Width && (uint)y < Ultima2SurfaceMap.Width
-                ? (byte)DisplayCode(cells[Wrap(y) * Ultima2SurfaceMap.Width + Wrap(x)])
-                : SettlementBorderCode;
+            var inMap = wraps || (uint)x < Ultima2SurfaceMap.Width && (uint)y < Ultima2SurfaceMap.Width;
+            var index = Wrap(y) * Ultima2SurfaceMap.Width + Wrap(x);
+            var code = inMap ? (byte)DisplayCode(cells[index]) : SettlementBorderCode;
+            var underlying = code;
+            if (inMap && actorGround.TryGetValue(index, out var actorTile))
+                underlying = (byte)DisplayCode(actorTile);
+            else if (inMap && cells[index] == DoorTile && actors is not null)
+                underlying = (byte)DisplayCode(DoorGround);
+            else if (code == FrigateTile >> 1)
+                underlying = (byte)DisplayCode(WaterTile);
+            else if (code == HorseTile >> 1 || code == PlaneTile >> 1 || code == RocketTile >> 1)
+                underlying = (byte)DisplayCode(GrassTile);
+            ground[(row + 1) * (width + 2) + column + 1] = underlying;
+            if ((uint)row < height && (uint)column < width)
+                view[row * width + column] = code;
         }
 
-        view[ViewCenterY * Ultima2EndingFrame.ViewWidth + ViewCenterX] = centerCode;
-        return Array.AsReadOnly(view);
+        view[ViewCenterY * width + ViewCenterX] = centerCode;
+        return new Ultima2SurfaceView(view, ground, viewPlanet);
     }
 }

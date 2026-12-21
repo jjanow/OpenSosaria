@@ -6,6 +6,10 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-21, Ultima II PC-9801 preview.** The experimental Pony Canyon presentation combines the
+  port's graphical assets and illustrated ending with the selected Sierra DOS rules, English game labels,
+  menu actions and collapse sequence. Its Japanese ending captions use available system glyphs.
+  Enable the preview with `--pc98-presentation` after importing the PC-9801 Program files.
 - **2026-12-20, Ultima II disk and display timing.** Sierra IBM DOS reads physical floppy disks,
   with delays that vary as the heads seek and the sectors rotate. OpenSosaria reads the imported
   files and waits for representative transfer times measured on an IBM 5150 with PC DOS 1.10.

@@ -5,6 +5,24 @@ namespace OpenSosaria.Client.Tests;
 public sealed class Ultima2SurfacePresentationTests
 {
     [Fact]
+    public void Pc98WaterRotatesDownAndPreservesTheSource()
+    {
+        var input = Enumerable.Range(0, 1024).Select(index => (byte)(index / 32)).ToArray();
+        var pixels = Ultima2Pc98Canvas.RotateRows(input, 2);
+        Assert.All(pixels[..32], pixel => Assert.Equal(30, pixel));
+        Assert.All(pixels[64..96], pixel => Assert.Equal(0, pixel));
+        Assert.All(input[..32], pixel => Assert.Equal(0, pixel));
+    }
+
+    [Fact]
+    public void Pc98TileOverlayUsesThePreserveMaskForEachColorBit()
+    {
+        byte[] pixels = [1, 2, 3, 4];
+        Ultima2Pc98Canvas.Composite(pixels, new([4, 1, 0, 7], [1, 0, 1, 0]));
+        Assert.Equal(new byte[] { 5, 1, 3, 7 }, pixels);
+    }
+
+    [Fact]
     public void CommandWindowWrapsCharactersAndScrollsAtTheRetailCursor()
     {
         var window = new Ultima2CommandWindow();

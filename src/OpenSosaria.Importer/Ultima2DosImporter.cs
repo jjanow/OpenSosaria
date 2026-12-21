@@ -97,7 +97,8 @@ public static partial class Ultima2DosImporter
         Resources = [.. PackWithSurfaceTiles.Resources, new ResourceIndex(InteriorGeometryKey, InteriorGeometryPath)]
     };
 
-    public static void Import(string programMaster, string playerMaster, string galactic, string moduleDirectory)
+    public static void Import(string programMaster, string playerMaster, string galactic, string moduleDirectory,
+        string? pc98ProgramDirectory = null)
     {
         var inputs = ReadInputs(programMaster, playerMaster, galactic, out var program);
         var output = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -133,7 +134,9 @@ public static partial class Ultima2DosImporter
         output.Add(SpaceRulesPath, Json(DecodeSpaceRules(program)));
         output.Add(InteriorTextPath, Json(DecodeInteriorText(program)));
         output.Add(SharedTextPath, Json(DecodeSharedText(program)));
-        output.Add(ManifestPath, Json(ManifestWithSharedText));
+        if (pc98ProgramDirectory is not null)
+            Ultima2Pc98Pack.Export(pc98ProgramDirectory, output);
+        output.Add(ManifestPath, Json(WithPc98Pack(ManifestWithSharedText, pc98ProgramDirectory is not null)));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
@@ -150,7 +153,8 @@ public static partial class Ultima2DosImporter
             module.HasCombatText ? ManifestWithCombatText :
             module.HasSettlementText ? ManifestWithSettlementText :
             module.HasMerchantText ? ManifestWithMerchants : module.HasTimeDoors ? ManifestWithTimeDoors : Manifest;
-        RequireJson(files.ReadJson<ModuleManifest>(ManifestPath), manifest, "module manifest");
+        var hasPc98 = Ultima2Pc98Presentation.Load(moduleDirectory) is not null;
+        RequireJson(files.ReadJson<ModuleManifest>(ManifestPath), WithPc98Pack(manifest, hasPc98), "module manifest");
         if (module.HasTimeDoors)
             module.TimeDoors();
         module.MerchantText();
@@ -231,7 +235,7 @@ public static partial class Ultima2DosImporter
     }
 
     public static IReadOnlyList<BlockVerification> Verify(string programMaster, string playerMaster, string galactic,
-        string moduleDirectory)
+        string moduleDirectory, string? pc98ProgramDirectory = null)
     {
         var originals = ReadInputs(programMaster, playerMaster, galactic, out var program);
         var rebuilt = Rebuild(moduleDirectory, originals);
@@ -281,11 +285,26 @@ public static partial class Ultima2DosImporter
             RequireJson(module.SurfaceTiles(), DecodeSurfaceTiles(program), "surface tile pixels");
         if (module.HasInteriorGeometry)
             RequireJson(module.InteriorGeometry(), DecodeInteriorGeometry(program), "interior geometry");
-        return Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
-            file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToArray();
+        var hasPc98 = Ultima2Pc98Presentation.Load(moduleDirectory) is not null;
+        if (hasPc98 != (pc98ProgramDirectory is not null))
+            throw new InvalidDataException("Supply the PC-9801 Program directory when verifying a module with that pack.");
+        var results = Catalog.Select(file => new BlockVerification(file.Id, rebuilt[file.Id].Length,
+            file.TrailerLength > 0 || file.Type is Kind.Picture or Kind.Monsters)).ToList();
+        if (pc98ProgramDirectory is not null)
+            results.AddRange(Ultima2Pc98Pack.Verify(pc98ProgramDirectory, moduleDirectory));
+        return results;
     }
 
-    public sealed record BlockVerification(string Id, int Length, bool ContainsOpaqueRanges);
+    private static ModuleManifest WithPc98Pack(ModuleManifest manifest, bool hasPc98) => hasPc98 ? manifest with
+    {
+        PresentationPacks = [.. manifest.PresentationPacks, Ultima2Pc98Pack.PackIndex],
+        SourceSets = [.. manifest.SourceSets, Ultima2Pc98Pack.SourceIndex]
+    } : manifest;
+
+    public sealed record BlockVerification(string Id, int Length, bool ContainsOpaqueRanges)
+    {
+        public string SourceSet { get; init; } = "rules";
+    }
 
     private static void Decode(FileLayout file, byte[] payload, Dictionary<string, byte[]> output)
     {
