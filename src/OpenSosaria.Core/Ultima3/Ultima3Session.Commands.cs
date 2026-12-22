@@ -181,6 +181,7 @@ public sealed partial class Ultima3Session
         if (await ReadMember() is not { } member || !Spend(ref member.Record[Ultima3Character.KeysOffset]))
             return;
         map[x, Y] = (byte)(tileHere << 2);
+        ReportOccasion(Ultima3Occasion.DoorUnlocked);
         DrawView();
     }
 

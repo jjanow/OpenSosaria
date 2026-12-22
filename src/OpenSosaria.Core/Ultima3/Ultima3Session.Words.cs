@@ -40,7 +40,7 @@ public sealed partial class Ultima3Session
         // The Great Earth Snake lets the party through to its other side.
         Y ^= snakeNorth ^ snakeSouth;
         Report(new Ultima3ClearViewEvent());
-        Sound(Transition, Tone(pitch, length));
+        Sound(Transition, Tone(pitch, length), Ultima3Occasion.Snake);
         DrawView();
     }
 
@@ -237,7 +237,7 @@ public sealed partial class Ultima3Session
             var index = IndexOf(member);
             Report(new Ultima3FlashMemberEvent(index));
             Report(new Ultima3InvertViewEvent());
-            Sound(Transition, Tone(pitch, length));
+            Sound(Transition, Tone(pitch, length), Ultima3Occasion.Raised);
             Report(new Ultima3InvertViewEvent());
             Report(new Ultima3FlashMemberEvent(index));
         }

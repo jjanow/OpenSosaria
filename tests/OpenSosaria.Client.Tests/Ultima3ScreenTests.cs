@@ -82,10 +82,10 @@ public sealed class Ultima3ScreenTests
     public void AClickInTheViewPointsAwayFromTheParty()
     {
         var middle = new Point(5, 5);
-        Assert.Equal(Ultima3Keys.Up, Ultima3Game.DirectionAt(new Point(96, 20), middle));
-        Assert.Equal(Ultima3Keys.Right, Ultima3Game.DirectionAt(new Point(180, 90), middle));
-        Assert.Null(Ultima3Game.DirectionAt(new Point(96, 96), middle));
-        Assert.Null(Ultima3Game.DirectionAt(new Point(250, 96), middle));
+        Assert.Equal(Ultima3Keys.Up, Ultima3Game.DirectionAt(new Point(96, 20), middle, 8));
+        Assert.Equal(Ultima3Keys.Right, Ultima3Game.DirectionAt(new Point(180, 90), middle, 8));
+        Assert.Null(Ultima3Game.DirectionAt(new Point(96, 96), middle, 8));
+        Assert.Null(Ultima3Game.DirectionAt(new Point(250, 96), middle, 8));
     }
 
     [Fact]
@@ -93,11 +93,11 @@ public sealed class Ultima3ScreenTests
     {
         // Column 4, row 7: the character fills 72 to 87 across and 120 to 135 down.
         var from = new Point(4, 7);
-        Assert.Equal(Ultima3Keys.Up, Ultima3Game.DirectionAt(new Point(80, 112), from));
-        Assert.Equal(Ultima3Keys.Down, Ultima3Game.DirectionAt(new Point(80, 150), from));
-        Assert.Equal(Ultima3Keys.Left, Ultima3Game.DirectionAt(new Point(10, 128), from));
-        Assert.Equal(Ultima3Keys.Right, Ultima3Game.DirectionAt(new Point(96, 128), from));
-        Assert.Null(Ultima3Game.DirectionAt(new Point(80, 128), from));
+        Assert.Equal(Ultima3Keys.Up, Ultima3Game.DirectionAt(new Point(80, 112), from, 8));
+        Assert.Equal(Ultima3Keys.Down, Ultima3Game.DirectionAt(new Point(80, 150), from, 8));
+        Assert.Equal(Ultima3Keys.Left, Ultima3Game.DirectionAt(new Point(10, 128), from, 8));
+        Assert.Equal(Ultima3Keys.Right, Ultima3Game.DirectionAt(new Point(96, 128), from, 8));
+        Assert.Null(Ultima3Game.DirectionAt(new Point(80, 128), from, 8));
     }
 
     [Fact]

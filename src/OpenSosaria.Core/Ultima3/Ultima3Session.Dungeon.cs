@@ -193,7 +193,7 @@ public sealed partial class Ultima3Session
             case DungeonContent.Trap:
                 Dungeon[Level, X, Y] = DungeonContent.Empty;
                 Print(text["dungeon-trap"]);
-                Sound(Step);
+                Sound(Step, occasion: Ultima3Occasion.Trap);
                 // The first in the marching order watches for traps, dead or alive.
                 if (IsDeft(Party.Members[0]))
                     Print(text["dungeon-evaded"]);
@@ -308,7 +308,7 @@ public sealed partial class Ultima3Session
             }
         }
         ReportStatus();
-        Sound(Escaped);
+        Sound(Escaped, occasion: Ultima3Occasion.Gremlins);
     }
 
     /// <summary>The level seen from above, as 16 by 16 characters of the game's font, while a gem shows it.</summary>

@@ -3,13 +3,20 @@ using OpenSosaria.Data;
 namespace OpenSosaria.Client;
 
 /// <summary>What the title has just done: how long until the next change, and what the speaker plays meanwhile.</summary>
-internal readonly record struct Ultima3TitleStep(long Clocks, int[]? Sound = null);
+internal readonly record struct Ultima3TitleStep(long Clocks, int[]? Sound = null, Ultima3AmigaNoise? Noise = null, int? Effect = null);
+
+/// <summary>A title that plays step by step on the screen, or appears finished.</summary>
+internal interface IUltima3Title
+{
+    IEnumerable<Ultima3TitleStep> Play();
+    void Finish();
+}
 
 /// <summary>
 /// The title of ULTIMA.COM, drawn step by step on the screen. A key skips what is left of each part, though the name
 /// and the copyright line still appear at once. See docs/re/ultima3/title.md.
 /// </summary>
-internal sealed class Ultima3TitleSequence(Ultima3Screen screen, Ultima3TitleArt art, Func<bool> keyPending, Func<byte> random)
+internal sealed class Ultima3TitleSequence(Ultima3Screen screen, Ultima3TitleArt art, Func<bool> keyPending, Func<byte> random) : IUltima3Title
 {
     /// <summary>65,536 turns of a loop instruction on the 4.77 MHz PC with memory refresh.</summary>
     private const long WaitUnit = 1_179_732;
@@ -25,7 +32,7 @@ internal sealed class Ultima3TitleSequence(Ultima3Screen screen, Ultima3TitleArt
     private const int BattleColumn = 29, BattleSource = 152;
     private byte low = art.DissolveSeed[0], high = art.DissolveSeed[1];
 
-    internal IEnumerable<Ultima3TitleStep> Play()
+    public IEnumerable<Ultima3TitleStep> Play()
     {
         screen.Copy(art.Blank);
         foreach (var step in Dissolve(ExodusRow, ExodusRows))
@@ -59,7 +66,7 @@ internal sealed class Ultima3TitleSequence(Ultima3Screen screen, Ultima3TitleArt
     }
 
     /// <summary>The finished picture, as the party program finds it when no key was pressed.</summary>
-    internal void Finish()
+    public void Finish()
     {
         foreach (var _ in new Ultima3TitleSequence(screen, art, () => false, () => 0).Play()) { }
     }

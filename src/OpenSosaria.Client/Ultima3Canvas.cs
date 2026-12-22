@@ -12,9 +12,6 @@ internal sealed class Ultima3Canvas : IDisposable
     internal const int ScreenLeft = (Width - Ultima3Screen.Width * Scale) / 2;
     internal const int StripTop = Ultima3Screen.Height * Scale + 4, StripHeight = Height - StripTop, RowHeight = 24;
     private const int TextSize = 16, Padding = 7;
-    /// <summary>CGA palette 1 at low intensity on black, which all three programs select.</summary>
-    internal static readonly Color[] Palette = [Color.Black, new(0, 170, 170), new(170, 0, 170), new(170, 170, 170)];
-    private static readonly uint[] palettePixels = [.. Palette.Select(color => color.PackedValue)];
     private readonly Texture2D screenTexture, stripTexture;
     private readonly uint[] screenPixels = new uint[Ultima3Screen.Width * Ultima3Screen.Height];
     private readonly SKBitmap strip = new(new SKImageInfo(Width, StripHeight, SKColorType.Rgba8888, SKAlphaType.Opaque));
@@ -33,6 +30,7 @@ internal sealed class Ultima3Canvas : IDisposable
 
     internal void Show(Ultima3Screen screen)
     {
+        var palettePixels = screen.Palette.Select(color => new Color(color.Red, color.Green, color.Blue).PackedValue).ToArray();
         for (var index = 0; index < screenPixels.Length; index++)
             screenPixels[index] = palettePixels[screen.Pixels[index]];
         screenTexture.SetData(screenPixels);

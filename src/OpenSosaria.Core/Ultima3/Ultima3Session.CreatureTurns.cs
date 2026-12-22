@@ -45,7 +45,7 @@ public sealed partial class Ultima3Session
                 if (Party.Members[member].Status == Ultima3Character.Good)
                 {
                     Report(new Ultima3InvertViewEvent());
-                    Sound(Transition, Tone(0x40, 0x40));
+                    Sound(Transition, Tone(0x40, 0x40), Ultima3Occasion.FoeSpell);
                     Report(new Ultima3InvertViewEvent());
                     await StrikeMember(member, SpellMark);
                     return;
@@ -107,7 +107,7 @@ public sealed partial class Ultima3Session
     /// <summary>A dragon's fire flies on in the direction of its step and hurts the first member it meets.</summary>
     private async Task SpitFire(Ultima3Combatant dragon, Pursuit pursuit)
     {
-        Sound(Shot);
+        Sound(Shot, occasion: Ultima3Occasion.DragonFire);
         var (x, y) = (dragon.X, dragon.Y);
         while (true)
         {
@@ -136,7 +136,7 @@ public sealed partial class Ultima3Session
         else if (Foe == ThiefTile)
             Pilfer(member);
         PrintMember(member);
-        Sound(Lava);
+        Sound(Lava, occasion: Ultima3Occasion.Swing);
         var armour = Party.Members[member].Armour[0];
         // Armour widens the roll that 8 or more turns aside. In the Exodus castle only the exotic suit counts.
         if (FightsInExodusCastle && armour != ExoticArmour || Random.Next((byte)(armour + 16)) < 8)
@@ -161,7 +161,7 @@ public sealed partial class Ultima3Session
         Party.Members[member].Status = Ultima3Character.Poisoned;
         PrintMember(member);
         Print(text["combat-poisoned"]);
-        Sound(Escaped);
+        Sound(Escaped, occasion: Ultima3Occasion.Swing);
         ReportStatus();
     }
 
@@ -176,7 +176,7 @@ public sealed partial class Ultima3Session
         owned[item] = Decrease(owned[item], 1);
         PrintMember(member);
         Print(text["combat-pilfered"]);
-        Sound(Escaped);
+        Sound(Escaped, occasion: Ultima3Occasion.Swing);
     }
 
     private async Task WoundMember(int member, byte mark)

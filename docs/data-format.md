@@ -310,6 +310,14 @@ format. A file that is not there is read from the module. `Ultima3DosModule.Crea
 `Ultima3Startup` the party program before it. `--preview-ultima3 <module-directory> <player-directory>` plays all of it
 in the Client. Re-import an older module when a text or table is missing.
 
+The optional `amiga-origin` presentation pack adds `image/amiga/art` and `audio/amiga/music-and-effects`, from an image of the
+1986 Amiga disk given with `--amiga-disk <file>` to both commands. `AmigaDisk` reads an IPF or an ADF. The art resource
+contains the palette, tiles, characters, title pieces, dungeon walls and the layout of the character page. The audio resource
+contains the songs in the original player's form, its waves, periods and voices, and the samples of the effects. The program identifies the
+edition by SHA-256 and is not kept. Verification decodes the disk again and compares. The rules and texts stay those of the
+DOS edition. The Client uses the pack when the module holds it; `--dos-presentation` selects the DOS presentation. The
+[file layouts](re/ultima3/amiga-formats.md) name the fields.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance

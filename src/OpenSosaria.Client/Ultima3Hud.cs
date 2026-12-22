@@ -6,23 +6,34 @@ namespace OpenSosaria.Client;
 /// The screen of EXODUS.COM: the frame, the eleven by eleven view, four status boxes and the text window. See
 /// docs/re/ultima3/game-screen.md.
 /// </summary>
-internal sealed class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
+internal class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
 {
-    internal const int ViewSize = 11, ViewLeft = 8, ViewTop = 8, ViewPixels = ViewSize * Ultima3Tiles.Size;
-    private const int Cell = Ultima3Screen.CellSize;
-    private const int FrameColumns = 24, FrameRows = 24, LastColumn = 39, BoxRows = 4, BoxLastRow = 16;
-    private const int TextColumn = 24, TextRow = 17, TextColumns = 16, TextRows = 7, TextLine = TextRow + TextRows - 1;
-    private const byte Cursor = 0x1E, LeftCap = 0x10, RightCap = 0x11, Blank = (byte)' ';
-    private const int PlanLeft = 32, PlanTop = 32, PlanCell = 2;
-    private const int DungeonPlanColumn = 4, DungeonPlanRow = 4;
+    internal const int ViewSize = 11, ViewLeft = 8, ViewPixels = ViewSize * Ultima3Tiles.Size;
+    protected const int Cell = Ultima3Screen.CellSize;
+    private const int FrameColumns = 24, FrameRows = 24, LastColumn = 39, BoxLastRow = 16;
+    protected const int BoxRows = 4, TextColumn = 24, TextRow = 17, NumberColumn = 31;
+    private const int TextColumns = 16;
+    protected const byte Cursor = 0x1E, LeftCap = 0x10, RightCap = 0x11, Blank = (byte)' ';
+    protected const int PlanCell = 2;
+    private const int PlanLeft = 32, PlanTop = 32;
+    protected const int DungeonPlanColumn = 4, DungeonPlanRow = 4;
     private static readonly string[] facings = ["dungeon-north", "dungeon-east", "dungeon-south", "dungeon-west"];
     private int column, row;
 
+    protected Ultima3Screen Screen => screen;
+    protected Ultima3Text Text => text;
+    protected int CursorColumn => column;
+    protected int CursorRow => row;
+    /// <summary>The rows of the text window. The original's last row is left black.</summary>
+    protected virtual int TextRows => 7;
+    private int TextLine => TextRow + TextRows - 1;
+    /// <summary>The row of the frame's foot, with the wind or the facing.</summary>
+    protected virtual int FootRow => FrameRows - 1;
+
     /// <summary>Clears the screen and draws the frame and the box numbers. The next text starts on a new line.</summary>
-    internal void DrawFrame()
+    internal virtual void DrawFrame()
     {
-        screen.Clear();
-        (column, row) = (0, 0);
+        Restart();
         for (var index = 0; index < FrameRows; index++)
         {
             screen.FrameCell(0, index);
@@ -37,6 +48,12 @@ internal sealed class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
                 screen.FrameCell(x, line);
         for (var member = 0; member < Ultima3Party.MaximumMembers; member++)
             Write(30, member * BoxRows, $"{(char)LeftCap}{member + 1}{(char)RightCap}");
+    }
+
+    protected void Restart()
+    {
+        screen.Clear();
+        (column, row) = (0, 0);
     }
 
     /// <summary>
@@ -91,13 +108,13 @@ internal sealed class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
     }
 
     /// <summary>The pointer at the text cursor while a key is awaited. A space replaces it when one comes.</summary>
-    internal void ShowCursor(bool shown)
+    internal virtual void ShowCursor(bool shown)
     {
         if (row >= TextRow)
             screen.Character(column, row, shown ? Cursor : Blank);
     }
 
-    internal void DrawStatus(Ultima3Party party)
+    internal virtual void DrawStatus(Ultima3Party party)
     {
         for (var member = 0; member < Ultima3Party.MaximumMembers; member++)
         {
@@ -111,46 +128,48 @@ internal sealed class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
         }
     }
 
-    internal void DrawView(IReadOnlyList<byte> tiles) => screen.DrawTiles(tiles, ViewSize, ViewLeft, ViewTop);
-    internal void ClearView() => screen.Clear(ViewLeft, ViewTop, ViewPixels, ViewPixels);
-    internal void InvertView() => screen.Invert(ViewLeft, ViewTop, ViewPixels, ViewPixels);
+    internal void DrawView(IReadOnlyList<byte> tiles) => screen.DrawTiles(tiles, ViewSize, ViewLeft, screen.ViewTop);
+    internal void ClearView() => screen.Clear(ViewLeft, screen.ViewTop, ViewPixels, ViewPixels);
+    internal virtual void InvertView() => screen.Invert(ViewLeft, screen.ViewTop, ViewPixels, ViewPixels);
 
     internal void CombineView(byte even, byte odd) =>
-        screen.Combine(ViewLeft, ViewTop, ViewPixels, ViewPixels, even, odd);
+        screen.Combine(ViewLeft, screen.ViewTop, ViewPixels, ViewPixels, even, odd);
 
     /// <summary>
     /// Inverts a member's box inside the frame: rows 1 to 3 of its four, from column 24 to 38. Doing it again puts it
     /// back.
     /// </summary>
-    internal void InvertBox(int member) =>
+    internal virtual void InvertBox(int member) =>
         screen.Invert(TextColumn * Cell, (member * BoxRows + 1) * Cell, 15 * Cell, 3 * Cell);
 
     /// <summary>Inverts the member's number in the frame.</summary>
-    internal void InvertMark(int member) => screen.Invert(31 * Cell, member * BoxRows * Cell, Cell, Cell);
+    internal virtual void InvertMark(int member) => screen.Invert(NumberColumn * Cell, member * BoxRows * Cell, Cell, Cell);
 
     /// <summary>The phases of Trammel and Felucca in the top of the frame.</summary>
     internal void DrawMoons(byte trammel, byte felucca) =>
         Write(8, 0, $"{(char)LeftCap}({trammel})({felucca}){(char)RightCap}");
 
     /// <summary>The wind's name in the foot of the frame, by its number.</summary>
-    internal void DrawWind(int wind) => Write(6, FrameRows - 1, text[$"wind-{wind}"]);
+    internal void DrawWind(int wind) => Write(6, FootRow, text[$"wind-{wind}"]);
 
     /// <summary>A lit dungeon, or black when there is no light.</summary>
-    internal void DrawDungeon(Ultima3DungeonView? dungeon)
+    internal virtual void DrawDungeon(Ultima3DungeonView? dungeon)
     {
         ClearView();
         dungeon?.Paint((x, y, lit) => screen.Set(x, y, lit ? (byte)3 : (byte)0));
     }
 
     /// <summary>The level and the facing, in the top and the foot of the frame.</summary>
-    internal void DrawDungeonHeader(int level, int facing)
+    internal virtual void DrawDungeonHeader(int level, int facing)
     {
         Write(9, 0, text["dungeon-level"] + (level + 1));
-        Write(7, FrameRows - 1, text["dungeon-heading"] + text[facings[facing]]);
+        Write(7, FootRow, DungeonHeading(facing));
     }
 
+    protected string DungeonHeading(int facing) => text["dungeon-heading"] + text[facings[facing]];
+
     /// <summary>The gem's plan of a map of 64 by 64 raw cells, four pixels each.</summary>
-    internal void DrawPlan(Ultima3Map map)
+    internal virtual void DrawPlan(Ultima3Map map)
     {
         const byte blue = 1, white = 3;
         ClearView();
@@ -174,14 +193,14 @@ internal sealed class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
     }
 
     /// <summary>The next of the four pixels that blink where the party is on the plan.</summary>
-    internal void BlinkOnPlan(byte x, byte y, int turn)
+    internal virtual void BlinkOnPlan(byte x, byte y, int turn)
     {
         var (right, down) = (turn & 3) switch { 0 => (0, 0), 1 => (1, 1), 2 => (1, 0), _ => (0, 1) };
         screen.Invert(PlanLeft + x * PlanCell + right, PlanTop + y * PlanCell + down, 1, 1);
     }
 
     /// <summary>The gem's plan of a dungeon level, a character a cell.</summary>
-    internal void DrawPlan(IReadOnlyList<byte> characters)
+    internal virtual void DrawPlan(IReadOnlyList<byte> characters)
     {
         ClearView();
         for (var index = 0; index < characters.Count; index++)
@@ -189,10 +208,10 @@ internal sealed class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
                 characters[index]);
     }
 
-    internal void BlinkOnDungeonPlan(byte x, byte y, int turn) =>
+    internal virtual void BlinkOnDungeonPlan(byte x, byte y, int turn) =>
         screen.Character(DungeonPlanColumn + x, DungeonPlanRow + y, turn % 2 == 0 ? (byte)'*' : Blank);
 
-    internal void Write(int left, int line, string value)
+    internal virtual void Write(int left, int line, string value)
     {
         foreach (var character in value)
             screen.Character(left++, line, (byte)character);

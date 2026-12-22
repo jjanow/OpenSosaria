@@ -34,7 +34,8 @@ public sealed partial class Ultima3Party
     /// <summary>How many characters the party was formed with. The dead count.</summary>
     public byte Size { get => header[7]; internal set => header[7] = value; }
     /// <summary>The place in Sosaria that leaving a towne or resuming a game returns to.</summary>
-    internal byte SosariaX { get => header[8]; set => header[8] = value; }
+    /// <summary>The party's column in Sosaria, or the one it entered its place from.</summary>
+    public byte SosariaX { get => header[8]; internal set => header[8] = value; }
     internal byte SosariaY { get => header[9]; set => header[9] = value; }
     internal Span<byte> RosterNumbers => header.AsSpan(10, MaximumMembers);
     /// <summary>These four add the last letters to the weapon and armour choices.</summary>

@@ -132,7 +132,7 @@ internal sealed partial class Ultima3Game
         var place = new Point((point.X - Ultima3Canvas.ScreenLeft) / Ultima3Canvas.Scale, point.Y / Ultima3Canvas.Scale);
         if (page != Page.Journey || session!.Waiting == Ultima3Wait.AnyKey)
             Type(Ultima3Keys.Space);
-        else if (Ultima3Choices.TakesDirections(session) && DirectionAt(place, StandingCell()) is { } direction)
+        else if (Ultima3Choices.TakesDirections(session) && DirectionAt(place, StandingCell(), screen.ViewTop) is { } direction)
             Type(direction);
     }
 
@@ -146,12 +146,12 @@ internal sealed partial class Ultima3Game
     }
 
     /// <summary>The arrow key from a cell of the view towards a point of the screen. None outside the view or on the cell.</summary>
-    internal static ushort? DirectionAt(Point place, Point from)
+    internal static ushort? DirectionAt(Point place, Point from, int viewTop)
     {
         const int size = Ultima3Tiles.Size, half = size / 2;
-        if (!new Rectangle(Ultima3Hud.ViewLeft, Ultima3Hud.ViewTop, Ultima3Hud.ViewPixels, Ultima3Hud.ViewPixels).Contains(place))
+        if (!new Rectangle(Ultima3Hud.ViewLeft, viewTop, Ultima3Hud.ViewPixels, Ultima3Hud.ViewPixels).Contains(place))
             return null;
-        var (x, y) = (place.X - Ultima3Hud.ViewLeft - from.X * size - half, place.Y - Ultima3Hud.ViewTop - from.Y * size - half);
+        var (x, y) = (place.X - Ultima3Hud.ViewLeft - from.X * size - half, place.Y - viewTop - from.Y * size - half);
         if (Math.Abs(x) <= half && Math.Abs(y) <= half)
             return null;
         return Math.Abs(x) > Math.Abs(y) ? x > 0 ? Ultima3Keys.Right : Ultima3Keys.Left :
@@ -167,8 +167,14 @@ internal sealed partial class Ultima3Game
         var (x, y) = (StripLeft, Ultima3Canvas.StripTop + Ultima3Canvas.RowHeight);
         if (optionsOpen)
         {
-            Add(string.Format(CultureInfo.CurrentCulture, Own("sound"), Own(speaker.Muted ? "off" : "on")),
-                () => speaker.Muted = !speaker.Muted);
+            Add(string.Format(CultureInfo.CurrentCulture, Own("sound"), Own(speaker.Muted ? "off" : "on")), () =>
+            {
+                speaker.Muted = !speaker.Muted;
+                amigaSound?.Muted = speaker.Muted;
+            });
+            if (amigaSound is not null)
+                Add(string.Format(CultureInfo.CurrentCulture, Own("music"), Own(amigaSound.MusicOff ? "off" : "on")),
+                    () => amigaSound.MusicOff = !amigaSound.MusicOff);
             Add(Own("back"), () => optionsOpen = false);
             Add(Own("restart"), Restart);
             Add(Own("quit"), Exit);

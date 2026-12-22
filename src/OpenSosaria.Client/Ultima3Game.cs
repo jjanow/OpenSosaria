@@ -21,9 +21,11 @@ internal sealed partial class Ultima3Game : Game
     private readonly Ultima3PlayerFiles files;
     private readonly StartupControls controls = new();
     private readonly Ultima3Speaker speaker = new();
+    private readonly Ultima3AmigaArt? amigaArt;
+    private readonly Ultima3AmigaSound? amigaSound;
     private readonly Ultima3Screen screen;
     private readonly Queue<ushort> keys = new();
-    private readonly Ultima3TitleSequence title;
+    private readonly IUltima3Title title;
     private IEnumerator<Ultima3TitleStep>? titleSteps;
     private Ultima3Startup? startup;
     private Page page;
@@ -32,12 +34,24 @@ internal sealed partial class Ultima3Game : Game
     private SpriteBatch? sprites;
     private Ultima3Canvas? canvas;
 
-    internal Ultima3Game(Ultima3DosModule module, string playerDirectory)
+    /// <param name="amiga">The Amiga edition's art and sound in place of the DOS edition's, or null.</param>
+    internal Ultima3Game(Ultima3DosModule module, string playerDirectory, (Ultima3AmigaArt Art, Ultima3AmigaAudio Audio)? amiga = null)
     {
         this.module = module;
         files = new(module, playerDirectory);
-        screen = new(module.Font(), new(module.Tiles()));
-        title = new(screen, Ultima3TitleArt.Load(module), () => keys.Count > 0, RandomByte);
+        if (amiga is var (art, audio))
+        {
+            amigaArt = art;
+            amigaSound = new(audio);
+            var amigaScreen = new Ultima3AmigaScreen(art, RandomByte);
+            screen = amigaScreen;
+            title = new Ultima3AmigaTitle(amigaScreen, art, () => keys.Count > 0);
+        }
+        else
+        {
+            screen = new(module.Font(), new(module.Tiles()));
+            title = new Ultima3TitleSequence(screen, Ultima3TitleArt.Load(module), () => keys.Count > 0, RandomByte);
+        }
         Restart();
         _ = new GraphicsDeviceManager(this)
         {
@@ -52,6 +66,8 @@ internal sealed partial class Ultima3Game : Game
     private void Restart()
     {
         speaker.Stop();
+        amigaSound?.Stop();
+        journey = null;
         keys.Clear();
         titleSteps?.Dispose();
         titleSteps = title.Play().GetEnumerator();
@@ -77,6 +93,7 @@ internal sealed partial class Ultima3Game : Game
             now += (long)(Math.Min(gameTime.ElapsedGameTime.TotalSeconds, longestStep) * Ultima1DosAudio.ClockRate);
             while (now >= busyUntil && Advance()) { }
         }
+        amigaSound?.Update();
         base.Update(gameTime);
     }
 
@@ -95,6 +112,7 @@ internal sealed partial class Ultima3Game : Game
     {
         titleSteps?.Dispose();
         speaker.Dispose();
+        amigaSound?.Dispose();
         canvas?.Dispose();
         sprites?.Dispose();
         base.UnloadContent();
@@ -111,6 +129,15 @@ internal sealed partial class Ultima3Game : Game
     /// <summary>Starts from now if the last work ended while nothing was going on, and otherwise follows on.</summary>
     private void Spend(long clocks) => busyUntil = Math.Max(busyUntil, now - Ultima1DosAudio.ClockRate / 30) + clocks;
 
+    private void Play(Ultima3SoundEvent sound)
+    {
+        // The Amiga plays an effect while the game goes on. Only its two fanfares hold the game up.
+        if (amigaSound is not null)
+            Spend((long)(amigaSound.Play(sound) * Ultima1DosAudio.ClockRate));
+        else
+            Play(Ultima3Speaker.Periods(sound.Cue, sound.Argument, RandomByte));
+    }
+
     private void Play(int[] periods)
     {
         speaker.Play(periods);
@@ -124,6 +151,10 @@ internal sealed partial class Ultima3Game : Game
             var step = titleSteps.Current;
             if (step.Sound is { } sound)
                 speaker.Play(sound);
+            if (step.Noise is { } noise)
+                amigaSound?.Play(noise);
+            if (step.Effect is { } effect)
+                amigaSound?.PlayEffect(effect);
             Spend(step.Clocks);
             return true;
         }
@@ -138,6 +169,7 @@ internal sealed partial class Ultima3Game : Game
     private void OpenStartup(bool atMenu = false)
     {
         startup = new(files, module.StartupText(), atMenu);
+        amigaSound?.PlayDemo();
         page = Page.Startup;
         screen.Write(startup.Screen);
     }
@@ -146,6 +178,9 @@ internal sealed partial class Ultima3Game : Game
     {
         // Six draws of the view to a beat. See docs/re/ultima3/startup.md for the measured time of one.
         const int viewLeft = 8, viewTop = 88, drawClocks = 176_600;
+        // The Amiga's window is a row lower and it draws four times to a beat, each time in three frames of the screen. [~]
+        const int amigaViewTop = 96, amigaDraws = 4;
+        var amiga = amigaArt is not null;
         if (startup!.Stage == Ultima3StartupStage.Journey)
         {
             BeginJourney();
@@ -155,8 +190,8 @@ internal sealed partial class Ultima3Game : Game
         {
             viewDraws--;
             screen.Tiles.Step();
-            screen.DrawTiles(startup.View, Ultima3Startup.ViewWidth, viewLeft, viewTop);
-            Spend(drawClocks);
+            screen.DrawTiles(startup.View, Ultima3Startup.ViewWidth, viewLeft, amiga ? amigaViewTop : viewTop);
+            Spend(amiga ? Ultima3Pace.Amiga.Pass : drawClocks);
             return true;
         }
         if (keys.TryDequeue(out var key))
@@ -169,7 +204,7 @@ internal sealed partial class Ultima3Game : Game
         }
         if (startup.Stage != Ultima3StartupStage.View)
             return false;
-        viewDraws = startup.AdvanceView() * Ultima3Startup.DrawsPerBeat;
+        viewDraws = startup.AdvanceView() * (amiga ? amigaDraws : Ultima3Startup.DrawsPerBeat);
         return true;
     }
 
@@ -179,7 +214,7 @@ internal sealed partial class Ultima3Game : Game
     {
         foreach (var value in startup!.TakeEvents())
             if (value is Ultima3SoundEvent sound)
-                Play(Ultima3Speaker.Periods(sound.Cue, sound.Argument, RandomByte));
+                Play(sound);
     }
 
     private void Type(ushort key)

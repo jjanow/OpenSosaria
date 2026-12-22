@@ -43,6 +43,7 @@ public sealed partial class Ultima3Session
         }
         var index = IndexOf(member);
         Report(new Ultima3MarkMemberEvent(index));
+        ReportOccasion(Ultima3Occasion.ShopEntered);
         // The stable is the one shop with its counter to the west. The rest go by the row.
         await ((directionX < 0 ? shopRows : Y & shopRows) switch
         {
@@ -55,6 +56,7 @@ public sealed partial class Ultima3Session
             6 => VisitOracle(member),
             _ => VisitStable(member)
         });
+        ReportOccasion(Ultima3Occasion.ShopLeft);
         Report(new Ultima3MarkMemberEvent(index));
     }
 
@@ -62,6 +64,7 @@ public sealed partial class Ultima3Session
     private void MeetLordBritish(Ultima3Character member)
     {
         const byte highest = 0x25, freeUntil = 0x05, pitch = 0x80, length = 0x40;
+        ReportOccasion(Ultima3Occasion.AudienceBegun);
         Print(text["lord-welcome"]);
         var hundreds = (byte)(member.MaximumHitPoints >> 8);
         if (hundreds > member.Experience >> 8)
@@ -75,7 +78,7 @@ public sealed partial class Ultima3Session
             member.MaximumHitPoints = (ushort)(Ultima3Bcd.Increment(hundreds) << 8 | member.MaximumHitPoints & 0xFF);
             Print(text["lord-greater"]);
             Report(new Ultima3InvertViewEvent());
-            Sound(Transition, Tone(pitch, length));
+            Sound(Transition, Tone(pitch, length), Ultima3Occasion.Raised);
             Report(new Ultima3InvertViewEvent());
         }
     }
@@ -210,7 +213,7 @@ public sealed partial class Ultima3Session
         var index = IndexOf(patient);
         Report(new Ultima3InvertViewEvent());
         Report(new Ultima3FlashMemberEvent(index));
-        Sound(Transition, Tone(pitch, length));
+        Sound(Transition, Tone(pitch, length), Ultima3Occasion.Treated);
         Report(new Ultima3FlashMemberEvent(index));
         Report(new Ultima3InvertViewEvent());
     }

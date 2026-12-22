@@ -54,20 +54,20 @@ public sealed partial class Ultima3Session
         PlaceMembers();
         PlaceCreatures();
         DrawField();
-        Sound(Transition, Tone(0xF0, 0x10));
-        Sound(Transition, Tone(0xF0, 0x10));
-        Sound(Transition, Tone(0xF0, 0x04));
-        Sound(Transition, Tone(0xF0, 0x10));
+        Sound(Transition, Tone(0xF0, 0x10), Ultima3Occasion.Conflict);
+        Sound(Transition, Tone(0xF0, 0x10), Ultima3Occasion.Continued);
+        Sound(Transition, Tone(0xF0, 0x04), Ultima3Occasion.Continued);
+        Sound(Transition, Tone(0xF0, 0x10), Ultima3Occasion.Continued);
         ForgetKeys();
         while (!await RunMembers())
             await RunCreatures();
         negatedTurns = 0;
         Print(text["combat-victory"]);
         ForgetKeys();
-        Sound(Transition, Tone(0x80, 0x10));
-        Sound(Transition, Tone(0x80, 0x10));
-        Sound(Transition, Tone(0x80, 0x10));
-        Sound(Transition, Tone(0x60, 0x40));
+        Sound(Transition, Tone(0x80, 0x10), Ultima3Occasion.Victory);
+        Sound(Transition, Tone(0x80, 0x10), Ultima3Occasion.Continued);
+        Sound(Transition, Tone(0x80, 0x10), Ultima3Occasion.Continued);
+        Sound(Transition, Tone(0x60, 0x40), Ultima3Occasion.Continued);
         Party.Place = combatPlace;
         ActingMember = -1;
         Battlefield = null;
@@ -242,7 +242,7 @@ public sealed partial class Ultima3Session
             return;
         }
         Sound(Step);
-        Sound(Step);
+        Sound(Step, occasion: Ultima3Occasion.Continued);
         Field[figure.X, figure.Y] = figure.Ground;
         (figure.X, figure.Y, figure.Ground) = (x, y, Field[x, y]);
         Field[x, y] = figure.Tile;
@@ -258,7 +258,7 @@ public sealed partial class Ultima3Session
         var (dx, dy) = await ReadDirection();
         if (dx == 0 && dy == 0)
             return;
-        Sound(Transition, Tone((byte)(member * 8 + 0xE0), 6));
+        Sound(Transition, Tone((byte)(member * 8 + 0xE0), 6), Ultima3Occasion.Swing);
         var figure = Field.Members[member];
         var weapon = record.Weapons[0];
         var target = -1;

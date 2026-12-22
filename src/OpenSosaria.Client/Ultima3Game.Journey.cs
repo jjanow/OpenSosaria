@@ -12,8 +12,20 @@ internal sealed partial class Ultima3Game
     {
         page = Page.Journey;
         focus = 0;
-        journey = new(module.CreateSession(files, Seed(DateTime.Now)), screen, module.GameText(), new Buffer(this),
-            name => module.OriginalFile(name)!, Spend, sound => Play(Ultima3Speaker.Periods(sound.Cue, sound.Argument, RandomByte)));
+        amigaSound?.StopMusic();
+        journey = new(module.CreateSession(files, Seed(DateTime.Now), forAmiga: amigaArt is not null), screen, module.GameText(),
+            new Buffer(this), name => module.OriginalFile(name)!, Spend, Play, amigaArt, NoticeOccasion);
+        songs = new();
+    }
+
+    private Ultima3AmigaSongs songs = new();
+
+    private void NoticeOccasion(Ultima3Occasion occasion)
+    {
+        songs.Notice(occasion);
+        // The click of a lock is a sound like any other, which the game's own switch turns off.
+        if (occasion == Ultima3Occasion.DoorUnlocked && session!.SoundOn)
+            amigaSound?.PlayEffect(Ultima3AmigaSound.UnlockedEffect);
     }
 
     /// <summary>Year, month and day, hour and minute, second and hundredth, as DOS returns them, twice over.</summary>
@@ -27,7 +39,11 @@ internal sealed partial class Ultima3Game
     private bool AdvanceJourney()
     {
         if (journey!.Advance(now))
+        {
+            if (amigaSound is not null && songs.Next(journey) is var (song, after))
+                amigaSound.PlaySong(song, after);
             return true;
+        }
         // A lost or won game stays on its last screen, as the original does.
         if (!journey.Session.HasQuit)
             return false;

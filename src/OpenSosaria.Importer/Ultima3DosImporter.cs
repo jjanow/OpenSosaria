@@ -23,7 +23,8 @@ public static class Ultima3DosImporter
     /// <summary>One file rebuilt from the module and compared with the player's copy.</summary>
     public sealed record FileVerification(string Name, int Length, bool ContainsOpaqueRanges);
 
-    public static void Import(string programDirectory, string moduleDirectory)
+    /// <param name="amigaDisk">An IPF or ADF image of the 1986 Amiga edition, for its art, music and effects.</param>
+    public static void Import(string programDirectory, string moduleDirectory, string? amigaDisk = null)
     {
         var inputs = ReadInputs(programDirectory, out var programs);
         var output = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -37,17 +38,24 @@ public static class Ultima3DosImporter
             output.Add(ProgramPath(key), value);
         output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, Version, InputIndex(), [.. blocks])));
         output.Add(PackPath, Json(Pack()));
-        output.Add(ManifestPath, Json(Manifest()));
+        if (amigaDisk is not null)
+            Ultima3AmigaPack.Export(amigaDisk, output);
+        output.Add(ManifestPath, Json(Manifest(amigaDisk is not null)));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
     /// <summary>Rebuilds every data file from the module and compares it, and the program data, with the player's files.</summary>
-    public static IReadOnlyList<FileVerification> Verify(string programDirectory, string moduleDirectory)
+    public static IReadOnlyList<FileVerification> Verify(string programDirectory, string moduleDirectory,
+        string? amigaDisk = null)
     {
         var inputs = ReadInputs(programDirectory, out var programs);
         var files = new RetailModuleFiles(moduleDirectory);
         var module = Load(moduleDirectory);
-        Require(files.ReadJson<ModuleManifest>(ManifestPath), Manifest(), "module manifest");
+        var hasAmiga = Ultima3AmigaPresentation.Load(moduleDirectory) is not null;
+        if (hasAmiga != amigaDisk is not null)
+            throw new InvalidDataException(hasAmiga ? "The module has an Amiga pack. Give the Amiga disk image as well." :
+                "The module has no Amiga pack.");
+        Require(files.ReadJson<ModuleManifest>(ManifestPath), Manifest(hasAmiga), "module manifest");
         Require(files.ReadJson<PackManifest>(PackPath), Pack(), "DOS pack");
         var source = files.ReadJson<SourceManifest>(SourcePath);
         Require(source, new SourceManifest("dos", Release, Adapter, Version, InputIndex(),
@@ -68,7 +76,8 @@ public static class Ultima3DosImporter
             if (!bytes.AsSpan().SequenceEqual(expected))
                 throw new InvalidDataException($"'{key}' differs from the player's program. Import the module again.");
         }
-        return [.. Ultima3DosFiles.All.Select(file => new FileVerification(file.Name, file.Length, file.Name == DungeonProgram))];
+        return [.. Ultima3DosFiles.All.Select(file => new FileVerification(file.Name, file.Length, file.Name == DungeonProgram)),
+            .. amigaDisk is null ? [] : Ultima3AmigaPack.Verify(amigaDisk, moduleDirectory)];
     }
 
     private static Dictionary<string, byte[]> ProgramData(Dictionary<string, byte[]> programs) => new()
@@ -81,13 +90,15 @@ public static class Ultima3DosImporter
 
     private static string ProgramPath(string key) => $"data/{key}.json";
 
-    private static ModuleManifest Manifest() => new(1, Profile, "ultima3", Profile, "en",
+    private static ModuleManifest Manifest(bool hasAmiga) => new(1, Profile, "ultima3", Profile, "en",
         [
             .. Resources(art: false),
             .. new[] { GameTextKey, GameTablesKey, StartupTextKey, TitleTablesKey }
                 .Select(key => new ResourceIndex(key, ProgramPath(key)))
         ],
-        [new Index(Ultima3DosFile.PackId, PackPath)], [new Index("rules", SourcePath)], Ultima3DosFile.PackId);
+        [new Index(Ultima3DosFile.PackId, PackPath), .. hasAmiga ? [Ultima3AmigaPack.PackIndex] : Array.Empty<Index>()],
+        [new Index("rules", SourcePath), .. hasAmiga ? [Ultima3AmigaPack.SourceIndex] : Array.Empty<Index>()],
+        Ultima3DosFile.PackId);
 
     private static PackManifest Pack() => new("rules", [.. Resources(art: true)], []);
 

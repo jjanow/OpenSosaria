@@ -17,18 +17,16 @@ internal interface IUltima3Keyboard
 /// </summary>
 internal sealed class Ultima3Journey
 {
-    // Measured times of what a player can see happen, in clocks of the 4.77 MHz PC.
-    private const int PassClocks = 201_300, PassWithoutWindClocks = 188_000, LoopClocks = 18;
+    private const int LoopClocks = 18;
     /// <summary>
     /// In a dungeon and on a plan the original looks thousands of times a second. Once a frame of the monitor is as good.
     /// </summary>
     private const int FrameOfMonitor = Ultima1DosAudio.ClockRate / 60;
-    private const int ViewClocks = 178_500, FrameClocks = 187_100, InvertClocks = 212_500, CharacterClocks = 1_030;
-    /// <summary>The original compares seconds of the clock, so a turn passes after four to five.</summary>
-    private const int IdleSeconds = 5;
     private const int FirstMemberTurn = 2;
     private readonly Ultima3Screen screen;
     private readonly Ultima3Hud hud;
+    private readonly Ultima3Pace pace;
+    private readonly Action<Ultima3Occasion>? notice;
     private readonly IUltima3Keyboard keyboard;
     private readonly Func<string, byte[]> picture;
     private readonly Action<long> spend;
@@ -38,26 +36,36 @@ internal sealed class Ultima3Journey
     private byte[]? pictured;
     private long idleAt;
     private int planTurn, memberTurn;
-    private bool waiting, reading, looked, drifted, pointerShown, planShown;
+    private bool waiting, reading, looked, drifted, pointerShown, planShown, pageShown, patterned;
 
     /// <param name="picture">Reads one of the original's pictures by its file name.</param>
     /// <param name="spend">Is told how many clocks the original needs for what was just done.</param>
     /// <param name="play">Sounds a cue. It keeps the program busy until it ends.</param>
+    /// <param name="amiga">The Amiga edition's art, or null for the DOS edition. It goes with the kind of screen.</param>
+    /// <param name="notice">Is told of occasions that have no sound in the DOS edition.</param>
     internal Ultima3Journey(Ultima3Session session, Ultima3Screen screen, Ultima3Text text, IUltima3Keyboard keyboard,
-        Func<string, byte[]> picture, Action<long> spend, Action<Ultima3SoundEvent> play)
+        Func<string, byte[]> picture, Action<long> spend, Action<Ultima3SoundEvent> play, Ultima3AmigaArt? amiga = null,
+        Action<Ultima3Occasion>? notice = null)
     {
         (Session, this.screen, this.keyboard, this.picture, this.spend, this.play) = (session, screen, keyboard, picture, spend, play);
-        hud = new(screen, text);
+        this.notice = notice;
+        (hud, pace) = amiga is null ? (new Ultima3Hud(screen, text), Ultima3Pace.Dos) :
+            (new Ultima3AmigaHud((Ultima3AmigaScreen)screen, amiga, text), Ultima3Pace.Amiga);
         hud.DrawFrame();
         hud.DrawWind((int)session.Wind);
         hud.DrawStatus(session.Party);
         hud.Print("\n");
-        spend(FrameClocks);
+        spend(pace.Frame);
         session.StartWorld();
         TakeEvents();
     }
 
     internal Ultima3Session Session { get; }
+    /// <summary>Everything the session reported has been shown.</summary>
+    internal bool CaughtUp => events.Count == 0;
+    internal bool PlanShown => planShown;
+    /// <summary>A picture is up, or a pattern has gone over the view as at a shrine and in the ending.</summary>
+    internal bool PictureShown => pictured is not null || patterned;
 
     /// <summary>Does the next piece of work. False when the session has ended.</summary>
     internal bool Advance(long now)
@@ -90,13 +98,13 @@ internal sealed class Ultima3Journey
             memberTurn = FirstMemberTurn;
     }
 
-    private static long IdleEnd(long now) => now / Ultima1DosAudio.ClockRate + IdleSeconds;
+    private long IdleEnd(long now) => now / pace.IdleUnit + pace.IdleUnits;
 
     /// <summary>One turn of the loop that waits for a command or at a pause.</summary>
     private void LookInLoop(long now)
     {
         var command = Session.Waiting == Ultima3Wait.Command;
-        if (command && looked && now / Ultima1DosAudio.ClockRate >= idleAt)
+        if (command && looked && now / pace.IdleUnit >= idleAt)
         {
             ShowMember();
             Press(Ultima3Session.IdleKey);
@@ -147,16 +155,19 @@ internal sealed class Ultima3Journey
         var found = keyboard.HasKey();
         if (planShown)
             return found;
-        if (Session.Place == Ultima3Place.Dungeon)
+        // Nothing moves in a dungeon or behind the page about a character.
+        if (pageShown || Session.Place == Ultima3Place.Dungeon)
         {
             spend(FrameOfMonitor);
             return found;
         }
         var windy = Session.Place is not (Ultima3Place.Combat or Ultima3Place.Shrine);
-        spend(windy ? PassClocks : PassWithoutWindClocks);
+        spend(windy ? pace.Pass : pace.PassWithoutWind);
         Session.TurnWind();
         if (windy)
             hud.DrawWind((int)Session.Wind);
+        if (screen.Tiles is Ultima3AmigaTiles tiles)
+            tiles.Windy = Session.Wind != Ultima3Wind.Calm;
         screen.Tiles.Step();
         hud.DrawView(BlinkMember(pictured ?? Session.View));
         return found;
@@ -226,7 +237,7 @@ internal sealed class Ultima3Journey
                     hud.Type(print.Text);
                 else
                     hud.Print(print.Text);
-                spend(print.Text.Length * CharacterClocks);
+                spend(print.Text.Length * pace.Character);
                 break;
             case Ultima3BlankEvent blank:
                 hud.Type(new string(' ', blank.Count) + new string('\b', blank.Count));
@@ -245,6 +256,7 @@ internal sealed class Ultima3Journey
                 break;
             case Ultima3FlashMemberEvent flash:
                 hud.InvertBox(flash.Member);
+                spend(pace.Flash);
                 break;
             case Ultima3MarkMemberEvent mark:
                 hud.InvertMark(mark.Member);
@@ -253,7 +265,7 @@ internal sealed class Ultima3Journey
                 spend((long)delay.LoopCount * LoopClocks);
                 break;
             case Ultima3ViewEvent drawn:
-                pictured = null;
+                (pictured, patterned) = (null, false);
                 ShowTiles(drawn.Tiles);
                 break;
             case Ultima3PictureEvent shown:
@@ -279,15 +291,23 @@ internal sealed class Ultima3Journey
                 break;
             case Ultima3InvertViewEvent:
                 hud.InvertView();
-                spend(InvertClocks);
+                spend(pace.Invert);
                 break;
             case Ultima3ViewPatternEvent pattern:
                 hud.CombineView(pattern.Even, pattern.Odd);
-                spend(InvertClocks);
+                patterned = true;
+                spend(pace.Invert);
                 break;
             case Ultima3FrameEvent:
                 hud.DrawFrame();
-                spend(FrameClocks);
+                spend(pace.Frame);
+                break;
+            case Ultima3OccasionEvent occasion:
+                notice?.Invoke(occasion.Occasion);
+                break;
+            case Ultima3CharacterPageEvent page:
+                (hud as Ultima3AmigaHud)?.ShowPage(page.Member);
+                pageShown = page.Member is not null;
                 break;
             case Ultima3ForgetKeysEvent:
                 keyboard.Forget();
@@ -298,6 +318,6 @@ internal sealed class Ultima3Journey
     private void ShowTiles(IReadOnlyList<byte> tiles)
     {
         hud.DrawView(tiles);
-        spend(ViewClocks);
+        spend(pace.View);
     }
 }

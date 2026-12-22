@@ -96,6 +96,7 @@ ESC RETURNS TO THE MENU.</value></data>
   <data name="ultima3-capitals" xml:space="preserve"><value>Shift</value></data>
   <data name="ultima3-options" xml:space="preserve"><value>Options</value></data>
   <data name="ultima3-sound" xml:space="preserve"><value>Sound: {0}</value></data>
+  <data name="ultima3-music" xml:space="preserve"><value>Music: {0}</value></data>
   <data name="ultima3-quit" xml:space="preserve"><value>Quit</value></data>
   <data name="ultima3-help-keyboard" xml:space="preserve"><value>Type the keys the game asks for, or click them below. {0}: options.</value></data>
   <data name="ultima3-help-pad" xml:space="preserve"><value>D-pad: choose. {0}: press. {1}: erase. {2}: options.</value></data>

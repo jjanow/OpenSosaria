@@ -349,7 +349,7 @@ public class Ultima3BattleTests
             expected.Next(1);
         const BindingFlags any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         typeof(Ultima3Session).GetProperty(nameof(Ultima3Session.SoundOn), any)!.SetValue(game.Session, on);
-        typeof(Ultima3Session).GetMethod("Sound", any)!.Invoke(game.Session, [step, (ushort)0]);
+        typeof(Ultima3Session).GetMethod("Sound", any)!.Invoke(game.Session, [step, (ushort)0, Ultima3Occasion.AsCue]);
         Assert.Equal(expected.Snapshot(), game.Session.Random.Snapshot());
         Assert.Equal(on ? 1 : 0, game.Session.TakeEvents().Count);
     }

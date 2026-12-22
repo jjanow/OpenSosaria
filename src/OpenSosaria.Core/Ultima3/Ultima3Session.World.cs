@@ -197,11 +197,11 @@ public sealed partial class Ultima3Session
         DrawView();
         Report(new Ultima3InvertViewEvent());
         (X, Y) = rules.MoonGate(map.Felucca);
-        Sound(Transition, gateTone);
+        Sound(Transition, gateTone, Ultima3Occasion.MoonGate);
         Report(new Ultima3InvertViewEvent());
         DrawView();
         Report(new Ultima3InvertViewEvent());
-        Sound(Transition, gateTone);
+        Sound(Transition, gateTone, Ultima3Occasion.MoonGate);
         Report(new Ultima3InvertViewEvent());
     }
 

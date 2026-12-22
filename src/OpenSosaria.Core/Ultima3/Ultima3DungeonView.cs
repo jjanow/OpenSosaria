@@ -15,22 +15,37 @@ public enum Ultima3DungeonShapeKind
 public readonly record struct Ultima3DungeonShape(Ultima3DungeonShapeKind Kind, int X1, int Y1, int X2, int Y2);
 
 /// <summary>
+/// One thing in sight, in the order they are drawn: a wall or door by its entry in the table of walls, or a ladder or
+/// chest. An edition with walls of its own draws those from the entries. The shapes of each are the DOS edition's.
+/// </summary>
+public readonly record struct Ultima3DungeonSight(int? Wall, int FirstShape, int ShapeCount);
+
+/// <summary>
 /// What a lit party sees in a dungeon, as marks to be drawn in order over a black view. See
 /// docs/re/ultima3/dungeon-view.md.
 /// </summary>
 public sealed record Ultima3DungeonView(IReadOnlyList<Ultima3DungeonShape> Shapes)
 {
+    public IReadOnlyList<Ultima3DungeonSight> Sights { get; init; } = [];
+    /// <summary>0 north, 1 east, 2 south, 3 west.</summary>
+    public int Facing { get; init; }
+
     /// <summary>Sets every pixel in the original's order: true for colour 3, false for colour 0.</summary>
     public void Paint(Action<int, int, bool> set)
     {
-        foreach (var shape in Shapes)
-        {
-            if (shape.Kind == Ultima3DungeonShapeKind.Line)
-                PaintLine(shape, set);
-            else
-                for (var y = shape.Y1; y < shape.Y2; y++)
-                    set(shape.X1, y, shape.Kind == Ultima3DungeonShapeKind.Column);
-        }
+        for (var index = 0; index < Shapes.Count; index++)
+            Paint(index, set);
+    }
+
+    /// <summary>Sets the pixels of one shape.</summary>
+    public void Paint(int index, Action<int, int, bool> set)
+    {
+        var shape = Shapes[index];
+        if (shape.Kind == Ultima3DungeonShapeKind.Line)
+            PaintLine(shape, set);
+        else
+            for (var y = shape.Y1; y < shape.Y2; y++)
+                set(shape.X1, y, shape.Kind == Ultima3DungeonShapeKind.Column);
     }
 
     private static void PaintLine(Ultima3DungeonShape line, Action<int, int, bool> set)
@@ -58,6 +73,45 @@ public sealed record Ultima3DungeonView(IReadOnlyList<Ultima3DungeonShape> Shape
 public sealed record Ultima3DungeonViewEvent(Ultima3DungeonView? View) : Ultima3Event;
 /// <summary>The level (0 to 7) and the facing (0 north, 1 east, 2 south, 3 west) are written in the frame.</summary>
 public sealed record Ultima3DungeonHeaderEvent(int Level, int Facing) : Ultima3Event;
+/// <summary>The columns of one wall, from eight bytes of the table that every edition has in the same form.</summary>
+public static class Ultima3DungeonWall
+{
+    public const int Length = 8;
+
+    /// <summary>
+    /// The top falls by one row each time the first counter runs out and the foot rises by one each time the second
+    /// does. Columns two pixels apart run both counters twice. The foot is not part of the column.
+    /// </summary>
+    public static IReadOnlyList<(int X, int Top, int Foot)> Columns(ReadOnlySpan<byte> row, int shift)
+    {
+        var columns = new List<(int, int, int)>();
+        var x = row[0] + shift;
+        int top = row[1], foot = row[2];
+        var step = (sbyte)row[3];
+        int topLeft = row[4], footLeft = row[5];
+        for (var left = (int)row[6]; ; )
+        {
+            columns.Add((x, top, foot));
+            if (--left == 0)
+                return columns;
+            x += step;
+            for (var i = step == 1 ? 1 : 2; i > 0; i--)
+            {
+                if (--topLeft == 0)
+                {
+                    topLeft = row[4];
+                    top++;
+                }
+                if (--footLeft == 0)
+                {
+                    footLeft = row[5];
+                    foot--;
+                }
+            }
+        }
+    }
+}
+
 /// <summary>The geometry of the dungeon view, from the tables of DUNGEON.DAT.</summary>
 internal sealed class Ultima3DungeonArt
 {
@@ -97,9 +151,10 @@ internal sealed class Ultima3DungeonArt
     internal Ultima3DungeonView View(Ultima3Dungeon dungeon, int level, int x, int y, int facing)
     {
         var shapes = new List<Ultima3DungeonShape>();
+        var sights = new List<Ultima3DungeonSight>();
         var here = Look(0);
         if (here == Sight.Blocked)
-            return new(shapes);
+            return Seen();
         if (here == Sight.Open)
             foreach (var row in sides)
                 LookAlong(row);
@@ -119,7 +174,16 @@ internal sealed class Ultima3DungeonArt
                 Look(ahead[i + 2][0]);
             }
         }
-        return new(shapes);
+        return Seen();
+
+        Ultima3DungeonView Seen() => new(shapes) { Sights = sights, Facing = facing };
+
+        void Add(int? wall, Action draw)
+        {
+            var first = shapes.Count;
+            draw();
+            sights.Add(new(wall, first, shapes.Count - first));
+        }
 
         void LookAlong(byte[] row)
         {
@@ -136,20 +200,20 @@ internal sealed class Ultima3DungeonArt
             var content = dungeon[level, x + right, y + down];
             if (content >= Wall)
             {
-                AddWall(shapes, cell, facing);
+                Add(cell, () => AddWall(shapes, cell, facing));
                 if (content < Door)
                     return Sight.Blocked;
-                AddWall(shapes, cell + DoorShapes, facing);
+                Add(cell + DoorShapes, () => AddWall(shapes, cell + DoorShapes, facing));
                 return cell == 0 ? Sight.InDoor : Sight.Blocked;
             }
             if (cell < FurnishedCells)
             {
                 if ((content & LadderUp) != 0)
-                    AddLadder(shapes, cell, down: false);
+                    Add(null, () => AddLadder(shapes, cell, down: false));
                 if ((content & LadderDown) != 0)
-                    AddLadder(shapes, cell, down: true);
+                    Add(null, () => AddLadder(shapes, cell, down: true));
                 if ((content & Chest) != 0)
-                    AddChest(shapes, cell);
+                    Add(null, () => AddChest(shapes, cell));
             }
             return Sight.Open;
         }
@@ -158,38 +222,15 @@ internal sealed class Ultima3DungeonArt
     private enum Sight { Open, Blocked, InDoor }
 
     /// <summary>
-    /// A wall is a run of columns. Its top falls by one row each time the first counter runs out and its foot rises by
-    /// one each time the second does, so that a side wall narrows with distance. A facing east or west starts one
+    /// A wall is a run of columns that narrows with distance where it is seen from the side. A facing east or west starts one
     /// pixel further on, which makes the walls change as the party turns.
     /// </summary>
     private void AddWall(List<Ultima3DungeonShape> shapes, int entry, int facing)
     {
         var row = data.AsSpan(WallStart + entry * WallLength, WallLength);
-        var x = row[0] + (facing & 1);
-        int top = row[1], foot = row[2];
-        var step = (sbyte)row[3];
-        int topLeft = row[4], footLeft = row[5];
         var kind = entry == DoorShapes ? Ultima3DungeonShapeKind.Opening : Ultima3DungeonShapeKind.Column;
-        for (var columns = (int)row[6]; ; )
-        {
+        foreach (var (x, top, foot) in Ultima3DungeonWall.Columns(row, facing & 1))
             shapes.Add(new(kind, Origin + x, Origin + top, Origin + x, Origin + foot));
-            if (--columns == 0)
-                return;
-            x += step;
-            for (var i = step == 1 ? 1 : 2; i > 0; i--)
-            {
-                if (--topLeft == 0)
-                {
-                    topLeft = row[4];
-                    top++;
-                }
-                if (--footLeft == 0)
-                {
-                    footLeft = row[5];
-                    foot--;
-                }
-            }
-        }
     }
 
     /// <summary>A ladder down is the ladder up turned over. Each has two rails, drawn twice, and two rungs.</summary>

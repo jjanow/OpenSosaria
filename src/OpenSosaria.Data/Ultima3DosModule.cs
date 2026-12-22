@@ -77,8 +77,13 @@ public sealed class Ultima3DosModule
     /// The game session over a player's files. The sixteen seed bytes are the date and time words, taken twice, that
     /// the program reads from DOS.
     /// </summary>
-    public Ultima3Session CreateSession(IUltima3Files files, ReadOnlySpan<byte> seed) =>
-        new(files, GameText(), new Ultima3Random(seed), Rules());
+    /// <param name="forAmiga">Also reports what the Amiga's presentation shows and plays and the DOS one does not.</param>
+    public Ultima3Session CreateSession(IUltima3Files files, ReadOnlySpan<byte> seed, bool forAmiga = false) =>
+        new(files, GameText(), new Ultima3Random(seed), Rules())
+        {
+            ReportsOccasions = forAmiga,
+            ShowsCharacterPages = forAmiga
+        };
 
     private byte[] Pixels(string name)
     {

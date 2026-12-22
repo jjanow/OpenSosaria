@@ -239,12 +239,19 @@ public sealed partial class Ultima3Session
             await ShowStats(player - 1);
     }
 
-    /// <summary>Lists a character a line at a time. Escape ends the list.</summary>
+    /// <summary>Lists a character a line at a time, or shows the page about them. Escape ends the list.</summary>
     private async Task ShowStats(int index)
     {
         var member = Party.Members[index];
         Report(new Ultima3MarkMemberEvent(index));
-        await ListStats(member);
+        if (ShowsCharacterPages)
+        {
+            Report(new Ultima3CharacterPageEvent(new(member.Record)));
+            await ReadKey(Ultima3Wait.AnyKey);
+            Report(new Ultima3CharacterPageEvent(null));
+        }
+        else
+            await ListStats(member);
         Report(new Ultima3MarkMemberEvent(index));
     }
 

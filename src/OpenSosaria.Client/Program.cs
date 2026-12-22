@@ -5,6 +5,7 @@ namespace OpenSosaria.Client;
 
 /// <summary>Automatic uses the PC-9801 pack when the module holds it and Sierra DOS otherwise.</summary>
 internal enum Ultima2PresentationChoice { Automatic, Dos, Pc98 }
+internal enum Ultima3PresentationChoice { Automatic, Dos, Amiga }
 
 internal static class Program
 {
@@ -66,12 +67,17 @@ internal static class Program
             }
         }
 
-        if (args is ["--preview-ultima3", var ultima3Module, var ultima3Player] &&
+        if (args is ["--preview-ultima3", var ultima3Module, var ultima3Player, ..] &&
+            TryReadUltima3Options(args.AsSpan(3), out var ultima3Presentation) &&
             !string.IsNullOrWhiteSpace(ultima3Module) && !string.IsNullOrWhiteSpace(ultima3Player))
         {
             try
             {
-                using var game = new Ultima3Game(Ultima3DosModule.Load(ultima3Module), ultima3Player);
+                var amiga = ultima3Presentation == Ultima3PresentationChoice.Dos ? null :
+                    Ultima3AmigaPresentation.Load(ultima3Module);
+                if (amiga is null && ultima3Presentation == Ultima3PresentationChoice.Amiga)
+                    throw new InvalidDataException("The module has no Amiga presentation. Import it again with --amiga-disk.");
+                using var game = new Ultima3Game(Ultima3DosModule.Load(ultima3Module), ultima3Player, amiga);
                 game.Run();
                 return 0;
             }
@@ -138,8 +144,19 @@ internal static class Program
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
             "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] " +
             "[--dos-presentation | --pc98-presentation] [--pc98-font <file>] | " +
-            "--preview-ultima3 <module-directory> <player-directory>]");
+            "--preview-ultima3 <module-directory> <player-directory> [--dos-presentation | --amiga-presentation]]");
         return 2;
+    }
+
+    internal static bool TryReadUltima3Options(ReadOnlySpan<string> options, out Ultima3PresentationChoice presentation)
+    {
+        presentation = options switch
+        {
+            ["--dos-presentation"] => Ultima3PresentationChoice.Dos,
+            ["--amiga-presentation"] => Ultima3PresentationChoice.Amiga,
+            _ => Ultima3PresentationChoice.Automatic
+        };
+        return options.IsEmpty || options.Length == 1 && presentation != Ultima3PresentationChoice.Automatic;
     }
 
     internal static bool TryReadUltima2Options(ReadOnlySpan<string> options,

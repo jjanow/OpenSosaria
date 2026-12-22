@@ -102,7 +102,7 @@ public sealed partial class Ultima3Session
         if (!IsDeft(member))
             return false;
         Print(text["trap-evaded"]);
-        Sound(Escaped);
+        Sound(Escaped, occasion: Ultima3Occasion.TrapEvaded);
         return true;
     }
 
@@ -195,7 +195,7 @@ public sealed partial class Ultima3Session
             if (map.CreatureTiles[slot] == Guard)
                 map.CreatureFlags[slot] = Ultima3Map.Hostile;
         Print(text["watch-out"]);
-        Sound(Escaped);
+        Sound(Escaped, occasion: Ultima3Occasion.Alarm);
     }
 
     /// <summary>The letters of a shop's sign, which are also its counter.</summary>

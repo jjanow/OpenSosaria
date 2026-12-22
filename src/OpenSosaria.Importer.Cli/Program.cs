@@ -15,23 +15,27 @@ internal static class Program
             Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
             Console.WriteLine("  import-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <empty-module-directory> [--pc98-program-directory <directory>]");
             Console.WriteLine("  verify-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <module-directory> [--pc98-program-directory <directory>]");
-            Console.WriteLine("  import-ultima3 <program-directory> <empty-module-directory>");
-            Console.WriteLine("  verify-ultima3 <program-directory> <module-directory>");
+            Console.WriteLine("  import-ultima3 <program-directory> <empty-module-directory> [--amiga-disk <image.ipf|image.adf>]");
+            Console.WriteLine("  verify-ultima3 <program-directory> <module-directory> [--amiga-disk <image.ipf|image.adf>]");
             return 0;
         }
 
         try
         {
-            if (args is ["import-ultima3", var ultima3Files, var ultima3Output])
+            if (args is ["import-ultima3" or "verify-ultima3", var ultima3Files, var ultima3Module, ..] &&
+                (args.Length == 3 || args is [_, _, _, "--amiga-disk", _]))
             {
-                Ultima3DosImporter.Import(ultima3Files, ultima3Output);
-                Console.WriteLine($"Imported retail Ultima III DOS files into '{ultima3Output}'.");
-                return 0;
-            }
-            if (args is ["verify-ultima3", var ultima3Originals, var ultima3Module])
-            {
-                foreach (var file in Ultima3DosImporter.Verify(ultima3Originals, ultima3Module))
-                    PrintBlock("rules", file.Name.ToLowerInvariant(), file.Length, file.ContainsOpaqueRanges);
+                var amiga = args.Length == 5 ? args[4] : null;
+                if (args[0] == "import-ultima3")
+                {
+                    Ultima3DosImporter.Import(ultima3Files, ultima3Module, amiga);
+                    Console.WriteLine($"Imported retail Ultima III DOS files into '{ultima3Module}'.");
+                }
+                else
+                {
+                    foreach (var file in Ultima3DosImporter.Verify(ultima3Files, ultima3Module, amiga))
+                        PrintBlock("rules", file.Name.ToLowerInvariant(), file.Length, file.ContainsOpaqueRanges);
+                }
                 return 0;
             }
 

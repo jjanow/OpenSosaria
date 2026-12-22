@@ -67,7 +67,7 @@ public sealed partial class Ultima3Session
                 return;
         }
         if (await ChooseSpell(caster, clerical) is { } spell && !await PerformSpell(member, spell))
-            Decline("spell-failed", Escaped);
+            Decline("spell-failed", Escaped, Ultima3Occasion.SpellFailed);
         ReportStatus();
     }
 
@@ -209,9 +209,9 @@ public sealed partial class Ultima3Session
 
     private void ShowSpell(byte number)
     {
-        Sound(Buzz, number);
+        Sound(Buzz, number, Ultima3Occasion.Spell);
         Report(new Ultima3InvertViewEvent());
-        Sound(Transition, Tone((byte)(number & 15 | 0x60), 0x30));
+        Sound(Transition, Tone((byte)(number & 15 | 0x60), 0x30), Ultima3Occasion.Spell);
         Report(new Ultima3InvertViewEvent());
     }
 
@@ -242,7 +242,7 @@ public sealed partial class Ultima3Session
         var target = Shoot(Field.Members[member], dx, dy, SpellMark);
         if (target < 0)
             return false;
-        Sound(Blast);
+        Sound(Blast, occasion: Ultima3Occasion.SpellHit);
         WoundCreature(target, Party.Members[member], damage);
         return true;
     }
@@ -258,7 +258,7 @@ public sealed partial class Ultima3Session
             if (sparesSome && (Random.Next(ByteRange) & 3) == 0 || Field.Creatures[i].HitPoints == 0)
                 continue;
             ShowMark(Field.Creatures[i].X, Field.Creatures[i].Y, SpellMark);
-            Sound(Blast);
+            Sound(Blast, occasion: Ultima3Occasion.SpellHit);
             DrawField();
             WoundCreature(i, caster, damage);
         }
@@ -277,7 +277,7 @@ public sealed partial class Ultima3Session
                 continue;
             creature.HitPoints = 5;
             ShowMark(creature.X, creature.Y, SpellMark);
-            Sound(Blast);
+            Sound(Blast, occasion: Ultima3Occasion.SpellHit);
             DrawField();
         }
         return true;
@@ -441,9 +441,9 @@ public sealed partial class Ultima3Session
     }
 
     /// <summary>Unlike <see cref="Refuse"/>, this keeps the keys typed ahead.</summary>
-    private void Decline(string message, byte cue)
+    private void Decline(string message, byte cue, Ultima3Occasion occasion = Ultima3Occasion.AsCue)
     {
         Print(text[message]);
-        Sound(cue);
+        Sound(cue, occasion: occasion);
     }
 }

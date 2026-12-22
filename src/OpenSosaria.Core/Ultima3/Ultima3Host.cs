@@ -26,7 +26,8 @@ public sealed record Ultima3BlankEvent(int Count) : Ultima3Event;
 /// A sound, by the number the DOS edition passes to its speaker dispatcher (0xF4 to 0xFF). Three cues also take the
 /// word the caller leaves for them: 0xFD and 0xFC in BX, 0xF5 in DX.
 /// </summary>
-public sealed record Ultima3SoundEvent(byte Cue, ushort Argument = 0) : Ultima3Event;
+public sealed record Ultima3SoundEvent(byte Cue, ushort Argument = 0,
+    Ultima3Occasion Occasion = Ultima3Occasion.AsCue) : Ultima3Event;
 /// <summary>The status boxes are drawn again from the party as it was at that moment.</summary>
 public sealed record Ultima3StatusEvent(Ultima3Party Party) : Ultima3Event;
 /// <summary>The phases of the moons are written in the frame.</summary>
@@ -69,6 +70,13 @@ public sealed partial class Ultima3Session
     /// program can be compared. See docs/differences.
     /// </summary>
     internal bool PlaysAsProgram { get; init; }
+    /// <summary>Reports what only other editions have a sound or a song for.</summary>
+    public bool ReportsOccasions { get; init; }
+    /// <summary>
+    /// Ztats shows a page about the character until a key is pressed, as the Amiga edition does, and not a list a line
+    /// at a time. It changes nothing in the game.
+    /// </summary>
+    public bool ShowsCharacterPages { get; init; }
     internal Ultima3Random Random { get; }
     public Ultima3Party Party { get; }
     public Ultima3Wait Waiting { get; private set; }
@@ -119,12 +127,18 @@ public sealed partial class Ultima3Session
     private void Write(string value) => Report(new Ultima3TextEvent(value, OneByOne: true));
 
     /// <summary>Reports a sound unless the player turned them off. Some use up random numbers; see <see cref="DrawNoise"/>.</summary>
-    private void Sound(byte cue, ushort argument = 0)
+    private void Sound(byte cue, ushort argument = 0, Ultima3Occasion occasion = Ultima3Occasion.AsCue)
     {
         if (!SoundOn)
             return;
-        Report(new Ultima3SoundEvent(cue, argument));
+        Report(new Ultima3SoundEvent(cue, argument, occasion));
         DrawNoise(cue, argument);
+    }
+
+    private void ReportOccasion(Ultima3Occasion occasion)
+    {
+        if (ReportsOccasions)
+            Report(new Ultima3OccasionEvent(occasion));
     }
 
     private void ThrowIfFailed()

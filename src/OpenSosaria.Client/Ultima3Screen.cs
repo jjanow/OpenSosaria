@@ -6,9 +6,9 @@ namespace OpenSosaria.Client;
 
 /// <summary>
 /// The 320 by 200 CGA screen the DOS programs draw on, one colour index a pixel. What is drawn stays until something
-/// is drawn over it, as in the card's memory.
+/// is drawn over it, as in the card's memory. <see cref="Ultima3AmigaScreen"/> is the same for the Amiga.
 /// </summary>
-internal sealed class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
+internal class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
 {
     internal const int Width = 320, Height = 200, CellSize = 8;
     private const int PixelsPerByte = 4;
@@ -17,6 +17,13 @@ internal sealed class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
 
     internal ReadOnlySpan<byte> Pixels => pixels;
     internal Ultima3Tiles Tiles { get; } = tiles;
+    /// <summary>The colours of the indices as red, green and blue bytes: CGA palette 1 at low intensity on black.</summary>
+    internal virtual IReadOnlyList<(byte Red, byte Green, byte Blue)> Palette { get; } =
+        [(0, 0, 0), (0, 170, 170), (170, 0, 170), (170, 170, 170)];
+    /// <summary>The first row of the eleven by eleven view.</summary>
+    internal virtual int ViewTop => 8;
+    /// <summary>The index in which every bit is set.</summary>
+    protected virtual byte Highest => White;
 
     internal void Clear() => Array.Clear(pixels);
 
@@ -28,11 +35,11 @@ internal sealed class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
 
     internal void Set(int x, int y, byte color) => pixels[y * Width + x] = color;
 
-    internal void Character(int column, int row, byte character) =>
+    internal virtual void Character(int column, int row, byte character) =>
         Draw(font, character % 128, CellSize, column * CellSize, row * CellSize);
 
     /// <summary>A cell of the patterned frame: every second pixel in colour 2.</summary>
-    internal void FrameCell(int column, int row)
+    internal virtual void FrameCell(int column, int row)
     {
         for (var y = 0; y < CellSize; y++)
         for (var x = 0; x < CellSize; x++)
@@ -43,23 +50,25 @@ internal sealed class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
     private const byte TextColour = 3;
 
     /// <summary>A diamond seven pixels across, in the text's colour.</summary>
-    internal void DiamondCell(int column, int row)
+    internal virtual void DiamondCell(int column, int row) => Diamond(column, row, TextColour);
+
+    protected void Diamond(int column, int row, byte color)
     {
         const int centre = 3;
         for (var y = 0; y < CellSize; y++)
         for (var x = 0; x < CellSize; x++)
             Set(column * CellSize + x, row * CellSize + y,
-                Math.Abs(x - centre) + Math.Abs(y - centre) <= centre ? TextColour : (byte)0);
+                Math.Abs(x - centre) + Math.Abs(y - centre) <= centre ? color : (byte)0);
     }
 
-    internal void DrawTiles(IReadOnlyList<byte> numbers, int across, int left, int top)
+    internal virtual void DrawTiles(IReadOnlyList<byte> numbers, int across, int left, int top)
     {
         for (var index = 0; index < numbers.Count; index++)
             Draw(Tiles.Pixels, numbers[index] % Ultima3Tiles.Count, Ultima3Tiles.Size,
                 left + index % across * Ultima3Tiles.Size, top + index / across * Ultima3Tiles.Size);
     }
 
-    private void Draw(byte[] pictures, int number, int size, int left, int top)
+    protected void Draw(byte[] pictures, int number, int size, int left, int top)
     {
         for (var y = 0; y < size; y++)
             pictures.AsSpan((number * size + y) * size, size).CopyTo(pixels.AsSpan((top + y) * Width + left));
@@ -87,11 +96,11 @@ internal sealed class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
     {
         for (var row = 0; row < height; row++)
             foreach (ref var pixel in pixels.AsSpan((top + row) * Width + left, width))
-                pixel ^= White;
+                pixel ^= Highest;
     }
 
     /// <summary>Changes a block by exclusive or with one byte of memory for even places across and one for odd.</summary>
-    internal void Combine(int left, int top, int width, int height, byte even, byte odd)
+    internal virtual void Combine(int left, int top, int width, int height, byte even, byte odd)
     {
         for (var y = top; y < top + height; y++)
         for (var x = left; x < left + width; x++)
@@ -111,7 +120,7 @@ internal sealed class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
     }
 
     /// <summary>Writes the cells the startup program has drawn. The rest keep the title picture.</summary>
-    internal void Write(Ultima3TextScreen text)
+    internal virtual void Write(Ultima3TextScreen text)
     {
         for (var row = 0; row < Ultima3TextScreen.Rows; row++)
         for (var column = 0; column < Ultima3TextScreen.Columns; column++)
@@ -126,7 +135,7 @@ internal sealed class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
 }
 
 /// <summary>The 80 tile pictures, and the changes that the programs make to them to animate the view.</summary>
-internal sealed class Ultima3Tiles
+internal class Ultima3Tiles
 {
     internal const int Count = 80, Size = 16;
     private const int TileLength = Size * Size;
@@ -149,7 +158,7 @@ internal sealed class Ultima3Tiles
     internal byte[] Pixels { get; }
 
     /// <summary>One pass of the animation, which the programs make each time they draw the view while waiting.</summary>
-    internal void Step()
+    internal virtual void Step()
     {
         for (var index = 0; index < flowing.Length; index++)
             if (Due(ref flowCounts[index], flowing[index].Steps))
@@ -168,7 +177,7 @@ internal sealed class Ultima3Tiles
         Exchange(whirlpool * TileLength, secondWhirlpool * TileLength, TileLength);
     }
 
-    private static bool Due(ref int count, int steps)
+    protected static bool Due(ref int count, int steps)
     {
         if (--count > 0)
             return false;

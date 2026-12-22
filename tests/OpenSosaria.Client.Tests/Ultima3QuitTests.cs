@@ -54,6 +54,48 @@ public sealed class Ultima3QuitTests
             name => module.OriginalFile(name)!, _ => { }, _ => { });
     }
 
+    /// <summary>The Amiga's songs: Sosaria's, the plan's with Sosaria's after it, and Sosaria's again.</summary>
+    [Fact]
+    public void TheAmigaSongsFollowTheGameAndNothingMovesBehindThePage()
+    {
+        var directory = Environment.GetEnvironmentVariable("OPENSOSARIA_U3_AMIGA_MODULE");
+        if (directory is null)
+            return;
+        var module = Ultima3DosModule.Load(directory);
+        var (art, _) = Ultima3AmigaPresentation.Load(directory)!.Value;
+        var files = new Files(module, gems: 1);
+        var screen = new Ultima3AmigaScreen(art, () => 0);
+        new Ultima3AmigaTitle(screen, art, () => false).Finish();
+        var keys = new Keys();
+        var journey = new Ultima3Journey(module.CreateSession(files, new byte[16], forAmiga: true), screen, module.GameText(), keys,
+            name => module.OriginalFile(name)!, _ => { }, _ => { }, art);
+        var songs = new Ultima3AmigaSongs();
+        Assert.Equal([(1, 1)], Play());
+        Assert.Equal([(10, 1)], Play(0x1950, 0x0231));
+        Assert.Equal([(1, 1)], Play(Space));
+        Play(0x2C5A, 0x0231);
+        var page = screen.Pixels.ToArray();
+        Play();
+        Assert.Equal(page, screen.Pixels.ToArray());
+        Play(Space);
+        Assert.NotEqual(page, screen.Pixels.ToArray());
+
+        List<(int, int)> Play(params ushort[] typed)
+        {
+            foreach (var key in typed)
+                keys.Left.Enqueue(key);
+            var asked = new List<(int, int)>();
+            for (var step = 0; step < 60; step++)
+            {
+                journey.Advance(0);
+                if (songs.Next(journey) is { } song)
+                    asked.Add(song);
+            }
+            Assert.Empty(keys.Left);
+            return asked;
+        }
+    }
+
     private sealed class Keys(params ushort[] keys) : IUltima3Keyboard
     {
         public Queue<ushort> Left { get; } = new(keys);
@@ -67,7 +109,7 @@ public sealed class Ultima3QuitTests
         private readonly Ultima3DosModule module;
         private readonly Dictionary<string, byte[]> saved = [];
 
-        internal Files(Ultima3DosModule module)
+        internal Files(Ultima3DosModule module, byte gems = 0)
         {
             const byte east = 44, south = 20;
             this.module = module;
@@ -75,6 +117,7 @@ public sealed class Ultima3QuitTests
             (party[0], party[7], party[8], party[9], party[10]) = (63, 1, east, south, 1);
             party[18] = (byte)'A';
             party[18 + 0x11] = (byte)'G';
+            party[18 + 0x25] = gems;
             (party[18 + 0x1A], party[18 + 0x1B], party[18 + 0x21], party[18 + 0x22]) = (0x99, 0x01, 0x99, 0x01);
             saved["PARTY.ULT"] = party;
             // One foe-free map, so that nothing keeps the party from quitting.

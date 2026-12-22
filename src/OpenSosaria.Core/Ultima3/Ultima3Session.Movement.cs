@@ -45,13 +45,13 @@ public sealed partial class Ultima3Session
             case >= firstCreature or WaterTile or MountainTile:
                 return false;
         }
-        Sound(Step);
+        Sound(Step, occasion: Party.Transport == Ultima3Transport.Horse ? Ultima3Occasion.Horse : Ultima3Occasion.AsCue);
         Report(new Ultima3DelayEvent(stepPause));
-        Sound(Step);
+        Sound(Step, occasion: Ultima3Occasion.Continued);
         if (Party.Transport == Ultima3Transport.Horse)
         {
             Report(new Ultima3DelayEvent(stepPause));
-            Sound(Step);
+            Sound(Step, occasion: Ultima3Occasion.Continued);
         }
         return true;
     }

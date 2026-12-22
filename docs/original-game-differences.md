@@ -6,6 +6,12 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-22, Ultima III Amiga presentation.** Origin's 1986 Amiga edition has its own texts in places, menus and windows for the
+  mouse, and a party program built from them. OpenSosaria shows the Amiga's graphics, title, character page, music and
+  effects with the rules, texts, menus and party program of the DOS edition. Shrines and the ending show the DOS
+  edition's sequence in the Amiga's graphics, because that part of the Amiga disk is encrypted. The pace is worked out from the
+  program and not measured on an Amiga. A module imported with the Amiga disk uses this presentation;
+  `--dos-presentation` selects the DOS one.
 - **2026-12-22, Ultima III chest traps.** In Origin's 1987 DOS edition poison and gas each come about once in 500 traps, and a
   bomb leaves the chest's contents whole. In OpenSosaria 3 traps in 16 are poison, 3 gas, 9 acid and 1 a bomb, and a bomb destroys the
   contents, as the Book of Play says. These rules are always active.
