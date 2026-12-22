@@ -53,4 +53,24 @@
   <data name="Toad" xml:space="preserve"><value>You turn into a toad.</value></data>
   <data name="Lizard" xml:space="preserve"><value>You turn into a lizard.</value></data>
   <data name="Backfire" xml:space="preserve"><value>The amulet backfires. You lose half your HP.</value></data>
+  <data name="pc98-sound-on" xml:space="preserve"><value>GAME SOUND ON</value></data>
+  <data name="pc98-sound-off" xml:space="preserve"><value>GAME SOUND OFF</value></data>
+  <data name="pc98-status" xml:space="preserve"><value>STATUS</value></data>
+  <data name="pc98-inventory" xml:space="preserve"><value>INVENTORY</value></data>
+  <data name="pc98-player" xml:space="preserve"><value>PLAYER: </value></data>
+  <data name="pc98-more" xml:space="preserve"><value>MORE</value></data>
+  <data name="pc98-equip" xml:space="preserve"><value>EQUIP</value></data>
+  <data name="pc98-continue" xml:space="preserve"><value>PRESS SPACE TO CONTINUE: </value></data>
+  <data name="pc98-died" xml:space="preserve"><value> HAS DIED...</value></data>
+  <data name="pc98-race" xml:space="preserve"><value>RACE:</value></data>
+  <data name="pc98-sex" xml:space="preserve"><value>SEX:</value></data>
+  <data name="pc98-profession" xml:space="preserve"><value>PROFESSION:</value></data>
+  <data name="pc98-name" xml:space="preserve"><value>CHARACTER NAME:</value></data>
+  <data name="pc98-save" xml:space="preserve"><value>SAVE THIS CHARACTER? (Y-N)</value></data>
+  <data name="pc98-yes" xml:space="preserve"><value>YES</value></data>
+  <data name="pc98-wait" xml:space="preserve"><value>PLEASE WAIT.</value></data>
+  <data name="pc98-allocation-rejected" xml:space="preserve"><value>ALLOCATE AT LEAST TEN POINTS TO EACH.</value></data>
+  <data name="pc98-allocation-help" xml:space="preserve"><value>TYPE TWO DIGITS FOR EACH
+ATTRIBUTE, TEN OR MORE.
+ESC RETURNS TO THE MENU.</value></data>
 </root>

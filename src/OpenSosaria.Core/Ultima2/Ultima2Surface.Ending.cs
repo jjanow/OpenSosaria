@@ -19,11 +19,8 @@ internal sealed partial class Ultima2Surface
     internal const int EndingWorld = 3;
     private const int PlacementsPerBatch = 64;
     private const byte RubbleTile = 0x74;
-    private const byte SettlementBorderCode = 4;
     private const byte FirstPlayerDisplayCode = 0x78;
     private const byte EndingCenterCode = 0x28;
-    private const int ViewCenterX = 9;
-    private const int ViewCenterY = 5;
     private byte[]? endingWorldCells;
 
     public Ultima2EndingFrame? Ending { get; private set; }
@@ -91,42 +88,6 @@ internal sealed partial class Ultima2Surface
     }
 
     private IReadOnlyList<byte> EndingView(byte[] cells, (int X, int Y) center, bool wraps, byte centerCode,
-        Ultima2SurfaceActor[]? actors = null, int viewPlanet = Earth)
-    {
-        const int width = Ultima2EndingFrame.ViewWidth;
-        const int height = Ultima2EndingFrame.ViewHeight;
-        var view = new byte[width * height];
-        var ground = new byte[(width + 2) * (height + 2)];
-        var actorGround = new Dictionary<int, byte>();
-        foreach (var actor in actors ?? [])
-        {
-            var index = actor.Y * Ultima2SurfaceMap.Width + actor.X;
-            if (actor.Tile != 0 && (uint)index < cells.Length && cells[index] == actor.Tile)
-                actorGround[index] = actor.Ground;
-        }
-        for (var row = -1; row <= height; row++)
-        for (var column = -1; column <= width; column++)
-        {
-            var x = center.X + column - ViewCenterX;
-            var y = center.Y + row - ViewCenterY;
-            var inMap = wraps || (uint)x < Ultima2SurfaceMap.Width && (uint)y < Ultima2SurfaceMap.Width;
-            var index = Wrap(y) * Ultima2SurfaceMap.Width + Wrap(x);
-            var code = inMap ? (byte)DisplayCode(cells[index]) : SettlementBorderCode;
-            var underlying = code;
-            if (inMap && actorGround.TryGetValue(index, out var actorTile))
-                underlying = (byte)DisplayCode(actorTile);
-            else if (inMap && cells[index] == DoorTile && actors is not null)
-                underlying = (byte)DisplayCode(DoorGround);
-            else if (code == FrigateTile >> 1)
-                underlying = (byte)DisplayCode(WaterTile);
-            else if (code == HorseTile >> 1 || code == PlaneTile >> 1 || code == RocketTile >> 1)
-                underlying = (byte)DisplayCode(GrassTile);
-            ground[(row + 1) * (width + 2) + column + 1] = underlying;
-            if ((uint)row < height && (uint)column < width)
-                view[row * width + column] = code;
-        }
-
-        view[ViewCenterY * width + ViewCenterX] = centerCode;
-        return new Ultima2SurfaceView(view, ground, viewPlanet);
-    }
+        Ultima2SurfaceActor[]? actors = null, int viewPlanet = Earth) =>
+        Ultima2SurfaceView.Build(cells, center, wraps, centerCode, DoorGround, actors, viewPlanet, Trade.Profession, sleep > 0);
 }

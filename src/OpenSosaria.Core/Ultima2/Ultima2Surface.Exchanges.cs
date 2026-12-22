@@ -85,6 +85,7 @@ internal sealed partial class Ultima2Surface
         var result = TryDebit(price) ? RewardOffer(price, digit) :
             ExchangeReply(Ultima2SurfaceResult.OfferInsufficientGold, Ultima2ExchangeMessage.InsufficientGold);
         OfferPrompt = null;
+        ReportRefusal(result);
         UpdateWorld(Map.Cell(X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }

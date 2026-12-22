@@ -40,6 +40,10 @@ internal sealed partial class Ultima2Surface
     private Ultima2SurfaceMap? settlement;
     private (int X, int Y) entrySquare;
 
+    /// <summary>Whether the last Transact reply is someone's own words: an actor's text from the location's dialogue
+    /// table, or the answer bought from a clue seller or barkeep.</summary>
+    public bool IsActorDialogue { get; private set; }
+
     private Ultima2SurfaceResult Enter(byte centerTile)
     {
         LastDialogue = sharedText?.Invoke(Ultima2SharedMessage.Enter);
@@ -105,6 +109,7 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult ResolveTransact(int dx, int dy)
     {
+        IsActorDialogue = false;
         if (Area == Ultima2EarthArea.Surface)
             return NoResponse();
 
@@ -119,11 +124,18 @@ internal sealed partial class Ultima2Surface
         var actor = actors[slot];
         if (actor.Selector >= FirstDialogueActor)
         {
+            var blessed = false;
             if (Planet == PlanetX && Area == Ultima2EarthArea.Castle && actor.Selector == RingQuestActor)
+            {
                 RingQuestFlag = 1;
+                blessed = true;
+            }
             if (actor.Dialogue is not { } dialogue)
                 return NoResponse();
             LastDialogue = dialogue;
+            if (blessed)
+                report?.Invoke(Ultima2TurnEvent.Blessing);
+            IsActorDialogue = true;
             return Ultima2SurfaceResult.Dialogue;
         }
 
@@ -226,7 +238,10 @@ internal sealed partial class Ultima2Surface
 
             actor = Map.Actors[slot];
             if (actor.Tile == MinaxTile && Math.Abs(X - actor.X) < MinaxRange && Math.Abs(Y - actor.Y) < MinaxRange)
+            {
+                report?.Invoke(Ultima2TurnEvent.MinaxAttacks);
                 Damage(MinaxDamage);
+            }
         }
         return damage;
     }

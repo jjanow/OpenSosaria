@@ -144,6 +144,7 @@ internal sealed partial class Ultima2Surface
             case Ultima2SurfaceCommand.LaunchLand:
                 LastDialogue = VehicleMessage(Ultima2VehicleMessage.LandBlocked);
                 result = Ultima2SurfaceResult.LandingBlocked;
+                report?.Invoke(Ultima2TurnEvent.CommandRefused);
                 break;
         }
 

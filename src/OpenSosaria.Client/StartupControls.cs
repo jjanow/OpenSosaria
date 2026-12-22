@@ -55,6 +55,9 @@ internal sealed class StartupControls
     private GamePadState pad;
     private MouseState mouse;
 
+    /// <summary>Whether Control was down when the keys now being handled were pressed.</summary>
+    internal bool ControlDown { get; private set; }
+
     internal string KeyboardLabel(StartupAction action) => KeyboardBindings.First(binding => binding.Value == action).Key switch
     {
         Keys.PageUp => "PgUp",
@@ -74,6 +77,7 @@ internal sealed class StartupControls
         var currentKeys = Keyboard.GetState();
         var currentPad = GamePad.GetState(PlayerIndex.One);
         var currentMouse = Mouse.GetState();
+        ControlDown = currentKeys.IsKeyDown(Keys.LeftControl) || currentKeys.IsKeyDown(Keys.RightControl);
 
         if (active)
         {

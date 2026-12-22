@@ -3,6 +3,9 @@ using OpenSosaria.Data;
 
 namespace OpenSosaria.Client;
 
+/// <summary>Automatic uses the PC-9801 pack when the module holds it and Sierra DOS otherwise.</summary>
+internal enum Ultima2PresentationChoice { Automatic, Dos, Pc98 }
+
 internal static class Program
 {
     [STAThread]
@@ -35,16 +38,23 @@ internal static class Program
             return Ultima1IigsMusicRender.Run(musicModule, songName, secondsText, wavePath);
 
         if (args is ["--preview-ultima2", var ultima2Module, var playerDirectory, ..] &&
-            TryReadUltima2Options(args.AsSpan(3), out var pc98, out var ultima2FontPath) &&
+            TryReadUltima2Options(args.AsSpan(3), out var ultima2Presentation, out var ultima2FontPath,
+                out var pc98FontPath) &&
             !string.IsNullOrWhiteSpace(ultima2Module) && !string.IsNullOrWhiteSpace(playerDirectory))
         {
             try
             {
-                var art = pc98 ? Ultima2Pc98Presentation.Load(ultima2Module) ??
-                    throw new InvalidDataException("Import the Pony Canyon PC-9801 Program files first.") : null;
+                // The PC-9801 pack is used when the module has it. Asking for it, or for its font, requires it.
+                var art = ultima2Presentation == Ultima2PresentationChoice.Dos ? null :
+                    Ultima2Pc98Presentation.Load(ultima2Module);
+                if (art is null && (ultima2Presentation == Ultima2PresentationChoice.Pc98 || pc98FontPath is not null))
+                    throw new InvalidDataException("Import the Pony Canyon PC-9801 Program files first.");
+                var music = art is null ? null : Ultima2Pc98Presentation.LoadMusic(ultima2Module);
                 using var game = new Ultima2Game(Ultima2DosModule.Load(ultima2Module), playerDirectory, art)
                 {
-                    AdapterFont = ultima2FontPath is null ? null : DosAdapterFont.Load(ultima2FontPath)
+                    AdapterFont = ultima2FontPath is null ? null : DosAdapterFont.Load(ultima2FontPath),
+                    Pc98Music = music,
+                    Pc98Font = pc98FontPath is null ? null : Pc98FontRom.Load(pc98FontPath)
                 };
                 game.Run();
                 return 0;
@@ -110,19 +120,23 @@ internal static class Program
         Console.Error.WriteLine(
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
-            "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] [--pc98-presentation]]");
+            "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] " +
+            "[--dos-presentation | --pc98-presentation] [--pc98-font <file>]]");
         return 2;
     }
 
-    private static bool TryReadUltima2Options(ReadOnlySpan<string> options, out bool pc98, out string? fontPath)
+    internal static bool TryReadUltima2Options(ReadOnlySpan<string> options,
+        out Ultima2PresentationChoice presentation, out string? fontPath, out string? pc98FontPath)
     {
-        pc98 = false;
-        fontPath = null;
+        presentation = Ultima2PresentationChoice.Automatic;
+        fontPath = pc98FontPath = null;
         while (!options.IsEmpty)
         {
-            if (options[0] == "--pc98-presentation" && !pc98)
+            if (options[0] is "--pc98-presentation" or "--dos-presentation" &&
+                presentation == Ultima2PresentationChoice.Automatic)
             {
-                pc98 = true;
+                presentation = options[0] == "--dos-presentation" ? Ultima2PresentationChoice.Dos :
+                    Ultima2PresentationChoice.Pc98;
                 options = options[1..];
             }
             else if (options is ["--adapter-font", var path, ..] && fontPath is null && !string.IsNullOrWhiteSpace(path))
@@ -130,10 +144,15 @@ internal static class Program
                 fontPath = path;
                 options = options[2..];
             }
+            else if (options is ["--pc98-font", var romPath, ..] && pc98FontPath is null && !string.IsNullOrWhiteSpace(romPath))
+            {
+                pc98FontPath = romPath;
+                options = options[2..];
+            }
             else
                 return false;
         }
-        return true;
+        return presentation != Ultima2PresentationChoice.Dos || pc98FontPath is null;
     }
 
     // --clock freezes the local time the session reads, so the clock-seeded dungeon contents can be repeated in

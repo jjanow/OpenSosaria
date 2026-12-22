@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v1.2.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.2.0) plays Akalabeth, Ultima I and Ultima II.**
+**[OpenSosaria v1.2.1](https://github.com/jjanow/OpenSosaria/releases/tag/v1.2.1) plays Akalabeth, Ultima I and Ultima II.**
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
@@ -54,12 +54,17 @@ surface combat and equipment, Get, Steal, and Offer exchanges including Enilno a
 Tower and dungeon sessions support relative movement, climbing, descending, monster combat, treasures,
 torches and spells. The Client includes the CGA title and demo, original command and status text,
 PC speaker cues, timed disk transfers, and the castle-collapse and scrolling Earth victory sequence.
-The Sierra DOS presentation is included in v1.2.0. Current development includes an experimental
-PC-9801 Pony Canyon graphics preview. Extract the Program disk into a separate directory and append
-`--pc98-program-directory <directory>` to both import and verify. Launch with `--pc98-presentation`.
-Music resources import, and FM/PSG playback and presentation comparisons remain in development.
+With your own copy of the 1989 Pony Canyon PC-9801 edition, Ultima II also plays with that version's 640 by 400 color
+graphics, FM and PSG music, sound effects and illustrated ending, using the Sierra DOS rules and English text. Extract
+its Program disk into a separate directory and append `--pc98-program-directory <directory>` to both import and
+verify. The Client then uses the PC-9801 presentation by default; launch with `--dos-presentation` for Sierra DOS.
+Control-P turns its music and effects off and on during play.
 Re-import older modules into a new directory for all presentation resources. Existing
 player directories can continue with the fresh module.
+
+The PC-9801 programs print Japanese text and punctuation from the computer's own font ROM, which is not part of the game
+files. Add `--pc98-font <file>` with a 288,768-byte dump from your own machine (`font_rs.rom` in a PC-9801RS ROM set) for
+the original glyphs. Without it the Client uses its own punctuation and a Japanese font installed on your system.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima2 "Program Master" "Player Master" Galactic ultima2-module

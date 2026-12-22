@@ -12,7 +12,7 @@ internal sealed partial class Ultima2Surface
     {
         if (StealProbe(dx, dy, 1) is not (PlainCounterTile or >= FirstDecoratedCounterTile) ||
             StealProbe(dx, dy, 2) != MerchantTile)
-            return FailedSteal(emptyDirectionPolls);
+            return FailedSteal(emptyDirectionPolls, nothingThere: true);
 
         var agility = PackedAmount(combat.PackedAgility);
         if (Trade.Profession == ThiefProfession)
@@ -28,7 +28,7 @@ internal sealed partial class Ultima2Surface
         }
 
         if (Y >= ShopQuadrant)
-            return FailedSteal(emptyDirectionPolls);
+            return FailedSteal(emptyDirectionPolls, nothingThere: true);
 
         if (Area == Ultima2EarthArea.Village && X >= ShopQuadrant)
         {
@@ -51,7 +51,7 @@ internal sealed partial class Ultima2Surface
             return Ultima2SurfaceResult.StoleArmour;
         }
 
-        return FailedSteal(emptyDirectionPolls);
+        return FailedSteal(emptyDirectionPolls, nothingThere: true);
     }
 
     private byte? StealProbe(int dx, int dy, int distance)
@@ -62,9 +62,11 @@ internal sealed partial class Ultima2Surface
         return index < Map.Cells.Length ? Map.Cells[index] : null;
     }
 
-    private Ultima2SurfaceResult FailedSteal(ushort emptyDirectionPolls)
+    private Ultima2SurfaceResult FailedSteal(ushort emptyDirectionPolls, bool nothingThere = false)
     {
         LastDialogue = stealText?.Invoke(Ultima2StealMessage.Failed);
+        if (nothingThere)
+            report?.Invoke(Ultima2TurnEvent.CommandRefused);
         if ((random() & 7) == 0 && Area != Ultima2EarthArea.Surface)
         {
             var pursuitIndex = emptyDirectionPolls >> 8;

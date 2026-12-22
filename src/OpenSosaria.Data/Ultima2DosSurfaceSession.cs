@@ -4,6 +4,9 @@ namespace OpenSosaria.Data;
 
 internal readonly record struct Ultima2DosTimeDoor(int X, int Y);
 public readonly record struct Ultima2DosSoundEvent(Ultima2SoundCue Cue, int DialogueLength);
+/// <summary>A DOS sound cue, or an event that the DOS edition leaves silent, in the order they happened.
+/// <see cref="DialogueLength"/> is how much of the turn's reply was already printed.</summary>
+public readonly record struct Ultima2DosTurnEvent(Ultima2SoundCue? Cue, Ultima2TurnEvent? Event, int DialogueLength);
 
 /// <summary>Executes headless commands on and beneath the planetary surface from a Sierra DOS Play handoff.</summary>
 public sealed class Ultima2DosSurfaceSession
@@ -13,7 +16,7 @@ public sealed class Ultima2DosSurfaceSession
     private readonly Ultima2DosModule module;
     private readonly Ultima2Surface surface;
     private readonly Dictionary<int, Ultima2DosSavedMap> savedMaps;
-    private readonly List<Ultima2DosSoundEvent> soundEvents = [];
+    private readonly List<Ultima2DosTurnEvent> turnEvents = [];
 
     internal Ultima2DosSurfaceSession(Ultima2DosStart start, Ultima2DosModule module, byte randomSeed)
     {
@@ -71,7 +74,7 @@ public sealed class Ultima2DosSurfaceSession
             spellName: interiorText is null ? null : interiorText.SpellName, packedHealth: player.PackedHealth,
             sharedText: sharedText is null ? null : sharedText.Message,
             writePlayerDisk: (state, includeMap) => PendingAutomaticSave = CaptureDiskWrite(state, includeMap),
-            sound: RecordSound);
+            sound: cue => RecordEvent(cue, null), report: item => RecordEvent(null, item));
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -97,14 +100,31 @@ public sealed class Ultima2DosSurfaceSession
     public IReadOnlyList<int> SpaceSpeakerDivisors => surface.SpaceSpeakerDivisors;
     public IReadOnlyList<Ultima2WarpFrame> TakeWarpFrames() => surface.TakeWarpFrames();
     public IReadOnlyList<byte> SurfaceView() => surface.SurfaceView();
-    private void RecordSound(Ultima2SoundCue cue) => soundEvents.Add(new(cue, surface.LastDialogue?.Length ?? 0));
+    /// <summary>The view on the square of the last time door used, before the journey.</summary>
+    public IReadOnlyList<byte>? DepartureView { get; private set; }
 
-    public IReadOnlyList<Ultima2DosSoundEvent> TakeSoundEvents()
+    private void RecordEvent(Ultima2SoundCue? cue, Ultima2TurnEvent? item)
     {
-        var events = soundEvents.ToArray();
-        soundEvents.Clear();
+        if (item == Ultima2TurnEvent.TimeDoor)
+            DepartureView = surface.SurfaceView();
+        turnEvents.Add(new(cue, item, surface.LastDialogue?.Length ?? 0));
+    }
+
+    /// <summary>Takes everything the last command reported, for presentations that sound more than the DOS edition.</summary>
+    public IReadOnlyList<Ultima2DosTurnEvent> TakeTurnEvents()
+    {
+        var events = turnEvents.ToArray();
+        turnEvents.Clear();
         return events;
     }
+
+    /// <summary>Takes the DOS edition's own cues and drops the other events.</summary>
+    public IReadOnlyList<Ultima2DosSoundEvent> TakeSoundEvents() => SoundEvents(TakeTurnEvents());
+
+    public static IReadOnlyList<Ultima2DosSoundEvent> SoundEvents(IEnumerable<Ultima2DosTurnEvent> events) =>
+        events.Where(item => item.Cue is not null)
+            .Select(item => new Ultima2DosSoundEvent(item.Cue!.Value, item.DialogueLength)).ToArray();
+
     public IReadOnlyList<Ultima2SoundCue> TakeSoundCues() => TakeSoundEvents().Select(item => item.Cue).ToArray();
     /// <summary>Whether the original DOS quit/save command is available here.</summary>
     public bool CanSave => surface.CanSave;
@@ -114,6 +134,7 @@ public sealed class Ultima2DosSurfaceSession
     public Ultima2SurfaceStatus Status => surface.Status;
     /// <summary>The module's reply from the most recent step, or null when there was no reply.</summary>
     public string? LastDialogue => surface.LastDialogue;
+    public bool IsActorDialogue => surface.IsActorDialogue;
     public Ultima2MerchantPrompt? MerchantPrompt => surface.MerchantPrompt;
     public Ultima2MerchantOutcome? LastMerchantOutcome => surface.LastMerchantOutcome;
     public Ultima2EquipmentPrompt? EquipmentPrompt => surface.EquipmentPrompt;
@@ -188,7 +209,7 @@ public sealed class Ultima2DosSurfaceSession
 
     private Ultima2SurfaceResult RunCommand(Func<Ultima2SurfaceResult> action)
     {
-        soundEvents.Clear();
+        turnEvents.Clear();
         return action();
     }
 

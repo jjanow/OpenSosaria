@@ -6,11 +6,11 @@ using OpenSosaria.Data;
 
 namespace OpenSosaria.Client;
 
-internal sealed class Ultima2Game : Game
+internal sealed partial class Ultima2Game : Game
 {
     private static readonly System.Resources.ResourceManager CommandText =
         new("OpenSosaria.Client.CommandHudText", typeof(Ultima2Game).Assembly);
-    private enum Page { Presents, Credits, Banner, Menu, Demo, Creation, Play }
+    private enum Page { Presents, Credits, Banner, Trademarks, Menu, Demo, Creation, Play }
     private sealed record Button(string Label, Rectangle Bounds, Action Activate);
 
     private static readonly (char Key, Ultima2SurfaceCommand Command)[] Commands =
@@ -48,8 +48,8 @@ internal sealed class Ultima2Game : Game
     private readonly StartupControls controls = new();
     private readonly List<Button> buttons = [];
     private readonly List<string> history = [];
-    private readonly Ultima2CommandWindow commandWindow = new();
-    private readonly Ultima2Speaker speaker = new();
+    private readonly Ultima2CommandWindow commandWindow;
+    private readonly Ultima2Speaker speaker;
     private Ultima2Canvas canvas = null!;
     private SpriteBatch sprites = null!;
     private Ultima2DosStartup? startup;
@@ -82,7 +82,6 @@ internal sealed class Ultima2Game : Game
     private bool titleEscape;
     private int pc98TitleFrame;
     private int pc98TitleCycles;
-    private int pc98EndingScene = -1;
     private TimeSpan pc98TitleWait;
     private int focus;
     private int scroll;
@@ -95,13 +94,16 @@ internal sealed class Ultima2Game : Game
     private TimeSpan elapsed;
     private string? notice;
     internal DosAdapterFont? AdapterFont { get; init; }
+    internal Pc98FontRom? Pc98Font { get; init; }
 
     internal Ultima2Game(Ultima2DosModule module, string saveDirectory, Ultima2Pc98Art? pc98Art = null)
     {
         this.module = module;
         this.pc98Art = pc98Art;
+        speaker = new(enabled: pc98Art is null);
         labels = module.SharedText() ?? throw new InvalidDataException(
             "Re-import the Ultima II module to add the title and shared command text.");
+        commandWindow = new(pc98Art is not null) { DosPrompt = HudLabel("Command", "CMD: ") };
         page = pc98Art is not null ? Page.Credits : labels.HasTitleCards ? Page.Presents : Page.Banner;
         this.saveDirectory = saveDirectory;
         savePath = Path.Combine(saveDirectory, "PLAYER.U2.json");
@@ -124,8 +126,9 @@ internal sealed class Ultima2Game : Game
 
     protected override void LoadContent()
     {
-        canvas = new(GraphicsDevice, module, pc98Art) { AdapterFont = AdapterFont };
+        canvas = new(GraphicsDevice, module, pc98Art, Pc98Font) { AdapterFont = AdapterFont };
         sprites = new(GraphicsDevice);
+        LoadPc98Audio();
         StartPagePlayback();
     }
 
@@ -137,8 +140,11 @@ internal sealed class Ultima2Game : Game
         if (IsActive)
         {
             elapsed += gameTime.ElapsedGameTime;
+            if (pc98Art is not null)
+                AdvancePc98Hud(gameTime.ElapsedGameTime);
             Advance();
         }
+        UpdatePc98Audio();
         if (dirty)
             Refresh();
         base.Update(gameTime);
@@ -158,22 +164,26 @@ internal sealed class Ultima2Game : Game
         sprites?.Dispose();
         canvas?.Dispose();
         speaker.Dispose();
+        pc98Audio?.Dispose();
         base.UnloadContent();
     }
 
     private void Advance()
     {
-        if (pc98Art is not null && page is (Page.Credits or Page.Presents or Page.Banner))
+        if (IsPc98TitlePage)
         {
             AdvancePc98Title();
             return;
         }
+        if (pc98Art is not null)
+            AdvancePc98StartupCursor();
         if (pageDelay > TimeSpan.Zero)
         {
             if (elapsed < pageDelay)
                 return;
             elapsed -= pageDelay;
             pageDelay = TimeSpan.Zero;
+            pc98SaveHold = null;
             PlayTitleCue();
             dirty = true;
             return;
@@ -212,6 +222,7 @@ internal sealed class Ultima2Game : Game
         if (turnDelay > TimeSpan.Zero)
         {
             AdvanceTurnDialogue(elapsed);
+            AdvancePc98Turn(elapsed);
             if (elapsed < turnDelay)
                 return;
             AdvanceTurnDialogue(TimeSpan.MaxValue);
@@ -229,6 +240,8 @@ internal sealed class Ultima2Game : Game
             Changed();
             return;
         }
+        if (pc98Script.Count != 0 || pc98Dialogue is not null)
+            return;
         if (warpFrames.Count != 0)
         {
             AdvanceWarp();
@@ -236,15 +249,12 @@ internal sealed class Ultima2Game : Game
         }
         if (game.IsDead)
             return;
-        if (pc98EndingScene >= 0 && pc98Art is not null)
+        if (pc98Ending is not null)
         {
-            if (elapsed >= Pc98TitleTick * 400 && pc98EndingScene + 1 < pc98Art.EndingScenes.Length)
-            {
-                pc98EndingScene++;
-                Changed();
-            }
+            AdvancePc98Ending();
             return;
         }
+        AnimatePc98Surface();
         if (game.Ending is { } ending)
         {
             if (pendingCollapseView is not null)
@@ -275,8 +285,6 @@ internal sealed class Ultima2Game : Game
             if (frame.Phase == Ultima2EndingPhase.WorldScroll && frame.DisplayCodes is { } view)
             {
                 movingRedrawInterval = MovingRedrawInterval(endingView, view, Motion.Flyover, Ultima2EarthArea.Surface, frame.Center);
-                if (pc98Art is not null)
-                    pc98EndingScene = 0;
             }
             endingView = frame.DisplayCodes ?? endingView;
             AddMessage(frame.Message);
@@ -310,7 +318,8 @@ internal sealed class Ultima2Game : Game
                 if (game.Interior is null)
                 {
                     surfaceRedrawInterval ??= SurfaceRedrawInterval(game.SurfaceView(), game.Area, game.Position);
-                    AnimateSurfaceIdle(surfaceRedrawInterval.Value);
+                    if (pc98Art is null)
+                        AnimateSurfaceIdle(surfaceRedrawInterval.Value);
                     deadline = surfaceRedrawInterval.Value * SurfaceIdleRedrawCount;
                 }
                 if (elapsed >= deadline)
@@ -319,33 +328,6 @@ internal sealed class Ultima2Game : Game
                     Resolve(game.Step(Ultima2SurfaceCommand.PassLetter), showResult: false);
                 }
             }
-        }
-    }
-
-    private void AdvancePc98Title()
-    {
-        if (elapsed < pc98TitleWait)
-            return;
-        if (page == Page.Credits)
-            Show(Page.Presents);
-        else if (page == Page.Presents)
-            Show(Page.Banner);
-        else if (pc98TitleCycles == 6)
-            Show(Page.Presents);
-        else
-        {
-            elapsed -= pc98TitleWait;
-            pc98TitleFrame++;
-            if (pc98TitleFrame == 6)
-            {
-                pc98TitleCycles++;
-                pc98TitleFrame = 0; // The last patch restores the first image.
-                pc98TitleWait = Pc98TitleTick * (pc98TitleCycles == 6 ? Random.Shared.Next(1, 19) :
-                    Random.Shared.Next(1, 37) + 3);
-            }
-            else
-                pc98TitleWait = Pc98TitleTick * 3;
-            dirty = true;
         }
     }
 
@@ -422,9 +404,8 @@ internal sealed class Ultima2Game : Game
         if (redraws == 0)
             return;
         // The original redraws the current frame before rotating the image rows.
-        var phases = pc98Art is null ? Ultima2Canvas.AnimationPhases : Ultima2Pc98Art.TileSize * 2;
-        displayedTilePhase = (tilePhase + redraws - 1) % phases;
-        tilePhase = (tilePhase + redraws) % phases;
+        displayedTilePhase = (tilePhase + redraws - 1) % Ultima2Canvas.AnimationPhases;
+        tilePhase = (tilePhase + redraws) % Ultima2Canvas.AnimationPhases;
         idleRedraws = due;
         dirty = true;
     }
@@ -436,7 +417,7 @@ internal sealed class Ultima2Game : Game
             if (warpEngagementFrame == 0)
             {
                 commandWindow.Reset();
-                commandWindow.Width = pc98Art is null ? 32 : 30;
+                commandWindow.Width = 32;
                 AddMessage(warpEngaged);
                 warpEngaged = null;
             }
@@ -474,6 +455,8 @@ internal sealed class Ultima2Game : Game
 
     private bool HandleKey(Keys key)
     {
+        if (HandlePc98SoundKey(key))
+            return true;
         switch (key)
         {
             case Keys.Up: Move(Ultima2SurfaceCommand.North); break;
@@ -564,7 +547,7 @@ internal sealed class Ultima2Game : Game
     private bool HasPrompt => game is not null &&
         (game.PendingAutomaticSave is not null || game.SharedPrompt is not null ||
          game.MerchantPrompt is not null || game.OfferPrompt is not null ||
-         game.EquipmentPrompt is not null || game.Space?.Phase == Ultima2SpacePhase.HyperspaceInput);
+         game.EquipmentPrompt is not null || pc98Dialogue is not null || pc98Dying || game.Space?.Phase == Ultima2SpacePhase.HyperspaceInput);
 
     private void Click(Point point)
     {
@@ -597,6 +580,11 @@ internal sealed class Ultima2Game : Game
     {
         if (pageDelay > TimeSpan.Zero && page is not (Page.Presents or Page.Credits or Page.Banner or Page.Demo))
             return;
+        if (IsPc98TitlePage)
+        {
+            PressPc98TitleKey();
+            return;
+        }
         if (turnDelay > TimeSpan.Zero && game?.PendingAutomaticSave is null)
             return;
         if (page == Page.Play && game?.WaitingForDirection == true)
@@ -611,9 +599,7 @@ internal sealed class Ultima2Game : Game
             case Page.Presents:
             case Page.Credits:
             case Page.Banner:
-                if (pc98Art is not null)
-                    Show(Page.Menu);
-                else if (key == '\x1b')
+                if (key == '\x1b')
                     titleEscape = true;
                 return;
             case Page.Menu:
@@ -642,6 +628,8 @@ internal sealed class Ultima2Game : Game
                     break;
                 }
                 creation!.Press(key);
+                if (creation.AllocationRejected)
+                    pc98Audio?.Play(Ultima2Pc98Effect.Refusal);
                 if (creation.Step == Ultima2CreationStep.Complete)
                     SaveCharacter();
                 break;
@@ -661,6 +649,13 @@ internal sealed class Ultima2Game : Game
             RetryAutomaticSave();
             return;
         }
+        if (pc98Ending is not null)
+        {
+            Pc98EndingKey(key);
+            return;
+        }
+        if (pc98Art is not null && PressPc98Key(key))
+            return;
         if (game.IsDead || game.IsVictorious)
         {
             if (key is '\r' or '\x1b')
@@ -682,7 +677,7 @@ internal sealed class Ultima2Game : Game
                 commandWindow.Write("\r");
                 AddMessage(game.LastDialogue, toCommandWindow: false);
             }
-            if (game.SharedPrompt == Ultima2SharedPrompt.Status)
+            if (game.SharedPrompt == Ultima2SharedPrompt.Status && pc98Art is null)
                 commandWindow.Reset();
             var result = game.PressSharedKey(key);
             if (result != Ultima2SurfaceResult.AwaitingSharedInput)
@@ -693,7 +688,8 @@ internal sealed class Ultima2Game : Game
         {
             if (game.Space.Phase == Ultima2SpacePhase.HyperspaceInput && key is >= '0' and <= '9')
             {
-                commandWindow.Write(key.ToString());
+                // The PC-9801 asks for each coordinate on its own line.
+                commandWindow.Write(pc98Art is null || game.Space.DigitsEntered == 2 ? key.ToString() : key + "\r");
                 if (game.Space.DigitsEntered == 2)
                     warpCoordinates = game.Space.Coordinates with { Zabo = key - '0' };
             }
@@ -704,7 +700,11 @@ internal sealed class Ultima2Game : Game
         {
             if (game.MerchantPrompt.Input != Ultima2MerchantInput.Confirmation && key is not (>= '0' and <= '9'))
                 return;
-            commandWindow.Write(key + "\r");
+            // The PC-9801 answers an offer in words.
+            var answer = pc98Art is not null && game.MerchantPrompt.Input == Ultima2MerchantInput.Confirmation
+                ? key is 'Y' or 'y' ? "- YES" : "- NO"
+                : key.ToString();
+            commandWindow.Write(answer + "\r");
             Resolve(game.PressMerchantKey(key));
             return;
         }
@@ -734,7 +734,8 @@ internal sealed class Ultima2Game : Game
 
     private void Command(Ultima2SurfaceCommand command)
     {
-        if (game is null || game.IsDead || game.IsVictorious || HasPrompt || warpFrames.Count != 0 || turnDelay > TimeSpan.Zero)
+        if (game is null || game.IsDead || game.IsVictorious || HasPrompt || warpFrames.Count != 0 ||
+            pc98Script.Count != 0 || turnDelay > TimeSpan.Zero)
             return;
         ushort emptyDirectionPolls = 0;
         var directed = game.WaitingForDirection;
@@ -759,6 +760,8 @@ internal sealed class Ultima2Game : Game
         else if (game.Space is null && !game.IsFlying && command is Ultima2SurfaceCommand.Pass or Ultima2SurfaceCommand.PassLetter)
             commandWindow.Write(HudLabel("Pass", "PASS"));
 
+        PollPc98Surface();
+        NotePc98Attack(command, directed);
         var result = game.Step(command, emptyDirectionPolls);
         if (surfaceCommand && movement && !directed && result == Ultima2SurfaceResult.Blocked)
             commandWindow.Write(HudLabel("InvalidMove", "--Invalid move!"));
@@ -788,9 +791,27 @@ internal sealed class Ultima2Game : Game
             heldDiskSurface = precedingSurface;
         }
         var animation = game.TakeWarpFrames();
-        var soundEvents = game.TakeSoundEvents();
+        var turnEvents = game.TakeTurnEvents();
+        var soundEvents = Ultima2DosSurfaceSession.SoundEvents(turnEvents);
         var cues = soundEvents.Select(item => item.Cue).ToArray();
-        if (animation.Count != 0)
+        var pc98Steps = pc98Art is null ? [] : Pc98TurnSteps(result, turnEvents, transferInterval);
+        if (animation.Count != 0 && pc98Art is not null)
+            StartPc98Flight(animation[0].Sweep, precedingSurface);
+        else if (pc98Art is not null && game.IsActorDialogue &&
+                 result is Ultima2SurfaceResult.Dialogue or Ultima2SurfaceResult.MerchantResolved)
+        {
+            OpenPc98Dialogue(game.LastDialogue, pc98Steps);
+            pc98Steps = [];
+        }
+        else if (pc98Art?.MinaxSight is { } sight && !pc98MinaxSeen &&
+                 turnEvents.Any(item => item.Event == Ultima2TurnEvent.MinaxAttacks))
+        {
+            pc98MinaxSeen = true;
+            AddMessage(game.LastDialogue);
+            OpenPc98Dialogue(sight, pc98Steps);
+            pc98Steps = [];
+        }
+        else if (animation.Count != 0)
         {
             warpFrames = animation;
             warpFrame = 0;
@@ -834,8 +855,13 @@ internal sealed class Ultima2Game : Game
             _ => game.LastDialogue
         }) is { Length: > 0 } dialogue)
         {
-            if (soundEvents.Count > 0)
-                QueueTurnDialogue(dialogue, soundEvents);
+            if (pc98Art is not null && result == Ultima2SurfaceResult.AwaitingEquipmentInput)
+                dialogue = dialogue.Split('\r')[0];
+            if (pc98Steps.Count > 0)
+                QueueTurnDialogue(dialogue, pc98Steps.Select(step => (step.DialogueLength, step.Duration)));
+            else if (soundEvents.Count > 0)
+                QueueTurnDialogue(dialogue, soundEvents.Select(item =>
+                    (item.DialogueLength, Ultima2Speaker.EffectInterval([item.Cue]))));
             else
                 AddMessage(dialogue);
         }
@@ -843,6 +869,13 @@ internal sealed class Ultima2Game : Game
             AddMessage(CommandText.GetString("stole-horse"));
         else if (showResult && result is not (Ultima2SurfaceResult.AwaitingSharedInput or Ultima2SurfaceResult.AwaitingSave))
             AddMessage(result.ToString(), toCommandWindow: false);
+        if (pc98Art is not null && result == Ultima2SurfaceResult.AwaitingSharedInput &&
+            game.SharedPrompt is Ultima2SharedPrompt.Status or Ultima2SharedPrompt.View)
+        {
+            if (game.SharedPrompt == Ultima2SharedPrompt.Status)
+                commandWindow.Write(Pc98Label("pc98-status"));
+            BeginPc98Acknowledgement();
+        }
         if (result == Ultima2SurfaceResult.AwaitingSave)
             SaveGame();
         if (game.PendingAutomaticSave is not null)
@@ -850,7 +883,9 @@ internal sealed class Ultima2Game : Game
         if (game.Interior is null && (game.Space is null || game.Space.Phase == Ultima2SpacePhase.Landing))
         {
             var view = game.SurfaceView();
-            if (game.IsFlying || game.Space?.Phase == Ultima2SpacePhase.Landing)
+            if (pc98Art is not null)
+                RedrawPc98Surface(view);
+            else if (game.IsFlying || game.Space?.Phase == Ultima2SpacePhase.Landing)
                 movingRedrawInterval = MovingRedrawInterval(previousSurfaceView, view,
                     game.IsFlying ? Motion.Plane : Motion.Landing, game.Area, game.Position);
             previousSurfaceView = view;
@@ -859,27 +894,40 @@ internal sealed class Ultima2Game : Game
             previousSurfaceView = null;
         if (result == Ultima2SurfaceResult.Victorious)
         {
-            endingView = precedingSurface ?? game.SurfaceView();
-            StartCollapseBatch();
+            if (pc98Art is null)
+            {
+                endingView = precedingSurface ?? game.SurfaceView();
+                StartCollapseBatch();
+            }
+            else
+                BeginPc98Ending();
         }
         else if (game.IsFlying)
             speaker.Play(Ultima2SpeakerCue.Plane);
         else if (warpFrames.Count == 0 && !game.IsDead && game.Space is { Phase: not Ultima2SpacePhase.Landing })
-            speaker.PlaySpaceFrame(game.SpaceSpeakerDivisors);
+        {
+            if (pc98Art is null)
+                speaker.PlaySpaceFrame(game.SpaceSpeakerDivisors);
+        }
         else
         {
             speaker.StopSpace();
             speaker.PlayEffects(cues);
         }
+        var effectInterval = pc98Art is null ? Ultima2Speaker.EffectInterval(cues) : Ultima2Pc98Turn.Length(pc98Steps);
+        // The steps of a time door already include its disk time.
+        if (pc98Art is not null && result == Ultima2SurfaceResult.Travelled)
+            transferInterval = TimeSpan.Zero;
+        StartPc98Turn(pc98Steps, result == Ultima2SurfaceResult.Travelled ? game.DepartureView : precedingSurface);
         if (!game.WaitingForDirection && !HasPrompt)
             displayedTilePhase = tilePhase;
         if ((ReadyForCommand || game.PendingAutomaticSave is not null) && game.Interior is { } interior)
         {
-            turnDelay = transferInterval + Ultima2Speaker.EffectInterval(cues) + canvas.InteriorRedrawInterval(game.Snapshot(), interior);
+            turnDelay = transferInterval + effectInterval + canvas.InteriorRedrawInterval(game.Snapshot(), interior);
         }
-        else if (displayedInterior is not null && game.Interior is null || cues.Length > 0 || transferInterval > TimeSpan.Zero)
+        else if (displayedInterior is not null && game.Interior is null || effectInterval > TimeSpan.Zero || transferInterval > TimeSpan.Zero)
         {
-            turnDelay = transferInterval + Ultima2Speaker.EffectInterval(cues);
+            turnDelay = transferInterval + effectInterval;
             if (turnDelay == TimeSpan.Zero)
             {
                 displayedInterior = null;
@@ -903,7 +951,7 @@ internal sealed class Ultima2Game : Game
         Changed();
     }
 
-    private void QueueTurnDialogue(string dialogue, IReadOnlyList<Ultima2DosSoundEvent> events)
+    private void QueueTurnDialogue(string dialogue, IEnumerable<(int DialogueLength, TimeSpan Duration)> events)
     {
         timedDialogue.Clear();
         turnJournal = dialogue;
@@ -914,7 +962,7 @@ internal sealed class Ultima2Game : Game
             var end = Math.Clamp(sound.DialogueLength, offset, dialogue.Length);
             if (end > offset)
                 timedDialogue.Enqueue((due, dialogue[offset..end]));
-            due += Ultima2Speaker.EffectInterval([sound.Cue]);
+            due += sound.Duration;
             offset = end;
         }
         if (offset < dialogue.Length)
@@ -948,7 +996,7 @@ internal sealed class Ultima2Game : Game
             startup = new(module);
             creation = startup.BeginCreation();
             Show(Page.Creation);
-            pageDelay = Ultima2DiskTiming.PlayerRead;
+            pageDelay = pc98Art is null ? Ultima2DiskTiming.PlayerRead : TimeSpan.Zero;
         }
         catch (InvalidOperationException exception)
         {
@@ -962,9 +1010,10 @@ internal sealed class Ultima2Game : Game
         try
         {
             WriteSave(Ultima2DosCampaignSave.FromPlayer(character), replace: false);
+            pc98SaveHold = pc98Art is null ? null : creation;
             creation = null;
             Show(Page.Menu);
-            pageDelay = Ultima2DiskTiming.PlayerWrite;
+            pageDelay = pc98Art is null ? Ultima2DiskTiming.PlayerWrite : Pc98SaveTime;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -990,6 +1039,7 @@ internal sealed class Ultima2Game : Game
             previousSurfaceView = game.SurfaceView();
             history.Clear();
             commandWindow.Reset();
+            ResetPc98Hud();
             endingView = null;
             pendingCollapseView = null;
             displayedInterior = null;
@@ -1000,6 +1050,9 @@ internal sealed class Ultima2Game : Game
             timedDialogue.Clear();
             turnJournal = null;
             tilePhase = displayedTilePhase = 0;
+            canvas.Pc98SurfaceAnimation?.Restart();
+            ResetPc98Turn();
+            pc98MinaxSeen = false;
             Show(Page.Play);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -1088,7 +1141,7 @@ internal sealed class Ultima2Game : Game
         if (next != Page.Play)
         {
             game = null;
-            pc98EndingScene = -1;
+            pc98Ending = null;
             warpFrames = [];
             warpMessage = null;
             warpEngaged = null;
@@ -1103,17 +1156,9 @@ internal sealed class Ultima2Game : Game
 
     private void StartPagePlayback()
     {
-        if (pc98Art is not null && page is (Page.Credits or Page.Presents or Page.Banner))
+        if (IsPc98TitlePage)
         {
-            pageDelay = TimeSpan.Zero;
-            pc98TitleFrame = pc98TitleCycles = 0;
-            pc98TitleWait = Pc98TitleTick * (page switch
-            {
-                Page.Credits => 150,
-                Page.Presents => 50,
-                _ => Random.Shared.Next(1, 37) + 3
-            });
-            speaker.Stop();
+            StartPc98TitlePage();
             return;
         }
         pageDelay = page switch
@@ -1146,6 +1191,7 @@ internal sealed class Ultima2Game : Game
         elapsed = TimeSpan.Zero;
         idleRedraws = 0;
         surfaceRedrawInterval = null;
+        pc98NextPoll = Ultima2Pc98SurfaceAnimation.InputWait;
         dirty = true;
     }
 
@@ -1156,6 +1202,13 @@ internal sealed class Ultima2Game : Game
 
     private void BeginCommandPrompt()
     {
+        if (pc98Art is not null)
+        {
+            if (game?.Space is null)
+                pc98Stars = null;
+            commandWindow.BeginArrowPrompt();
+            return;
+        }
         commandWindow.Width = 30;
         commandWindow.PositionAtPrompt();
         commandWindow.Write(HudLabel("Command", "CMD: "));
@@ -1163,7 +1216,12 @@ internal sealed class Ultima2Game : Game
 
     private void BeginSpacePrompt()
     {
-        commandWindow.Width = pc98Art is null ? 32 : 30;
+        if (pc98Art is not null)
+        {
+            BeginPc98SpacePrompt();
+            return;
+        }
+        commandWindow.Width = 32;
         commandWindow.PositionAtPrompt();
         commandWindow.Write(HudLabel("Command", "CMD: "));
     }
@@ -1174,10 +1232,10 @@ internal sealed class Ultima2Game : Game
             return;
         if (toCommandWindow)
         {
-            if (game?.IsVictorious == true)
+            if (game?.IsVictorious == true && pc98Art is null)
                 commandWindow.Width = 40;
             else if (game?.Space is not null)
-                commandWindow.Width = pc98Art is null ? 32 : 30;
+                commandWindow.Width = 32;
             commandWindow.Write(message);
         }
         if (string.IsNullOrWhiteSpace(message))
@@ -1204,48 +1262,31 @@ internal sealed class Ultima2Game : Game
         buttons.Clear();
         if (pageDelay > TimeSpan.Zero)
         {
+            if (pc98Art is not null)
+                DrawPc98DiskWait();
             canvas.Commit();
             dirty = false;
             return;
         }
         switch (page)
         {
+            case Page.Presents or Page.Credits or Page.Banner or Page.Trademarks when pc98Art is not null:
+                DrawPc98TitlePage();
+                break;
             case Page.Presents:
-                if (pc98Art is not null)
-                {
-                    canvas.Pc98Origin();
-                    canvas.TextCells(pc98Art.Presents, 14, 13);
-                }
-                else
-                {
-                    TitleCell("Presents1", 12, 10);
-                    TitleCell("Presents2", 11, 12);
-                }
+                TitleCell("Presents1", 12, 10);
+                TitleCell("Presents2", 11, 12);
                 AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Credits:
-                if (pc98Art is not null)
-                {
-                    canvas.Pc98CreditsBars();
-                    ReadOnlySpan<int> columns = [16, 5, 2, 1, 6, 5, 5];
-                    ReadOnlySpan<int> rows = [2, 6, 12, 16, 18, 20, 22];
-                    for (var index = 0; index < pc98Art.Credits.Length; index++)
-                        canvas.TextCells(pc98Art.Credits[index], columns[index], rows[index]);
-                }
-                else
-                {
-                    TitleCell("Credits1", 16, 8);
-                    TitleCell("Credits2", 9, 10);
-                    TitleCell("Credits3", 7, 12);
-                    TitleCell("Credits4", 12, 14);
-                }
+                TitleCell("Credits1", 16, 8);
+                TitleCell("Credits2", 9, 10);
+                TitleCell("Credits3", 7, 12);
+                TitleCell("Credits4", 12, 14);
                 AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Banner:
-                if (pc98Art is not null)
-                    canvas.Pc98Title(pc98TitleFrame);
-                else
-                    canvas.Picture("PICDRA");
+                canvas.Picture("PICDRA");
                 AddButton("Menu", () => Press('\x1b'));
                 break;
             case Page.Menu:
@@ -1277,14 +1318,7 @@ internal sealed class Ultima2Game : Game
     private void DrawMenu()
     {
         if (pc98Art is not null)
-        {
-            canvas.Pc98Frame();
-            canvas.TextCells("*** " + pc98Art.Credits[0] + " ***", 11, 6);
-            canvas.TextCells(labels.Startup["Create"].Trim(), 6, 13);
-            canvas.TextCells(labels.Startup["Play"].Trim(), 6, 15);
-            canvas.TextCells(labels.Startup["Demo"].Trim(), 6, 17);
-            canvas.TextCells(labels.Startup["Choice"].Trim(), 6, 20);
-        }
+            DrawPc98Menu();
         else
         {
             TitleCell("Title", 15, 1);
@@ -1344,69 +1378,45 @@ internal sealed class Ultima2Game : Game
         AddButton("Menu", () => Press('\x1b'));
     }
 
-    private void DrawPc98Creation(Ultima2CharacterCreation current)
-    {
-        canvas.Pc98Frame();
-        canvas.TextCells(labels.Startup["Generation"].Trim(), 5, 1);
-        canvas.TextCells(labels.Startup["Points"].Trim(), 6, 4);
-        canvas.TextCells(current.PointsRemaining.ToString("D2"), 33, 4);
-        for (var index = 0; index < current.Attributes.Count; index++)
-        {
-            var selected = current.Step == Ultima2CreationStep.Attributes && index == (int)current.SelectedAttribute;
-            canvas.TextCells(selected ? ">" : " ", 9, 6 + index);
-            canvas.TextCells(labels.Attributes[index].Trim().PadRight(17) + current.Attributes[index].ToString("D2"),
-                10, 6 + index);
-        }
-        canvas.TextCells($"Race: {labels.Races[current.RaceIndex]}", 10, 13);
-        canvas.TextCells($"Profession: {labels.Professions[current.ProfessionIndex]}", 10, 14);
-        canvas.TextCells($"Sex: {current.Sex}", 10, 15);
-        canvas.TextCells($"Name: {current.Name}", 10, 16);
-        canvas.TextCells(current.Step == Ultima2CreationStep.Attributes ? labels.Attributes[(int)current.SelectedAttribute] :
-            current.Step.ToString(), 10, 19);
-        if (current.AllocationRejected)
-        {
-            var row = 21;
-            foreach (var line in PreviewTextGrid.Wrap("Allocate at least ten points to each attribute.", 34))
-                canvas.TextCells(line, 3, row++);
-        }
-    }
-
     private void DrawPlay()
     {
         var live = game!;
-        if (pc98EndingScene >= 0)
-        {
-            canvas.Pc98Ending(pc98EndingScene);
-            DrawLines(history.TakeLast(14), 8, 426);
-            AddButton("Menu", () => Press('\r'));
+        if (pc98Ending is not null && DrawPc98Ending(pc98Ending))
             return;
-        }
         if (warpFrames.Count != 0 && live.PendingAutomaticSave is null && turnDelay == TimeSpan.Zero)
         {
             canvas.Starfield(warpFrames[warpFrame].Pixels);
             DrawHud(live);
             return;
         }
-        if (live.SharedPrompt == Ultima2SharedPrompt.Status)
+        if (pc98Art is not null && IsPc98GameLoading(live))
+        {
+            DrawPc98DiskWait();
+            return;
+        }
+        var pc98Screen = pc98Art is not null && DrawPc98Screen(live);
+        if (!pc98Screen && live.SharedPrompt == Ultima2SharedPrompt.Status)
         {
             var lines = StatusRows();
-            canvas.Pc98Frame(commands: pc98Art is not null);
-            var inset = pc98Art is null ? 0 : 1;
-            var row = inset;
+            var row = 0;
             foreach (var line in lines.Skip(Math.Min(scroll, Math.Max(0, lines.Count - StatusPageRows))).Take(StatusPageRows))
-                canvas.TextCells(line, inset, row++, textMode: true);
-            if (pc98Art is not null)
-                DrawHud(live);
+                canvas.TextCells(line, 0, row++, textMode: true);
             AddButton("Continue", () => Press(' '));
             AddButton("Scroll down", () => Scroll(1));
             AddButton("Scroll up", () => Scroll(-1));
             return;
         }
-        if (live.SharedPrompt == Ultima2SharedPrompt.View)
+        if (pc98Screen)
+        {
+            // Already drawn above.
+        }
+        else if (live.SharedPrompt == Ultima2SharedPrompt.View)
         {
             canvas.Map(live.Snapshot().Map);
             AddButton("Continue", () => Press(' '));
         }
+        else if (CurrentPc98Moment is { View: not null } moment)
+            DrawPc98Moment(moment);
         else if (live.IsVictorious && endingView is not null)
             canvas.Surface(endingView, displayedTilePhase);
         else if (diskTransition)
@@ -1421,7 +1431,7 @@ internal sealed class Ultima2Game : Game
         else if (live.Space is { Phase: not Ultima2SpacePhase.Landing })
             canvas.Starfield(live.SpacePixels);
         else if (turnDelay > TimeSpan.Zero && displayedInterior is { } previousInterior && displayedInteriorState is { } previousState)
-            canvas.Interior(previousInterior, previousState);
+            canvas.Interior(previousInterior, previousState, CurrentPc98Moment?.Step.Flash ?? Ultima2Pc98Flash.None);
         else if (live.Interior is { } interior)
         {
             if (turnDelay == TimeSpan.Zero)
@@ -1432,9 +1442,18 @@ internal sealed class Ultima2Game : Game
         else
             canvas.Surface(live.SurfaceView(), displayedTilePhase);
 
-        if (live.IsDead)
-            canvas.Pc98Death();
+        canvas.Pc98Inverted = !pc98Screen && CurrentPc98Moment is { Step.Flash: not Ultima2Pc98Flash.None };
         DrawHud(live);
+        canvas.Pc98Inverted = false;
+        if (pc98Ending is not null)
+        {
+            canvas.Pc98BlackCells(pc98Ending.BlackCells);
+            if (pc98Ending.Step == Ultima2Pc98EndingStep.Message)
+            {
+                canvas.Pc98CollapseMessage();
+                canvas.Pc98Cursor(Pc98MessageCursorColumn, Pc98MessageCursorRow, pc98CursorFrame);
+            }
+        }
         if (live.Interior is { } state)
             canvas.Text($"{live.Area}   Floor {state.Floor:D2}   {state.Facing}", 8, 400);
         else if (live.Space is { } space)
@@ -1450,11 +1469,17 @@ internal sealed class Ultima2Game : Game
         DrawLines(messages, 8, 426);
         if (live.PendingAutomaticSave is not null)
             AddButton("Retry save", RetryAutomaticSave);
+        else if (pc98Art is not null && live.IsDead && !pc98Dying)
+        {
+            // The flight that ends in death is still on the screen.
+        }
         else if (live.IsDead || live.IsVictorious)
         {
-            if (live.IsDead)
+            if (live.IsDead && pc98Art is null)
                 canvas.Text("The player has died.", 8, 680);
-            AddButton("Menu", () => Press('\r'));
+            if (pc98Ending?.Step == Ultima2Pc98EndingStep.Message)
+                AddButton("Continue", () => Press(' '));
+            AddButton("Menu", () => Press(pc98Ending is null ? '\r' : '\x1b'));
         }
         else if (live.SharedPrompt == Ultima2SharedPrompt.Save)
             AddButton("Retry save", SaveGame);
@@ -1465,7 +1490,10 @@ internal sealed class Ultima2Game : Game
             // The full map's acknowledgement is already available above.
         }
         else if (live.Space?.Phase == Ultima2SpacePhase.Landing)
+        {
             AddButton("Touch down", () => Press(' '));
+            AddPc98SoundButton();
+        }
         else if (live.Space?.Phase == Ultima2SpacePhase.HyperspaceInput ||
                  live.EquipmentPrompt is not null || live.OfferPrompt is not null ||
                  live.MerchantPrompt is { Input: not Ultima2MerchantInput.Confirmation })
@@ -1483,46 +1511,37 @@ internal sealed class Ultima2Game : Game
                 AddButton("Space  Pass", () => Press(' '));
                 foreach (var (key, command) in Commands)
                     AddButton($"{key}  {CommandLabel(command)}", () => Press(key));
+                AddPc98SoundButton();
             }
         }
         AddButton("Older", () => Scroll(1));
         AddButton("Newer", () => Scroll(-1));
     }
 
-    private int StatusPageRows => pc98Art is null ? 25 : 18;
+    private const int StatusPageRows = 25;
 
     private IReadOnlyList<string> StatusRows() => game!.StatusLines()
-        .SelectMany(line => PreviewTextGrid.Wrap(line, pc98Art is null ? 40 : 38)).ToArray();
+        .SelectMany(line => PreviewTextGrid.Wrap(line, 40)).ToArray();
 
     private void DrawHud(Ultima2DosSurfaceSession live)
     {
-        var pc98Surface = pc98Art is not null;
-        var row = pc98Surface ? 21 : 20;
+        if (pc98Art is not null)
+        {
+            DrawPc98Hud(live);
+            return;
+        }
+        var row = 20;
         foreach (var line in commandWindow.Lines)
-            canvas.TextCells(pc98Surface && commandWindow.Width <= 30 ? line[..30] : line, 0, row++);
+            canvas.TextCells(line, 0, row++);
         if (live.IsVictorious)
             return;
         if (live.Space is { } space && !(diskTransition && warpFrames.Count > 0))
         {
             var coordinates = warpCoordinates ?? space.Coordinates;
-            if (pc98Art is not null)
-            {
-                var values = new[] { space.Fuel, coordinates.Xeno, coordinates.Yako, coordinates.Zabo };
-                for (var index = 0; index < values.Length; index++)
-                    canvas.TextCells($"{pc98Art.SpaceLabels[index]}{values[index],4}", 31, 21 + index);
-                return;
-            }
             canvas.TextCells(HudLabel("Fuel", "  FUEL=").TrimStart() + $"{space.Fuel:D2}", 32, 20);
             canvas.TextCells(HudLabel("Xeno", "  XENO=").TrimStart() + $"{coordinates.Xeno:D2}", 32, 21);
             canvas.TextCells(HudLabel("Yako", "  YAKO=").TrimStart() + $"{coordinates.Yako:D2}", 32, 22);
             canvas.TextCells(HudLabel("Zabo", "  ZABO=").TrimStart() + $"{coordinates.Zabo:D2}", 32, 23);
-            return;
-        }
-        if (pc98Art is not null)
-        {
-            var values = new[] { live.HitPoints, live.FoodHundredths / 100, live.Experience, live.Gold };
-            for (var index = 0; index < values.Length; index++)
-                canvas.TextCells($"{pc98Art.CounterLabels[index]}{values[index],4}", 31, 21 + index);
             return;
         }
         canvas.TextCells(HudLabel("HitPoints", "H.P.=") + $"{live.HitPoints:D4}", 30, 20);

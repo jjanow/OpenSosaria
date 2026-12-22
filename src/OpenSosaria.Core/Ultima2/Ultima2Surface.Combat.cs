@@ -80,6 +80,7 @@ internal sealed partial class Ultima2Surface
         LastDialogue = combatText is null ? null : combatText(ready ? Ultima2CombatMessage.WeaponName :
             Ultima2CombatMessage.ArmourName, id) + combatText(message, 0);
         EquipmentPrompt = null;
+        ReportRefusal(result);
         UpdateWorld(InteriorMap is null ? Map.Cell(X, Y) : InteriorMap.Cell(Floor, X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : result;
     }
@@ -100,6 +101,7 @@ internal sealed partial class Ultima2Surface
         if (!firing && Area != Ultima2EarthArea.Surface)
             AlertGuards(Math.Max(slot, 0));
 
+        report?.Invoke(firing ? Ultima2TurnEvent.CannonFires : Ultima2TurnEvent.PlayerAttacks);
         if (slot <= 0 || !firing && random() / 2 >= packedAttributes[(int)Ultima2Attribute.Agility])
         {
             LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Miss, 0);
@@ -123,10 +125,13 @@ internal sealed partial class Ultima2Surface
                 actors[slot] = actor;
                 if (combatText is not null)
                     LastDialogue += combatText(Ultima2CombatMessage.MinaxRelocated, 0);
+                report?.Invoke(Ultima2TurnEvent.TargetHit);
+                report?.Invoke(Ultima2TurnEvent.MinaxFlees);
                 return Ultima2SurfaceResult.MinaxRelocated;
             }
 
             actors[slot] = actor;
+            report?.Invoke(Ultima2TurnEvent.TargetHit);
             return Ultima2SurfaceResult.AttackHit;
         }
 
@@ -134,6 +139,7 @@ internal sealed partial class Ultima2Surface
         if (actor.Tile == MinaxTile)
         {
             // The original transfers to its ending before clearing the actor or granting loot.
+            report?.Invoke(Ultima2TurnEvent.TargetHit);
             BeginEnding();
             return Ultima2SurfaceResult.Victorious;
         }
@@ -148,6 +154,7 @@ internal sealed partial class Ultima2Surface
         if (combatText is not null)
             LastDialogue += combatText(Ultima2CombatMessage.Killed, 0) + gold.ToString("D2", CultureInfo.InvariantCulture) +
                 combatText(Ultima2CombatMessage.Experience, 0) + gainedExperience.ToString("D2", CultureInfo.InvariantCulture);
+        report?.Invoke(Ultima2TurnEvent.TargetHit);
         return Ultima2SurfaceResult.ActorKilled;
     }
 

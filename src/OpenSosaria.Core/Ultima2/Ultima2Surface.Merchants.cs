@@ -232,7 +232,11 @@ internal sealed partial class Ultima2Surface
     {
         MerchantPrompt = null;
         LastMerchantOutcome = outcome;
+        IsActorDialogue = outcome == Ultima2MerchantOutcome.Purchased && message is Ultima2MerchantMessage.ClueReply or
+            Ultima2MerchantMessage.TavernReply or Ultima2MerchantMessage.TavernDrink;
         LastDialogue = message.HasValue ? merchantText?.Invoke(message.Value, reply) : null;
+        if (outcome == Ultima2MerchantOutcome.InsufficientGold)
+            report?.Invoke(Ultima2TurnEvent.CommandRefused);
         return Ultima2SurfaceResult.MerchantResolved;
     }
 }

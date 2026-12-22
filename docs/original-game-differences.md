@@ -6,10 +6,49 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
-- **2026-12-21, Ultima II PC-9801 preview.** The experimental Pony Canyon presentation combines the
-  port's graphical assets and illustrated ending with the selected Sierra DOS rules, English game labels,
-  menu actions and collapse sequence. Its Japanese ending captions use available system glyphs.
-  Enable the preview with `--pc98-presentation` after importing the PC-9801 Program files.
+- **2026-12-21, Ultima II PC-9801 interiors.** The PC-9801 edition draws each tower and dungeon view line by line,
+  shows a torch's last turn lit, and picks one of two pictures for each monster class. With the PC-9801
+  presentation OpenSosaria shows the finished view after the measured drawing time, turns dark when the DOS rules end the light,
+  and always uses the picture whose name matches the DOS monster.
+- **2026-12-21, Ultima II PC-9801 startup and character creation.** The Pony Canyon menu and creation pages are
+  in Japanese, offer no demonstration, ask race, sex, then class, move points with the number keys, and keep four
+  characters on a disk. OpenSosaria puts the DOS edition's English text, demonstration, question order, two-digit
+  entry and single character into the original's page layout, and draws its own punctuation where the original
+  uses the computer's font ROM. The wait before the map is the DOS edition's, not the
+  port's longer load. Applies to the PC-9801 presentation.
+- **2026-12-21, Ultima II PC-9801 map pictures.** With this presentation the maps and rules remain Sierra DOS's.
+  Where the PC-9801 maps put a sword the DOS maps put a shield, and the reverse. OpenSosaria shows the shield where
+  the DOS game gives armour and the sword where it gives weapons. An idle turn still passes after the DOS delay, not
+  after the PC-9801's roughly 11 seconds.
+- **2026-12-21, Ultima II PC-9801 presentation.** The Pony Canyon presentation combines the
+  port's graphical assets and complete ending sequence with the selected Sierra DOS rules, English game labels
+  and menu actions. Its Japanese text uses the player's own font ROM with `--pc98-font <file>`, and an installed
+  system font without it. The original shows its last ending page for good and reads no key. OpenSosaria returns
+  to the menu with Escape at any time during the ending, or with Return once the illustrated pages are up.
+  A module imported with the PC-9801 Program files uses this presentation; `--dos-presentation` selects Sierra DOS.
+- **2026-12-21, Ultima II PC-9801 command window, space and death.** With the PC-9801 presentation:
+  - Messages are the English DOS texts. The Japanese ones fit their lines, ours continue on the next line at a word.
+  - Punctuation is drawn by OpenSosaria, because the original takes it from the computer's font ROM.
+  - Status leaves out the turn counter, which the DOS game does not keep.
+  - The original revives a dead character on Earth with 200 hit points and food and no belongings. OpenSosaria follows
+    the DOS rules: the character stays dead, experience also shows zero, and the space bar returns to the menu.
+  - Landing follows the DOS rules and path. Any key lands, where the original asks for L, and the rocket survives a
+    landing on Earth, where the original burns it up. The burning scene is still shown and heard, without its message,
+    which DOS does not have.
+  - One Transact in a hundred brings a strange voice with a joke of the port's authors in the original. DOS has no such
+    event, and OpenSosaria leaves it out. Minax's first attack opens the original's Japanese message.
+  - Shops follow the DOS rules: only Y accepts an offer, without a time limit. The original also accepts Return and
+    gives up after 60 polls.
+  - Saving shows the DOS rows, without the original's turn count and confirmation, and never asks for a disk.
+- **2026-12-21, Ultima II PC-9801 sound.** With the PC-9801 presentation the port's music and buzzer effects replace the
+  DOS speaker sounds, and a turn lasts as long as the port's effects. Control-P turns all sound off
+  and on as in the original, also with a button for mouse and gamepad. The original saves the choice with the character,
+  OpenSosaria keeps it until it is closed, because the DOS save has no place for it. The level of the buzzer against the
+  music is an estimate.
+- **2026-12-21, Ultima II DOS surface sounds and messages.** Sierra IBM DOS sounds the speaker for steps, outdoor
+  combat, cannon, hostile magic, time doors, force fields and refused commands. OpenSosaria's DOS presentation does not
+  play these yet. DOS and the PC-9801 edition also print a line when a force field hurts the character or the ring averts
+  it, and DOS prints one for a step on paralysed legs. OpenSosaria applies the effects without those lines.
 - **2026-12-20, Ultima II disk and display timing.** Sierra IBM DOS reads physical floppy disks,
   with delays that vary as the heads seek and the sectors rotate. OpenSosaria reads the imported
   files and waits for representative transfer times measured on an IBM 5150 with PC DOS 1.10.
@@ -53,7 +92,8 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   completed area turns. This rule is always active.
 - **2026-12-19, Ultima II interior map bounds.** Sierra IBM DOS may access data beyond the interior map
   through certain boundary cells or a physical ladder past floor 15. OpenSosaria refuses moves outside
-  the imported floor grid. This correction is always active.
+  the imported floor grid. This correction is always active. Views show such squares as solid, where the PC-9801
+  edition draws squares from another row or floor (29 of 76,680 views on the original maps).
 - **2026-12-19, Ultima II Steal map bounds.** The Sierra IBM DOS edition's directed counter search
   can read beyond the surface map. OpenSosaria refuses probes outside the map payload, keeping the
   original failure roll and world update. This correction is always active.

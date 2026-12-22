@@ -85,6 +85,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-21, Ultima II PC-9801 interiors.** The PC-9801 graphics preview drew side doors in towers and
+  dungeons outside their wall, and omitted the floor and facing captions and the inverted picture on hits, spells
+  and traps. All now follow the original. Import the PC-9801 Program files again to correct the doors.
 - **2026-12-20, Ultima II command presentation.** The Sierra DOS Client used a word-wrapped history
   for the command area and omitted some echoes. It now uses the original character cursor, scrolling,
   numeric and directional echo, prompts, and space status columns.

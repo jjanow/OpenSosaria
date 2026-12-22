@@ -7,7 +7,7 @@ namespace OpenSosaria.Client;
 internal enum Ultima2SpeakerCue { Presents, Credits, Dragon, Plane, Rubble, StrangeForce }
 
 /// <summary>The measured IBM PC speaker signals for the title, fixed aircraft note and ending.</summary>
-internal sealed class Ultima2Speaker : IDisposable
+internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
 {
     private const int CpuClocksPerPitClock = 4;
     private const int PulseClocksPerStep = 18;
@@ -17,7 +17,7 @@ internal sealed class Ultima2Speaker : IDisposable
     private DynamicSoundEffectInstance? spacePlayback;
     private int spaceHalfWaveClocks;
     private bool spaceHigh;
-    private bool unavailable;
+    private bool unavailable = !enabled;
 
     internal void Play(Ultima2SpeakerCue cue)
     {

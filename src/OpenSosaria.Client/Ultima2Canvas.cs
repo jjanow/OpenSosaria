@@ -6,7 +6,7 @@ using SkiaSharp;
 
 namespace OpenSosaria.Client;
 
-internal sealed class Ultima2Canvas : IDisposable
+internal sealed partial class Ultima2Canvas : IDisposable
 {
     internal const int Width = 1088;
     internal const int Height = 704;
@@ -35,7 +35,8 @@ internal sealed class Ultima2Canvas : IDisposable
     private readonly Ultima2Pc98Canvas? pc98;
     internal DosAdapterFont? AdapterFont { get; init; }
 
-    internal Ultima2Canvas(GraphicsDevice device, Ultima2DosModule module, Ultima2Pc98Art? pc98Art = null)
+    internal Ultima2Canvas(GraphicsDevice device, Ultima2DosModule module, Ultima2Pc98Art? pc98Art = null,
+        Pc98FontRom? pc98Font = null)
     {
         texture = new(device, Width, Height);
         canvas = new(bitmap);
@@ -52,7 +53,7 @@ internal sealed class Ultima2Canvas : IDisposable
         }
         monsters = module.DungeonMonsters();
         interiorGeometry = module.InteriorGeometry();
-        pc98 = pc98Art is null ? null : new Ultima2Pc98Canvas(pc98Art);
+        pc98 = pc98Art is null ? null : new Ultima2Pc98Canvas(pc98Art) { FontRom = pc98Font };
     }
 
     internal void Clear() => canvas.Clear(SKColors.Black);
@@ -77,7 +78,8 @@ internal sealed class Ultima2Canvas : IDisposable
             var y = row * cell;
             paint.Color = Palette[0];
             canvas.DrawRect(x, y, cell, cell, paint);
-            if (pc98 is not null && pc98.DrawGlyph(canvas, text[index], x, y, SKColors.White))
+            if (pc98 is not null && pc98.DrawGlyph(canvas, text[index], x, y, SKColors.White,
+                    systemFont: AdapterFont is null || DosAdapterFont.Code(text[index]) is null))
                 continue;
             if (AdapterFont is { } adapter && DosAdapterFont.Code(text[index]) is { } code)
             {
@@ -115,7 +117,7 @@ internal sealed class Ultima2Canvas : IDisposable
     {
         if (pc98 is not null)
         {
-            pc98.DrawSurface(canvas, codes, animationPhase);
+            pc98.DrawSurface(canvas, codes, pc98.SurfaceAnimation, Pc98Mark, Pc98MarkOffset);
             return;
         }
         for (var row = 0; row < Ultima2EndingFrame.ViewHeight; row++)
@@ -135,17 +137,33 @@ internal sealed class Ultima2Canvas : IDisposable
         }
     }
 
+    internal Ultima2Pc98SurfaceAnimation? Pc98SurfaceAnimation => pc98?.SurfaceAnimation;
+    internal Ultima2Pc98Mark Pc98Mark { get; set; }
+    internal (int X, int Y) Pc98MarkOffset { get; set; }
     internal void Pc98Frame(bool commands = false) => pc98?.Frame(canvas, commands);
+    internal void Pc98Invert() => Ultima2Pc98Canvas.InvertGraphics(canvas);
+    /// <summary>Whether the text cells and small pictures drawn next go onto an inverted screen.</summary>
+    internal bool Pc98Inverted
+    {
+        set
+        {
+            if (pc98 is not null)
+                pc98.Inverted = value;
+        }
+    }
     internal void Pc98Origin() => pc98?.Origin(canvas);
     internal void Pc98Death() => pc98?.Death(canvas);
     internal void Pc98Title(int frame) => pc98?.Title(canvas, frame);
     internal void Pc98CreditsBars() => pc98?.CreditsBars(canvas);
     internal void Pc98Ending(int page) => pc98?.Ending(canvas, page);
+    internal void Pc98EndingReveal(Ultima2Pc98EndingSequence ending) =>
+        pc98?.EndingReveal(canvas, ending.RevealedRows(0), ending.RevealedRows(1), ending.RevealedRows(2));
+    internal void Pc98CollapseMessage() => pc98?.CollapseMessage(canvas);
+    internal void Pc98BlackCells(ReadOnlySpan<int> cells) => pc98?.BlackCells(canvas, cells);
 
     internal void Map(Ultima2DosMap map)
     {
-        pc98?.Frame(canvas, commands: true);
-        paint.Color = pc98 is null ? Palette[3] : SKColors.White;
+        paint.Color = Palette[3];
         paint.Style = SKPaintStyle.Fill;
         for (var y = 0; y < map.Height; y++)
         for (var x = 0; x < map.Width; x++)
@@ -169,15 +187,16 @@ internal sealed class Ultima2Canvas : IDisposable
 
     internal void Starfield(IReadOnlyList<(int X, int Y)> pixels)
     {
-        pc98?.Frame(canvas, commands: true);
         paint.Style = SKPaintStyle.Fill;
-        paint.Color = pc98 is null ? Palette[3] : SKColors.White;
+        paint.Color = Palette[3];
         foreach (var (x, y) in pixels)
             canvas.DrawRect(32 + x * 2, 32 + y * 2, 2, 2, paint);
     }
 
     internal TimeSpan InteriorRedrawInterval(Ultima2DosStart snapshot, Ultima2InteriorState interior)
     {
+        if (pc98 is not null)
+            return pc98.InteriorRedrawInterval(snapshot, interior);
         if (interiorGeometry is { } geometry)
         {
             Ultima2InteriorPixels.Draw(geometry, monsters, snapshot.Map, snapshot.Position, interior, out var interval);
@@ -186,11 +205,11 @@ internal sealed class Ultima2Canvas : IDisposable
         return TimeSpan.FromMilliseconds(interior.LightTurns == 0 ? 53.88 : 208.71);
     }
 
-    internal void Interior(Ultima2DosStart snapshot, Ultima2InteriorState interior)
+    internal void Interior(Ultima2DosStart snapshot, Ultima2InteriorState interior, Ultima2Pc98Flash flash = Ultima2Pc98Flash.None)
     {
         if (pc98 is not null)
         {
-            pc98.Interior(canvas, snapshot, interior);
+            pc98.Interior(canvas, snapshot, interior, flash);
             return;
         }
         if (interior.LightTurns == 0)

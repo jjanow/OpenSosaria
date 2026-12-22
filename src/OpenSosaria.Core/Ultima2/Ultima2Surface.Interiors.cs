@@ -102,6 +102,7 @@ internal sealed partial class Ultima2Surface
                 _ => Ultima2SurfaceResult.Blocked
             };
         }
+        ReportRefusal(result);
         if (!IsDead && SharedPrompt is null)
             UpdateWorld(InteriorMap is null ? Map.Cell(X, Y) : InteriorMap.Cell(Floor, X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : result;

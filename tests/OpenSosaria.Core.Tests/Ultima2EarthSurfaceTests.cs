@@ -897,6 +897,19 @@ public sealed class Ultima2EarthSurfaceTests
         Assert.Empty(rolls);
     }
 
+    [Fact]
+    public void SilentTurnsReportRefusalsAndTerrain()
+    {
+        var map = NewMap();
+        var events = new List<Ultima2TurnEvent>();
+        var live = Start(map, report: events.Add);
+        Assert.Equal(Ultima2SurfaceResult.Jumped, live.Step(Ultima2SurfaceCommand.Jump));
+        Assert.Equal([Ultima2TurnEvent.CommandRefused], events);
+        events.Clear();
+        live.Step(Ultima2SurfaceCommand.Pass);
+        Assert.Empty(events);
+    }
+
     [Theory]
     [InlineData(0x35, 3, 0, 0, false)]
     [InlineData(0x35, 4, 0, 0, true)]
@@ -917,9 +930,13 @@ public sealed class Ultima2EarthSurfaceTests
         rolls.Enqueue(255);
         if (hit)
             rolls.Enqueue(255);
-        var live = Start(map, random: rolls.Dequeue, armour: armour, combat: new(0, packedAgility, 0, 0, 0, 0));
+        var events = new List<Ultima2TurnEvent>();
+        var live = Start(map, random: rolls.Dequeue, armour: armour, combat: new(0, packedAgility, 0, 0, 0, 0),
+            report: events.Add);
         live.Step(Ultima2SurfaceCommand.Pass);
         Assert.Equal(hit ? 398 : 400, live.HitPoints);
+        Assert.Equal(hit ? [Ultima2TurnEvent.ActorAttacks, Ultima2TurnEvent.PlayerHit] : [Ultima2TurnEvent.ActorAttacks],
+            events);
         Assert.Empty(rolls);
     }
 
@@ -1389,11 +1406,11 @@ public sealed class Ultima2EarthSurfaceTests
         byte ticks = 0, int doorIndex = 0, byte doorGround = 0, int hitPoints = 400,
         Func<byte>? random = null, Ultima2SurfaceMap? otherMap = null, Ultima2SurfaceMap? settlement = null,
         Ultima2TradeState? trade = null, int armour = 0, int keys = 0, int[]? items = null, Ultima2CombatState combat = default,
-        Ultima2SpaceRules? spaceRules = null) =>
+        Ultima2SpaceRules? spaceRules = null, Action<Ultima2TurnEvent>? report = null) =>
         new(2, x, y, hitPoints, food, armour, items ?? new int[16], 0, doorIndex, ticks, doorGround,
             (era, area) => area == Ultima2EarthArea.Surface
                 ? era == 2 ? map : otherMap ?? throw new InvalidOperationException()
                 : new((byte[])settlement!.Cells.Clone(), (Ultima2SurfaceActor[])settlement.Actors.Clone()),
             Enumerable.Repeat(new[] { (10, 10), (21, 20), (30, 30), (40, 40) }, 5).ToArray(), random ?? (() => 255), trade,
-            keys: keys, combat: combat, spaceRules: spaceRules);
+            keys: keys, combat: combat, spaceRules: spaceRules, report: report);
 }

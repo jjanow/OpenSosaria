@@ -41,4 +41,23 @@ public sealed class PreviewOptionsTests
         Assert.True(dos);
         Assert.Equal("font.bin", font);
     }
+
+    [Fact]
+    public void Pc98FontOptionNeedsThePc98Presentation()
+    {
+        Assert.True(Program.TryReadUltima2Options(["--pc98-font", "font.rom", "--pc98-presentation"], out var presentation,
+            out var adapterFont, out var font));
+        Assert.Equal(Ultima2PresentationChoice.Pc98, presentation);
+        Assert.Null(adapterFont);
+        Assert.Equal("font.rom", font);
+        Assert.True(Program.TryReadUltima2Options([], out presentation, out _, out _));
+        Assert.Equal(Ultima2PresentationChoice.Automatic, presentation);
+        Assert.True(Program.TryReadUltima2Options(["--pc98-font", "font.rom"], out presentation, out _, out _));
+        Assert.Equal(Ultima2PresentationChoice.Automatic, presentation);
+        Assert.True(Program.TryReadUltima2Options(["--dos-presentation"], out presentation, out _, out _));
+        Assert.Equal(Ultima2PresentationChoice.Dos, presentation);
+        Assert.False(Program.TryReadUltima2Options(["--dos-presentation", "--pc98-font", "font.rom"], out _, out _, out _));
+        Assert.False(Program.TryReadUltima2Options(["--dos-presentation", "--pc98-presentation"], out _, out _, out _));
+        Assert.False(Program.TryReadUltima2Options(["--pc98-presentation", "--pc98-font"], out _, out _, out _));
+    }
 }

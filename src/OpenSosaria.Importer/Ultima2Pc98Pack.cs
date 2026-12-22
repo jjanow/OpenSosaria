@@ -23,8 +23,13 @@ internal static class Ultima2Pc98Pack
     private const string Adapter = "ultima2-pc98-files-v1";
     private const string Version = "1.0.0";
     private static readonly int[] CreditOffsets = [0x70C0, 0x70CA, 0x70E9, 0x710F, 0x7137, 0x7156, 0x7175];
+    private static readonly int[] TrademarkOffsets = [0x71B8, 0x71DF, 0x7202, 0x7217];
     private static readonly int[] CounterOffsets = [0xEB0C, 0xEB12, 0xEB18, 0xEB1E];
     private static readonly int[] SpaceOffsets = [0xF482, 0xF488, 0xF48E, 0xF494];
+    // Four white 16 by 16 cursor shapes, then the left and right arrows as a blue plane and a shared red and green plane.
+    private const int CursorOffset = 0x105B2;
+    private const int ArrowOffset = 0x108D4;
+    private const int CellBytes = Ultima2Pc98Art.GlyphSize * Ultima2Pc98Art.GlyphSize / 8;
     private static readonly string[] EndingNames = Enumerable.Range(1, 5).Select(number => $"END{number}.IMG").ToArray();
     private static readonly string[] Names = ["U2TILE.BIN", "U2TILE.BI1", "U2TILE.BI2", "ORIGIN.BIN",
         "TITLE.BIN", "TITLE.DIF", "USKCG.SYS", "EGCDANG.BIN", "SKULL.BIN", "SCORE.DAT", "VOICE.DAT",
@@ -112,7 +117,14 @@ internal static class Ultima2Pc98Pack
             DecodeCredits(inputs["ULTIMA.EXE"]), Ultima2Pc98Geometry.Decode(inputs["OUT.EXE"]),
             Ultima2Pc98Ending.Decode(inputs["END.EXE"]), ReadLabel(inputs["ULTIMA.EXE"], PresentsOffset),
             CounterOffsets.Select(offset => ReadLabel(inputs["OUT.EXE"], offset)).ToArray(),
-            SpaceOffsets.Select(offset => ReadLabel(inputs["OUT.EXE"], offset)).ToArray());
+            SpaceOffsets.Select(offset => ReadLabel(inputs["OUT.EXE"], offset)).ToArray(),
+            Ultima2Pc98Ending.DecodeCollapse(inputs["OUT.EXE"]),
+            Enumerable.Range(0, 4).Select(frame => DecodeCell(inputs["OUT.EXE"], CursorOffset + frame * CellBytes,
+                CursorOffset + frame * CellBytes)).ToArray(),
+            Enumerable.Range(0, 2).Select(side => DecodeCell(inputs["OUT.EXE"], ArrowOffset + side * 2 * CellBytes,
+                ArrowOffset + (side * 2 + 1) * CellBytes)).ToArray(),
+            TrademarkOffsets.Select(offset => ReadLabel(inputs["ULTIMA.EXE"], offset)).ToArray(),
+            Ultima2Pc98Ending.DecodeMinaxSight(inputs["OUT.EXE"]));
         art.Validate();
         return art;
     }
@@ -254,6 +266,13 @@ internal static class Ultima2Pc98Pack
         if (end <= 0 || text[..end].ContainsAnyExceptInRange((byte)' ', (byte)'~'))
             throw new InvalidDataException("Invalid PC-9801 display string.");
         return Encoding.ASCII.GetString(text[..end]);
+    }
+
+    internal static byte[] DecodeCell(ReadOnlySpan<byte> program, int bluePlane, int redAndGreenPlane)
+    {
+        var blue = ExpandBits(program.Slice(bluePlane, CellBytes));
+        var other = ExpandBits(program.Slice(redAndGreenPlane, CellBytes));
+        return blue.Select((bit, index) => (byte)(bit | other[index] * 6)).ToArray();
     }
 
     private static byte[] ExpandBits(ReadOnlySpan<byte> plane)

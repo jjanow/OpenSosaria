@@ -116,6 +116,7 @@ internal sealed partial class Ultima2Surface
                 case SleepCaster:
                     AppendInteriorMessage(Ultima2InteriorMessage.StrongMagic);
                     sleep = random() & 7;
+                    report?.Invoke(Ultima2TurnEvent.HostileMagic);
                     return;
             }
         }

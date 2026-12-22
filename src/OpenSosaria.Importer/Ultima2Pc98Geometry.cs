@@ -21,8 +21,8 @@ internal static class Ultima2Pc98Geometry
         {
             var near = Bounds(depth);
             var far = Bounds(depth + 1);
-            var dx = (near.Left - far.Left) / 4;
-            var dy = (near.Top - far.Top) / 4;
+            var dx = (far.Left - near.Left) / 4;
+            var dy = (far.Top - near.Top) / 4;
             var leftDoorX = near.Left + dx;
             var rightDoorX = near.Right - dx;
             var topDoorY = near.Top + dy;
@@ -40,10 +40,10 @@ internal static class Ultima2Pc98Geometry
                     new(near.Right, far.Top, far.Right, far.Top), new(near.Right, far.Bottom, far.Right, far.Bottom)],
                 [LeftDoor] = depth < 4 ? [Vertical(leftDoorX, bottomDoorY, topDoorY + 3 * dy),
                     new(leftDoorX, topDoorY + 3 * dy, far.Left - dx, far.Top + 2 * dy),
-                    Vertical(far.Left - dx, far.Top + 2 * dy, far.Bottom - dy)] : [],
+                    Vertical(far.Left - dx, far.Top + 2 * dy, far.Bottom + dy)] : [],
                 [RightDoor] = depth < 4 ? [Vertical(rightDoorX, bottomDoorY, topDoorY + 3 * dy),
                     new(rightDoorX, topDoorY + 3 * dy, far.Right + dx, far.Top + 2 * dy),
-                    Vertical(far.Right + dx, far.Top + 2 * dy, far.Bottom - dy)] : [],
+                    Vertical(far.Right + dx, far.Top + 2 * dy, far.Bottom + dy)] : [],
                 [UpLadder] = Ladder(0, depth),
                 [DownLadder] = Ladder(1, depth),
                 [LadderRails] = Ladder(2, depth)

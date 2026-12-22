@@ -10,7 +10,10 @@ public sealed record Ultima2Pc98Tile(byte[] Pixels, byte[] PreserveMask);
 public sealed record Ultima2Pc98Art(Ultima2Pc98Tile[] Tiles, Ultima2Pc98Tile[] RedTerrain,
     Ultima2Pc98Tile[] BlueTerrain, byte[] Origin, byte[][] TitleFrames, byte[][] EndingPictures, byte[][] Glyphs,
     byte[][] DungeonPictures, byte[] DeathPicture, string[] Credits, Ultima2Pc98InteriorGeometry InteriorGeometry,
-    Ultima2Pc98EndingScene[] EndingScenes, string Presents, string[] CounterLabels, string[] SpaceLabels)
+    Ultima2Pc98EndingScene[] EndingScenes, string Presents, string[] CounterLabels, string[] SpaceLabels,
+    Ultima2Pc98CollapseText CollapseText,
+    byte[][]? CursorFrames = null, byte[][]? PromptArrows = null,
+    string[]? Trademarks = null, string? MinaxSight = null)
 {
     public const int TileSize = 32;
     public const int ScreenWidth = 640;
@@ -18,6 +21,7 @@ public sealed record Ultima2Pc98Art(Ultima2Pc98Tile[] Tiles, Ultima2Pc98Tile[] R
     public const int OriginWidth = 440;
     public const int OriginHeight = 179;
     public const int GlyphSize = 16;
+    public const int MessageColumns = 29;
     public const int DungeonPictureSize = 64;
     public const int DeathWidth = 176;
     public const int DeathHeight = 249;
@@ -55,12 +59,25 @@ public sealed record Ultima2Pc98Art(Ultima2Pc98Tile[] Tiles, Ultima2Pc98Tile[] R
         if (string.IsNullOrWhiteSpace(Presents) || Presents.Length > 20 || CounterLabels.Length != 4 ||
             SpaceLabels.Length != 4 || CounterLabels.Concat(SpaceLabels).Any(label => label is null || label.Length != 5))
             throw new InvalidDataException("Invalid PC-9801 display labels.");
+        if (Trademarks is not null && (Trademarks.Length != 4 || Trademarks.Any(line =>
+            string.IsNullOrWhiteSpace(line) || line.Length > 40)))
+            throw new InvalidDataException("Invalid PC-9801 trademark lines.");
         InteriorGeometry.Validate();
+        if (CursorFrames is not null)
+            ValidateFrames(CursorFrames, 4, GlyphSize * GlyphSize, 7);
+        if (PromptArrows is not null)
+            ValidateFrames(PromptArrows, 2, GlyphSize * GlyphSize, 7);
         if (EndingScenes.Length != 11 || EndingScenes.Any(scene => scene is null ||
             (uint)scene.PictureIndex >= EndingPictures.Length || scene.Captions.Any(caption => caption is null ||
-                caption.Y < 0 || caption.Y + GlyphSize > ScreenHeight || string.IsNullOrEmpty(caption.Text) ||
-                Ultima2Pc98EndingScene.CaptionX + caption.Text.Length * GlyphSize > ScreenWidth)))
+                caption.X < 0 || caption.Y < 0 || caption.Y + GlyphSize > ScreenHeight ||
+                string.IsNullOrEmpty(caption.Text) || caption.X + caption.Text.Length * GlyphSize > ScreenWidth)))
             throw new InvalidDataException("Invalid PC-9801 ending scene.");
+        if (MinaxSight is not null && (string.IsNullOrWhiteSpace(MinaxSight) ||
+            MinaxSight.Split('\r').Any(line => line.Length > MessageColumns)))
+            throw new InvalidDataException("Invalid PC-9801 message about Minax.");
+        if (new[] { CollapseText.Message, CollapseText.ContinuePrompt }.Any(text =>
+            string.IsNullOrWhiteSpace(text) || text.Length > MessageColumns))
+            throw new InvalidDataException("Invalid PC-9801 ending message.");
     }
 
     private static void ValidateTiles(Ultima2Pc98Tile[] tiles, int count)

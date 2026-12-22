@@ -15,6 +15,13 @@ public enum Ultima2SurfaceResult
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle, Tower, Dungeon }
 public enum Ultima2SoundCue { Attack, Impact, MonsterApproach, Damage, Trap, Cast, SpellRefused }
+/// <summary>What happened in a turn that the Sierra DOS edition leaves silent and other editions show or sound.
+/// Reporting one changes no rule.</summary>
+public enum Ultima2TurnEvent
+{
+    CommandRefused, PlayerAttacks, CannonFires, TargetHit, ActorAttacks, PlayerHit, HostileMagic, Blessing,
+    MinaxAttacks, MinaxFlees, Swamp, ForceField, ForceFieldAverted, TimeDoor
+}
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
 
 internal sealed record Ultima2SurfaceActor(byte X, byte Y, byte HitPoints, byte Tile, byte Ground,
@@ -44,7 +51,8 @@ internal sealed partial class Ultima2Surface(
     Func<int, int, Ultima2EarthArea, Ultima2InteriorMap>? loadInterior = null, int readySpell = 0,
     Func<Ultima2InteriorMessage, string?>? interiorText = null, Func<int, string?>? spellName = null,
     ushort? packedHealth = null, Func<Ultima2SharedMessage, string?>? sharedText = null,
-    Action<Ultima2Surface, bool>? writePlayerDisk = null, Action<Ultima2SoundCue>? sound = null)
+    Action<Ultima2Surface, bool>? writePlayerDisk = null, Action<Ultima2SoundCue>? sound = null,
+    Action<Ultima2TurnEvent>? report = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -213,6 +221,7 @@ internal sealed partial class Ultima2Surface(
                 alternateMovementPhase = !alternateMovementPhase;
         }
 
+        ReportRefusal(result);
         if (!IsDead && !IsVictorious && !IsFlying && flight is null && SharedPrompt is null)
             UpdateWorld(result == Ultima2SurfaceResult.Travelled ? DoorGround : centerTile);
         return IsDead ? Ultima2SurfaceResult.Died : result;
@@ -225,8 +234,21 @@ internal sealed partial class Ultima2Surface(
 
         directionCommand = null;
         LastDialogue = combatText?.Invoke(Ultima2CombatMessage.DirectionExpired, 0);
+        report?.Invoke(Ultima2TurnEvent.CommandRefused);
         UpdateWorld(Map.Cell(X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : Ultima2SurfaceResult.Passed;
+    }
+
+    // Refusals are reported before the rest of the world takes its turn.
+    private void ReportRefusal(Ultima2SurfaceResult result)
+    {
+        // A rocket that cannot launch answers with its voice alone.
+        if (LastCommand == Ultima2SurfaceCommand.LaunchLand && Vehicle == Ultima2Vehicle.Rocket)
+            return;
+        if (result is Ultima2SurfaceResult.Blocked or Ultima2SurfaceResult.NoDoor or Ultima2SurfaceResult.NoKeys or
+            Ultima2SurfaceResult.NothingToGet or Ultima2SurfaceResult.OfferNoTarget or Ultima2SurfaceResult.Jumped or
+            Ultima2SurfaceResult.OfferInsufficientGold or Ultima2SurfaceResult.EquipmentNotOwned)
+            report?.Invoke(Ultima2TurnEvent.CommandRefused);
     }
 
     private Ultima2SurfaceResult Pass()
@@ -244,9 +266,16 @@ internal sealed partial class Ultima2Surface(
         (nextX, nextY) = (Wrap(nextX), Wrap(nextY));
         var terrain = DisplayCode(Map.Cell(nextX, nextY));
         if (terrain == (SwampTile >> 1))
+        {
+            report?.Invoke(Ultima2TurnEvent.Swamp);
             Damage(SwampDamage);
-        if (terrain == (FieldTile >> 1) && items[Ring] == 0)
-            Damage(FieldDamage);
+        }
+        if (terrain == (FieldTile >> 1))
+        {
+            report?.Invoke(items[Ring] == 0 ? Ultima2TurnEvent.ForceField : Ultima2TurnEvent.ForceFieldAverted);
+            if (items[Ring] == 0)
+                Damage(FieldDamage);
+        }
 
         if (IsDead)
         {
@@ -306,6 +335,7 @@ internal sealed partial class Ultima2Surface(
 
         Map.SetCell(doorX, doorY, DoorGround);
         (X, Y) = (doorX, doorY);
+        report?.Invoke(Ultima2TurnEvent.TimeDoor);
         WriteEarthPlayerDisk(includeMap: true);
         World = destination;
         (X, Y) = timeDoors[destination][DoorIndex];

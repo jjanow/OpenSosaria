@@ -70,6 +70,7 @@ internal sealed partial class Ultima2Surface
 
     private int Attack(Ultima2SurfaceActor actor, int damage, bool forest)
     {
+        report?.Invoke(Ultima2TurnEvent.ActorAttacks);
         if (actor.Tile == ThiefTile && random() < 64)
         {
             var item = random() & 15;
@@ -79,6 +80,7 @@ internal sealed partial class Ultima2Surface
         if (DefenceRoll(SurfaceDodgeRolls) < PackedAmount(combat.PackedAgility) / AgilityPerDodge + 1 ||
             random() % ArmourRolls < Armour)
             return damage;
+        report?.Invoke(Ultima2TurnEvent.PlayerHit);
 
         var hit = actor.HitPoints / 4 + 1;
         return (damage + hit) * (forest ? 2 : 1) & 255;
@@ -90,6 +92,8 @@ internal sealed partial class Ultima2Surface
 
     private int ApplySpecialAttack(byte tile, int damage)
     {
+        if (tile is LegCasterTile or ArmCasterTile or SleepCasterTile or MissileCasterTile)
+            report?.Invoke(Ultima2TurnEvent.HostileMagic);
         switch (tile)
         {
             case LegCasterTile:
