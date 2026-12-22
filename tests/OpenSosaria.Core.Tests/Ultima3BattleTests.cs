@@ -188,11 +188,32 @@ public class Ultima3BattleTests
         Assert.True(all ? cleared == casts : cleared < casts / 2, $"{cleared} of {casts}");
     }
 
-    private static Game Caster(char profession, Random random, bool start = true)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoxumStrikesEveryFoeUnlessPlayedAsTheProgram(bool asProgram)
+    {
+        const int casts = 100;
+        var random = new Random(8);
+        var cleared = 0;
+        for (var i = 0; i < casts; i++)
+        {
+            var game = Caster('W', random, start: false, asProgram);
+            game.Fight(Orc);
+            foreach (var creature in game.Session.Battlefield!.Creatures)
+                creature.HitPoints = 75;
+            game.Press(C, K);
+            if (game.Text.Contains("<combat-victory>"))
+                cleared++;
+        }
+        Assert.True(asProgram ? cleared < casts / 2 : cleared == casts, $"{cleared} of {casts}");
+    }
+
+    private static Game Caster(char profession, Random random, bool start = true, bool asProgram = false)
     {
         var seed = new byte[Ultima3Random.StateLength];
         random.NextBytes(seed);
-        var game = new Game(profession, seed: seed);
+        var game = new Game(profession, seed: seed, asProgram: asProgram);
         game.Member.MagicPoints = 0x99;
         if (start)
             game.Run("CastCommand");
@@ -369,7 +390,7 @@ public class Ultima3BattleTests
     {
         private readonly StringBuilder printed = new();
 
-        public Game(char profession = 'F', byte strength = 0x20, byte ground = Grass, byte[]? seed = null)
+        public Game(char profession = 'F', byte strength = 0x20, byte ground = Grass, byte[]? seed = null, bool asProgram = false)
         {
             var party = new byte[Ultima3Party.Length];
             (party[0], party[7], party[8], party[9]) = ((byte)Ultima3Transport.Foot, 1, 20, 20);
@@ -398,7 +419,10 @@ public class Ultima3BattleTests
                 ["spawn-tiles"] = [Orc << 2], ["spawn-grounds"] = [0xFF],
                 ["weapon-limits"] = [.. Enumerable.Repeat((byte)'P', 11)], ["profession-letters"] = [(byte)'F']
             };
-            Session = new(Files, new(new NameText()), new(seed ?? [.. Enumerable.Range(1, 16).Select(i => (byte)(i * 13))]), new(tables));
+            Session = new(Files, new(new NameText()), new(seed ?? [.. Enumerable.Range(1, 16).Select(i => (byte)(i * 13))]), new(tables))
+            {
+                PlaysAsProgram = asProgram
+            };
             Session.Map.Raw[..Ultima3Map.CellCount].Fill(Grass << 2);
         }
 

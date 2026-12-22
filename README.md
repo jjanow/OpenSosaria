@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v2.0.1](https://github.com/jjanow/OpenSosaria/releases/tag/v2.0.1) plays Akalabeth, Ultima I and Ultima II.**
+**[OpenSosaria v3.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v3.0.0) plays Akalabeth and Ultima I, II and III.**
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
@@ -83,8 +83,8 @@ leaving a location, crossing a time door, or launching a rocket from the Earth s
 holds input through the measured IBM PC disk transfers, interior redraws and speaker cues. Supply
 `--adapter-font <file>` with your own 2,048-byte DOS adapter font for the original text glyphs.
 
-**Ultima III plays from the title through the ending in the current source** and will be in the next release, with the rules of Origin's 1987 DOS edition. Copy the files of your
-disk into one directory. The importer checks the programs, which identify the edition, and reads the maps, towne talk,
+**Ultima III plays from the title through the ending**, with the rules, graphics and sound of Origin's 1987 DOS edition. Copy
+the files of your disk into one directory. The importer checks the programs, which identify the edition, and reads the maps, towne talk,
 battlefields, pictures, text and speaker cues.
 
 ```sh
@@ -100,7 +100,8 @@ Space passes. Press Q in Sosaria to save and stop; Journey Onward goes on from t
 the original, entering a place and each death also save. Deliberate departures from the DOS edition are listed in the
 [differences log](docs/original-game-differences.md).
 
-With the mouse, click the buttons below the screen, or a point of the view to move towards it. On a gamepad, the D-pad
+With the mouse, click the buttons below the screen, or a point of the view to move towards it. In a fight,
+directions count from the character whose turn it is. On a gamepad, the D-pad
 moves, LB and RB choose a key, A presses it, Y passes, Back is Esc and Start opens the options.
 
 ### Run Ultima I

@@ -122,7 +122,8 @@ public sealed partial class Ultima3Session
             case Spell.Fulgar: return await CastBolt(member, 75);
             case Spell.Mentar: return await CastBolt(member, TwiceIntelligence(caster));
             case Spell.Decorp or Spell.Excuun: return await CastBolt(member, byte.MaxValue);
-            case Spell.Noxum: return CastOnAll(number, caster, 75);
+            // The wizards' book says that Noxum strikes each foe. The program spares some.
+            case Spell.Noxum: return CastOnAll(number, caster, 75, sparesSome: PlaysAsProgram);
             case Spell.DagMentar: return CastOnAll(number, caster, TwiceIntelligence(caster));
             // The wizards' book promises all foes, the clerics' only most of them. The program spares some from both.
             case Spell.Nameless: return CastOnAll(number, caster, byte.MaxValue, sparesSome: PlaysAsProgram);

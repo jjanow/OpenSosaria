@@ -132,16 +132,27 @@ internal sealed partial class Ultima3Game
         var place = new Point((point.X - Ultima3Canvas.ScreenLeft) / Ultima3Canvas.Scale, point.Y / Ultima3Canvas.Scale);
         if (page != Page.Journey || session!.Waiting == Ultima3Wait.AnyKey)
             Type(Ultima3Keys.Space);
-        else if (Ultima3Choices.TakesDirections(session) && DirectionAt(place) is { } direction)
+        else if (Ultima3Choices.TakesDirections(session) && DirectionAt(place, StandingCell()) is { } direction)
             Type(direction);
     }
 
-    /// <summary>The arrow key towards a point of the view, seen from the party in the middle.</summary>
-    internal static ushort? DirectionAt(Point place)
+    /// <summary>The cell of the view that directions start from: the middle, or in a fight the character whose turn it is.</summary>
+    private Point StandingCell()
     {
-        const int middle = Ultima3Hud.ViewPixels / 2, half = Ultima3Tiles.Size / 2;
-        var (x, y) = (place.X - Ultima3Hud.ViewLeft - middle, place.Y - Ultima3Hud.ViewTop - middle);
-        if (Math.Abs(x) >= middle || Math.Abs(y) >= middle || Math.Abs(x) <= half && Math.Abs(y) <= half)
+        if (session is not { Battlefield: { } field, ActingMember: >= 0 and var acting })
+            return new(Ultima3Hud.ViewSize / 2, Ultima3Hud.ViewSize / 2);
+        var member = field.Members[acting];
+        return new(member.X, member.Y);
+    }
+
+    /// <summary>The arrow key from a cell of the view towards a point of the screen. None outside the view or on the cell.</summary>
+    internal static ushort? DirectionAt(Point place, Point from)
+    {
+        const int size = Ultima3Tiles.Size, half = size / 2;
+        if (!new Rectangle(Ultima3Hud.ViewLeft, Ultima3Hud.ViewTop, Ultima3Hud.ViewPixels, Ultima3Hud.ViewPixels).Contains(place))
+            return null;
+        var (x, y) = (place.X - Ultima3Hud.ViewLeft - from.X * size - half, place.Y - Ultima3Hud.ViewTop - from.Y * size - half);
+        if (Math.Abs(x) <= half && Math.Abs(y) <= half)
             return null;
         return Math.Abs(x) > Math.Abs(y) ? x > 0 ? Ultima3Keys.Right : Ultima3Keys.Left :
             y > 0 ? Ultima3Keys.Down : Ultima3Keys.Up;

@@ -12,8 +12,11 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-22, Ultima III Quit.** The DOS edition saves and play goes on. OpenSosaria saves and stops play, as the reference
   card describes. This rule is always active.
 - **2026-12-22, Ultima III spells.** The DOS edition never fails Fal Divi, fails Appar Unem one time in four, and lets each creature
-  escape the wizard's last spell one time in four. In OpenSosaria Fal Divi fails one time in four, Appar Unem always opens
-  the chest, and the wizard's last spell reaches every foe, closer to the spell books. These rules are always active.
+  escape Noxum and the wizard's last spell one time in four. In OpenSosaria Fal Divi fails one time in four, Appar Unem always
+  opens the chest, and Noxum and the wizard's last spell reach every foe, closer to the spell books. These rules are always active.
+- **2026-12-22, Ultima III alchemist.** The Book of Play gives the barbarian, illusionist, alchemist and ranger some skill at stealing
+  and disarming. The DOS edition leaves out the alchemist. In OpenSosaria the alchemist has the same bonus as the other three, against
+  dungeon traps too. This rule is always active.
 - **2026-12-22, Ultima III names.** Origin's 1987 DOS edition takes names of up to 9 letters. OpenSosaria takes 13, as the Book of
   Play says, and the save files hold them in the same place. While a name has more than nine letters, the register
   shows ten entries at a time instead of two columns. This rule is always active.

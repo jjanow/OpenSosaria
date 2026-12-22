@@ -267,6 +267,35 @@ public class Ultima3WorldTests
     }
 
     [Theory]
+    [InlineData('A', false, true)]
+    [InlineData('R', false, true)]
+    [InlineData('A', true, false)]
+    [InlineData('R', true, true)]
+    [InlineData('F', false, false)]
+    public void AnAlchemistStealsAsWellAsARanger(char profession, bool asProgram, bool skilled)
+    {
+        var taken = 0;
+        const int tries = 1000;
+        var random = new Random(9);
+        for (var i = 0; i < tries; i++)
+        {
+            var seeds = new byte[Ultima3Random.StateLength];
+            random.NextBytes(seeds);
+            var world = new World(seeds: seeds, asProgram: asProgram);
+            // Without dexterity only the profession's skill is left: 64 chances in 255.
+            (world.Session.Party.Members[0].Profession, world.Session.Party.Members[0].Dexterity) = ((byte)profession, 0);
+            world.Map[StartX, StartY - 1] = Letter;
+            world.Map[StartX, StartY - 3] = Chest;
+            world.Press(Steal, '1', Up);
+            taken += world.Map[StartX, StartY - 3] == Floor ? 1 : 0;
+        }
+        if (skilled)
+            Assert.InRange(taken, 200, 300);
+        else
+            Assert.Equal(0, taken);
+    }
+
+    [Theory]
     [InlineData(0x0150, 0x0200, 0, 0x0250)]
     [InlineData(0x0150, 0x0099, 0, 0x0150)]
     [InlineData(0x0550, 0x0900, 0, 0x0550)]
@@ -369,7 +398,7 @@ public class Ultima3WorldTests
     {
         private readonly StringBuilder printed = new();
 
-        public World(byte x = StartX, byte y = StartY, byte seed = 7, byte[]? seeds = null)
+        public World(byte x = StartX, byte y = StartY, byte seed = 7, byte[]? seeds = null, bool asProgram = false)
         {
             Files = new(x, y);
             byte[] places = new byte[38];
@@ -385,7 +414,10 @@ public class Ultima3WorldTests
                 ["figure-professions"] = [(byte)'F'], ["figure-tiles"] = [20],
                 ["foe-strength"] = [.. Enumerable.Repeat((byte)0x20, 16)]
             };
-            Session = new(Files, new(new NameText()), new(seeds ?? [.. Enumerable.Repeat(seed, Ultima3Random.StateLength)]), new(tables));
+            Session = new(Files, new(new NameText()), new(seeds ?? [.. Enumerable.Repeat(seed, Ultima3Random.StateLength)]), new(tables))
+            {
+                PlaysAsProgram = asProgram
+            };
             Session.StartWorld();
         }
 

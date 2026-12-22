@@ -106,7 +106,10 @@ public sealed partial class Ultima3Session
         return true;
     }
 
-    /// <summary>Dexterity in 255, with 128 more for a thief and 64 more for a barbarian, illusionist or ranger.</summary>
+    /// <summary>
+    /// Dexterity in 255, with 128 more for a thief and 64 more for a barbarian, illusionist or ranger. The manual gives the
+    /// alchemist the same skill as those three; the program forgets it.
+    /// </summary>
     private bool IsDeft(Ultima3Character member)
     {
         const byte thief = 128, someSkill = 64;
@@ -114,6 +117,7 @@ public sealed partial class Ultima3Session
         {
             'T' => thief,
             'B' or 'I' or 'R' => someSkill,
+            'A' when !PlaysAsProgram => someSkill,
             _ => 0
         };
         return Random.Next(Anything) < (byte)chance;
