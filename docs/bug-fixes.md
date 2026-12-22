@@ -6,6 +6,23 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-22, Ultima III chest traps.** The DOS edition combines two random numbers to pick a trap, but after the acid test it looks
+  at the first number alone, so poison and gas hardly ever come. OpenSosaria uses the combined number throughout. This
+  rule is always active.
+- **2026-12-22, Ultima III endless fight.** Origin's 1987 DOS edition looks for survivors only after a blow. When hunger or poison
+  takes the last character in a fight, it goes round for ever and has to be restarted. OpenSosaria ends the game with
+  the usual message. This rule is always active.
+- **2026-12-22, Ultima III turn after the whirlpool.** When the whirlpool takes the party while a command is awaited, Origin's 1987 DOS
+  edition asks the wrong service for the time, so the next turn passes by itself at second 13 of a minute, at once or up
+  to a minute later. OpenSosaria waits the usual five seconds. This fix is always active.
+- **2026-12-22, Ultima III Lord British in a fight.** In the DOS edition Lord British, with no open step towards the party, can
+  jump to a place left over from an earlier calculation. In OpenSosaria he stays where he is. This rule is always active.
+- **2026-12-22, Ultima III Appar Unem in dungeon fights.** The DOS edition looks for the chest in memory that holds its dungeon
+  drawing routine, so the spell can find one that is not there. OpenSosaria answers that there is none. This rule is
+  always active.
+- **2026-12-22, Ultima III oracle.** In Origin's 1987 DOS edition an offering of 1000 gold or more takes the
+  gold and prints whatever text lies behind the table of ten verses. OpenSosaria takes the gold and prints no verse. This
+  rule is always active.
 - **2026-12-20, Ultima II transport theft.** Sierra IBM DOS omits the transport target listed in the
   manual. Steal at the southeast town horse seller now has a horse reward for an on-foot character,
   using the existing theft and pursuit checks. This rule is always active.

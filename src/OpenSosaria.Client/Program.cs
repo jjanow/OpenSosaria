@@ -66,6 +66,22 @@ internal static class Program
             }
         }
 
+        if (args is ["--preview-ultima3", var ultima3Module, var ultima3Player] &&
+            !string.IsNullOrWhiteSpace(ultima3Module) && !string.IsNullOrWhiteSpace(ultima3Player))
+        {
+            try
+            {
+                using var game = new Ultima3Game(Ultima3DosModule.Load(ultima3Module), ultima3Player);
+                game.Run();
+                return 0;
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Ultima III preview failed. {exception.Message}");
+                return 1;
+            }
+        }
+
         if (args is ["--preview-title", _, ..] &&
             (args.Length == 2 || args is [_, _, "--character-rom", var romPath] && !string.IsNullOrWhiteSpace(romPath)) &&
             !string.IsNullOrWhiteSpace(args[1]))
@@ -121,7 +137,8 @@ internal static class Program
             "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
             "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] " +
-            "[--dos-presentation | --pc98-presentation] [--pc98-font <file>]]");
+            "[--dos-presentation | --pc98-presentation] [--pc98-font <file>] | " +
+            "--preview-ultima3 <module-directory> <player-directory>]");
         return 2;
     }
 

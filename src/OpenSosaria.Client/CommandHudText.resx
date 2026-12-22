@@ -85,4 +85,21 @@ APPLIES TO NEW CHARACTERS</value></data>
   <data name="pc98-allocation-help" xml:space="preserve"><value>TYPE TWO DIGITS FOR EACH
 ATTRIBUTE, TEN OR MORE.
 ESC RETURNS TO THE MENU.</value></data>
+  <data name="ultima3-enter" xml:space="preserve"><value>Enter</value></data>
+  <data name="ultima3-erase" xml:space="preserve"><value>Erase</value></data>
+  <data name="ultima3-space" xml:space="preserve"><value>Space</value></data>
+  <data name="ultima3-escape" xml:space="preserve"><value>Esc</value></data>
+  <data name="ultima3-north" xml:space="preserve"><value>North</value></data>
+  <data name="ultima3-south" xml:space="preserve"><value>South</value></data>
+  <data name="ultima3-east" xml:space="preserve"><value>East</value></data>
+  <data name="ultima3-west" xml:space="preserve"><value>West</value></data>
+  <data name="ultima3-capitals" xml:space="preserve"><value>Shift</value></data>
+  <data name="ultima3-options" xml:space="preserve"><value>Options</value></data>
+  <data name="ultima3-sound" xml:space="preserve"><value>Sound: {0}</value></data>
+  <data name="ultima3-quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="ultima3-help-keyboard" xml:space="preserve"><value>Type the keys the game asks for, or click them below. {0}: options.</value></data>
+  <data name="ultima3-help-pad" xml:space="preserve"><value>D-pad: choose. {0}: press. {1}: erase. {2}: options.</value></data>
+  <data name="ultima3-help-pad-game" xml:space="preserve"><value>D-pad: directions. {0} and {1}: choose a key. {2}: press it. {3}: pass. {4}: Esc. {5}: options.</value></data>
+  <data name="ultima3-ended" xml:space="preserve"><value>This journey has ended. {0}: options, where you can go back to the title.</value></data>
+  <data name="ultima3-restart" xml:space="preserve"><value>Back to the title</value></data>
 </root>

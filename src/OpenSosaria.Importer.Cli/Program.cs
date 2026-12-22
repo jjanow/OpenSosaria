@@ -15,11 +15,26 @@ internal static class Program
             Console.WriteLine("  verify <ultima1-dos-program-directory> <module-directory> [--iigs-resource-fork <file> --iigs-program <file>]");
             Console.WriteLine("  import-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <empty-module-directory> [--pc98-program-directory <directory>]");
             Console.WriteLine("  verify-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <module-directory> [--pc98-program-directory <directory>]");
+            Console.WriteLine("  import-ultima3 <program-directory> <empty-module-directory>");
+            Console.WriteLine("  verify-ultima3 <program-directory> <module-directory>");
             return 0;
         }
 
         try
         {
+            if (args is ["import-ultima3", var ultima3Files, var ultima3Output])
+            {
+                Ultima3DosImporter.Import(ultima3Files, ultima3Output);
+                Console.WriteLine($"Imported retail Ultima III DOS files into '{ultima3Output}'.");
+                return 0;
+            }
+            if (args is ["verify-ultima3", var ultima3Originals, var ultima3Module])
+            {
+                foreach (var file in Ultima3DosImporter.Verify(ultima3Originals, ultima3Module))
+                    PrintBlock("rules", file.Name.ToLowerInvariant(), file.Length, file.ContainsOpaqueRanges);
+                return 0;
+            }
+
             if (args is ["import-ultima2" or "verify-ultima2", var programMaster, var playerMaster, var galactic, var ultima2Module, ..] &&
                 (args.Length == 5 || args is [_, _, _, _, _, "--pc98-program-directory", _]))
             {

@@ -6,6 +6,39 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-22, Ultima III chest traps.** In Origin's 1987 DOS edition poison and gas each come about once in 500 traps, and a
+  bomb leaves the chest's contents whole. In OpenSosaria 3 traps in 16 are poison, 3 gas, 9 acid and 1 a bomb, and a bomb destroys the
+  contents, as the Book of Play says. These rules are always active.
+- **2026-12-22, Ultima III Quit.** The DOS edition saves and play goes on. OpenSosaria saves and stops play, as the reference
+  card describes. This rule is always active.
+- **2026-12-22, Ultima III spells.** The DOS edition never fails Fal Divi, fails Appar Unem one time in four, and lets each creature
+  escape the wizard's last spell one time in four. In OpenSosaria Fal Divi fails one time in four, Appar Unem always opens
+  the chest, and the wizard's last spell reaches every foe, closer to the spell books. These rules are always active.
+- **2026-12-22, Ultima III names.** Origin's 1987 DOS edition takes names of up to 9 letters. OpenSosaria takes 13, as the Book of
+  Play says, and the save files hold them in the same place. While a name has more than nine letters, the register
+  shows ten entries at a time instead of two columns. This rule is always active.
+- **2026-12-22, Ultima III register.** The DOS edition marks a character in the party with an asterisk. OpenSosaria draws the
+  diamond that the Book of Play describes.
+- **2026-12-22, Ultima III Terminate.** The DOS edition deletes a character as soon as its number is entered. OpenSosaria shows the
+  name and asks first, as the reference card describes. This rule is always active.
+- **2026-12-22, Ultima III copy protection.** Origin's 1987 DOS edition checks a specially made track. When the check
+  fails, the title stops or Journey Onward is refused. OpenSosaria makes no such check.
+- **2026-12-22, Ultima III scenario disk.** The DOS edition takes 1 to 4 or A to D at its request for the scenario disk as the
+  drive to use. In OpenSosaria the request stays and any key answers it. The game's files are in the player folder given
+  at the start; those not there yet come from the imported module.
+- **2026-12-22, Ultima III controls.** Below the original's screen the Client shows a strip with the keys the
+  prompt of the moment can use, for mouse and gamepad, and an options page. The original only takes the keyboard. Every
+  key can still be typed, and a wrong one is refused as in the original.
+- **2026-12-22, Ultima III noise.** The Client's noises follow the DOS edition's pitch ranges and timing but use random numbers of
+  their own, so each is a different sample of the same noise.
+- **2026-12-22, Ultima III oracle.** After an offering of 1000 gold or more, Origin's 1987 DOS edition prints stray
+  text from its own memory. OpenSosaria prints no verse; the gold is gone in both.
+- **2026-12-22, Ultima III fights.** In Origin's 1987 DOS edition a fight goes on for ever once hunger or poison has taken the
+  last character. OpenSosaria ends the game there, as after a blow. Lord British, when no way is open to him, no
+  longer jumps to a place left over in memory. Both rules are always active.
+- **2026-12-22, Ultima III Appar Unem.** Cast in a dungeon fight, the DOS edition's spell can take a chest that is not there from
+  two places of the level, because it reads its own drawing routine as the map. OpenSosaria answers that there is no
+  chest. This rule is always active.
 - **2026-12-21, Ultima II PC-9801 interiors.** The PC-9801 edition draws each tower and dungeon view line by line,
   shows a torch's last turn lit, and picks one of two pictures for each monster class. With the PC-9801
   presentation OpenSosaria shows the finished view after the measured drawing time, turns dark when the DOS rules end the light,

@@ -83,6 +83,26 @@ leaving a location, crossing a time door, or launching a rocket from the Earth s
 holds input through the measured IBM PC disk transfers, interior redraws and speaker cues. Supply
 `--adapter-font <file>` with your own 2,048-byte DOS adapter font for the original text glyphs.
 
+**Ultima III plays from the title through the ending in the current source** and will be in the next release, with the rules of Origin's 1987 DOS edition. Copy the files of your
+disk into one directory. The importer checks the programs, which identify the edition, and reads the maps, towne talk,
+battlefields, pictures, text and speaker cues.
+
+```sh
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima3 ultima3-dos ultima3-module
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify-ultima3 ultima3-dos ultima3-module
+dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-ultima3 ultima3-module ultima3-player
+```
+
+Use an empty player directory, or put copies of your DOS `ROSTER.ULT`, `PARTY.ULT` and `SOSARIA.ULT` there. The game
+writes the same three files, and the original reads them back. Choose **Organize a Party** to create characters and form a
+party of up to four, then **Journey Onward**. The arrow keys move, the letter commands work as described in the manual and
+Space passes. Press Q in Sosaria to save and stop; Journey Onward goes on from there. As in
+the original, entering a place and each death also save. Deliberate departures from the DOS edition are listed in the
+[differences log](docs/original-game-differences.md).
+
+With the mouse, click the buttons below the screen, or a point of the view to move towards it. On a gamepad, the D-pad
+moves, LB and RB choose a key, A presses it, Y passes, Back is Esc and Start opens the options.
+
 ### Run Ultima I
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.

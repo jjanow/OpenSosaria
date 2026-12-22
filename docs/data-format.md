@@ -297,6 +297,19 @@ data files and excludes the executable and DOS system files. Each provenance ent
 uses the disk role and canonical DOS filename. Reconstruction restores file trailers,
 image bank padding and unused ranges within the monster pages.
 
+The `ultima3-dos-retail` profile loads Origin's 1987 IBM PC edition via `Ultima3DosModule`.
+`import-ultima3 <program-directory> <empty-module-directory>` reads one folder with the files of the disk, and
+`verify-ultima3 <program-directory> <module-directory>` rebuilds every data file and compares it with the player's.
+The three programs identify the edition by SHA-256. They are not kept, and neither are their instructions: the module takes
+only the named texts and tables that the rules and the title need. DUNGEON.DAT is a data file that also holds the
+original's drawing code. It is kept whole for the reconstruction, with its code in a field that nothing reads or runs.
+Pictures are stored one pixel a byte. The [file layouts](re/ultima3/dos-formats.md) name the fields.
+
+`Ultima3PlayerFiles` is the player's folder: PARTY.ULT, ROSTER.ULT and the changed maps in the original's
+format. A file that is not there is read from the module. `Ultima3DosModule.CreateSession(files, seed)` starts the game from it, and
+`Ultima3Startup` the party program before it. `--preview-ultima3 <module-directory> <player-directory>` plays all of it
+in the Client. Re-import an older module when a text or table is missing.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance
