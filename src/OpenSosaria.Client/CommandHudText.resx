@@ -103,4 +103,8 @@ ESC RETURNS TO THE MENU.</value></data>
   <data name="ultima3-help-pad-game" xml:space="preserve"><value>D-pad: directions. {0} and {1}: choose a key. {2}: press it. {3}: pass. {4}: Esc. {5}: options.</value></data>
   <data name="ultima3-ended" xml:space="preserve"><value>This journey has ended. {0}: options, where you can go back to the title.</value></data>
   <data name="ultima3-restart" xml:space="preserve"><value>Back to the title</value></data>
+  <data name="ultima4-restart" xml:space="preserve"><value>Back to the title</value></data>
+  <data name="ultima4-load" xml:space="preserve"><value>Load the saved game</value></data>
+  <data name="ultima4-help-pad" xml:space="preserve"><value>D-pad: choose. {0}: press. {1}: erase. {2}: space. {3}: options.</value></data>
+  <data name="ultima4-failed" xml:space="preserve"><value>The game cannot go on from here. {0}</value></data>
 </root>

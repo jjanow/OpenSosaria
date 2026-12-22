@@ -117,6 +117,18 @@ With the mouse, click the buttons below the screen, or a point of the view to mo
 directions count from the character whose turn it is. On a gamepad, the D-pad
 moves, LB and RB choose a key, A presses it, Y passes, Back is Esc and Start opens the options.
 
+**Ultima IV plays from the title through the ending when built from source**, with the rules, EGA graphics and speaker sound of Origin's
+1987 DOS edition. It is not in a release yet. Copy the files of your disk into one directory; an installed copy works too.
+
+```sh
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima4 ultima4-dos ultima4-module
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify-ultima4 ultima4-dos ultima4-module
+dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-ultima4 ultima4-module ultima4-player
+```
+
+Use an empty player directory. The game keeps its saves there and never changes your own files. Start a new game to answer the
+gypsy's questions, or choose **Journey Onward** to go on. Q saves, in Britannia and in dungeons.
+
 ### Run Ultima I
 
 After building in Release mode, pass the directory that contains `ULTIMA.EXE` and `MAP.BIN`.

@@ -6,6 +6,16 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-22, Ultima IV copy protection.** Origin's 1987 DOS edition checks that its original disk is in the drive. OpenSosaria
+  makes no such check.
+- **2026-12-22, Ultima IV disks.** The DOS edition asks for its disks. In OpenSosaria all files are in one place and nothing is
+  asked. Saved games go to the player folder given at the start; the original's files are never changed.
+- **2026-12-22, Ultima IV display.** The DOS edition also has CGA and Tandy graphics. OpenSosaria shows the EGA graphics. The pace is
+  that of one machine, worked out from the program and not measured.
+- **2026-12-22, Ultima IV controls.** Below the original's screen the Client shows a strip with the keys the prompt of the moment can
+  use, for mouse and gamepad. The original only takes the keyboard. Every key can still be typed.
+- **2026-12-22, Ultima IV ending.** After the last page the DOS edition stands still until the machine is restarted. OpenSosaria ends
+  the game.
 - **2026-12-22, Ultima III Amiga presentation.** Origin's 1986 Amiga edition has its own texts in places, menus and windows for the
   mouse, and a party program built from them. OpenSosaria shows the Amiga's graphics, title, character page, music and
   effects with the rules, texts, menus and party program of the DOS edition. Shrines and the ending show the DOS

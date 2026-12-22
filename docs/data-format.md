@@ -318,6 +318,15 @@ edition by SHA-256 and is not kept. Verification decodes the disk again and comp
 DOS edition. The Client uses the pack when the module holds it; `--dos-presentation` selects the DOS presentation. The
 [file layouts](re/ultima3/amiga-formats.md) name the fields.
 
+The `ultima4-dos-retail` profile loads Origin's 1987 IBM PC edition via `Ultima4DosModule`.
+`import-ultima4 <program-directory> <empty-module-directory> [--player-files <directory>]` reads the folder of the original disk,
+with the player's files inside AVATAR.FLS, or an installed copy where they stand on their own. `--player-files` names another folder whose files come
+first, which also takes a saved game along. `verify-ultima4` takes the same arguments and compares the module with those files. Data files are put
+together again byte for byte. Pictures are kept as one palette index per pixel, so they are decoded again and compared. AVATAR.EXE
+and TITLE.EXE identify the edition by the SHA-256 of their expanded images. They are not kept: the module takes only named texts
+and tables. The [file layouts](re/ultima4/dos-formats.md) name the fields. `Ultima4PlayerFiles` is the folder of the engine's saves,
+PARTY.SAV, MONSTERS.SAV, OUTMONST.SAV and DNGMAP.SAV in the original's format. The player's own files are never written.
+
 ## Byte-for-byte reconstruction
 
 ### Scope and provenance

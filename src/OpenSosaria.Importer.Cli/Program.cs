@@ -17,11 +17,30 @@ internal static class Program
             Console.WriteLine("  verify-ultima2 <program-master-directory> <player-master-directory> <galactic-directory> <module-directory> [--pc98-program-directory <directory>]");
             Console.WriteLine("  import-ultima3 <program-directory> <empty-module-directory> [--amiga-disk <image.ipf|image.adf>]");
             Console.WriteLine("  verify-ultima3 <program-directory> <module-directory> [--amiga-disk <image.ipf|image.adf>]");
+            Console.WriteLine("  import-ultima4 <program-directory> <empty-module-directory> [--player-files <directory>]");
+            Console.WriteLine("  verify-ultima4 <program-directory> <module-directory> [--player-files <directory>]");
             return 0;
         }
 
         try
         {
+            if (args is ["import-ultima4" or "verify-ultima4", var ultima4Files, var ultima4Module, ..] &&
+                (args.Length == 3 || args is [_, _, _, "--player-files", _]))
+            {
+                var player = args.Length == 5 ? args[4] : null;
+                if (args[0] == "import-ultima4")
+                {
+                    Ultima4DosImporter.Import(ultima4Files, ultima4Module, player);
+                    Console.WriteLine($"Imported Ultima IV DOS files into '{ultima4Module}'.");
+                }
+                else
+                {
+                    foreach (var (name, length) in Ultima4DosImporter.Verify(ultima4Files, ultima4Module, player))
+                        PrintBlock("rules", name.ToLowerInvariant(), length, false);
+                }
+                return 0;
+            }
+
             if (args is ["import-ultima3" or "verify-ultima3", var ultima3Files, var ultima3Module, ..] &&
                 (args.Length == 3 || args is [_, _, _, "--amiga-disk", _]))
             {

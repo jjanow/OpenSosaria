@@ -28,11 +28,14 @@ internal sealed class Ultima3Canvas : IDisposable
         font = new(typeface, TextSize);
     }
 
-    internal void Show(Ultima3Screen screen)
+    internal void Show(Ultima3Screen screen) => Show(screen.Pixels, screen.Palette);
+
+    /// <summary>Shows a screen of 320 by 200 pixels, each the number of a colour.</summary>
+    internal void Show(ReadOnlySpan<byte> pixels, IReadOnlyList<(byte Red, byte Green, byte Blue)> palette)
     {
-        var palettePixels = screen.Palette.Select(color => new Color(color.Red, color.Green, color.Blue).PackedValue).ToArray();
+        var palettePixels = palette.Select(color => new Color(color.Red, color.Green, color.Blue).PackedValue).ToArray();
         for (var index = 0; index < screenPixels.Length; index++)
-            screenPixels[index] = palettePixels[screen.Pixels[index]];
+            screenPixels[index] = palettePixels[pixels[index]];
         screenTexture.SetData(screenPixels);
     }
 

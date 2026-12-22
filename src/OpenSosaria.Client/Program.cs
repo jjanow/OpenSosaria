@@ -88,6 +88,22 @@ internal static class Program
             }
         }
 
+        if (args is ["--preview-ultima4", var ultima4Module, var ultima4Player] &&
+            !string.IsNullOrWhiteSpace(ultima4Module) && !string.IsNullOrWhiteSpace(ultima4Player))
+        {
+            try
+            {
+                using var game = new Ultima4Game(Ultima4DosModule.Load(ultima4Module), ultima4Player);
+                game.Run();
+                return 0;
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Ultima IV preview failed. {exception.Message}");
+                return 1;
+            }
+        }
+
         if (args is ["--preview-title", _, ..] &&
             (args.Length == 2 || args is [_, _, "--character-rom", var romPath] && !string.IsNullOrWhiteSpace(romPath)) &&
             !string.IsNullOrWhiteSpace(args[1]))
@@ -144,7 +160,8 @@ internal static class Program
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
             "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] " +
             "[--dos-presentation | --pc98-presentation] [--pc98-font <file>] | " +
-            "--preview-ultima3 <module-directory> <player-directory> [--dos-presentation | --amiga-presentation]]");
+            "--preview-ultima3 <module-directory> <player-directory> [--dos-presentation | --amiga-presentation] | " +
+            "--preview-ultima4 <module-directory> <player-directory>]");
         return 2;
     }
 
