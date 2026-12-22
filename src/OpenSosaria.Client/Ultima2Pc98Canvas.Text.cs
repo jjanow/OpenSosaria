@@ -80,9 +80,10 @@ internal sealed partial class Ultima2Pc98Canvas
     {
         if (!fallbackFaces.TryGetValue(character, out var face))
         {
-            face = LatinFallback.Value.ContainsGlyph(character) ? LatinFallback.Value :
+            face = IsNoncharacter(character) ? null :
+                LatinFallback.Value.ContainsGlyph(character) ? LatinFallback.Value :
                 SKFontManager.Default.MatchCharacter("sans-serif", ["ja"], character);
-            if (face?.ContainsGlyph(character) != true)
+            if (face?.ContainsGlyph(character) != true || IsLastResort(face.FamilyName))
                 face = null;
             fallbackFaces.Add(character, face);
         }
@@ -110,6 +111,13 @@ internal sealed partial class Ultima2Pc98Canvas
         canvas.DrawText(text, left, y - font.Metrics.Ascent, SKTextAlign.Left, font, fill);
         canvas.Restore();
     }
+
+    /// <summary>macOS ends its font search with a font that claims every code point and draws a generic symbol.</summary>
+    internal static bool IsLastResort(string familyName) =>
+        familyName.Replace(" ", "").TrimStart('.').StartsWith("LastResort", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Code points Unicode reserves as never assigned, which no real font can draw.</summary>
+    private static bool IsNoncharacter(char character) => character is >= '\ufdd0' and <= '\ufdef' or >= '\ufffe';
 
     private void DisposeText()
     {

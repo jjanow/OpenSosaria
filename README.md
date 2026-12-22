@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v2.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v2.0.0) plays Akalabeth, Ultima I and Ultima II.**
+**[OpenSosaria v2.0.1](https://github.com/jjanow/OpenSosaria/releases/tag/v2.0.1) plays Akalabeth, Ultima I and Ultima II.**
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,

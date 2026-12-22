@@ -84,6 +84,14 @@ public sealed class Pc98FontRomTests
         }
     }
 
+    [Theory]
+    [InlineData(".LastResort", true)]
+    [InlineData("LastResort", true)]
+    [InlineData("Last Resort", true)]
+    [InlineData("Hiragino Sans", false)]
+    public void TheMacCatchAllFontDoesNotCountAsHavingAGlyph(string family, bool expected) =>
+        Assert.Equal(expected, Ultima2Pc98Canvas.IsLastResort(family));
+
     [Fact]
     public void GlyphsComeFromThePackThenTheRomThenOurPunctuationThenASystemFont()
     {

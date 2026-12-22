@@ -85,6 +85,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-22, Ultima II PC-9801 missing characters on macOS.** When no installed font had a Japanese character, the
+  Client could draw the generic symbol of the macOS catch-all font. It now draws its own placeholder box, as on Linux
+  and Windows.
 - **2026-12-21, Ultima II PC-9801 flight.** With the PC-9801 presentation, pressing a key while the plane was in the air
   could close the Client with an error. Keys now steer without an extra pass of the picture, as in the original.
 - **2026-12-21, Ultima II PC-9801 music.** Timers, vibrato at the start of a song and the silencing of an old song now
