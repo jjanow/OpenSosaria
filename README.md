@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v1.2.1](https://github.com/jjanow/OpenSosaria/releases/tag/v1.2.1) plays Akalabeth, Ultima I and Ultima II.**
+**[OpenSosaria v2.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v2.0.0) plays Akalabeth, Ultima I and Ultima II.**
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
@@ -71,6 +71,9 @@ dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify-ultima2 "Program Master" "Player Master" Galactic ultima2-module
 dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-ultima2 ultima2-module ultima2-player
 ```
+
+Options on the Ultima II main menu (F1, Start on a gamepad, or the button) holds optional rules. **Manual Strength
+bonuses** gives new Fighters the Sierra manual's +10 Strength instead of the DOS program's +15. It is off by default.
 
 Use a separate player directory for each character. The arrow keys move or turn, the letter commands work
 as described in the manual, and Space passes. Click the on-screen commands or use the gamepad D-pad

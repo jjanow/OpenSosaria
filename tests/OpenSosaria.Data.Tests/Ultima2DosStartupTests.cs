@@ -904,6 +904,52 @@ public sealed class Ultima2DosStartupTests : IDisposable
         Assert.True(session.IsVictorious);
     }
 
+    [Theory]
+    // The matched male Human Fighter: 35 by the DOS program, 30 by the Sierra manual, Intelligence 20 in both.
+    [InlineData("11M", false, 35, 15, 15, 15, 15, 20)]
+    [InlineData("11M", true, 30, 15, 15, 15, 15, 20)]
+    [InlineData("11F", false, 30, 15, 15, 25, 15, 20)]
+    [InlineData("11F", true, 25, 15, 15, 25, 15, 20)]
+    // Only a Fighter's own bonus differs.
+    [InlineData("32M", false, 25, 15, 15, 15, 25, 15)]
+    [InlineData("32M", true, 25, 15, 15, 15, 25, 15)]
+    [InlineData("43M", true, 20, 15, 15, 15, 20, 25)]
+    [InlineData("24F", true, 15, 30, 15, 25, 15, 15)]
+    public void TheManualStrengthOptionChangesOnlyTheFightersBonus(string choices, bool manual, int strength,
+        int agility, int stamina, int charisma, int wisdom, int intelligence)
+    {
+        var startup = new Ultima2DosStartup(LoadModule());
+        var creation = startup.BeginCreation(new Ultima2Options { ManualStrengthBonuses = manual });
+        Enter(creation, "151515151515" + choices + "HERO\rN");
+        // Starting over keeps the option.
+        Enter(creation, "151515151515" + choices + "HERO\rY");
+        var save = startup.SaveCharacter();
+        Assert.Equal((strength, agility, stamina, charisma, wisdom, intelligence),
+            (save.Strength, save.Agility, save.Stamina, save.Charisma, save.Wisdom, save.Intelligence));
+    }
+
+    [Fact]
+    public void TheManualStrengthOptionIsOffByDefault() =>
+        Assert.False(new Ultima2DosStartup(LoadModule()).BeginCreation().Options.ManualStrengthBonuses);
+
+    [Fact]
+    public void AModuleWithoutAHitMarkHasNone()
+    {
+        var module = LoadModule();
+        Assert.False(module.HasHitMark);
+        Assert.Null(module.HitMark());
+    }
+
+    [Fact]
+    public void AHitMarkIsSixteenRowsOfSixteenPaletteValues()
+    {
+        var mark = Enumerable.Range(0, 256).Select(index => (byte)(index & 3)).ToArray();
+        Assert.Equal(mark, LoadModule(hitMark: mark).HitMark());
+        Assert.Throws<InvalidDataException>(() => LoadModule(hitMark: mark[1..]).HitMark());
+        mark[7] = 4;
+        Assert.Throws<InvalidDataException>(() => LoadModule(hitMark: mark).HitMark());
+    }
+
     private static void Enter(Ultima2CharacterCreation creation, string keys)
     {
         foreach (var key in keys)
@@ -954,7 +1000,7 @@ public sealed class Ultima2DosStartupTests : IDisposable
     private Ultima2DosModule LoadModule(byte startTile = 0x64, bool withDialogue = false, bool withWeaponCounter = false,
         bool withSettlementActors = false, bool withCombat = false, bool withExchanges = false, byte exchangeSelector = 130,
         bool withStealText = false, bool withEnding = false, bool withVehicleText = false, bool withSpaceRules = false,
-        bool withInteriors = false, bool legacyStealText = false)
+        bool withInteriors = false, bool legacyStealText = false, byte[]? hitMark = null)
     {
         directory.CreateSubdirectory("data");
         directory.CreateSubdirectory(Ultima2DosModule.PackDirectory);
@@ -1062,7 +1108,13 @@ public sealed class Ultima2DosStartupTests : IDisposable
             formatVersion = 1, game = "ultima2", rulesProfile = Ultima2DosModule.Profile, resources,
             presentationPacks = new[] { new { id = Ultima2DosModule.PackId, path = Ultima2DosModule.PackPath } }
         });
-        Write(Ultima2DosModule.PackPath, new { resources = Array.Empty<object>() });
+        Write(Ultima2DosModule.PackPath, new
+        {
+            resources = hitMark is null ? Array.Empty<object>() :
+                [new { key = Ultima2DosModule.HitMarkKey, path = Ultima2DosModule.HitMarkPath }]
+        });
+        if (hitMark is not null)
+            Write(Ultima2DosModule.HitMarkPath, hitMark);
         return Ultima2DosModule.Load(directory.FullName);
 
         static string[] BlankLines(int count) => Enumerable.Repeat("", count).ToArray();

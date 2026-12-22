@@ -118,6 +118,7 @@ internal sealed class Ultima2Pc98SoundBios
     private long repeatAt = Never;
     private bool interrupting;
     private bool paused;
+    private int currentTrack;
     private byte timerControl;
     private byte ssgMixer = SsgOff;
     private ushort lfoClock;
@@ -256,7 +257,8 @@ internal sealed class Ultima2Pc98SoundBios
         Spend(ClearTime);
         for (var index = 0; index < TrackCount; index++)
         {
-            tracks[index] = new();
+            // The BIOS leaves the last pitch in place: vibrato on a track that starts with a rest writes it again.
+            tracks[index] = new() { Pitch = tracks[index].Pitch };
             KeyOff(index);
             Mute(index + 1);
         }
@@ -299,7 +301,10 @@ internal sealed class Ultima2Pc98SoundBios
             }
         }
         else if ((flags & OpnTimers.FlagB) != 0)
+        {
             ModulateTracks();
+            currentTrack = FmTracks;
+        }
         if (paused || finished)
         {
             WriteControl(timerControl & 0xf3);
@@ -320,6 +325,7 @@ internal sealed class Ultima2Pc98SoundBios
         for (var index = 0; index < TrackCount; index++)
         {
             Spend(TrackTime);
+            currentTrack = index;
             var track = tracks[index];
             while (track.Playing)
             {
@@ -555,12 +561,15 @@ internal sealed class Ultima2Pc98SoundBios
         (tracks[index].LfoEnabled, tracks[index].Lfo) = (true, LfoState.Restart);
     }
 
-    /// <summary>Sets the level of the algorithm's carriers. Each one rewrites the whole voice.</summary>
+    /// <summary>
+    /// Sets the level of the algorithm's carriers. Each one rewrites the whole voice. The BIOS takes the algorithm from
+    /// the track it handled last. That is the same track except when a program silences the voices of an old song.
+    /// </summary>
     private void SetVolume(int index, byte level)
     {
         if (index >= FmTracks)
             return;
-        var carriers = (tracks[index].Voice[AlgorithmFeedback] & 7) switch { < 4 => 1, 4 => 2, 7 => 4, _ => 3 };
+        var carriers = (tracks[currentTrack].Voice[AlgorithmFeedback] & 7) switch { < 4 => 1, 4 => 2, 7 => 4, _ => 3 };
         for (var item = 0; item < carriers; item++)
             SetParameter(index, TotalLevel + CarrierOrder[item], level);
     }
@@ -574,6 +583,7 @@ internal sealed class Ultima2Pc98SoundBios
 
     private void WriteVoice(int index)
     {
+        currentTrack = index;
         var voice = tracks[index].Voice;
         Write(0xb0 + index, voice[AlgorithmFeedback]);
         for (var item = OperatorCount - 1; item >= 0; item--)

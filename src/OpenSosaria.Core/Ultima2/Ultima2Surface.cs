@@ -14,13 +14,29 @@ public enum Ultima2SurfaceResult
     Jumped, Negated, AwaitingSharedInput, AwaitingSave, Saved, StoleHorse
 }
 public enum Ultima2EarthArea { Surface, Village, Town, Castle, Tower, Dungeon }
-public enum Ultima2SoundCue { Attack, Impact, MonsterApproach, Damage, Trap, Cast, SpellRefused }
-/// <summary>What happened in a turn that the Sierra DOS edition leaves silent and other editions show or sound.
-/// Reporting one changes no rule.</summary>
+/// <summary>The effect routines of the Sierra DOS edition.</summary>
+public enum Ultima2SoundCue
+{
+    Attack, Impact, MonsterApproach, Damage, Trap, Cast, SpellRefused,
+    /// <summary>The beep after a refused command.</summary>
+    Refused,
+    /// <summary>Two clicks for a step on foot or a taxiing plane.</summary>
+    Footsteps,
+    /// <summary>Three clicks for a ridden step.</summary>
+    Hoofbeats,
+    /// <summary>One gated sweep: leaving through a time door, arriving, and Minax's escape.</summary>
+    Transition
+}
+/// <summary>What happened in a turn, for editions that show or sound it in their own way. The sounds of the Sierra DOS
+/// edition are the <see cref="Ultima2SoundCue"/> values. Reporting one changes no rule.</summary>
 public enum Ultima2TurnEvent
 {
     CommandRefused, PlayerAttacks, CannonFires, TargetHit, ActorAttacks, PlayerHit, HostileMagic, Blessing,
-    MinaxAttacks, MinaxFlees, Swamp, ForceField, ForceFieldAverted, TimeDoor
+    MinaxAttacks, MinaxFlees, Swamp, ForceField, ForceFieldAverted, TimeDoor,
+    /// <summary>The DOS edition ends the command's line and everybody else takes a turn.</summary>
+    WorldTurn,
+    /// <summary>The DOS edition draws the view: after everybody has moved, and on arrival through a time door.</summary>
+    Redraw
 }
 public readonly record struct Ultima2SurfaceStatus(int LegParalysis, int ArmParalysis, int Sleep);
 
@@ -52,7 +68,8 @@ internal sealed partial class Ultima2Surface(
     Func<Ultima2InteriorMessage, string?>? interiorText = null, Func<int, string?>? spellName = null,
     ushort? packedHealth = null, Func<Ultima2SharedMessage, string?>? sharedText = null,
     Action<Ultima2Surface, bool>? writePlayerDisk = null, Action<Ultima2SoundCue>? sound = null,
-    Action<Ultima2TurnEvent>? report = null)
+    Action<Ultima2TurnEvent>? report = null, Action<Ultima2SoundCue>? dosSound = null,
+    Func<Ultima2EventMessage, string?>? eventText = null)
 {
     internal const int Earth = 0;
     internal const int PlanetX = 9;
@@ -74,6 +91,8 @@ internal sealed partial class Ultima2Surface(
     };
     private int legParalysis;
     private int armParalysis;
+    private int incomingAttacks;
+    private int incomingHits;
     private int sleep;
     private bool alternateMovementPhase;
     private Ultima2SurfaceCommand? directionCommand;
@@ -235,6 +254,7 @@ internal sealed partial class Ultima2Surface(
         directionCommand = null;
         LastDialogue = combatText?.Invoke(Ultima2CombatMessage.DirectionExpired, 0);
         report?.Invoke(Ultima2TurnEvent.CommandRefused);
+        DosSound(Ultima2SoundCue.Refused);
         UpdateWorld(Map.Cell(X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : Ultima2SurfaceResult.Passed;
     }
@@ -242,6 +262,8 @@ internal sealed partial class Ultima2Surface(
     // Refusals are reported before the rest of the world takes its turn.
     private void ReportRefusal(Ultima2SurfaceResult result)
     {
+        if (BeepsInDos(result))
+            DosSound(Ultima2SoundCue.Refused);
         // A rocket that cannot launch answers with its voice alone.
         if (LastCommand == Ultima2SurfaceCommand.LaunchLand && Vehicle == Ultima2Vehicle.Rocket)
             return;
@@ -250,6 +272,25 @@ internal sealed partial class Ultima2Surface(
             Ultima2SurfaceResult.OfferInsufficientGold or Ultima2SurfaceResult.EquipmentNotOwned)
             report?.Invoke(Ultima2TurnEvent.CommandRefused);
     }
+
+    // The DOS edition beeps after some refusals only (docs/re/ultima2/dos-presentation.md).
+    private bool BeepsInDos(Ultima2SurfaceResult result) => result switch
+    {
+        Ultima2SurfaceResult.ArmParalysed or Ultima2SurfaceResult.NoDoor or Ultima2SurfaceResult.NoKeys or
+            Ultima2SurfaceResult.OfferInsufficientGold => true,
+        Ultima2SurfaceResult.EquipmentNotOwned => LastCommand == Ultima2SurfaceCommand.Ready,
+        Ultima2SurfaceResult.Blocked => LastCommand switch
+        {
+            Ultima2SurfaceCommand.North or Ultima2SurfaceCommand.South or Ultima2SurfaceCommand.East or
+                Ultima2SurfaceCommand.West or Ultima2SurfaceCommand.Board or Ultima2SurfaceCommand.Xit or
+                Ultima2SurfaceCommand.Fire or Ultima2SurfaceCommand.Descend or Ultima2SurfaceCommand.Quit => true,
+            Ultima2SurfaceCommand.Enter => Area == Ultima2EarthArea.Surface && IsMounted,
+            Ultima2SurfaceCommand.LaunchLand => Vehicle == Ultima2Vehicle.Plane,
+            Ultima2SurfaceCommand.Ignite => InteriorMap is not null,
+            _ => false
+        },
+        _ => false
+    };
 
     private Ultima2SurfaceResult Pass()
     {
@@ -272,7 +313,10 @@ internal sealed partial class Ultima2Surface(
         }
         if (terrain == (FieldTile >> 1))
         {
+            LastDialogue += eventText?.Invoke(items[Ring] == 0
+                ? Ultima2EventMessage.FieldDamage : Ultima2EventMessage.FieldAverted);
             report?.Invoke(items[Ring] == 0 ? Ultima2TurnEvent.ForceField : Ultima2TurnEvent.ForceFieldAverted);
+            DosSound(Ultima2SoundCue.Damage, items[Ring] == 0 ? Ultima2EffectPicture.HitMark : Ultima2EffectPicture.Plain);
             if (items[Ring] == 0)
                 Damage(FieldDamage);
         }
@@ -284,7 +328,10 @@ internal sealed partial class Ultima2Surface(
         }
 
         if (legParalysis != 0)
+        {
+            LastDialogue += eventText?.Invoke(Ultima2EventMessage.LegsParalysed);
             return Ultima2SurfaceResult.Blocked;
+        }
 
         if (Vehicle == Ultima2Vehicle.Rocket)
             return Ultima2SurfaceResult.Blocked;
@@ -297,6 +344,8 @@ internal sealed partial class Ultima2Surface(
             return Ultima2SurfaceResult.Moved;
         }
 
+        // The original sounds the steps before it checks what is ahead.
+        DosSound(Vehicle == Ultima2Vehicle.Horse ? Ultima2SoundCue.Hoofbeats : Ultima2SoundCue.Footsteps);
         var foodCost = IsMounted ? MountedMoveFoodCost : MoveFoodCost;
         if (Planet == Earth && Area == Ultima2EarthArea.Surface && terrain == DoorDisplayCode &&
             !IsDepleted(Food, foodCost))
@@ -336,9 +385,12 @@ internal sealed partial class Ultima2Surface(
         Map.SetCell(doorX, doorY, DoorGround);
         (X, Y) = (doorX, doorY);
         report?.Invoke(Ultima2TurnEvent.TimeDoor);
+        DosSound(Ultima2SoundCue.Transition);
         WriteEarthPlayerDisk(includeMap: true);
         World = destination;
         (X, Y) = timeDoors[destination][DoorIndex];
+        report?.Invoke(Ultima2TurnEvent.Redraw);
+        DosSound(Ultima2SoundCue.Transition);
     }
 
     private void WriteEarthPlayerDisk(bool includeMap)
@@ -349,6 +401,7 @@ internal sealed partial class Ultima2Surface(
 
     private void UpdateWorld(byte centerTile)
     {
+        report?.Invoke(Ultima2TurnEvent.WorldTurn);
         if (InteriorMap is not null)
         {
             UpdateInterior();
@@ -356,11 +409,13 @@ internal sealed partial class Ultima2Surface(
         }
         var forest = DisplayCode(centerTile) == (ForestTile >> 1);
         var onSurface = Area == Ultima2EarthArea.Surface;
+        (incomingAttacks, incomingHits) = (0, 0);
         var damage = onSurface ? UpdateActors(forest) : UpdateSettlementActors(forest);
         if (IsDead)
             return;
         if (onSurface)
             SpawnActor();
+        SoundIncomingAttacks();
         if (damage != 0)
         {
             var packed = (random() & damage & 0x77) + 1;

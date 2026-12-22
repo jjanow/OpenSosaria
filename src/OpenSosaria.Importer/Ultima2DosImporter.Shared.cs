@@ -24,7 +24,11 @@ public static partial class Ultima2DosImporter
             ["EnterVillage"] = 0x3352, ["EnterTown"] = 0x338A, ["EnterCastle"] = 0x33F8,
             ["EnterTower"] = 0x33BF, ["EnterDungeon"] = 0x342F, ["Sign"] = 0x3468,
             ["SignLegends"] = 0x34A8, ["SignPrehistoric"] = 0x34BD, ["SignAncient"] = 0x34D8,
-            ["SignPresent"] = 0x34EE, ["SignFuture"] = 0x3492
+            ["SignPresent"] = 0x34EE, ["SignFuture"] = 0x3492,
+            ["FieldAverted"] = 0x241F, ["FieldDamage"] = 0x2443, ["LegsParalysed"] = 0x248A,
+            ["LegMagic"] = 0xDE0, ["LegMagicAverted"] = 0xE0B, ["ArmMagic"] = 0xE32, ["ArmMagicAverted"] = 0xE5D,
+            ["MagicMissile"] = 0xE82, ["SleepMagic"] = 0xEB8, ["SleepMagicAverted"] = 0xEE0,
+            ["MinaxAttack"] = 0xEFF, ["Theft"] = 0xF65
         };
         var status = new Dictionary<string, int>
         {
@@ -84,6 +88,7 @@ public static partial class Ultima2DosImporter
     }
 
     private const int SurfacePictures = 0x7820;
+    private const int HitMarkPicture = 0x5186;
     private const int SurfacePictureHeader = 2;
     private const int SurfacePictureBytes = 64;
 
@@ -91,16 +96,20 @@ public static partial class Ultima2DosImporter
     {
         var tiles = new byte[Ultima2DosModule.SurfaceTileCount][];
         for (var tile = 0; tile < tiles.Length; tile++)
-        {
-            var offset = SurfacePictures - ComLoadOffset + tile * (SurfacePictureHeader + SurfacePictureBytes);
-            if (program[offset] != 4 || program[offset + 1] != Ultima2DosModule.SurfaceTileSize)
-                throw new InvalidDataException("Invalid Ultima II DOS surface tile dimensions.");
-            var pixels = new byte[Ultima2DosModule.SurfaceTileSize * Ultima2DosModule.SurfaceTileSize];
-            for (var index = 0; index < pixels.Length; index++)
-                pixels[index] = (byte)((program[offset + SurfacePictureHeader + index / 4] >>
-                    (6 - (index % 4) * 2)) & 3);
-            tiles[tile] = pixels;
-        }
+            tiles[tile] = DecodePicture(program, SurfacePictures + tile * (SurfacePictureHeader + SurfacePictureBytes));
         return tiles;
+    }
+
+    private static byte[] DecodeHitMark(byte[] program) => DecodePicture(program, HitMarkPicture);
+
+    private static byte[] DecodePicture(byte[] program, int address)
+    {
+        var offset = address - ComLoadOffset;
+        if (program[offset] != 4 || program[offset + 1] != Ultima2DosModule.SurfaceTileSize)
+            throw new InvalidDataException("Invalid Ultima II DOS surface tile dimensions.");
+        var pixels = new byte[Ultima2DosModule.SurfaceTileSize * Ultima2DosModule.SurfaceTileSize];
+        for (var index = 0; index < pixels.Length; index++)
+            pixels[index] = (byte)((program[offset + SurfacePictureHeader + index / 4] >> (6 - (index % 4) * 2)) & 3);
+        return pixels;
     }
 }

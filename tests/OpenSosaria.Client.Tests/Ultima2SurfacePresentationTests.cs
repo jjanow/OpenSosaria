@@ -49,6 +49,10 @@ public sealed class Ultima2SurfacePresentationTests
     [InlineData(Ultima2SoundCue.Trap, 2106.11)]
     [InlineData(Ultima2SoundCue.Cast, 797.13)]
     [InlineData(Ultima2SoundCue.SpellRefused, 56.06)]
+    [InlineData(Ultima2SoundCue.Refused, 123.81)]
+    [InlineData(Ultima2SoundCue.Footsteps, 51.35)]
+    [InlineData(Ultima2SoundCue.Hoofbeats, 92.9)]
+    [InlineData(Ultima2SoundCue.Transition, 1477.3)]
     public void InteriorSoundUsesMeasuredIbmPcDuration(Ultima2SoundCue cue, double milliseconds)
     {
         var periods = Ultima2Speaker.Periods(cue);

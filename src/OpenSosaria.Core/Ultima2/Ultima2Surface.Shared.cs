@@ -9,6 +9,13 @@ internal enum Ultima2SharedMessage
     SignLegends, SignPrehistoric, SignAncient, SignPresent, SignFuture
 }
 
+/// <summary>What the DOS edition prints when something happens to the player.</summary>
+internal enum Ultima2EventMessage
+{
+    FieldAverted, FieldDamage, LegsParalysed, LegMagic, LegMagicAverted, ArmMagic, ArmMagicAverted, MagicMissile,
+    SleepMagic, SleepMagicAverted, MinaxAttack, Theft
+}
+
 internal sealed partial class Ultima2Surface
 {
     private const int StrangeCoin = 13;
@@ -90,6 +97,13 @@ internal sealed partial class Ultima2Surface
         LastDialogue = null;
         UpdateWorld(InteriorMap is null ? Map.Cell(X, Y) : InteriorMap.Cell(Floor, X, Y));
         return IsDead ? Ultima2SurfaceResult.Died : result;
+    }
+
+    // Everybody's turn begins on a new line, and the prompt ends the last one.
+    private void AppendEventMessage(Ultima2EventMessage message)
+    {
+        if (eventText?.Invoke(message) is { } text)
+            LastDialogue += "\r" + text.TrimEnd('\r');
     }
 
     // The chosen manual rule freezes distant creatures, including on another floor.

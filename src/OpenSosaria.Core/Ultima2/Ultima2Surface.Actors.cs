@@ -70,17 +70,23 @@ internal sealed partial class Ultima2Surface
 
     private int Attack(Ultima2SurfaceActor actor, int damage, bool forest)
     {
-        report?.Invoke(Ultima2TurnEvent.ActorAttacks);
+        incomingAttacks++;
         if (actor.Tile == ThiefTile && random() < 64)
         {
             var item = random() & 15;
             if (items[item] > 0)
+            {
                 items[item]--;
+                AppendEventMessage(Ultima2EventMessage.Theft);
+            }
         }
+        // The PC-9801 edition tells of the theft before the attack. The DOS edition sounds its attacks later.
+        report?.Invoke(Ultima2TurnEvent.ActorAttacks);
         if (DefenceRoll(SurfaceDodgeRolls) < PackedAmount(combat.PackedAgility) / AgilityPerDodge + 1 ||
             random() % ArmourRolls < Armour)
             return damage;
         report?.Invoke(Ultima2TurnEvent.PlayerHit);
+        incomingHits++;
 
         var hit = actor.HitPoints / 4 + 1;
         return (damage + hit) * (forest ? 2 : 1) & 255;
@@ -92,23 +98,44 @@ internal sealed partial class Ultima2Surface
 
     private int ApplySpecialAttack(byte tile, int damage)
     {
-        if (tile is LegCasterTile or ArmCasterTile or SleepCasterTile or MissileCasterTile)
+        Ultima2EventMessage? spell = tile switch
+        {
+            LegCasterTile => Ultima2EventMessage.LegMagic,
+            ArmCasterTile => Ultima2EventMessage.ArmMagic,
+            SleepCasterTile => Ultima2EventMessage.SleepMagic,
+            MissileCasterTile => Ultima2EventMessage.MagicMissile,
+            _ => null
+        };
+        if (spell is { } message)
+        {
+            AppendEventMessage(message);
             report?.Invoke(Ultima2TurnEvent.HostileMagic);
+            DosSound(Ultima2SoundCue.Cast, Ultima2EffectPicture.Inverted);
+        }
         switch (tile)
         {
             case LegCasterTile:
                 if (items[Boots] == 0 || random() < 64)
                     legParalysis = random() & 15;
+                else
+                    AppendEventMessage(Ultima2EventMessage.LegMagicAverted);
                 break;
             case ArmCasterTile:
                 if (items[Cloak] == 0 || random() < 64)
                     armParalysis = random() & 15;
+                else
+                    AppendEventMessage(Ultima2EventMessage.ArmMagicAverted);
                 break;
             case SleepCasterTile:
                 if (items[Idol] == 0 || random() < 64)
                     sleep = random() & 15;
+                else
+                    AppendEventMessage(Ultima2EventMessage.SleepMagicAverted);
                 break;
             case MissileCasterTile:
+                // The missile counts as two attacks that hit.
+                incomingAttacks += 2;
+                incomingHits += 2;
                 return (damage + 64) & 255;
         }
         return damage;

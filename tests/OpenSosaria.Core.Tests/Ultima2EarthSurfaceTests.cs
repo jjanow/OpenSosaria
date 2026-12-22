@@ -904,10 +904,10 @@ public sealed class Ultima2EarthSurfaceTests
         var events = new List<Ultima2TurnEvent>();
         var live = Start(map, report: events.Add);
         Assert.Equal(Ultima2SurfaceResult.Jumped, live.Step(Ultima2SurfaceCommand.Jump));
-        Assert.Equal([Ultima2TurnEvent.CommandRefused], events);
+        Assert.Equal([Ultima2TurnEvent.CommandRefused, Ultima2TurnEvent.WorldTurn, Ultima2TurnEvent.Redraw], events);
         events.Clear();
         live.Step(Ultima2SurfaceCommand.Pass);
-        Assert.Empty(events);
+        Assert.Equal([Ultima2TurnEvent.WorldTurn, Ultima2TurnEvent.Redraw], events);
     }
 
     [Theory]
@@ -935,7 +935,8 @@ public sealed class Ultima2EarthSurfaceTests
             report: events.Add);
         live.Step(Ultima2SurfaceCommand.Pass);
         Assert.Equal(hit ? 398 : 400, live.HitPoints);
-        Assert.Equal(hit ? [Ultima2TurnEvent.ActorAttacks, Ultima2TurnEvent.PlayerHit] : [Ultima2TurnEvent.ActorAttacks],
+        Assert.Equal(hit ? [Ultima2TurnEvent.WorldTurn, Ultima2TurnEvent.ActorAttacks, Ultima2TurnEvent.PlayerHit,
+            Ultima2TurnEvent.Redraw] : [Ultima2TurnEvent.WorldTurn, Ultima2TurnEvent.ActorAttacks, Ultima2TurnEvent.Redraw],
             events);
         Assert.Empty(rolls);
     }

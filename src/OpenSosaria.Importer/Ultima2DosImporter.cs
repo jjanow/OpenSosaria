@@ -96,6 +96,10 @@ public static partial class Ultima2DosImporter
     {
         Resources = [.. PackWithSurfaceTiles.Resources, new ResourceIndex(InteriorGeometryKey, InteriorGeometryPath)]
     };
+    private static readonly PackManifest PackWithHitMark = PackWithInteriorGeometry with
+    {
+        Resources = [.. PackWithInteriorGeometry.Resources, new ResourceIndex(HitMarkKey, HitMarkPath)]
+    };
 
     public static void Import(string programMaster, string playerMaster, string galactic, string moduleDirectory,
         string? pc98ProgramDirectory = null)
@@ -120,9 +124,10 @@ public static partial class Ultima2DosImporter
         }
 
         output.Add(SourcePath, Json(new SourceManifest("dos", Release, Adapter, Version, InputIndex(), blocks.ToArray())));
-        output.Add(PackPath, Json(PackWithInteriorGeometry));
+        output.Add(PackPath, Json(PackWithHitMark));
         output.Add(SurfaceTilesPath, Json(DecodeSurfaceTiles(program)));
         output.Add(InteriorGeometryPath, Json(DecodeInteriorGeometry(program)));
+        output.Add(HitMarkPath, Json(DecodeHitMark(program)));
         output.Add(TimeDoorsPath, Json(DecodeTimeDoors(program)));
         output.Add(MerchantTextPath, Json(DecodeMerchantText(program)));
         output.Add(SettlementTextPath, Json(DecodeSettlementText(program)));
@@ -170,7 +175,8 @@ public static partial class Ultima2DosImporter
         if (module.HasSurfaceTiles)
             module.SurfaceTiles();
         module.InteriorGeometry();
-        RequireJson(files.ReadJson<PackManifest>(PackPath), module.HasInteriorGeometry ? PackWithInteriorGeometry :
+        module.HitMark();
+        RequireJson(files.ReadJson<PackManifest>(PackPath), module.HasHitMark ? PackWithHitMark : module.HasInteriorGeometry ? PackWithInteriorGeometry :
             module.HasSurfaceTiles ? PackWithSurfaceTiles : Pack, "DOS pack");
         var sources = files.ReadJson<SourceManifest>(SourcePath);
         if (sources is not { Platform: "dos", Release: Release, Adapter: Adapter, ImporterVersion: Version } ||
@@ -270,6 +276,9 @@ public static partial class Ultima2DosImporter
         {
             var actual = module.SharedText()!;
             var expected = DecodeSharedText(program);
+            if (!actual.HasEventText)
+                foreach (var key in Ultima2DosSharedText.EventKeys)
+                    expected.Lines.Remove(key);
             if (!actual.HasTitleCards)
                 foreach (var key in Ultima2DosSharedText.TitleCardKeys)
                     expected.Startup.Remove(key);
@@ -285,6 +294,8 @@ public static partial class Ultima2DosImporter
             RequireJson(module.SurfaceTiles(), DecodeSurfaceTiles(program), "surface tile pixels");
         if (module.HasInteriorGeometry)
             RequireJson(module.InteriorGeometry(), DecodeInteriorGeometry(program), "interior geometry");
+        if (module.HitMark() is { } hitMark)
+            RequireJson(hitMark, DecodeHitMark(program), "hit mark");
         var hasPc98 = Ultima2Pc98Presentation.Load(moduleDirectory) is not null;
         if (hasPc98 != (pc98ProgramDirectory is not null))
             throw new InvalidDataException("Supply the PC-9801 Program directory when verifying a module with that pack.");

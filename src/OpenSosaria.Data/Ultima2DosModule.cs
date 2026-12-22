@@ -136,6 +136,8 @@ public sealed class Ultima2DosModule
     internal const string SurfaceTilesPath = PackDirectory + "surface-tiles.json";
     internal const string InteriorGeometryKey = "image/dos/interior-geometry";
     internal const string InteriorGeometryPath = PackDirectory + "interior-geometry.json";
+    internal const string HitMarkKey = "image/dos/hit-mark";
+    internal const string HitMarkPath = PackDirectory + "hit-mark.json";
     public const int SurfaceTileSize = 16;
     internal const int SurfaceTileCount = 64;
     internal const int EarthEraCount = 5;
@@ -323,6 +325,7 @@ public sealed class Ultima2DosModule
 
     internal bool HasSurfaceTiles => art.Contains(SurfaceTilesKey);
     internal bool HasInteriorGeometry => art.Contains(InteriorGeometryKey);
+    internal bool HasHitMark => art.Contains(HitMarkKey);
 
     public Ultima2DosInteriorGeometry? InteriorGeometry() => HasInteriorGeometry ? art.Read(InteriorGeometryKey, resource =>
     {
@@ -340,6 +343,18 @@ public sealed class Ultima2DosModule
             throw new InvalidDataException("Invalid Ultima II DOS surface tiles.");
         return tiles;
     });
+
+    /// <summary>
+    /// The mark drawn over a square that is hit: one 16 by 16 array of values that are combined with the picture's
+    /// palette indices by exclusive or. Null in a module imported before it was read.
+    /// </summary>
+    public byte[]? HitMark() => HasHitMark ? art.Read(HitMarkKey, resource =>
+    {
+        var mark = Deserialize<byte[]>(resource);
+        if (mark.Length != SurfaceTileSize * SurfaceTileSize || mark.Any(pixel => pixel > 3))
+            throw new InvalidDataException("Invalid Ultima II DOS hit mark.");
+        return mark;
+    }) : null;
 
     internal Ultima2DosMonsterArt.MonsterGraphics MonsterGraphics()
     {

@@ -66,6 +66,18 @@
   <data name="pc98-sex" xml:space="preserve"><value>SEX:</value></data>
   <data name="pc98-profession" xml:space="preserve"><value>PROFESSION:</value></data>
   <data name="pc98-name" xml:space="preserve"><value>CHARACTER NAME:</value></data>
+  <data name="ultima2-options" xml:space="preserve"><value>Options</value></data>
+  <data name="ultima2-options-title" xml:space="preserve"><value>ULTIMA II OPTIONS</value></data>
+  <data name="ultima2-manual-strength" xml:space="preserve"><value>MANUAL STRENGTH BONUSES: {0}</value></data>
+  <data name="ultima2-manual-strength-help" xml:space="preserve"><value>OFF: FIGHTERS +15 (DOS GAME)
+ON:  FIGHTERS +10 (MANUAL)
+MALE CHARACTERS GET +5 EITHER WAY
+APPLIES TO NEW CHARACTERS</value></data>
+  <data name="on" xml:space="preserve"><value>ON</value></data>
+  <data name="off" xml:space="preserve"><value>OFF</value></data>
+  <data name="turn-on" xml:space="preserve"><value>Turn on</value></data>
+  <data name="turn-off" xml:space="preserve"><value>Turn off</value></data>
+  <data name="back" xml:space="preserve"><value>Back</value></data>
   <data name="pc98-save" xml:space="preserve"><value>SAVE THIS CHARACTER? (Y-N)</value></data>
   <data name="pc98-yes" xml:space="preserve"><value>YES</value></data>
   <data name="pc98-wait" xml:space="preserve"><value>PLEASE WAIT.</value></data>

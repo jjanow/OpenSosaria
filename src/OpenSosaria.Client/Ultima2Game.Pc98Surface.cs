@@ -6,7 +6,15 @@ namespace OpenSosaria.Client;
 // The PC-9801 edition's timing of the surface, settlement and planet views.
 internal sealed partial class Ultima2Game
 {
+    // The original's one letter for every timer count of sleep.
+    private const string SleepLetter = "z";
     private TimeSpan pc98NextPoll = Ultima2Pc98SurfaceAnimation.InputWait;
+
+    private Ultima2Pc98SleepingTurn? pc98Sleep;
+
+    /// <summary>The PC-9801 edition reads no keys while the player sleeps. DOS waits for one each turn.</summary>
+    private bool IsPc98Asleep => pc98Art is not null && page == Page.Play && ReadyForCommand &&
+        game!.PendingAutomaticSave is null && game.Status.Sleep > 0;
 
     private bool ShowsPc98Surface => pc98Art is not null && page == Page.Play && game is
         { Interior: null, Space: null, IsDead: false, IsVictorious: false } &&
@@ -15,10 +23,24 @@ internal sealed partial class Ultima2Game
     /// <summary>The input loop's passes while the player decides, including at direction, digit and yes/no prompts.</summary>
     private void AnimatePc98Surface()
     {
-        if (!ShowsPc98Surface || game!.IsFlying)
+        if (!ShowsPc98Surface || game!.IsFlying || IsPc98Asleep)
             return;
         while (elapsed >= pc98NextPoll)
             pc98NextPoll += Ultima2Pc98SurfaceAnimation.InputWait + PollPc98Surface();
+    }
+
+    /// <summary>Sleeps through the turns one after another, without a key.</summary>
+    private void AdvancePc98Sleep(TimeSpan time)
+    {
+        pc98Sleep ??= new();
+        if (!pc98Sleep.Advance(time, () =>
+            {
+                commandWindow.Write(SleepLetter);
+                dirty = true;
+            }, () => ShowsPc98Surface ? canvas.Pc98SurfaceAnimation!.Poll(game!.SurfaceView()) : TimeSpan.Zero))
+            return;
+        pc98Sleep = null;
+        Resolve(game!.Step(Ultima2SurfaceCommand.PassLetter), showResult: false);
     }
 
     /// <summary>One pass of the input loop. A key press makes a pass too.</summary>

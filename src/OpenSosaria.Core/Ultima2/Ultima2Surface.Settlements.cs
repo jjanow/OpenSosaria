@@ -194,6 +194,7 @@ internal sealed partial class Ultima2Surface
         {
             if (merchantText is not null)
                 LastDialogue += merchantText(Ultima2MerchantMessage.InsufficientGold, 0);
+            DosSound(Ultima2SoundCue.Refused);
             return Ultima2SurfaceResult.Dialogue;
         }
 
@@ -239,7 +240,9 @@ internal sealed partial class Ultima2Surface
             actor = Map.Actors[slot];
             if (actor.Tile == MinaxTile && Math.Abs(X - actor.X) < MinaxRange && Math.Abs(Y - actor.Y) < MinaxRange)
             {
+                AppendEventMessage(Ultima2EventMessage.MinaxAttack);
                 report?.Invoke(Ultima2TurnEvent.MinaxAttacks);
+                DosSound(Ultima2SoundCue.Damage, Ultima2EffectPicture.HitMark);
                 Damage(MinaxDamage);
             }
         }

@@ -6,7 +6,14 @@ internal readonly record struct Ultima2DosTimeDoor(int X, int Y);
 public readonly record struct Ultima2DosSoundEvent(Ultima2SoundCue Cue, int DialogueLength);
 /// <summary>A DOS sound cue, or an event that the DOS edition leaves silent, in the order they happened.
 /// <see cref="DialogueLength"/> is how much of the turn's reply was already printed.</summary>
-public readonly record struct Ultima2DosTurnEvent(Ultima2SoundCue? Cue, Ultima2TurnEvent? Event, int DialogueLength);
+/// <param name="DosOnly">Whether this belongs to the DOS edition alone. For its cues other editions use the event of
+/// the same moment.</param>
+/// <param name="Picture">What the DOS edition shows while the cue sounds.</param>
+/// <param name="Offset">The square of a hit mark from the player's.</param>
+/// <param name="View">The view that is drawn at this moment, if one is.</param>
+public readonly record struct Ultima2DosTurnEvent(Ultima2SoundCue? Cue, Ultima2TurnEvent? Event, int DialogueLength,
+    bool DosOnly = false, Ultima2EffectPicture Picture = Ultima2EffectPicture.Plain, (int X, int Y) Offset = default,
+    IReadOnlyList<byte>? View = null);
 
 /// <summary>Executes headless commands on and beneath the planetary surface from a Sierra DOS Play handoff.</summary>
 public sealed class Ultima2DosSurfaceSession
@@ -74,7 +81,8 @@ public sealed class Ultima2DosSurfaceSession
             spellName: interiorText is null ? null : interiorText.SpellName, packedHealth: player.PackedHealth,
             sharedText: sharedText is null ? null : sharedText.Message,
             writePlayerDisk: (state, includeMap) => PendingAutomaticSave = CaptureDiskWrite(state, includeMap),
-            sound: cue => RecordEvent(cue, null), report: item => RecordEvent(null, item));
+            sound: cue => RecordEvent(cue, null), report: item => RecordEvent(null, item),
+            dosSound: cue => RecordEvent(cue, null, dosOnly: true), eventText: sharedText is null ? null : sharedText.Message);
     }
 
     public (int X, int Y) Position => (surface.X, surface.Y);
@@ -103,11 +111,14 @@ public sealed class Ultima2DosSurfaceSession
     /// <summary>The view on the square of the last time door used, before the journey.</summary>
     public IReadOnlyList<byte>? DepartureView { get; private set; }
 
-    private void RecordEvent(Ultima2SoundCue? cue, Ultima2TurnEvent? item)
+    private void RecordEvent(Ultima2SoundCue? cue, Ultima2TurnEvent? item, bool dosOnly = false)
     {
+        IReadOnlyList<byte>? view = item is Ultima2TurnEvent.TimeDoor or Ultima2TurnEvent.Redraw ? surface.SurfaceView() : null;
         if (item == Ultima2TurnEvent.TimeDoor)
-            DepartureView = surface.SurfaceView();
-        turnEvents.Add(new(cue, item, surface.LastDialogue?.Length ?? 0));
+            DepartureView = view;
+        turnEvents.Add(new(cue, item, surface.LastDialogue?.Length ?? 0,
+            dosOnly || item is Ultima2TurnEvent.WorldTurn or Ultima2TurnEvent.Redraw,
+            surface.EffectPicture, surface.EffectOffset, view));
     }
 
     /// <summary>Takes everything the last command reported, for presentations that sound more than the DOS edition.</summary>

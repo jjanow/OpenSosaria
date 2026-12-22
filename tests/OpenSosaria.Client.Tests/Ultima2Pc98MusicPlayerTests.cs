@@ -149,13 +149,19 @@ public class Ultima2Pc98MusicPlayerTests
             return [.. writes.Skip(reset).Take(400).Select(write =>
                 (write.Clock - writes[reset].Clock, write.Register, write.Value))];
         }
-        var fresh = FromReset(Log(music, 0.7, player => player.Start(2)));
-        var changed = FromReset(Log(music, 0.7, player =>
+        // Timer B's divider never stops, so only starts at the same step of it can be equal.
+        static long Phase(List<OpnWrite> writes) =>
+            writes.FindLast(write => write.Register == 0x27 && write.Value == 0x33).Clock / 72 % 16;
+        List<OpnWrite> Changed(int samples) => Log(music, 0.7, player =>
         {
             player.Start(1);
-            player.Render(new short[30_000]);
+            player.Render(new short[samples]);
             player.Start(2);
-        }));
+        });
+        var first = Log(music, 0.7, player => player.Start(2));
+        var fresh = FromReset(first);
+        var changed = FromReset(Enumerable.Range(0, 64).Select(extra => Changed(30_000 + extra))
+            .First(writes => Phase(writes) == Phase(first)));
         Assert.Equal(400, fresh.Length);
         Assert.Equal(fresh, changed);
     }
@@ -193,5 +199,64 @@ public class Ultima2Pc98MusicPlayerTests
         timers.Write(1153, 0x27, 0x0b);
         timers.Advance(2304);
         Assert.Equal(OpnTimers.FlagB, timers.Flags);
+    }
+
+    [Theory]
+    [InlineData(0, 1152)]
+    [InlineData(71, 1152)]
+    [InlineData(72, 1080)]
+    [InlineData(15 * 72, 72)]
+    [InlineData(16 * 72, 1152)]
+    public void TimerBStartsWithinAStepOfItsFreeRunningDivider(int start, int untilFlag)
+    {
+        var timers = new OpnTimers();
+        timers.Write(start, 0x26, 0xff);
+        timers.Write(start, 0x27, 0x0a);
+        Assert.Equal(start + untilFlag, timers.NextFlag);
+        // Later overflows are whole periods apart.
+        timers.Advance(timers.NextFlag);
+        Assert.Equal(start + untilFlag + 1152, timers.NextFlag);
+    }
+
+    [Fact]
+    public void VibratoOnALeadingRestWritesThePitchOfTheSongBefore()
+    {
+        var voice = Instrument();
+        (voice[20], voice[25], voice[30], voice[31], voice[36], voice[46]) = (2, 1, 3000 & 0xff, 3000 >> 8, 40, 1);
+        Ultima2Pc98Song Song(int id, params Ultima2Pc98MusicEvent[] events) =>
+            new(id, [.. Enumerable.Range(0, 6).Select(index => index == 0 ? events : [])]);
+        var music = new Ultima2Pc98Music([.. Enumerable.Repeat(voice, 16)],
+            [Song(1, Set(ControlFA, 100), Play(57, 80)), Song(2, Set(ControlFA, 100), new(Rest, 0, 80))]);
+        static int[] Pitches(List<OpnWrite> writes) => [.. writes.Skip(writes.FindLastIndex(write =>
+            write.Register == 0x26 && write.Value == 0xe3)).Where(write => write.Register == 0xa0).Select(write => (int)write.Value)];
+
+        var after = Pitches(Log(music, 1.2, player =>
+        {
+            player.Start(1);
+            player.Render(new short[48_000]);
+            player.Start(2);
+        }));
+        Assert.True(after.Length > 20);
+        Assert.All(after, pitch => Assert.InRange(pitch - (1038 & 0xff), -14, 14));
+        // With no song before it there is no pitch to keep.
+        Assert.All(Pitches(Log(music, 1.2, player => player.Start(2))), pitch => Assert.Equal(0, pitch));
+    }
+
+    [Fact]
+    public void SilencingAnOldSongCountsCarriersOfTheTrackHandledBefore()
+    {
+        var music = new Ultima2Pc98Music([Instrument(0), Instrument()], [new(1,
+            [[Set(Voice, 1), Play(57, 80)], [Set(Voice, 0), Play(57, 80)], [Set(Voice, 1), Play(57, 80)], [], [], []])]);
+        var writes = Log(music, 0.1, player =>
+        {
+            player.Start(1);
+            player.Render(new short[48_000]);
+            player.Stop();
+        });
+        // Every change writes the channel's voice again: its carriers' levels, and six more. Algorithm 4 has two carriers
+        // and algorithm 0 one. An interrupt leaves the count at one, then each channel gets that of the one before.
+        var voices = writes.Take(writes.FindLastIndex(write => write.Register == 0x8e))
+            .Where(write => write.Register is >= 0xb0 and <= 0xb2).Select(write => write.Register - 0xb0).TakeLast(22);
+        Assert.Equal([.. Enumerable.Repeat(0, 7), .. Enumerable.Repeat(1, 8), .. Enumerable.Repeat(2, 7)], voices);
     }
 }

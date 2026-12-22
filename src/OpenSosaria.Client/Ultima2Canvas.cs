@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using OpenSosaria.Core;
@@ -20,6 +21,8 @@ internal sealed partial class Ultima2Canvas : IDisposable
     private const int FieldTileIndex = FieldDisplayCode / 2;
     private static readonly SKColor[] Palette =
         [SKColors.Black, new(0, 170, 170), new(170, 0, 170), new(170, 170, 170)];
+    private static readonly uint[] PalettePixels =
+        [.. Palette.Select(color => MemoryMarshal.Read<uint>(new byte[] { color.Red, color.Green, color.Blue, color.Alpha }))];
     private readonly SKBitmap bitmap = new(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
     private readonly SKCanvas canvas;
     private readonly SKPaint paint = new() { IsAntialias = false };
@@ -32,6 +35,7 @@ internal sealed partial class Ultima2Canvas : IDisposable
     private readonly Dictionary<string, SKImage> pictures = new(StringComparer.Ordinal);
     private readonly Ultima2DosMonsterArt monsters;
     private readonly Ultima2DosInteriorGeometry? interiorGeometry;
+    private readonly byte[]? hitMark;
     private readonly Ultima2Pc98Canvas? pc98;
     internal DosAdapterFont? AdapterFont { get; init; }
 
@@ -53,6 +57,7 @@ internal sealed partial class Ultima2Canvas : IDisposable
         }
         monsters = module.DungeonMonsters();
         interiorGeometry = module.InteriorGeometry();
+        hitMark = module.HitMark();
         pc98 = pc98Art is null ? null : new Ultima2Pc98Canvas(pc98Art) { FontRom = pc98Font };
     }
 
@@ -135,6 +140,44 @@ internal sealed partial class Ultima2Canvas : IDisposable
             canvas.DrawImage(tile,
                 new SKRect(x, y, x + 32, y + 32), new SKSamplingOptions(SKFilterMode.Nearest));
         }
+    }
+
+    /// <summary>Changes the DOS view that has just been drawn as an effect of the original does.</summary>
+    internal void ApplyEffect(Ultima2EffectPicture picture, (int X, int Y) offset)
+    {
+        const int markWidth = Ultima2DosModule.SurfaceTileSize * 2;
+        switch (picture)
+        {
+            case Ultima2EffectPicture.Inverted:
+                Invert(0, 0, ViewWidth, ViewHeight, (_, _) => 3);
+                break;
+            case Ultima2EffectPicture.Cleared:
+                paint.Style = SKPaintStyle.Fill;
+                paint.Color = Palette[0];
+                canvas.DrawRect(0, 0, ViewWidth, ViewHeight, paint);
+                break;
+            case Ultima2EffectPicture.HitMark when hitMark is not null:
+                Invert((Ultima2SurfaceView.CenterColumn + offset.X) * markWidth,
+                    (Ultima2SurfaceView.CenterRow + offset.Y) * markWidth, markWidth, markWidth,
+                    (x, y) => hitMark[y / 2 * Ultima2DosModule.SurfaceTileSize + x / 2]);
+                break;
+        }
+    }
+
+    // The original combines the palette indices in screen memory by exclusive or.
+    private void Invert(int left, int top, int width, int height, Func<int, int, int> mask)
+    {
+        canvas.Flush();
+        var pixels = MemoryMarshal.Cast<byte, uint>(bitmap.GetPixelSpan());
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            ref var pixel = ref pixels[(top + y) * Width + left + x];
+            var index = Array.IndexOf(PalettePixels, pixel);
+            if (index >= 0)
+                pixel = PalettePixels[index ^ mask(x, y)];
+        }
+        bitmap.NotifyPixelsChanged();
     }
 
     internal Ultima2Pc98SurfaceAnimation? Pc98SurfaceAnimation => pc98?.SurfaceAnimation;

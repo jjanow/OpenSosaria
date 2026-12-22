@@ -29,7 +29,7 @@ internal sealed partial class Ultima2Surface
         if (LightTurns == 0)
             AppendInteriorMessage(Ultima2InteriorMessage.Dark);
         else if (--LightTurns == 0)
-            AppendInteriorMessage(Ultima2InteriorMessage.TorchBurnedOut);
+            AppendInteriorMessage(Ultima2InteriorMessage.TorchBurnedOut, beeps: true);
         Eat(InteriorFoodCost);
         if (!IsDead && NegateTurns > 0)
             NegateTurns--;
@@ -68,6 +68,7 @@ internal sealed partial class Ultima2Surface
             dx = -dx;
             dy = -dy;
         }
+        lastMonsterStep = (dx, dy);
         if (dx != 0 && TryInteriorMonsterMove(map, slot, actor, actor.X + dx, actor.Y))
             return;
         if (dy != 0)
@@ -106,25 +107,25 @@ internal sealed partial class Ultima2Surface
             {
                 case TorchExtinguisher:
                     if (LightTurns != 0)
-                        AppendInteriorMessage(Ultima2InteriorMessage.TorchBlownOut);
+                        AppendInteriorMessage(Ultima2InteriorMessage.TorchBlownOut, beeps: true);
                     LightTurns = 0;
                     return;
                 case Gremlin:
-                    AppendInteriorMessage(Ultima2InteriorMessage.StolenFood);
+                    AppendInteriorMessage(Ultima2InteriorMessage.StolenFood, beeps: true);
                     Eat(StolenFood);
                     return;
                 case SleepCaster:
-                    AppendInteriorMessage(Ultima2InteriorMessage.StrongMagic);
+                    AppendInteriorMessage(Ultima2InteriorMessage.StrongMagic, beeps: true);
                     sleep = random() & 7;
                     report?.Invoke(Ultima2TurnEvent.HostileMagic);
                     return;
             }
         }
-        sound?.Invoke(Ultima2SoundCue.MonsterApproach);
+        Sound(Ultima2SoundCue.MonsterApproach);
         var defence = PackedAmount(packedStamina) / 2 + DefenceArmourBonus * Armour + BaseInteriorDefence - (Floor + 1);
         if (DefenceRoll(byte.MaxValue) + 1 <= defence)
             return;
-        sound?.Invoke(Ultima2SoundCue.Damage);
+        Sound(Ultima2SoundCue.Damage, Ultima2EffectPicture.Inverted);
         DamagePacked(0, (random() & 0x77) + ((4 * Floor) & 0x77));
     }
 }

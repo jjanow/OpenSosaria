@@ -145,6 +145,8 @@ public static class Ultima2Pc98Effects
                 Ultima2SoundCue.Trap => Ultima2Pc98SoundEvent.Trap,
                 Ultima2SoundCue.Cast => Ultima2Pc98SoundEvent.Magic,
                 Ultima2SoundCue.SpellRefused => Ultima2Pc98SoundEvent.SpellFailed,
+                Ultima2SoundCue.Refused or Ultima2SoundCue.Footsteps or Ultima2SoundCue.Hoofbeats or
+                    Ultima2SoundCue.Transition => null,
                 _ => throw new ArgumentOutOfRangeException(nameof(cues))
             };
         }

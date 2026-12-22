@@ -54,8 +54,23 @@ public sealed class Ultima2Pc98TurnTests
     }
 
     [Fact]
-    public void EveryEventHoldsUpPlay() => Assert.All(Enum.GetValues<Ultima2TurnEvent>(), item =>
+    public void EveryEventHoldsUpPlay() => Assert.All(Enum.GetValues<Ultima2TurnEvent>()
+        .Except([Ultima2TurnEvent.WorldTurn, Ultima2TurnEvent.Redraw]), item =>
         Assert.True(Ultima2Pc98Turn.Length(Ultima2Pc98Turn.Steps([Event(item)])) > TimeSpan.Zero, item.ToString()));
+
+    [Fact]
+    public void WhatBelongsToTheDosEditionAloneChangesNothing()
+    {
+        Ultima2DosTurnEvent[] shared = [Event(Ultima2TurnEvent.ActorAttacks, 4), Event(Ultima2TurnEvent.PlayerHit, 4),
+            Cue(Ultima2SoundCue.Damage)];
+        Ultima2DosTurnEvent[] all = [new(Ultima2SoundCue.Footsteps, null, 2, DosOnly: true), shared[0],
+            new(Ultima2SoundCue.Refused, null, 4, DosOnly: true), shared[1], new(null, Ultima2TurnEvent.WorldTurn, 4, DosOnly: true),
+            new(null, Ultima2TurnEvent.Redraw, 4, DosOnly: true), shared[2], new(Ultima2SoundCue.Damage, null, 4, DosOnly: true)];
+        Assert.Equal(Describe(shared), Describe(all));
+
+        static IEnumerable<string> Describe(Ultima2DosTurnEvent[] events) => Ultima2Pc98Turn.Steps(events).Select(step =>
+            $"{step.Duration} {step.DialogueLength} {step.Flash} {step.Mark} {string.Join(',', step.Sounds)}");
+    }
 
     [Fact]
     public void TheBurningRocketSoundsEightyHitsAndInvertsThreeOfEverySixteen()
@@ -170,6 +185,52 @@ public sealed class Ultima2Pc98TurnTests
         Assert.Equal(0, audio.Song);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(6.3)]
+    public void APassShorterThanTheEngineSoundCutsItOff(double milliseconds)
+    {
+        var length = TimeSpan.FromMilliseconds(milliseconds);
+        var pcm = Ultima2Pc98Audio.MixStars([0.5], length);
+        Assert.Equal((int)Math.Round(length.TotalSeconds * Ultima2Pc98Audio.SampleRate) * 2, pcm.Length);
+        Assert.All(pcm.TakeLast(2), sample => Assert.Equal(0, sample));
+    }
+
     private static Ultima2DosTurnEvent Event(Ultima2TurnEvent item, int length = 0) => new(null, item, length);
     private static Ultima2DosTurnEvent Cue(Ultima2SoundCue cue) => new(cue, null, 0);
+
+    [Fact]
+    public void ASleepingTurnWritesSeventeenLettersAndRedrawsFiveTimes()
+    {
+        var turn = new Ultima2Pc98SleepingTurn();
+        var clock = TimeSpan.Zero;
+        var letters = 0;
+        var polls = new List<(int Letter, TimeSpan At)>();
+        var step = TimeSpan.FromMilliseconds(1);
+        while (!turn.Advance(clock == TimeSpan.Zero ? TimeSpan.Zero : step, () => letters++, Poll))
+            clock += step;
+        Assert.Equal(17, letters);
+        Assert.Equal([1, 5, 9, 13, 17], polls.Select(poll => poll.Letter));
+        // Seventeen timer counts, and the drawing of the five redraws on top.
+        Assert.Equal((17 * Ultima2Pc98SurfaceAnimation.TimerCount + 5 * Drawing).TotalMilliseconds, clock.TotalMilliseconds, 2.0);
+        Assert.Equal((4 * Ultima2Pc98SurfaceAnimation.TimerCount + Drawing).TotalMilliseconds,
+            (polls[1].At - polls[0].At).TotalMilliseconds, 2.0);
+
+        TimeSpan Poll()
+        {
+            polls.Add((letters, clock));
+            return Drawing;
+        }
+    }
+
+    private static readonly TimeSpan Drawing = TimeSpan.FromMilliseconds(20);
+
+    [Fact]
+    public void ALateFrameCatchesUpOnTheSleepingTurn()
+    {
+        var letters = 0;
+        Assert.True(new Ultima2Pc98SleepingTurn().Advance(TimeSpan.FromSeconds(2), () => letters++, () => TimeSpan.Zero));
+        Assert.Equal(Ultima2Pc98SleepingTurn.Counts, letters);
+    }
 }

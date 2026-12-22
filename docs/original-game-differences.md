@@ -45,10 +45,6 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   and on as in the original, also with a button for mouse and gamepad. The original saves the choice with the character,
   OpenSosaria keeps it until it is closed, because the DOS save has no place for it. The level of the buzzer against the
   music is an estimate.
-- **2026-12-21, Ultima II DOS surface sounds and messages.** Sierra IBM DOS sounds the speaker for steps, outdoor
-  combat, cannon, hostile magic, time doors, force fields and refused commands. OpenSosaria's DOS presentation does not
-  play these yet. DOS and the PC-9801 edition also print a line when a force field hurts the character or the ring averts
-  it, and DOS prints one for a step on paralysed legs. OpenSosaria applies the effects without those lines.
 - **2026-12-20, Ultima II disk and display timing.** Sierra IBM DOS reads physical floppy disks,
   with delays that vary as the heads seek and the sectors rotate. OpenSosaria reads the imported
   files and waits for representative transfer times measured on an IBM 5150 with PC DOS 1.10.
@@ -108,6 +104,11 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   limits names to 12 characters, and asks for sex before race and profession. OpenSosaria gives
   Hobbits 5 Wisdom, accepts 15-character names, and asks for race, profession, sex and name in that
   order. These rules are always active.
+- **2026-12-21, Ultima II Fighter Strength option.** Sierra IBM DOS gives a new Fighter 15 Strength, and Sierra's
+  manual says 10. OpenSosaria follows the DOS program unless **Manual Strength bonuses** is turned on, which gives
+  10. A male Human Fighter with 15 points in each attribute then starts with 30 Strength instead of 35. Open
+  **Options** on the main menu with F1, Start on a gamepad or the mouse. The option is off by default and holds
+  for the current session.
 
 - **2026-12-09, Ultima I DOS text glyphs in the chamber notices and ending.** The 1987 DOS retail remake
   prints the time-machine panels, the defeat and victory notices and the restart line in the display

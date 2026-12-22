@@ -19,9 +19,21 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
     private bool spaceHigh;
     private bool unavailable = !enabled;
 
+    /// <summary>The original's sound switch, which every effect routine reads.</summary>
+    internal bool Muted
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value)
+                Stop();
+        }
+    }
+
     internal void Play(Ultima2SpeakerCue cue)
     {
-        if (unavailable)
+        if (unavailable || Muted)
             return;
         try
         {
@@ -49,24 +61,22 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         StopSpace();
     }
 
-    internal static TimeSpan EffectInterval(IReadOnlyList<Ultima2SoundCue> cues) =>
-        TimeSpan.FromSeconds(cues.Sum(cue => Periods(cue).Sum(period => (long)period)) / (double)Ultima1DosAudio.ClockRate);
+    internal static TimeSpan EffectInterval(Ultima2SoundCue cue) => Length(Periods(cue));
 
-    internal void PlayEffects(IReadOnlyList<Ultima2SoundCue> cues)
+    internal static TimeSpan EffectInterval(Ultima2SpeakerCue cue) => Length(Periods(cue));
+
+    private static TimeSpan Length(int[] periods) =>
+        TimeSpan.FromSeconds(periods.Sum(period => (long)period) / (double)Ultima1DosAudio.ClockRate);
+
+    /// <summary>Plays the effects and pauses of a turn as one signal.</summary>
+    internal void PlayEffects(IReadOnlyList<Ultima2DosTurnStep> steps)
     {
-        if (unavailable || cues.Count == 0)
+        if (unavailable || Muted || steps.All(step => step.Cue is null))
             return;
         try
         {
             Stop();
-            var sequence = new List<int> { 0 };
-            foreach (var cue in cues)
-            {
-                var periods = Periods(cue);
-                for (var index = 0; index < periods.Length; index++)
-                    AppendLevel(sequence, index % 2 == 1, periods[index]);
-            }
-            sequenceEffect = new SoundEffect(PcSpeaker.Synthesize(sequence.ToArray()), PcSpeaker.SampleRate, AudioChannels.Mono);
+            sequenceEffect = new SoundEffect(PcSpeaker.Synthesize(Sequence(steps)), PcSpeaker.SampleRate, AudioChannels.Mono);
             current = sequenceEffect.CreateInstance();
             current.Play();
         }
@@ -74,6 +84,23 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         {
             unavailable = true;
         }
+    }
+
+    internal static int[] Sequence(IEnumerable<Ultima2DosTurnStep> steps)
+    {
+        var sequence = new List<int> { 0 };
+        foreach (var step in steps)
+        {
+            if (step.Cue is not { } cue)
+            {
+                AppendLevel(sequence, high: false, (int)Math.Round(step.Duration.TotalSeconds * Ultima1DosAudio.ClockRate));
+                continue;
+            }
+            var periods = Periods(cue);
+            for (var index = 0; index < periods.Length; index++)
+                AppendLevel(sequence, index % 2 == 1, periods[index]);
+        }
+        return sequence.ToArray();
     }
 
     internal void StopSpace()
@@ -92,7 +119,7 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
     internal void PlayWarp(IReadOnlyList<Ultima2WarpFrame> frames)
     {
         Stop();
-        if (unavailable)
+        if (unavailable || Muted)
             return;
         var periods = new List<int> { 0 };
         foreach (var frame in frames)
@@ -102,7 +129,7 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
 
     internal void PlaySpaceFrame(IReadOnlyList<int> divisors)
     {
-        if (unavailable || divisors.Count == 0)
+        if (unavailable || Muted || divisors.Count == 0)
             return;
         var periods = new List<int> { 0 };
         AppendSpacePeriods(periods, divisors, 128, sweep: false, trails: false);
@@ -185,7 +212,7 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         Ultima2SpeakerCue.Presents => Pulses(256, 3231, 277),
         Ultima2SpeakerCue.Credits => Pulses(272, 3087, 277),
         Ultima2SpeakerCue.Dragon => Pulses(282, 2961, 277),
-        Ultima2SpeakerCue.Plane => [325, 0x4000 * CpuClocksPerPitClock / 2, 13700],
+        Ultima2SpeakerCue.Plane => Clicks(1),
         Ultima2SpeakerCue.Rubble => Rubble(),
         Ultima2SpeakerCue.StrangeForce => TransitionPair(),
         _ => throw new ArgumentOutOfRangeException(nameof(cue))
@@ -200,6 +227,10 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         Ultima2SoundCue.Trap => Sweep(256, 16384, 1, 4096, 2454),
         Ultima2SoundCue.Cast => Pulses(52, 3483, 326),
         Ultima2SoundCue.SpellRefused => Refusal(),
+        Ultima2SoundCue.Refused => PitWave([(0x500, 590_700)], 215),
+        Ultima2SoundCue.Footsteps => Clicks(2),
+        Ultima2SoundCue.Hoofbeats => Clicks(3),
+        Ultima2SoundCue.Transition => Transition(),
         _ => throw new ArgumentOutOfRangeException(nameof(cue))
     };
 
@@ -223,9 +254,28 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         return periods.ToArray();
     }
 
+    private static int[] Transition() => Pulses(144, 2331, 326);
+
+    /// <summary>The click of a plane's engine and of a step. Between two clicks of a step the original counts down for
+    /// 31.85 ms.</summary>
+    private static int[] Clicks(int count)
+    {
+        const int start = 325;
+        const int halfWave = 0x4000 * CpuClocksPerPitClock / 2;
+        const int tail = 13700;
+        const int betweenStarts = 198_350;
+        var periods = new List<int> { start };
+        for (var click = 1; click <= count; click++)
+        {
+            periods.Add(halfWave);
+            periods.Add(click == count ? tail : betweenStarts - halfWave);
+        }
+        return periods.ToArray();
+    }
+
     private static int[] TransitionPair()
     {
-        var first = Pulses(144, 2331, 326);
+        var first = Transition();
         var second = (int[])first.Clone();
         // Both sequences end low and begin low. The original loads the ending map between them.
         first[^1] += second[0] + (int)Math.Round(Ultima2DiskTiming.EndingMapRead.TotalSeconds * Ultima1DosAudio.ClockRate);

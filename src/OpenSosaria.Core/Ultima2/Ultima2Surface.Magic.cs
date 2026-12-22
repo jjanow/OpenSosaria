@@ -30,7 +30,7 @@ internal sealed partial class Ultima2Surface
         if (PackedAmount(packedWisdom) < Spell * WisdomPerSpellLevel)
             return MagicFailed();
         Trade.Spells[Spell - 1]--;
-        sound?.Invoke(Ultima2SoundCue.Cast);
+        Sound(Ultima2SoundCue.Cast);
         return Spell switch
         {
             1 => MagicalLight(),
@@ -95,7 +95,7 @@ internal sealed partial class Ultima2Surface
 
     private Ultima2SurfaceResult MagicFailed(Ultima2InteriorMessage message = Ultima2InteriorMessage.SpellFailed)
     {
-        sound?.Invoke(Ultima2SoundCue.SpellRefused);
+        Sound(Ultima2SoundCue.SpellRefused);
         return InteriorReply(Ultima2SurfaceResult.SpellFailed, message);
     }
 }

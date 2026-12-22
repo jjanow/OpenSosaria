@@ -236,7 +236,10 @@ internal sealed partial class Ultima2Surface
             Ultima2MerchantMessage.TavernReply or Ultima2MerchantMessage.TavernDrink;
         LastDialogue = message.HasValue ? merchantText?.Invoke(message.Value, reply) : null;
         if (outcome == Ultima2MerchantOutcome.InsufficientGold)
+        {
             report?.Invoke(Ultima2TurnEvent.CommandRefused);
+            DosSound(Ultima2SoundCue.Refused);
+        }
         return Ultima2SurfaceResult.MerchantResolved;
     }
 }

@@ -215,6 +215,8 @@ internal sealed class Ultima2Pc98Audio : IDisposable
         var pcm = new byte[Samples(length) * sizeof(short)];
         var engine = Pcm(Ultima2Pc98Effect.Engine);
         var span = length - Ultima2Pc98Effects.Duration(Ultima2Pc98Effect.Engine);
+        if (span < TimeSpan.Zero)
+            span = TimeSpan.Zero;
         foreach (var departure in departures)
             Copy(engine, pcm, span * departure);
         Copy(engine, pcm, span);

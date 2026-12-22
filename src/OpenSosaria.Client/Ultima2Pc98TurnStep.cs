@@ -33,6 +33,7 @@ internal static class Ultima2Pc98Turn
     /// <summary>The steps of a turn's events. With sound off some effects leave a wait of another length.</summary>
     internal static List<Ultima2Pc98TurnStep> Steps(IReadOnlyList<Ultima2DosTurnEvent> events, bool muted = false)
     {
+        events = events.Where(item => !item.DosOnly).ToArray();
         var sounds = new Queue<Ultima2Pc98SoundEvent?>(Ultima2Pc98Effects.FromDos(
             events.Where(item => item.Cue is not null).Select(item => item.Cue!.Value).ToArray()));
         var steps = new List<Ultima2Pc98TurnStep>();
@@ -143,5 +144,32 @@ internal static class Ultima2Pc98Turn
             new(count * (muted ? Ultima2Pc98Effects.WaitCount : Ultima2Pc98Effects.Duration(Ultima2Pc98Effect.Hit)),
                 muted ? [] : [new(Ultima2Pc98Effect.Hit, count)],
                 Flash: flash, Mark: Ultima2Pc98Mark.Burst);
+    }
+}
+
+/// <summary>The turn of a sleeping player (docs/re/ultima2/pc98-surface.md): the original reads no key. It prints a
+/// letter and waits one timer count, seventeen times, and calls the picture animation at every fourth.</summary>
+internal sealed class Ultima2Pc98SleepingTurn
+{
+    internal const int Counts = 17;
+    private const int CountsPerPoll = 4;
+    private int started;
+    private TimeSpan left;
+
+    /// <summary>Moves the turn on. Returns true once its last count is over. <paramref name="poll"/> returns how
+    /// long its drawing holds up the count.</summary>
+    internal bool Advance(TimeSpan time, Action letter, Func<TimeSpan> poll)
+    {
+        left -= time;
+        while (left <= TimeSpan.Zero)
+        {
+            if (started == Counts)
+                return true;
+            letter();
+            left += Ultima2Pc98SurfaceAnimation.TimerCount;
+            if (started++ % CountsPerPoll == 0)
+                left += poll();
+        }
+        return false;
     }
 }

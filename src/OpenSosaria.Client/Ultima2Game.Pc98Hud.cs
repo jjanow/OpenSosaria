@@ -54,6 +54,7 @@ internal sealed partial class Ultima2Game
         pc98Dialogue = null;
         pc98Stars = null;
         heldPc98Surface = null;
+        pc98Sleep = null;
         pc98Dying = false;
     }
 
@@ -76,6 +77,12 @@ internal sealed partial class Ultima2Game
             }
             if (pc98Script.Count == 0)
                 pc98ScriptClock = pc98PollClock = TimeSpan.Zero;
+            return;
+        }
+
+        if (pc98Dialogue is null && IsPc98Asleep)
+        {
+            AdvancePc98Sleep(time);
             return;
         }
 
@@ -355,7 +362,7 @@ internal sealed partial class Ultima2Game
                     canvas.Pc98Text(line[column].ToString(), column, top + row, commandWindow.ColorAt(row, column));
             row++;
         }
-        if (pc98Script.Count == 0 && turnDelay == TimeSpan.Zero && live is { IsVictorious: false, PendingAutomaticSave: null } &&
+        if (pc98Script.Count == 0 && turnDelay == TimeSpan.Zero && !IsPc98Asleep && live is { IsVictorious: false, PendingAutomaticSave: null } &&
             live.SharedPrompt != Ultima2SharedPrompt.Save && commandWindow.Column < commandWindow.Width)
             canvas.Pc98Cursor(commandWindow.Column, top + commandWindow.Row, pc98CursorFrame);
 

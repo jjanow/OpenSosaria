@@ -12,6 +12,8 @@ public sealed class Ultima2CharacterCreation
     private const int InitialPointPool = 90;
     private const int MinimumAttribute = 10;
     private const int MaximumNameLength = 15;
+    private const int ProfessionBonus = 10;
+    private const int DosFighterBonus = 15;
     internal static readonly Encoding NameEncoding = CodePagesEncodingProvider.Instance.GetEncoding(
         437, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
 
@@ -20,7 +22,13 @@ public sealed class Ultima2CharacterCreation
     private int tensDigit = -1;
     private int nameLength;
 
-    internal Ultima2CharacterCreation() => Attributes = Array.AsReadOnly(attributes);
+    internal Ultima2CharacterCreation(Ultima2Options options = default)
+    {
+        Options = options;
+        Attributes = Array.AsReadOnly(attributes);
+    }
+
+    public Ultima2Options Options { get; }
 
     public Ultima2CreationStep Step { get; private set; }
     public IReadOnlyList<int> Attributes { get; }
@@ -64,7 +72,8 @@ public sealed class Ultima2CharacterCreation
                     '3' => Ultima2Attribute.Intelligence,
                     _ => Ultima2Attribute.Agility
                 };
-                attributes[(int)professionAttribute] += choice == '1' ? 15 : 10;
+                attributes[(int)professionAttribute] +=
+                    choice == '1' && !Options.ManualStrengthBonuses ? DosFighterBonus : ProfessionBonus;
                 Step = Ultima2CreationStep.Sex;
                 break;
             case Ultima2CreationStep.Sex when choice is 'M' or 'F':

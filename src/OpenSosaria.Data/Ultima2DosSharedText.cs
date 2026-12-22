@@ -13,12 +13,15 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
     internal static readonly string[] HudKeys = ["HitPoints", "Food", "Experience", "Gold", "Command"];
     internal static readonly string[] CommandWindowKeys = ["North", "South", "East", "West", "Pass", "InvalidMove",
         "UnlockDirection", "Fuel", "Xeno", "Yako", "Zabo"];
+    internal static readonly string[] EventKeys = Enum.GetNames<Ultima2EventMessage>();
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasTitleCards => TitleCardKeys.All(key => !string.IsNullOrEmpty(Startup.GetValueOrDefault(key)));
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasHudText => HudKeys.All(key => !string.IsNullOrEmpty(Status.GetValueOrDefault(key)));
     [System.Text.Json.Serialization.JsonIgnore]
     public bool HasCommandWindowText => CommandWindowKeys.All(key => !string.IsNullOrEmpty(Status.GetValueOrDefault(key)));
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasEventText => EventKeys.All(key => !string.IsNullOrEmpty(Lines.GetValueOrDefault(key)));
 
     internal void Validate()
     {
@@ -31,6 +34,7 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
                 "Demo", "Play", "Create", "Choice", "Generation", "Points", "Demo1a", "Demo1b", "Demo2a", "Demo2b",
                 "Demo3a", "Demo3b", "Demo4a", "Demo4b", "Demo5a", "Demo5b", "Demo6a", "Demo6b" }
                 .Any(key => string.IsNullOrEmpty(Startup.GetValueOrDefault(key))) ||
+            EventKeys.Any(Lines.ContainsKey) && !HasEventText ||
             TitleCardKeys.Any(Startup.ContainsKey) && !HasTitleCards ||
             HudKeys.Any(Status.ContainsKey) && !HasHudText ||
             CommandWindowKeys.Any(Status.ContainsKey) && !HasCommandWindowText ||
@@ -43,6 +47,9 @@ public sealed record Ultima2DosSharedText(Dictionary<string, string> Lines, Dict
     }
 
     internal string Message(Ultima2SharedMessage message) => Lines[message.ToString()];
+
+    /// <summary>The line for an event, or null in a module imported before these lines were read.</summary>
+    internal string? Message(Ultima2EventMessage message) => Lines.GetValueOrDefault(message.ToString());
 
     /// <summary>Formats the live character, equipment and nonzero inventory counts for the status screen.</summary>
     public IReadOnlyList<string> StatusLines(Ultima2DosSave character)

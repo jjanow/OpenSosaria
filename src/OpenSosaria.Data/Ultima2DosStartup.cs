@@ -22,12 +22,12 @@ public sealed class Ultima2DosStartup(Ultima2DosModule module, Ultima2DosSave? p
 
     public Ultima2DosSave PlayerDisk { get; private set; } = playerDisk ?? module.PlayerMaster();
 
-    public Ultima2CharacterCreation BeginCreation()
+    public Ultima2CharacterCreation BeginCreation(Ultima2Options options = default)
     {
         if (!PlayerDisk.IsEmpty)
             throw new InvalidOperationException("Character creation requires a blank Player Disk.");
 
-        creation = new Ultima2CharacterCreation();
+        creation = new Ultima2CharacterCreation(options);
         return creation;
     }
 

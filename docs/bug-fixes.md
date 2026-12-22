@@ -85,6 +85,16 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-21, Ultima II PC-9801 flight.** With the PC-9801 presentation, pressing a key while the plane was in the air
+  could close the Client with an error. Keys now steer without an extra pass of the picture, as in the original.
+- **2026-12-21, Ultima II PC-9801 music.** Timers, vibrato at the start of a song and the silencing of an old song now
+  follow the sound BIOS more closely, which can move single ticks and vibrato steps by a few milliseconds.
+- **2026-12-21, Ultima II surface sounds, messages and pictures.** The Sierra DOS presentation was silent outdoors and in
+  settlements for steps, attacks, cannon, hostile magic, Minax, time doors, force fields and refused commands. It now
+  plays the original's speaker effects in the original's order, inverts the picture for magic and marks the squares that
+  are hit. Control-S, or a button, turns the sound off and on as in the original. Both presentations now also print the
+  lines for force fields, paralysed legs, hostile magic and what averts it, Minax's attack and theft. Import the DOS
+  files again for the lines and the hit mark.
 - **2026-12-21, Ultima II PC-9801 interiors.** The PC-9801 graphics preview drew side doors in towers and
   dungeons outside their wall, and omitted the floor and facing captions and the inverted picture on hits, spells
   and traps. All now follow the original. Import the PC-9801 Program files again to correct the doors.
@@ -292,6 +302,8 @@ the fix. See also [differences from the original games](original-game-difference
 - **2026-12-05, Ultima I flight view at a berth.** Changing views while docked reported a fuel and
   shield refill without changing either counter. The Client now reports that the ship must leave
   the berth before changing views.
+- **2026-12-21, Ultima II PC-9801 sleep.** With the PC-9801 presentation a sleeping player had to press a key for each
+  lost turn. The turns now pass by themselves, with the original's letters and five redraws in each.
 - **2026-12-05, Ultima I settlement command dispatch.** Shared commands such as Noise and
   Fire now resolve in the active settlement and spend a local turn. Their surface-only dispatch
   previously raised an error when issued in a town or castle.

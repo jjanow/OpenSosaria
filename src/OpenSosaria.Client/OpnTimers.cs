@@ -10,7 +10,8 @@ internal sealed class OpnTimers
     internal const int FlagB = 2;
     private const int LoadA = 1, LoadB = 2, EnableA = 4, EnableB = 8, ResetA = 16, ResetB = 32;
     private const int ClocksA = 72;
-    private const int ClocksB = 72 * 16;
+    private const int PrescalerB = 16;
+    private const int ClocksB = ClocksA * PrescalerB;
     private const long Stopped = long.MaxValue;
 
     private int reloadA;
@@ -40,7 +41,7 @@ internal sealed class OpnTimers
             case 0x27:
                 control = value;
                 nextA = (value & LoadA) == 0 ? Stopped : nextA == Stopped ? clock + PeriodA : nextA;
-                nextB = (value & LoadB) == 0 ? Stopped : nextB == Stopped ? clock + PeriodB : nextB;
+                nextB = (value & LoadB) == 0 ? Stopped : nextB == Stopped ? clock + PeriodB - Prescaled(clock) : nextB;
                 Flags &= ~((value & ResetA) != 0 ? FlagA : 0) & ~((value & ResetB) != 0 ? FlagB : 0);
                 break;
         }
@@ -60,4 +61,10 @@ internal sealed class OpnTimers
 
     private long PeriodA => (1024 - reloadA) * ClocksA;
     private long PeriodB => (256 - reloadB) * ClocksB;
+
+    /// <summary>
+    /// How much of timer B's current step has passed. Its divider by 16 never stops, so a timer B that is started
+    /// overflows up to 15 samples early the first time.
+    /// </summary>
+    private static long Prescaled(long clock) => (clock / ClocksA & PrescalerB - 1) * ClocksA;
 }

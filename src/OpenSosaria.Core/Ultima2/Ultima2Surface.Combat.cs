@@ -102,6 +102,7 @@ internal sealed partial class Ultima2Surface
             AlertGuards(Math.Max(slot, 0));
 
         report?.Invoke(firing ? Ultima2TurnEvent.CannonFires : Ultima2TurnEvent.PlayerAttacks);
+        DosSound(firing ? Ultima2SoundCue.MonsterApproach : Ultima2SoundCue.Attack);
         if (slot <= 0 || !firing && random() / 2 >= packedAttributes[(int)Ultima2Attribute.Agility])
         {
             LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Miss, 0);
@@ -114,6 +115,7 @@ internal sealed partial class Ultima2Surface
             unchecked((byte)(Weapon * AttackingWeaponDamage + packedAttributes[(int)Ultima2Attribute.Strength])) / 4;
         if (!firing)
             LastDialogue = combatText?.Invoke(Ultima2CombatMessage.Hit, 0);
+        DosSound(Ultima2SoundCue.Impact, Ultima2EffectPicture.HitMark, (dx, dy));
         if (damage <= actor.HitPoints)
         {
             actor = actor with { HitPoints = (byte)(actor.HitPoints - damage) };
@@ -123,6 +125,7 @@ internal sealed partial class Ultima2Surface
                 actor = actor with { X = actor.Y, Y = actor.X, Selector = RelocatedMinaxSelector };
                 Map.SetCell(actor.X, actor.Y, actor.Tile);
                 actors[slot] = actor;
+                DosSound(Ultima2SoundCue.Transition, Ultima2EffectPicture.Inverted);
                 if (combatText is not null)
                     LastDialogue += combatText(Ultima2CombatMessage.MinaxRelocated, 0);
                 report?.Invoke(Ultima2TurnEvent.TargetHit);
