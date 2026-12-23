@@ -1,27 +1,31 @@
-name: Release build and test
+# Runs the tests on macOS. Everything else is tested, built and published
+# from the maintainer's PC, which starts this workflow. Tags, pushes and pull requests run nothing.
+name: macOS tests
 
 on:
-  release:
-    types: [published]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to build
+        required: true
+      version:
+        description: Version, such as 1.2.3
+        required: true
 
 permissions:
   contents: read
 
 jobs:
-  build-and-test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - name: Build
-        run: dotnet build OpenSosaria.sln --configuration Release
-      - name: Test
-        run: dotnet test OpenSosaria.sln --configuration Release --no-build
+      - run: dotnet build OpenSosaria.sln --configuration Release
+      - run: dotnet test OpenSosaria.sln --configuration Release --no-build
