@@ -28,7 +28,47 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v4.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.0.0) plays Akalabeth and Ultima I, II, III and IV.**
+**[OpenSosaria v4.1.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.1.0) plays Akalabeth and Ultima I, II, III and IV.** Ultima V is next.
+
+### Start here: the launcher
+
+[Build it](#build-and-test) and start the Client without arguments:
+
+```sh
+dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll
+```
+
+1. Choose **Import games from a folder**, go to the folder that holds your copies and choose **Look for games in this folder**. The folders in
+   it are searched too. Your files are only read.
+2. Choose **Import everything found**, or one game. The launcher says what is missing or cannot be used, and why.
+3. Choose a game, then **Play**. After the game the launcher comes back.
+
+These copies are recognized:
+
+| Game | Needed | Optional graphics and sound |
+|---|---|---|
+| Akalabeth | D13 disk image of the 1980 California Pacific Apple II edition | |
+| Ultima I | folder with the files of the 1987 DOS edition | Apple IIGS Vitesse edition: both forks of `UltimaI`, extracted with CiderPress II's NAPS preservation |
+| Ultima II | the files of the three disks of the 1983 Sierra DOS edition, each disk in a folder of its own | folder with the files of the PC-9801 Program disk (Pony Canyon, 1989) |
+| Ultima III | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1986 Amiga disk |
+| Ultima IV | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1988 Amiga disk |
+
+An edition can be added later: import again from the folder that holds it. The launcher remembers the other files, and your saved games stay.
+
+A game's page has its saved games (nine separate folders), the graphics and sound to use, and its options. **Settings** has the window size, full
+screen (F11 at any time), the volume, and the keys and gamepad buttons. To quit from any screen of a game, press F10, hold the gamepad's Back button, or in full
+screen click the mark in the upper right corner. Letters stay with the games' commands. Keyboard, mouse and gamepad
+each work on every page.
+
+Imported games, saved games and settings are kept in your user folder for program data (`~/.local/share/OpenSosaria` on Linux,
+`%LOCALAPPDATA%\OpenSosaria` on Windows, `~/Library/Application Support/OpenSosaria` on macOS). `--library <folder>` uses another one.
+
+To go on with a player folder that you used from the command line, copy its files into `saves/<game>/1` there, for example `saves/ultima4/1`.
+
+Everything can also be done from the command line, as described below. `--settings <file>` gives a game started that way the launcher's settings.
+
+### The games
+
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
@@ -117,8 +157,7 @@ With the mouse, click the buttons below the screen, or a point of the view to mo
 directions count from the character whose turn it is. On a gamepad, the D-pad
 moves, LB and RB choose a key, A presses it, Y passes, Back is Esc and Start opens the options.
 
-**Ultima IV is available in [v4.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.0.0)** and plays from the title through the
-ending with the rules, graphics and speaker sound of Origin's 1987 DOS edition. Copy the files of your disk into one directory; an
+**Ultima IV plays from the title through the ending**, with the rules, graphics and speaker sound of Origin's 1987 DOS edition. Copy the files of your disk into one directory; an
 installed copy works too.
 
 ```sh
@@ -257,7 +296,7 @@ dotnet test OpenSosaria.sln --configuration Release --no-build
 | `src/OpenSosaria.Data` | Loads imported modules and turns their tables and text into Core's rule data. |
 | `src/OpenSosaria.Importer` | Converts your original games (and their saves) into game data. |
 | `src/OpenSosaria.Importer.Cli` | Command-line entry point for the importer. |
-| `src/OpenSosaria.Client` | The MonoGame front end. |
+| `src/OpenSosaria.Client` | The MonoGame front end and the launcher. |
 | `src/OpenSosaria.Tools` | Placeholder for developer tools; empty so far. |
 | `tests/` | Tests for each project. |
 

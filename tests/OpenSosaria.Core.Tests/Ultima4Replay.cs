@@ -221,7 +221,7 @@ internal sealed class Ultima4Replay(JsonElement root)
         Ultima4AnkhEvent => "O 38",
         Ultima4SoundEvent sound => $"S {sound.Cue} {sound.Argument & 0xFF}",
         Ultima4ViewEvent view => "V " + Convert.ToHexStringLower(view.Tiles),
-        Ultima4FlowTileEvent or Ultima4PageEvent or Ultima4EndingPageEvent or Ultima4MusicEvent => "",
+        Ultima4FlowTileEvent or Ultima4PageEvent or Ultima4EndingPageEvent or Ultima4MusicEvent or Ultima4DoorEvent => "",
         Ultima4ShakeEvent => "K ",
         Ultima4PeerEvent => "P ",
         Ultima4PictureEvent picture => "Q " + (picture.Revealed ? "revealed" : picture.Name),

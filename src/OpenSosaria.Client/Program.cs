@@ -10,14 +10,25 @@ internal enum Ultima3PresentationChoice { Automatic, Dos, Amiga }
 internal static class Program
 {
     [STAThread]
-    public static int Main(string[] args)
+    public static int Main(string[] arguments)
     {
-        if (args.Length == 0)
-        {
-            using var game = new SosariaGame();
-            game.Run();
-            return 0;
-        }
+        if (ClientOptions.Take(arguments) is not { } common || common.LibraryPath is not null && common.SettingsPath is not null)
+            return Usage();
+        var args = common.Rest;
+        if (args is [] or [LauncherHost.WindowCommand] or [LauncherHost.WindowCommand, LauncherHost.MessageOption, _] && common.SettingsPath is null)
+            return Launch(new(common.LibraryPath ?? GameLibrary.UsualRoot), args);
+        if (common.LibraryPath is not null)
+            return Usage();
+        if (common.SettingsPath is { } settingsPath)
+            try
+            {
+                ClientSettings.Current = ClientSettings.Load(settingsPath);
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Settings failed. {exception.Message}");
+                return 1;
+            }
 
         if (args is ["--check-module", var directory] && !string.IsNullOrWhiteSpace(directory))
         {
@@ -117,7 +128,8 @@ internal static class Program
             try
             {
                 var characterRom = args.Length == 4 ? Apple2TextRom.Load(args[3]) : null;
-                preview = new(AkalabethStartup.Load(module), Apple2TitlePack.Load(module), characterRom);
+                preview = new(AkalabethStartup.Load(module), Apple2TitlePack.Load(module), characterRom,
+                    GameCatalog.AkalabethOptions(ClientSettings.Current));
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -159,8 +171,44 @@ internal static class Program
             }
         }
 
+        return Usage();
+    }
+
+    /// <summary>Runs the launcher's window, or without the command for it the process that starts the window and the games.</summary>
+    private static int Launch(GameLibrary library, string[] args)
+    {
+        try
+        {
+            if (args is [])
+                return LauncherHost.Run(library);
+            library.Repair();
+            var message = args.ElementAtOrDefault(2);
+            try
+            {
+                ClientSettings.Current = ClientSettings.Load(library.SettingsPath);
+            }
+            catch (InvalidDataException exception)
+            {
+                // Kept beside the new file, which the first change writes.
+                File.Move(library.SettingsPath, library.SettingsPath + ".damaged", overwrite: true);
+                ClientSettings.Current = ClientSettings.Load(library.SettingsPath);
+                message = exception.Message;
+            }
+            using var launcher = new LauncherGame(library, message);
+            launcher.Run();
+            return launcher.Plays ? LauncherHost.PlayCode : 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Launcher failed. {exception.Message}");
+            return 1;
+        }
+    }
+
+    private static int Usage()
+    {
         Console.Error.WriteLine(
-            "Usage: OpenSosaria.Client [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
+            "Usage: OpenSosaria.Client [--library <directory>] | OpenSosaria.Client [--settings <file>] [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
             "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] " +
             "[--dos-presentation | --pc98-presentation] [--pc98-font <file>] | " +

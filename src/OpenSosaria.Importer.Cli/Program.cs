@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace OpenSosaria.Importer.Cli;
 
 internal static class Program
@@ -112,9 +110,7 @@ internal static class Program
             }
             return 0;
         }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
-            or JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException
-            or OverflowException)
+        catch (Exception exception) when (GameImports.IsRefusal(exception))
         {
             Console.Error.WriteLine(exception.Message);
             return 1;

@@ -6,6 +6,14 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-23, all games: launcher and window.** The originals start from their own disks and fill the screen. OpenSosaria has a launcher
+  that finds your copies in a folder, imports them and starts the games, each with up to nine folders for saved games. The
+  window can be shown at one to four times its size or on the full screen (F11), and there is a volume. F10, or holding the gamepad's Back button, asks whether to quit from any screen; the game stands still meanwhile. Akalabeth's three rules options and Ultima II's
+  Strength bonuses can also be set there; they stay off until you turn them on. A game started from the command line without `--settings` has
+  the usual window, keys and rules.
+- **2026-12-23, all games: keys and buttons.** The originals have fixed keys. In the launcher's settings you can give the arrows, Enter,
+  Escape, Space, Backspace, the page keys and F1 other keys, those of the number pad included, and change the gamepad's buttons. The letters are the games' commands and
+  stay. Nothing is changed unless you choose it.
 - **2026-12-22, Ultima IV Amiga graphics.** Origin's 1988 Amiga edition has its own rules, words and pace. OpenSosaria shows its graphics,
   title, story pictures and ending with the rules, texts, random numbers and pace of the 1987 DOS edition. The menu has no "Create new play disk",
   the map of a dungeon's level shows places that the Amiga's leaves out, and the party window's pages have
@@ -14,8 +22,7 @@ for defects corrected in OpenSosaria or in its ports of the originals.
   slows the original down, ours keeps the speed of an empty corridor. A module imported with the Amiga disk uses this presentation; `--dos-presentation`,
   `--cga-presentation` and `--tandy-presentation` select the DOS ones.
 - **2026-12-22, Ultima IV Amiga music and effects.** They go with the rules of Origin's 1987 DOS edition. The Volume command turns
-  the effects off and on as in the DOS edition, where the Amiga's has four levels; the music has a switch in the options. The
-  sound of an opening door or chest is not played. The songs use the instruments of the disk, which the original fails to
+  the effects off and on as in the DOS edition, where the Amiga's has four levels; the music has a switch in the options. The songs use the instruments of the disk, which the original fails to
   ([bug fixes](bug-fixes.md)), and run at the pace of an American machine.
 - **2026-12-22, Ultima IV weapons and armour.** In Origin's 1987 DOS edition a fighter cannot use the magic axe, bow, wand and magic
   plate, nor tinkers and paladins the wand. In OpenSosaria they can, as the History of Britannia says. This rule is always active.

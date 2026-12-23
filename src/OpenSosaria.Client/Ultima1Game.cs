@@ -7,7 +7,7 @@ using static OpenSosaria.Client.Ultima1PreviewText;
 
 namespace OpenSosaria.Client;
 
-internal sealed partial class Ultima1Game : Game
+internal sealed partial class Ultima1Game : ScaledGame
 {
     private static readonly TimeSpan DosTick = TimeSpan.FromTicks(549_254);
     private static readonly OverworldAction[] Directions =
@@ -19,7 +19,6 @@ internal sealed partial class Ultima1Game : Game
     private readonly Ultima1DosArt art;
     private readonly Ultima1CharacterLabels labels;
     private readonly Ultima1SoundPlayer sound;
-    private readonly StartupControls controls = new();
     private readonly List<Button> buttons = [];
     private readonly List<Button> pointerOnly = [];
     private Ultima1Canvas view = null!;
@@ -38,22 +37,16 @@ internal sealed partial class Ultima1Game : Game
     private bool showAllocationCue;
 
     internal Ultima1Game(Ultima1Startup startup, Ultima1DosArt art,
-        Func<Ultima1SoundCue, Ultima1SoundSample?>? presentationAudio = null)
+        Func<Ultima1SoundCue, Ultima1SoundSample?>? presentationAudio = null) : base(Ultima1Canvas.Width, Ultima1Canvas.Height)
     {
         this.startup = startup;
         this.art = art;
         labels = startup.ReadCharacterLabels();
         sound = new(presentationAudio ?? new PcSpeaker(startup.ReadDosAudio()).GetSample);
-        _ = new GraphicsDeviceManager(this)
-        {
-            PreferredBackBufferWidth = Ultima1Canvas.Width,
-            PreferredBackBufferHeight = Ultima1Canvas.Height
-        };
         Window.Title = $"OpenSosaria | {Ui("GameTitle")}";
-        IsMouseVisible = true;
         Window.TextInput += (_, input) =>
         {
-            if (IsActive && EditingName && !char.IsControl(input.Character))
+            if (TakesTyping && EditingName && !char.IsControl(input.Character))
             {
                 pad = false;
                 Send(input.Character);
@@ -70,7 +63,7 @@ internal sealed partial class Ultima1Game : Game
         sprites = new(GraphicsDevice);
     }
 
-    protected override void Update(GameTime gameTime)
+    private protected override void Advance(GameTime gameTime)
     {
         if (dirty)
             Refresh();
@@ -96,7 +89,6 @@ internal sealed partial class Ultima1Game : Game
             Refresh();
         sound.Update();
         UpdateIigsMusic();
-        base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)

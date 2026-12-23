@@ -245,7 +245,7 @@ public sealed partial class Ultima4Session
     }
 
     /// <summary>
-    /// Whether <see cref="Ultima4MusicEvent"/> is reported. The DOS edition has no music, so only a host with that of another
+    /// Whether <see cref="Ultima4MusicEvent"/> and <see cref="Ultima4DoorEvent"/> are reported. The DOS edition has neither, so only a host with that of another
     /// edition wants to know.
     /// </summary>
     public bool ReportsMusic { get; set; }

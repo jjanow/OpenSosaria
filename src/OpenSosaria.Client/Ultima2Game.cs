@@ -6,7 +6,7 @@ using OpenSosaria.Data;
 
 namespace OpenSosaria.Client;
 
-internal sealed partial class Ultima2Game : Game
+internal sealed partial class Ultima2Game : ScaledGame
 {
     private static readonly System.Resources.ResourceManager CommandText =
         new("OpenSosaria.Client.CommandHudText", typeof(Ultima2Game).Assembly);
@@ -45,7 +45,6 @@ internal sealed partial class Ultima2Game : Game
     private readonly Ultima2DosSharedText labels;
     private readonly string saveDirectory;
     private readonly string savePath;
-    private readonly StartupControls controls = new();
     private readonly List<Button> buttons = [];
     private readonly List<string> history = [];
     private readonly Ultima2CommandWindow commandWindow;
@@ -96,7 +95,7 @@ internal sealed partial class Ultima2Game : Game
     internal DosAdapterFont? AdapterFont { get; init; }
     internal Pc98FontRom? Pc98Font { get; init; }
 
-    internal Ultima2Game(Ultima2DosModule module, string saveDirectory, Ultima2Pc98Art? pc98Art = null)
+    internal Ultima2Game(Ultima2DosModule module, string saveDirectory, Ultima2Pc98Art? pc98Art = null) : base(Ultima2Canvas.Width, Ultima2Canvas.Height)
     {
         this.module = module;
         this.pc98Art = pc98Art;
@@ -107,16 +106,10 @@ internal sealed partial class Ultima2Game : Game
         page = pc98Art is not null ? Page.Credits : labels.HasTitleCards ? Page.Presents : Page.Banner;
         this.saveDirectory = saveDirectory;
         savePath = Path.Combine(saveDirectory, "PLAYER.U2.json");
-        _ = new GraphicsDeviceManager(this)
-        {
-            PreferredBackBufferWidth = Ultima2Canvas.Width,
-            PreferredBackBufferHeight = Ultima2Canvas.Height
-        };
         Window.Title = "OpenSosaria | Ultima II";
-        IsMouseVisible = true;
         Window.TextInput += (_, input) =>
         {
-            if (IsActive && EditingText && !char.IsControl(input.Character))
+            if (TakesTyping && EditingText && !char.IsControl(input.Character))
                 Press(input.Character);
         };
     }
@@ -132,7 +125,7 @@ internal sealed partial class Ultima2Game : Game
         StartPagePlayback();
     }
 
-    protected override void Update(GameTime gameTime)
+    private protected override void Advance(GameTime gameTime)
     {
         if (dirty)
             Refresh();
@@ -147,7 +140,6 @@ internal sealed partial class Ultima2Game : Game
         UpdatePc98Audio();
         if (dirty)
             Refresh();
-        base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)

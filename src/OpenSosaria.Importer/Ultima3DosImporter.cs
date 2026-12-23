@@ -111,6 +111,9 @@ public static class Ultima3DosImporter
         [new("encode", file.Length, Codec: $"ultima3-{file.Kind.ToString().ToLowerInvariant()}-v1", Scope: file.Scope,
             Resources: [file.Key], Blocks: [])];
 
+    /// <summary>Refuses a folder that does not hold the retail edition.</summary>
+    internal static void Check(string directory) => ReadInputs(directory, out _);
+
     private static Dictionary<string, byte[]> ReadInputs(string directory, out Dictionary<string, byte[]> programs)
     {
         var folder = Directory.EnumerateFiles(directory).ToLookup(Path.GetFileName, StringComparer.OrdinalIgnoreCase);

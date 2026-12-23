@@ -25,7 +25,7 @@ internal sealed class Ym2203
     private const float MasterGain = 3f;
     private const float FmGain = MasterGain;
     private const float SsgGain = 9017 * MasterGain;
-    // The board's output is coupled through a capacitor; the exact corner is not known [?].
+    // The board's output is coupled through a capacitor; its value is not known. The corner is ours, below hearing.
     private const double CouplingHertz = 10;
 
     private const int ChannelCount = 3;

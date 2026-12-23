@@ -12,7 +12,7 @@ internal sealed class Ultima4AmigaSound : IDisposable
     internal const int NoEffect = -1;
     /// <summary>Songs that every set has at the same number.</summary>
     internal const int PlaceSong = 1, FightSong = 2, VisionSong = 3, ShopSong = 4;
-    private const int SpellEffect = 2, HitEffect = 4, StruckPartyEffect = 24, EffectChannel = 3, EffectVolume = 63;
+    private const int SpellEffect = 2, HitEffect = 4, StruckPartyEffect = 24, DoorEffect = 23, EffectChannel = 3, EffectVolume = 63;
     // The words that the rules leave for the cue of magic.
     private const byte MagicCue = 9, FirstSpell = 0x60, FoeSleep = 0x80, Gate = 0xA0, Healing = 0xC0;
     /// <summary>
@@ -102,6 +102,9 @@ internal sealed class Ultima4AmigaSound : IDisposable
 
     /// <summary>The sound of the shaking view.</summary>
     internal void PlayShake() => PlayEffect(StruckPartyEffect);
+
+    /// <summary>The sound of a door that is opened.</summary>
+    internal void PlayDoor() => PlayEffect(DoorEffect);
 
     private void PlayEffect(int number)
     {

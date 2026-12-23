@@ -34,7 +34,7 @@ internal sealed partial class Ultima4Game
         var alt = state.IsKeyDown(Keys.LeftAlt) || state.IsKeyDown(Keys.RightAlt);
         if (Ultima3Keys.ForKey(key, shift, alt, state.CapsLock) is not { } word)
             return false;
-        TypeHeld(word, () => Keyboard.GetState().IsKeyDown(key));
+        TypeHeld(word, () => controls.IsDown(key));
         return true;
     }
 
@@ -50,7 +50,7 @@ internal sealed partial class Ultima4Game
         else if (Ultima3Game.KeyFor(action) is { } word)
         {
             var key = pressed;
-            TypeHeld(word, () => Keyboard.GetState().IsKeyDown(key));
+            TypeHeld(word, () => controls.IsDown(key));
         }
     }
 
@@ -78,7 +78,7 @@ internal sealed partial class Ultima4Game
             default:
                 if (Ultima3Game.KeyFor(action) is { } key)
                 {
-                    var button = controls.PadBindings.First(binding => binding.Value == action).Key;
+                    var button = controls.ButtonFor(action);
                     TypeHeld(key, () => GamePad.GetState(PlayerIndex.One).IsButtonDown(button));
                 }
                 break;

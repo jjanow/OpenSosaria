@@ -16,8 +16,15 @@ internal sealed class Ultima3AmigaPaula
     private const double ClocksPerSample = Clock / SampleRate;
     /// <summary>Both sides at full volume of two channels stay within a sample.</summary>
     private const double Gain = short.MaxValue / (2.0 * 128 * 64);
-    /// <summary>The fixed filter of an A500 and the one that goes with its power light, in Hz. [~]</summary>
-    private const double FixedCutoff = 4_420, LightCutoff = 3_275;
+    /// <summary>
+    /// The filters of an A500 by the parts on its board, in ohms and farads: R321 and C321 are the fixed one, R322, R323, C322 and C323
+    /// the one that goes with the power light. See docs/re/ultima3/amiga-audio.md, "Sound chip".
+    /// </summary>
+    private const double FixedResistor = 360, FixedCapacitor = 0.1e-6, LightResistor = 10_000, LightCapacitor = 6_800e-12,
+        LightGroundCapacitor = 3_900e-12;
+    internal const double FixedCutoff = 1 / (2 * Math.PI * FixedResistor * FixedCapacitor);
+    internal static readonly double LightCutoff = 1 / (2 * Math.PI * LightResistor * Math.Sqrt(LightCapacitor * LightGroundCapacitor)),
+        LightQuality = Math.Sqrt(LightCapacitor / LightGroundCapacitor) / 2;
 
     private sealed class Channel
     {
@@ -114,7 +121,7 @@ internal sealed class Ultima3AmigaPaula
     private sealed class Filter
     {
         private static readonly double fixedShare = 1 - Math.Exp(-2 * Math.PI * FixedCutoff / SampleRate);
-        private static readonly (double B0, double B1, double A1, double A2) light = Butterworth(LightCutoff);
+        private static readonly (double B0, double B1, double A1, double A2) light = LowPass(LightCutoff, LightQuality);
         private double held, before, beforeThat, out1, out2;
 
         public double Pass(double value)
@@ -126,12 +133,12 @@ internal sealed class Ultima3AmigaPaula
             return result;
         }
 
-        private static (double, double, double, double) Butterworth(double cutoff)
+        private static (double, double, double, double) LowPass(double cutoff, double quality)
         {
             var k = Math.Tan(Math.PI * cutoff / SampleRate);
-            var scale = 1 / (1 + Math.Sqrt(2) * k + k * k);
+            var scale = 1 / (1 + k / quality + k * k);
             var b0 = k * k * scale;
-            return (b0, 2 * b0, 2 * (k * k - 1) * scale, (1 - Math.Sqrt(2) * k + k * k) * scale);
+            return (b0, 2 * b0, 2 * (k * k - 1) * scale, (1 - k / quality + k * k) * scale);
         }
     }
 }

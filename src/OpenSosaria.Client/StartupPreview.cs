@@ -35,9 +35,10 @@ internal sealed class StartupPreview
     private TimeSpan shopFarewellRemaining;
     private TimeSpan starvationWarningRemaining;
 
-    internal StartupPreview(AkalabethStartup startup, Apple2TitlePack pack, Apple2TextRom? characterRom = null)
+    internal StartupPreview(AkalabethStartup startup, Apple2TitlePack pack, Apple2TextRom? characterRom = null,
+        AkalabethOptions options = default)
     {
-        session = startup.StartSession();
+        session = startup.StartSession(options: options);
         Title = new(pack);
         DungeonArt = pack.Dungeon;
         OverworldArt = pack.Overworld;

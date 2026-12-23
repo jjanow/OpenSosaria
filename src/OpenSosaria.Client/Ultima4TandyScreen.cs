@@ -20,8 +20,8 @@ internal sealed class Ultima4TandyScreen(byte[] font, byte[] tiles) : Ultima4Scr
     protected override int PictureRows => 192;
 
     internal override int RevealSteps => 44;
-    /// <summary>There is no loop to wait. The time is that of the copying, worked out from its instructions. [~]</summary>
-    internal override double RevealTime => 0.054;
+    /// <summary>There is no loop to wait. The time is that of the copying: 70 ms at first and 54 at the end, measured. This is the mean.</summary>
+    internal override double RevealTime => 0.062;
 
     protected override IReadOnlyList<(int Tile, int Row, int Left, int Width)> Flags { get; } =
         [(0x0A, 3, 4, 4), (0x0B, 1, 8, 4), (0x10, 2, 6, 4), (0x12, 2, 6, 4), (0x0E, 1, 4, 4)];

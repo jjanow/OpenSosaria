@@ -14,6 +14,7 @@ public static partial class Ultima2DosImporter
     private const string Adapter = "ultima2-dos-retail-files-v1";
     private const string Version = "1.0.0";
     private const string ProgramBank = "program-master";
+    private const string PlayerMasterBank = "player-master", GalacticBank = "galactic";
     private const string ProgramName = "ULTIMAII.COM";
     private const int ProgramLength = 35211;
     private const string ProgramHash = "c355820a9c1f6b01c82548d105105f258c7f9b0c91aa9d129036e7c45aaab9d8";
@@ -34,8 +35,8 @@ public static partial class Ultima2DosImporter
         .. MapFiles(Ultima2DosDisk.Galactic,
             "10 15 20 30 32 40 41 44 45 50 60 61 70 71 80 81 82 85 90 92 93",
             "32 41 61 71 81 82 92 93"),
-        new("player-master", "MONSTERS", MonsterKey, Kind.Monsters, Ultima2DosMonsterArt.Length, TrailerBytes),
-        new("player-master", "PLAYER", PlayerKey, Kind.Player, Ultima2DosSave.PayloadLength, TrailerBytes)
+        new(PlayerMasterBank, "MONSTERS", MonsterKey, Kind.Monsters, Ultima2DosMonsterArt.Length, TrailerBytes),
+        new(PlayerMasterBank, "PLAYER", PlayerKey, Kind.Player, Ultima2DosSave.PayloadLength, TrailerBytes)
     ];
 
     private static readonly Dictionary<string, FileLayout> Layouts = Catalog.ToDictionary(file => file.Id);
@@ -364,36 +365,56 @@ public static partial class Ultima2DosImporter
         return eras;
     }
 
+    /// <summary>Whether a folder has the names of a disk's files.</summary>
+    internal static bool HoldsPlayerMaster(IReadOnlySet<string> names) => Holds(PlayerMasterBank, names);
+    internal static bool HoldsGalactic(IReadOnlySet<string> names) => Holds(GalacticBank, names);
+    private static bool Holds(string bank, IReadOnlySet<string> names) =>
+        Catalog.Where(file => file.Bank == bank).All(file => names.Contains(file.Name));
+
+    /// <summary>Refuse a folder that does not hold the disk of the retail edition.</summary>
+    internal static void CheckProgram(string directory)
+    {
+        var disk = ReadDirectory(directory);
+        ReadProgram(disk);
+        ReadDisk(disk, ProgramBank);
+    }
+
+    internal static void CheckPlayerMaster(string directory) => ReadDisk(ReadDirectory(directory), PlayerMasterBank);
+    internal static void CheckGalactic(string directory) => ReadDisk(ReadDirectory(directory), GalacticBank);
+
     private static Dictionary<string, byte[]> ReadInputs(string programMaster, string playerMaster, string galactic,
         out byte[] program)
     {
-        var disks = new Dictionary<string, ILookup<string, string>>(StringComparer.Ordinal)
-        {
-            [ProgramBank] = ReadDirectory(programMaster),
-            ["player-master"] = ReadDirectory(playerMaster),
-            ["galactic"] = ReadDirectory(galactic)
-        };
-        program = ReadFile(disks[ProgramBank], ProgramBank, ProgramName, ProgramLength);
-        if (Hash(program) != ProgramHash)
+        var programDisk = ReadDirectory(programMaster);
+        program = ReadProgram(programDisk);
+        return ReadDisk(programDisk, ProgramBank).Concat(ReadDisk(ReadDirectory(playerMaster), PlayerMasterBank))
+            .Concat(ReadDisk(ReadDirectory(galactic), GalacticBank)).ToDictionary();
+    }
+
+    private static byte[] ReadProgram(ILookup<string, string> disk)
+    {
+        var program = ReadFile(disk, ProgramBank, ProgramName, ProgramLength);
+        return Hash(program) == ProgramHash ? program :
             throw new InvalidDataException("Program Master ULTIMAII.COM does not match the 1983 Sierra IBM DOS retail edition.");
+    }
 
-        return Catalog.ToDictionary(file => file.Id, file => ReadFile(disks[file.Bank], file.Bank, file.Name, file.Length));
+    private static List<KeyValuePair<string, byte[]>> ReadDisk(ILookup<string, string> disk, string bank) =>
+        [.. Catalog.Where(file => file.Bank == bank).Select(file => KeyValuePair.Create(file.Id, ReadFile(disk, bank, file.Name, file.Length)))];
 
-        static ILookup<string, string> ReadDirectory(string path) =>
-            Directory.EnumerateFiles(path).ToLookup(file => Path.GetFileName(file), StringComparer.OrdinalIgnoreCase);
+    private static ILookup<string, string> ReadDirectory(string path) =>
+        Directory.EnumerateFiles(path).ToLookup(file => Path.GetFileName(file), StringComparer.OrdinalIgnoreCase);
 
-        static byte[] ReadFile(ILookup<string, string> disk, string bank, string name, int length)
-        {
-            var paths = disk[name].ToArray();
-            if (paths.Length != 1)
-                throw new InvalidDataException($"Expected one {bank}/{name}; found {paths.Length}.");
-            using var input = File.OpenRead(paths[0]);
-            if (input.Length != length)
-                throw new InvalidDataException($"{bank}/{name} must contain {length} bytes; found {input.Length}.");
-            var bytes = new byte[length];
-            input.ReadExactly(bytes);
-            return bytes;
-        }
+    private static byte[] ReadFile(ILookup<string, string> disk, string bank, string name, int length)
+    {
+        var paths = disk[name].ToArray();
+        if (paths.Length != 1)
+            throw new InvalidDataException($"Expected one {bank}/{name}; found {paths.Length}.");
+        using var input = File.OpenRead(paths[0]);
+        if (input.Length != length)
+            throw new InvalidDataException($"{bank}/{name} must contain {length} bytes; found {input.Length}.");
+        var bytes = new byte[length];
+        input.ReadExactly(bytes);
+        return bytes;
     }
 
     private static IEnumerable<FileLayout> MapFiles(Ultima2DosDisk disk, string maps, string talks)

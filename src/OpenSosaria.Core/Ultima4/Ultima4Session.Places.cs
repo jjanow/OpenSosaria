@@ -288,6 +288,8 @@ public sealed partial class Ultima4Session
                     case Ultima4WorldTiles.Door:
                         (openDoor, doorTurns) = ((x, Party.Y), DoorTurns);
                         Cells[Party.Y * MapSize + x] = Ultima4WorldTiles.OpenDoor;
+                        if (ReportsMusic && SoundOn)
+                            Report(new Ultima4DoorEvent());
                         await Say("opened");
                         return;
                 }

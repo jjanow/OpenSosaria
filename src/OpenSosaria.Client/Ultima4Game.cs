@@ -5,11 +5,10 @@ using OpenSosaria.Data;
 namespace OpenSosaria.Client;
 
 /// <summary>Plays Ultima IV by the rules of the 1987 DOS edition from an imported module, in a window.</summary>
-internal sealed partial class Ultima4Game : Game
+internal sealed partial class Ultima4Game : ScaledGame
 {
     private static readonly System.Resources.ResourceManager CommandText =
         new("OpenSosaria.Client.CommandHudText", typeof(Ultima4Game).Assembly);
-    private readonly StartupControls controls = new();
     private readonly Ultima4Speaker speaker = new();
     private readonly IUltima4Display display;
     private readonly Ultima4Host host;
@@ -20,20 +19,15 @@ internal sealed partial class Ultima4Game : Game
     /// <param name="display">The edition or adapter whose graphics are shown, from <see cref="Ultima4Graphics"/>.</param>
     /// <param name="amigaAudio">The sound of the Amiga edition, or null for the speaker.</param>
     internal Ultima4Game(Ultima4DosModule module, string playerDirectory, IUltima4Display display,
-        Ultima4AmigaAudio? amigaAudio = null)
+        Ultima4AmigaAudio? amigaAudio = null) : base(Ultima3Canvas.Width, Ultima3Canvas.Height)
     {
         const int speed = 8;
         this.display = display;
-        amigaSound = amigaAudio is null ? null : new(amigaAudio);
+        amigaSound = amigaAudio is null ? null :
+            new(amigaAudio) { MusicOff = ClientSettings.Current.IsOn(GameCatalog.Ultima4, GameCatalog.MusicOff) };
         host = new(module, new Ultima4PlayerFiles(module, playerDirectory), display, periods => speaker.Play(periods, speed),
             () => Ultima3Game.Seed(DateTime.Now), () => (byte)System.Random.Shared.Next(256), amigaSound);
-        _ = new GraphicsDeviceManager(this)
-        {
-            PreferredBackBufferWidth = Ultima3Canvas.Width,
-            PreferredBackBufferHeight = Ultima3Canvas.Height
-        };
         Window.Title = "OpenSosaria | Ultima IV";
-        IsMouseVisible = true;
     }
 
     /// <summary>What a prompt is called: Ultima IV's own words, or those it shares with Ultima III.</summary>
@@ -46,7 +40,7 @@ internal sealed partial class Ultima4Game : Game
         canvas = new(GraphicsDevice);
     }
 
-    protected override void Update(GameTime gameTime)
+    private protected override void Advance(GameTime gameTime)
     {
         controls.Poll(IsActive, HandleKey, HandleAction, Click);
         if (IsActive && !optionsOpen)
@@ -59,7 +53,6 @@ internal sealed partial class Ultima4Game : Game
         else
             held = null;
         amigaSound?.Update();
-        base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)

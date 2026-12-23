@@ -73,8 +73,10 @@ internal sealed class Ultima2Pc98SoundBios
     private const double StartTime = 685;
     private const double ConversionTime = 980;
     private const double ConversionByteTime = 2.35;
-    // How long the title program took to notice the end of a song. The programs poll, so this varies.
-    private const double RepeatTime = 37_950;
+    // How long the title program took to notice the end of its song, and the mean for the game, which looks once in a round of
+    // its waiting loop and took 18 to 180 ms.
+    private const int TitleSong = 1;
+    private const double TitleRepeatTime = 37_950, GameRepeatTime = 106_800;
     private const double EntryTime = -9;
     private const double ExitTime = 40;
     private const double TickTime = -9;
@@ -311,7 +313,7 @@ internal sealed class Ultima2Pc98SoundBios
             WriteControl(timerControl & 0xcf | 0x30);
             for (var index = 0; index < TrackCount; index++)
                 KeyOff(index);
-            repeatAt = paused ? Never : clock + Clocks(RepeatTime);
+            repeatAt = paused ? Never : clock + Clocks(CurrentSong == TitleSong ? TitleRepeatTime : GameRepeatTime);
         }
         Spend(ExitTime);
         interrupting = false;
@@ -489,7 +491,7 @@ internal sealed class Ultima2Pc98SoundBios
         (track.LfoCounter, track.LfoValue, track.LfoSign, track.Lfo) = (0, 0, 1, LfoState.Running);
 
     /// <summary>
-    /// Advances the waveform: 0 is a ramp, 2 a triangle. The instruments use no other; the BIOS has four more [?].
+    /// Advances the waveform: 0 is a ramp, 2 a triangle. The BIOS has four more, which no instrument of the game selects.
     /// </summary>
     private static short StepLfo(Track track, short speed)
     {

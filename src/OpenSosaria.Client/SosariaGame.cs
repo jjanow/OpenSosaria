@@ -6,11 +6,10 @@ using OpenSosaria.Core;
 
 namespace OpenSosaria.Client;
 
-internal sealed class SosariaGame : Game
+/// <summary>Plays Akalabeth from an imported module.</summary>
+internal sealed class SosariaGame : ScaledGame
 {
-    private readonly StartupPreview? preview;
-    private readonly GraphicsDeviceManager graphics;
-    private readonly StartupControls controls = new();
+    private readonly StartupPreview preview;
     private readonly byte[] scanlines = new byte[Data.Apple2TitlePack.PlateBytes];
     private readonly Color[] pixels = new Color[Apple2HighResolution.Width * Apple2HighResolution.Height];
     private SpriteBatch? sprites;
@@ -24,54 +23,36 @@ internal sealed class SosariaGame : Game
     private int padKey = -1;
     private int choiceIndex;
 
-    public SosariaGame(StartupPreview? preview = null)
+    public SosariaGame(StartupPreview preview) : base(Apple2HighResolution.Width, StartupTextView.Height)
     {
         this.preview = preview;
-        graphics = new(this);
-        if (preview is not null)
+        Window.TextInput += (_, input) =>
         {
-            graphics.PreferredBackBufferWidth = Apple2HighResolution.Width;
-            graphics.PreferredBackBufferHeight = StartupTextView.Height;
-            Window.TextInput += (_, input) =>
-            {
-                if (IsActive)
-                    preview.Type(input.Character);
-            };
-        }
-        Window.Title = preview is null ? "OpenSosaria" : "OpenSosaria | Akalabeth preview";
-        IsMouseVisible = true;
+            if (TakesTyping)
+                preview.Type(input.Character);
+        };
+        Window.Title = "OpenSosaria | Akalabeth";
     }
 
     protected override void LoadContent()
     {
-        if (preview is null)
-            return;
         sprites = new(GraphicsDevice);
         plateTexture = new(GraphicsDevice, Apple2HighResolution.Width, Apple2HighResolution.Height);
         textView = new(GraphicsDevice, preview.CharacterRom);
     }
 
-    protected override void Update(GameTime gameTime)
+    private protected override void Advance(GameTime gameTime)
     {
-        if (preview is not null)
-        {
-            preview.Advance(gameTime.ElapsedGameTime);
-            controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
-            PlaySpeakerCues(preview.Hud);
-            var height = preview.Restarting ? StartupTextView.RestartHeight(preview) :
-                preview.InCastle && preview.HasRetailCastle ? StartupTextView.RetailCastleHeight(preview) :
-                preview.InShop ? StartupTextView.ShopHeight :
-                preview.EditingStatistics ? StartupTextView.StatisticsHeight :
-                preview.InDungeonView ? StartupTextView.DungeonHeight :
-                preview.ChoosingCharacter ? StartupTextView.CharacterHeight :
-                preview.Surface?.Step == AkalabethSurfaceStep.Command ? StartupTextView.SurfaceHeight : StartupTextView.Height;
-            if (graphics.PreferredBackBufferHeight != height)
-            {
-                graphics.PreferredBackBufferHeight = height;
-                graphics.ApplyChanges();
-            }
-        }
-        base.Update(gameTime);
+        preview.Advance(gameTime.ElapsedGameTime);
+        controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
+        PlaySpeakerCues(preview.Hud);
+        Resize(Apple2HighResolution.Width, preview.Restarting ? StartupTextView.RestartHeight(preview) :
+            preview.InCastle && preview.HasRetailCastle ? StartupTextView.RetailCastleHeight(preview) :
+            preview.InShop ? StartupTextView.ShopHeight :
+            preview.EditingStatistics ? StartupTextView.StatisticsHeight :
+            preview.InDungeonView ? StartupTextView.DungeonHeight :
+            preview.ChoosingCharacter ? StartupTextView.CharacterHeight :
+            preview.Surface?.Step == AkalabethSurfaceStep.Command ? StartupTextView.SurfaceHeight : StartupTextView.Height);
     }
 
     private void PlaySpeakerCues(MixedModeHud hud)
@@ -98,21 +79,18 @@ internal sealed class SosariaGame : Game
     protected override void Draw(GameTime gameTime)
     {
         GraphicsDevice.Clear(Color.Black);
-        if (preview is not null)
-        {
-            sprites!.Begin(samplerState: SamplerState.PointClamp);
-            if (preview.Title.Stage == TitleStage.Plates)
-                DrawPlates();
-            else
-                DrawText(gameTime.TotalGameTime);
-            sprites.End();
-        }
+        sprites!.Begin(samplerState: SamplerState.PointClamp);
+        if (preview.Title.Stage == TitleStage.Plates)
+            DrawPlates();
+        else
+            DrawText(gameTime.TotalGameTime);
+        sprites.End();
         base.Draw(gameTime);
     }
 
     private void DrawPlates()
     {
-        if (displayedImage != preview!.Title.Image)
+        if (displayedImage != preview.Title.Image)
         {
             preview.Title.Compose(scanlines);
             Apple2HighResolution.Decode(scanlines, pixels);
@@ -124,7 +102,6 @@ internal sealed class SosariaGame : Game
 
     private void DrawText(TimeSpan elapsed)
     {
-        var preview = this.preview!;
         var cursor = preview.ShowsCursor && Apple2TextRom.FlashInverse(elapsed);
         var state = (preview.Title.Stage, preview.Creation.Step, preview.Creation.Roll, preview.Field,
             padKey, choiceIndex, preview.Revision, cursor);
@@ -138,7 +115,7 @@ internal sealed class SosariaGame : Game
 
     private bool HandlePromptKey(Keys key)
     {
-        if (preview!.LeavingShop)
+        if (preview.LeavingShop)
             return true;
 
         var unknownCommandKey = preview.Surface?.Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand &&
@@ -225,7 +202,7 @@ internal sealed class SosariaGame : Game
 
     private void HandleAction(StartupAction action, bool pad)
     {
-        if (preview!.LeavingShop)
+        if (preview.LeavingShop)
             return;
 
         if (preview.Title.Stage == TitleStage.Welcome && (action == StartupAction.Options ||
@@ -297,7 +274,7 @@ internal sealed class SosariaGame : Game
         switch (action)
         {
             case StartupAction.Confirm:
-                if (preview!.ChoiceCount != 0)
+                if (preview.ChoiceCount != 0)
                     Choose(choiceIndex);
                 else if (pad && preview.Editing && (padKey >= 0 || preview.EditingCastleName))
                     ActivateKey(Math.Max(padKey, 0));
@@ -308,14 +285,14 @@ internal sealed class SosariaGame : Game
                 }
                 break;
             case StartupAction.Erase:
-                preview!.Erase();
+                preview.Erase();
                 break;
             case StartupAction.Previous:
             case StartupAction.Next:
             case StartupAction.Left:
             case StartupAction.Right:
                 var direction = action is StartupAction.Next or StartupAction.Right ? 1 : -1;
-                var choices = preview!.ChoiceCount;
+                var choices = preview.ChoiceCount;
                 if (choices > 0)
                     choiceIndex = (choiceIndex + choices + direction) % choices;
                 else if (pad && preview.Editing)
@@ -340,7 +317,7 @@ internal sealed class SosariaGame : Game
 
     private void HandleClick(Point point)
     {
-        if (preview!.ShowingOptions)
+        if (preview.ShowingOptions)
         {
             for (var index = 0; index < preview.ChoiceCount; index++)
             {
@@ -425,7 +402,7 @@ internal sealed class SosariaGame : Game
 
     private void Choose(int index)
     {
-        var step = preview!.Creation.Step;
+        var step = preview.Creation.Step;
         var surfaceStep = preview.Surface?.Step;
         var showingOptions = preview.ShowingOptions;
         preview.Choose(index);
@@ -435,7 +412,7 @@ internal sealed class SosariaGame : Game
 
     private void ActivateKey(int index)
     {
-        var label = StartupTextView.KeysFor(preview!.EditingCastleName)[index];
+        var label = StartupTextView.KeysFor(preview.EditingCastleName)[index];
         switch (label)
         {
             case "Del": preview.Erase(); break;

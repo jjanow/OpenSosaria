@@ -42,6 +42,9 @@ public enum Ultima4Music
 /// <summary>The music changes. <paramref name="Location"/> is the party's place, 0 for Britannia.</summary>
 public sealed record Ultima4MusicEvent(Ultima4Music Music, ushort Location) : Ultima4Event;
 
+/// <summary>A door is opened. The DOS edition has no sound for it.</summary>
+public sealed record Ultima4DoorEvent : Ultima4Event;
+
 /// <summary>What a sound of the title that the DOS edition does not have can go with.</summary>
 public enum Ultima4TitleMoment
 {

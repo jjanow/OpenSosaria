@@ -3,14 +3,14 @@ using OpenSosaria.Core;
 
 namespace OpenSosaria.Client;
 
-/// <summary>The options page of the Ultima II menu. The choices hold for the session and start as the original.</summary>
+/// <summary>The options page of the Ultima II menu. The choices hold for the session and start as the settings say.</summary>
 internal sealed partial class Ultima2Game
 {
     private const char ManualStrengthKey = '1';
     private const int OptionsTitleRow = 4;
     private const int OptionsTextRow = 8;
     private const int OptionsColumn = 3;
-    private Ultima2Options options;
+    private Ultima2Options options = new() { ManualStrengthBonuses = ClientSettings.Current.IsOn(GameCatalog.Ultima2, GameCatalog.ManualStrength) };
 
     /// <summary>Opens the page from the menu and closes it again. Keyboard, mouse and gamepad all come here.</summary>
     private void ToggleOptions()

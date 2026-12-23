@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <data name="title" xml:space="preserve"><value>OpenSosaria</value></data>
+  <data name="game-akalabeth" xml:space="preserve"><value>Akalabeth</value></data>
+  <data name="game-ultima1" xml:space="preserve"><value>Ultima I</value></data>
+  <data name="game-ultima2" xml:space="preserve"><value>Ultima II</value></data>
+  <data name="game-ultima3" xml:space="preserve"><value>Ultima III</value></data>
+  <data name="game-ultima4" xml:space="preserve"><value>Ultima IV</value></data>
+  <data name="ready" xml:space="preserve"><value>Ready to play</value></data>
+  <data name="not-imported" xml:space="preserve"><value>Not imported</value></data>
+  <data name="import" xml:space="preserve"><value>Import games from a folder</value></data>
+  <data name="import-help" xml:space="preserve"><value>Finds your own copies of the games in a folder and the folders in it. Your files are only read.</value></data>
+  <data name="settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="back" xml:space="preserve"><value>Back</value></data>
+  <data name="play" xml:space="preserve"><value>Play</value></data>
+  <data name="on" xml:space="preserve"><value>On</value></data>
+  <data name="off" xml:space="preserve"><value>Off</value></data>
+  <data name="none" xml:space="preserve"><value>None</value></data>
+  <data name="times" xml:space="preserve"><value>{0}x</value></data>
+  <data name="percent" xml:space="preserve"><value>{0} %</value></data>
+  <data name="needs-akalabeth" xml:space="preserve"><value>Not imported yet. It needs a D13 disk image of the Apple II retail edition of 1980.</value></data>
+  <data name="needs-ultima1" xml:space="preserve"><value>Not imported yet. It needs the files of the DOS edition in one folder, and can add the graphics and music of the Apple IIGS edition by Vitesse.</value></data>
+  <data name="needs-ultima2" xml:space="preserve"><value>Not imported yet. It needs the files of the Sierra DOS edition's three disks, each in a folder of its own, and can add the graphics and music of the PC-9801 edition.</value></data>
+  <data name="needs-ultima3" xml:space="preserve"><value>Not imported yet. It needs the files of Origin's DOS edition of 1987 in one folder, and can add the graphics and music of the Amiga edition.</value></data>
+  <data name="needs-ultima4" xml:space="preserve"><value>Not imported yet. It needs the files of Origin's DOS edition of 1987, and can add the graphics and music of the Amiga edition.</value></data>
+  <data name="module-unusable" xml:space="preserve"><value>The imported files cannot be used: {0} Import the game again.</value></data>
+  <data name="option-save-folder" xml:space="preserve"><value>Saved games</value></data>
+  <data name="option-save-folder-help" xml:space="preserve"><value>Each number is a folder of its own for characters and saved games.</value></data>
+  <data name="option-art" xml:space="preserve"><value>Graphics and sound</value></data>
+  <data name="option-art-help" xml:space="preserve"><value>The edition whose graphics and sound are used. The rules stay the same.</value></data>
+  <data name="art-automatic" xml:space="preserve"><value>Usual for this game</value></data>
+  <data name="art-dos" xml:space="preserve"><value>DOS</value></data>
+  <data name="art-pc98" xml:space="preserve"><value>PC-9801</value></data>
+  <data name="art-amiga" xml:space="preserve"><value>Amiga</value></data>
+  <data name="art-cga" xml:space="preserve"><value>DOS, CGA</value></data>
+  <data name="art-tandy" xml:space="preserve"><value>DOS, Tandy</value></data>
+  <data name="option-music-off" xml:space="preserve"><value>Start without music</value></data>
+  <data name="option-music-off-help" xml:space="preserve"><value>The Amiga edition's music. The options in the game (F1) turn it on again.</value></data>
+  <data name="option-manual-strength" xml:space="preserve"><value>Manual's Strength bonuses</value></data>
+  <data name="option-manual-strength-help" xml:space="preserve"><value>New Fighters get the +10 Strength of the Sierra manual instead of the +15 of the DOS program.</value></data>
+  <data name="option-difficulty-scaling" xml:space="preserve"><value>Playbook difficulty scaling</value></data>
+  <data name="option-difficulty-scaling-help" xml:space="preserve"><value>Multiplies each monster's starting hit points at difficulty 1 by the chosen difficulty.</value></data>
+  <data name="option-kill-only-hit-points" xml:space="preserve"><value>Exit hit points for kills only</value></data>
+  <data name="option-kill-only-hit-points-help" xml:space="preserve"><value>Only a hit that kills a monster adds to the hit points awarded on leaving a dungeon.</value></data>
+  <data name="option-repeatable-zero" xml:space="preserve"><value>Repeatable lucky number zero</value></data>
+  <data name="option-repeatable-zero-help" xml:space="preserve"><value>Zero as the lucky number always gives the same first roll and the same world.</value></data>
+  <data name="option-character-rom" xml:space="preserve"><value>Apple II character ROM</value></data>
+  <data name="option-character-rom-help" xml:space="preserve"><value>A file of 2,048 bytes from your own Apple II Plus, for the original letters.</value></data>
+  <data name="option-adapter-font" xml:space="preserve"><value>DOS adapter font</value></data>
+  <data name="option-adapter-font-help" xml:space="preserve"><value>A file of 2,048 bytes with the 8 by 8 font of your own display adapter, for the original letters.</value></data>
+  <data name="option-pc98-font" xml:space="preserve"><value>PC-9801 font ROM</value></data>
+  <data name="option-pc98-font-help" xml:space="preserve"><value>A file of 288,768 bytes from your own PC-9801, for the original Japanese text.</value></data>
+  <data name="window-size" xml:space="preserve"><value>Window size</value></data>
+  <data name="window-size-help" xml:space="preserve"><value>How many times the size of the picture. A window too large for the screen gets the largest size that fits.</value></data>
+  <data name="full-screen" xml:space="preserve"><value>Full screen</value></data>
+  <data name="full-screen-help" xml:space="preserve"><value>{0} changes between window and full screen at any time. {1}, holding {2} on the gamepad, or the mark in the upper right corner quits a game.</value></data>
+  <data name="whole-multiples" xml:space="preserve"><value>Sharp full screen</value></data>
+  <data name="whole-multiples-help" xml:space="preserve"><value>Shows the picture at a whole multiple of its size only, with more black around it.</value></data>
+  <data name="volume" xml:space="preserve"><value>Volume</value></data>
+  <data name="keys" xml:space="preserve"><value>Keyboard keys</value></data>
+  <data name="keys-help" xml:space="preserve"><value>The letters are the games' own commands and stay as they are.</value></data>
+  <data name="buttons" xml:space="preserve"><value>Gamepad buttons</value></data>
+  <data name="buttons-help" xml:space="preserve"><value>What each button of the gamepad does.</value></data>
+  <data name="press-key" xml:space="preserve"><value>Press the new key</value></data>
+  <data name="press-button" xml:space="preserve"><value>Press the new button</value></data>
+  <data name="key-refused" xml:space="preserve"><value>{0} cannot be used here. The letters, digits and signs are needed for the games.</value></data>
+  <data name="usual" xml:space="preserve"><value>Back to the usual ones</value></data>
+  <data name="key-Previous" xml:space="preserve"><value>Up, forward</value></data>
+  <data name="key-Next" xml:space="preserve"><value>Down, back</value></data>
+  <data name="key-Left" xml:space="preserve"><value>Left</value></data>
+  <data name="key-Right" xml:space="preserve"><value>Right</value></data>
+  <data name="key-Confirm" xml:space="preserve"><value>Enter, choose</value></data>
+  <data name="key-Erase" xml:space="preserve"><value>Erase a letter</value></data>
+  <data name="key-Exit" xml:space="preserve"><value>Escape, leave</value></data>
+  <data name="key-Pass" xml:space="preserve"><value>Space, pass</value></data>
+  <data name="key-ShopHistoryOlder" xml:space="preserve"><value>Page up</value></data>
+  <data name="key-ShopHistoryNewer" xml:space="preserve"><value>Page down</value></data>
+  <data name="key-Options" xml:space="preserve"><value>Options in a game</value></data>
+  <data name="pad-Previous" xml:space="preserve"><value>Up, forward</value></data>
+  <data name="pad-Next" xml:space="preserve"><value>Down, back</value></data>
+  <data name="pad-Left" xml:space="preserve"><value>Left</value></data>
+  <data name="pad-Right" xml:space="preserve"><value>Right</value></data>
+  <data name="pad-Confirm" xml:space="preserve"><value>Choose, enter</value></data>
+  <data name="pad-Erase" xml:space="preserve"><value>Erase, back</value></data>
+  <data name="pad-Exit" xml:space="preserve"><value>Escape, leave</value></data>
+  <data name="pad-Pause" xml:space="preserve"><value>Pass or pause</value></data>
+  <data name="pad-Statistics" xml:space="preserve"><value>Statistics</value></data>
+  <data name="pad-ShopHistoryOlder" xml:space="preserve"><value>Previous command, page up</value></data>
+  <data name="pad-Attack" xml:space="preserve"><value>Next command, page down, attack</value></data>
+  <data name="pad-Options" xml:space="preserve"><value>Options in a game</value></data>
+  <data name="not-saved" xml:space="preserve"><value>The settings could not be saved. {0}</value></data>
+  <data name="drives" xml:space="preserve"><value>Drives</value></data>
+  <data name="use-folder" xml:space="preserve"><value>Look for games in this folder</value></data>
+  <data name="use-folder-help" xml:space="preserve"><value>Looks in this folder and those in it. Nothing is changed.</value></data>
+  <data name="folder-above" xml:space="preserve"><value>Up one folder</value></data>
+  <data name="home-folder" xml:space="preserve"><value>Your home folder</value></data>
+  <data name="looking" xml:space="preserve"><value>Looking for games in {0}</value></data>
+  <data name="stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="wait" xml:space="preserve"><value>One moment</value></data>
+  <data name="importing" xml:space="preserve"><value>Importing {0}</value></data>
+  <data name="found" xml:space="preserve"><value>Found</value></data>
+  <data name="nothing-found" xml:space="preserve"><value>No copy of a game that OpenSosaria can use was found here. Extract the files of a disk image or an archive into a folder first; only Akalabeth's D13 and the Amiga's IPF and ADF images are read as they are.</value></data>
+  <data name="search-cut" xml:space="preserve"><value>There are more folders here than were looked at. Choose a folder nearer to the games if one is missing.</value></data>
+  <data name="import-all" xml:space="preserve"><value>Import everything found</value></data>
+  <data name="import-game" xml:space="preserve"><value>Import {0}</value></data>
+  <data name="imported" xml:space="preserve"><value>{0} is ready to play.</value></data>
+  <data name="import-failed" xml:space="preserve"><value>{0} was not imported. {1}</value></data>
+  <data name="part" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="part-again" xml:space="preserve"><value>{0}, another copy, not used: {1}</value></data>
+  <data name="part-unusable" xml:space="preserve"><value>{0} cannot be used: {1} ({2})</value></data>
+  <data name="part-gone" xml:space="preserve"><value>{0}, used before, is no longer there and will be left out: {1}</value></data>
+  <data name="part-missing" xml:space="preserve"><value>Still missing: {0}</value></data>
+  <data name="part-rules" xml:space="preserve"><value>Game</value></data>
+  <data name="part-player-master" xml:space="preserve"><value>Player Master disk</value></data>
+  <data name="part-galactic" xml:space="preserve"><value>Galactic disk</value></data>
+  <data name="part-player-files" xml:space="preserve"><value>Player files</value></data>
+  <data name="part-pc98" xml:space="preserve"><value>PC-9801 graphics and sound</value></data>
+  <data name="part-amiga" xml:space="preserve"><value>Amiga graphics and sound</value></data>
+  <data name="part-iigs-resources" xml:space="preserve"><value>Apple IIGS graphics and sound</value></data>
+  <data name="part-iigs-program" xml:space="preserve"><value>Apple IIGS program</value></data>
+  <data name="prompt" xml:space="preserve"><value>{0}, {1}: move   {2}, {3}: change   {4}: choose   {5}: back</value></data>
+  <data name="prompt-capture" xml:space="preserve"><value>Wait a moment, or click, to leave it as it is</value></data>
+  <data name="game-stopped" xml:space="preserve"><value>The game stopped with error {0}.</value></data>
+  <data name="leave" xml:space="preserve"><value>Quit the game?</value></data>
+  <data name="leave-help" xml:space="preserve"><value>What the game has not saved is lost.</value></data>
+  <data name="leave-stay" xml:space="preserve"><value>Go on playing</value></data>
+  <data name="leave-quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="report" xml:space="preserve"><value>Import</value></data>
+</root>

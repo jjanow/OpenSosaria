@@ -120,6 +120,11 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-23, Ultima II PC-9801 music.** A song began again 38 ms after its end, as on the original's title page. In the game it now takes 107 ms,
+  the mean of what the original was measured to take there.
+- **2026-12-23, Amiga sound of Ultima III and IV.** The second low-pass filter of the A500 was set to an estimate of 3,275 Hz. It now follows
+  the parts on the machine's board: 3,091 Hz, a little flatter below that. Music and effects sound slightly softer.
+- **2026-12-23, Ultima IV Amiga doors.** Opening a door was silent with the Amiga presentation. It now has the Amiga edition's sound.
 - **2026-12-22, Ultima IV Amiga pages.** With the Amiga presentation the titles of the Ztats pages and of the lists for ready, wear, cast, mix
   and the shops were lost, and their letters were drawn over the right moon. They now stand in the frame as in the Amiga program, with the
   character's number there and the name below. In a fight a character's line stayed marked after such a list; now only

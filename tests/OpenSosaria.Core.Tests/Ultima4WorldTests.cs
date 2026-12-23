@@ -151,6 +151,22 @@ public class Ultima4WorldTests
         Assert.Equal(0x3C, session.Objects.Tile[9]);
     }
 
+    [Theory]
+    [InlineData(true, true, 1)]
+    [InlineData(true, false, 0)]
+    [InlineData(false, true, 0)]
+    public void AnOpenedDoorIsReportedOnRequestWhileSoundIsOn(bool reports, bool soundOn, int count)
+    {
+        var world = new World { InTowne = true };
+        world.Place[10 * 32 + 11] = Door;
+        var session = world.Start();
+        (session.ReportsMusic, session.SoundOn) = (reports, soundOn);
+        session.TakeEvents();
+        Type(session, "o>");
+        Assert.Equal(0x3E, session.Cells[10 * 32 + 11]);
+        Assert.Equal(count, session.TakeEvents().OfType<Ultima4DoorEvent>().Count());
+    }
+
     [Fact]
     public void MusicIsReportedOnRequestAndChangesNothingElse()
     {

@@ -9,7 +9,7 @@ namespace OpenSosaria.Client;
 /// Plays the Origin DOS edition of Ultima III from an imported module: the title (ULTIMA.COM), the party program
 /// (BOOTUP.COM) and the game (EXODUS.COM), at the pace of the 4.77 MHz IBM PC.
 /// </summary>
-internal sealed partial class Ultima3Game : Game
+internal sealed partial class Ultima3Game : ScaledGame
 {
     private enum Page { Title, Startup, Journey }
 
@@ -19,7 +19,6 @@ internal sealed partial class Ultima3Game : Game
     private const int KeyBufferSize = 15;
     private readonly Ultima3DosModule module;
     private readonly Ultima3PlayerFiles files;
-    private readonly StartupControls controls = new();
     private readonly Ultima3Speaker speaker = new();
     private readonly Ultima3AmigaArt? amigaArt;
     private readonly Ultima3AmigaSound? amigaSound;
@@ -35,14 +34,14 @@ internal sealed partial class Ultima3Game : Game
     private Ultima3Canvas? canvas;
 
     /// <param name="amiga">The Amiga edition's art and sound in place of the DOS edition's, or null.</param>
-    internal Ultima3Game(Ultima3DosModule module, string playerDirectory, (Ultima3AmigaArt Art, Ultima3AmigaAudio Audio)? amiga = null)
+    internal Ultima3Game(Ultima3DosModule module, string playerDirectory, (Ultima3AmigaArt Art, Ultima3AmigaAudio Audio)? amiga = null) : base(Ultima3Canvas.Width, Ultima3Canvas.Height)
     {
         this.module = module;
         files = new(module, playerDirectory);
         if (amiga is var (art, audio))
         {
             amigaArt = art;
-            amigaSound = new(audio);
+            amigaSound = new(audio) { MusicOff = ClientSettings.Current.IsOn(GameCatalog.Ultima3, GameCatalog.MusicOff) };
             var amigaScreen = new Ultima3AmigaScreen(art, RandomByte);
             screen = amigaScreen;
             title = new Ultima3AmigaTitle(amigaScreen, art, () => keys.Count > 0);
@@ -53,13 +52,7 @@ internal sealed partial class Ultima3Game : Game
             title = new Ultima3TitleSequence(screen, Ultima3TitleArt.Load(module), () => keys.Count > 0, RandomByte);
         }
         Restart();
-        _ = new GraphicsDeviceManager(this)
-        {
-            PreferredBackBufferWidth = Ultima3Canvas.Width,
-            PreferredBackBufferHeight = Ultima3Canvas.Height
-        };
         Window.Title = "OpenSosaria | Ultima III";
-        IsMouseVisible = true;
     }
 
     /// <summary>Starts the disk again, as turning the machine off and on did. What is saved stays.</summary>
@@ -83,7 +76,7 @@ internal sealed partial class Ultima3Game : Game
         canvas = new(GraphicsDevice);
     }
 
-    protected override void Update(GameTime gameTime)
+    private protected override void Advance(GameTime gameTime)
     {
         controls.Poll(IsActive, HandleKey, HandleAction, Click);
         if (IsActive && !optionsOpen)
@@ -94,7 +87,6 @@ internal sealed partial class Ultima3Game : Game
             while (now >= busyUntil && Advance()) { }
         }
         amigaSound?.Update();
-        base.Update(gameTime);
     }
 
     protected override void Draw(GameTime gameTime)

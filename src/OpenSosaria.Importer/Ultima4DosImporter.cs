@@ -170,6 +170,9 @@ public static partial class Ultima4DosImporter
         [new("encode", length, Codec: $"ultima4-{file.Kind.ToString().ToLowerInvariant()}-v1", Scope: file.Scope,
             Resources: [file.Key], Blocks: [])];
 
+    /// <summary>Refuses a folder that does not hold the retail edition with its player's files.</summary>
+    internal static void Check(string directory) => ReadInputs(directory, null, out _);
+
     private static Dictionary<string, byte[]> ReadInputs(string programDirectory, string? playerDirectory,
         out Dictionary<string, byte[]> programs)
     {

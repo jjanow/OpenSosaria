@@ -8,6 +8,7 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
     <ProjectReference Include="../OpenSosaria.Core/OpenSosaria.Core.csproj" />
     <ProjectReference Include="../OpenSosaria.Data/OpenSosaria.Data.csproj" />
+    <ProjectReference Include="../OpenSosaria.Importer/OpenSosaria.Importer.csproj" />
     <InternalsVisibleTo Include="OpenSosaria.Client.Tests" />
   </ItemGroup>
 </Project>

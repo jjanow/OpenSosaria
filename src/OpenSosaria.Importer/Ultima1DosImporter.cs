@@ -365,6 +365,9 @@ public static partial class Ultima1DosImporter
         return source;
     }
 
+    /// <summary>Refuses a folder without the 25 files of the retail program.</summary>
+    internal static void Check(string directory) => ReadInputs(directory);
+
     private static Dictionary<string, (string Name, byte[] Bytes)> ReadInputs(string directory)
     {
         var paths = Directory.EnumerateFiles(directory).ToLookup(path => Path.GetFileName(path),

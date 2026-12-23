@@ -256,6 +256,7 @@ internal sealed class Ultima4Host
         {
             case Ultima4SoundEvent sound: Play(sound); break;
             case Ultima4MusicEvent change: amiga?.Play(change); break;
+            case Ultima4DoorEvent: amiga?.PlayDoor(); break;
             case Ultima4ShakeEvent: Shake(); break;
             case Ultima4PictureEvent { Revealed: true } picture: Reveal(picture.Name); break;
             default:

@@ -39,7 +39,7 @@ public static class Ultima2Pc98Effects
     private const int TimerClockRate = 1_996_800;
     private const int TimerDivisor = 0xD649;
     private const int TimerPeriodsPerCount = 2;
-    // One SSG channel at full volume in the Client's mix, as in two emulators (pc98-effects.md, "Level"). [~]
+    // One SSG channel at full volume in the Client's mix, as in two emulators (pc98-effects.md, "Level").
     private const short Amplitude = 27_000;
 
     // Measured clocks: one pass of a delay loop, and the instructions around each loop and gate write.
