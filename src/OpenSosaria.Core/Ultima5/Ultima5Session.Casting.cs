@@ -118,6 +118,10 @@ public sealed partial class Ultima5Session
             case Ultima5Spell.Down: return PassThroughFloor(1);
             case Ultima5Spell.Reveal: return Reveal();
             case Ultima5Spell.Swarm: return SummonSwarm();
+            // The manual allows both everywhere, but dungeons have no doors with locks.
+            case Ultima5Spell.MagicLock or Ultima5Spell.MagicUnlock when State.IsInDungeon:
+                SoundSpell(5);
+                return MagicResult.Failed;
             case Ultima5Spell.MagicLock: return await LockByMagic();
             case Ultima5Spell.MagicUnlock:
                 var unlocked = await UnlockByMagic();
@@ -291,14 +295,15 @@ public sealed partial class Ultima5Session
         SetWind(direction switch { West => west, East => east, North => north, South => south, _ => calm });
     }
 
-    /// <summary>The party's place by letters, in runes (CAST2_e8cc).</summary>
+    /// <summary>The party's place by letters, in runes (CAST2_e8cc). In a town or a dungeon, where only the manual allows it, that is where its entrance lies.</summary>
     private void ShowPosition()
     {
+        var (x, y) = State.IsOutdoors ? (State.X, State.Y) : (rules.PlaceColumns[State.Location - 1], rules.PlaceRows[State.Location - 1]);
         Font = Runes;
         Put((byte)'\n');
-        PutPair(State.Y);
+        PutPair(y);
         PrintText("position-between");
-        PutPair(State.X);
+        PutPair(x);
         Put((byte)'"');
         Font = Letters;
         Put((byte)'\n');
@@ -314,10 +319,26 @@ public sealed partial class Ultima5Session
     /// <summary>What a gem shows, by a spell or a scroll.</summary>
     private Task ViewAround() => State.IsInDungeon ? ViewGemInDungeon() : ViewGem(State.Y, State.X);
 
-    /// <summary>For twenty ticks everything in the view is seen, through walls and in the dark (CAST2_e64c).</summary>
+    /// <summary>
+    /// For twenty ticks everything in the view is seen, through walls and in the dark (CAST2_e64c). In dungeons, where only the manual allows it, the
+    /// corridor is drawn as if it had no walls.
+    /// </summary>
     private void ShowThroughWalls()
     {
         const int ticks = 20;
+        if (State.IsInDungeon)
+        {
+            seesThroughWalls = true;
+            for (var tick = 0; tick < ticks; tick++)
+            {
+                DrawCorridor(true);
+                CopyArea(1, CorridorLeft, CorridorTop, CorridorRight, CorridorBottom);
+                Pause(1);
+            }
+            seesThroughWalls = false;
+            ShowCorridor();
+            return;
+        }
         FindSight(State.X - State.CornerX, State.Y - State.CornerY, -1);
         for (var tick = 0; tick < ticks; tick++)
         {

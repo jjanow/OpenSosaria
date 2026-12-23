@@ -34,7 +34,7 @@ internal sealed class Ultima5Replay
     private Ultima5Replay(JsonElement root)
     {
         text = new(root.GetProperty("text").Deserialize<Dictionary<string, string>>()!);
-        rules = new(root.GetProperty("tables").Deserialize<Dictionary<string, byte[]>>()!);
+        rules = new(root.GetProperty("tables").Deserialize<Dictionary<string, byte[]>>()!) { PlaysAsProgram = true };
         disk = root.GetProperty("files").Deserialize<Dictionary<string, byte[]>>()!;
     }
 

@@ -31,7 +31,7 @@ public sealed partial class Ultima5Session
         if (actor.IsFoe && attack != 0)
             return evasion;
         var isBlunt = actor.IsFoe ? rules.Foe(actor.Number).Is(Ultima5FoeTraits.Bludgeons) :
-            attack != Ultima5Attack.BareHands && rules.Attack(attack).Missile == Ultima5Attack.Blunt;
+            attack != Ultima5Attack.BareHands && rules.IsBlunt(attack);
         return Ability(isBlunt ? AbilityKind.Strength : AbilityKind.Evasion, attacker);
     }
 
@@ -75,7 +75,7 @@ public sealed partial class Ultima5Session
     /// The points that a hit takes: a foe's full damage, or a random part of a weapon's, less a random part of the armour (routine b540). A glass sword breaks.
     /// The program takes it off the member whose place in the party is the attacker's number in the fight, which is another one when a member before is dead.
     /// </summary>
-    private int DamageOf(int target, int attacker)
+    internal int DamageOf(int target, int attacker)
     {
         int damage;
         if (Actor(attacker).IsFoe)
@@ -102,7 +102,8 @@ public sealed partial class Ultima5Session
             }
         if (damage == Ultima5Attack.Kills)
             return damage;
-        var armour = Actor(target).IsFoe ? rules.Foe(Actor(target).Number).Armour : State.Character(Actor(target).Number).Armour;
+        int number = Actor(target).Number;
+        var armour = Actor(target).IsFoe ? rules.Foe(number).Armour : rules.PlaysAsProgram ? State.Character(number).Armour : ProtectionOf(number);
         return armour == 0 ? damage : damage - Random.Next(armour, 1);
     }
 

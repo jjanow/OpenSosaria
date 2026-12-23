@@ -325,14 +325,22 @@ public sealed partial class Ultima5Session
     internal ref byte AreFoesFewer => ref State.At(0x5959);
 
     /// <summary>
-    /// What a member's armour protects (routine 6da8): only the spell of protection counts, and it fails in Doom without mystic armour. The program means to add
-    /// what each worn thing protects, but compares its number so that it passes over all of them. Its one caller does not use the result anyway.
+    /// What a member's things protect (routine 6da8): the defence of all that is worn and 3 for the spell of protection, but nothing in Doom without mystic
+    /// armour. The program compares the things' numbers so that it passes over all of them, and does not use the result. Here it counts.
     /// </summary>
     internal int ProtectionOf(int member)
     {
         const byte doom = 0x28, mysticArmour = 0x0F;
         const int armour = 1, spell = 3;
-        return State.Aura != ProtectionAura || State.LocationBefore == doom && State.Character(member).Worn[armour] != mysticArmour ? 0 : spell;
+        var worn = State.Character(member).Worn;
+        if (State.LocationBefore == doom && worn[armour] != mysticArmour)
+            return 0;
+        var protection = State.Aura == ProtectionAura ? spell : 0;
+        if (!rules.PlaysAsProgram)
+            foreach (var thing in worn)
+                if (thing != Ultima5Character.Empty)
+                    protection += rules.Defence(thing);
+        return protection;
     }
 
     /// <summary>One leaves the field for good, dead or alive (routine b4c6). It keeps its number.</summary>

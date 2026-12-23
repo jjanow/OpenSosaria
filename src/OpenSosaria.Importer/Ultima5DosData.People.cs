@@ -25,6 +25,7 @@ internal static partial class Ultima5DosData
         ("profession-indents", 0x1A58, 18),
         ("arms-places", 0x1A7E, 48),
         ("arms-weights", 0x1AAE, 48),
+        ("arms-defences", 0x1634, 48),
         ("profession-tiles", 0x1ADE, 10),
         ("arms-marks", 0x1AE8, 48),
         ("shop-locations", 0x23CA, 128),

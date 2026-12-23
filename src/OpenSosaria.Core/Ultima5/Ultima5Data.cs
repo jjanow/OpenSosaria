@@ -16,6 +16,12 @@ public sealed class Ultima5Text(IReadOnlyDictionary<string, string> strings)
 /// </summary>
 public sealed partial class Ultima5Rules(IReadOnlyDictionary<string, byte[]> tables)
 {
+    /// <summary>
+    /// Leaves out the rules that were decided for the manual and against the program, and the repair of armour, so that a replay of the program
+    /// can be compared. See docs/differences/ultima5.md.
+    /// </summary>
+    internal bool PlaysAsProgram { get; init; }
+
     private ReadOnlySpan<byte> Table(string name) => tables.TryGetValue(name, out var value) ? value :
         throw new InvalidDataException($"The module has no Ultima V table '{name}'.");
 

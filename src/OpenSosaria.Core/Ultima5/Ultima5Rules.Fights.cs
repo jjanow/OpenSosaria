@@ -45,7 +45,7 @@ public readonly record struct Ultima5Foe(byte Strength, byte Dexterity, byte Int
     public const int Count = 48, FirstTile = 0x40, TilesEach = 4;
     /// <summary>Kinds that rules name.</summary>
     internal const byte Pirate = 1, NoBody = 8, NoBodyEither = 9, Guard = 0x0C, Blackthorn = 0x0E, LordBritish = 0x0F, Mimic = 0x1A, Reaper = 0x1B,
-        Gazer = 0x1C, Gargoyle = 0x1E, InsectSwarm = 0x1F, Daemon = 0x26, Corpser = 0x2D, Shadowlord = 0x2F;
+        Spider = 0x16, Snake = 0x22, Gazer = 0x1C, Gargoyle = 0x1E, InsectSwarm = 0x1F, Daemon = 0x26, Corpser = 0x2D, Shadowlord = 0x2F;
 
     public bool Is(Ultima5FoeTraits traits) => (Traits & traits) != 0;
     internal static byte TileOf(int number) => (byte)(number * TilesEach + FirstTile);
@@ -72,12 +72,20 @@ public sealed partial class Ultima5Rules
     public Ultima5Foe Foe(int number)
     {
         var record = Table("foes").Slice(number * 8, 8);
+        // Giant spiders spit venom, as the manual says, in the way of the snakes. In the program they only bite.
+        var shooter = number == Ultima5Foe.Spider && !PlaysAsProgram ? Ultima5Foe.Snake : number;
         return new(record[0], record[1], record[2], record[3], record[4], record[5], record[6], record[7], (Ultima5FoeTraits)Word("foe-traits", number),
-            Table("foe-ranges")[number], Table("foe-missiles")[number], Table("foe-companions")[number]);
+            Table("foe-ranges")[shooter], Table("foe-missiles")[shooter], Table("foe-companions")[number]);
     }
 
     /// <summary>The columns of 15fc, 1664 and 169c. Not for bare hands.</summary>
     public Ultima5Attack Attack(int number) => new(Table("attack-damage")[number], Table("attack-ranges")[number], Table("attack-missiles")[number]);
+
+    /// <summary>Whether a weapon hits by strength. The morning star does by the manual, but not in the program, which keeps this where the missile is.</summary>
+    internal bool IsBlunt(byte weapon) => Attack(weapon).Missile == Ultima5Attack.Blunt || weapon == Ultima5Attack.MorningStar && !PlaysAsProgram;
+
+    /// <summary>What a worn thing takes off a hit at most (1634).</summary>
+    internal byte Defence(byte thing) => Table("arms-defences")[thing];
 
     /// <summary>Who comes to a camp (1734).</summary>
     internal ReadOnlySpan<byte> NightFoes => Table("night-foes");

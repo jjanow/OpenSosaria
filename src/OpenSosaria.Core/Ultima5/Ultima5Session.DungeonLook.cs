@@ -86,8 +86,8 @@ public sealed partial class Ultima5Session
     private const byte SignBrightness = 8;
 
     /// <summary>
-    /// A gem in a dungeon shows all that one can walk to from here, in a square of 22 by 22 cells with the party in the middle (routine a938).
-    /// The floor is a ring, so the map goes on beyond its edges.
+    /// A gem in a dungeon shows the whole level, as the manual says, in a square of 22 by 22 cells with the party in the middle (routine a938).
+    /// The floor is a ring, so the map goes on beyond its edges. The program leaves out what lies behind walls and hidden doors.
     /// </summary>
     internal async Task ViewGemInDungeon()
     {
@@ -102,18 +102,31 @@ public sealed partial class Ultima5Session
         SelectWindow(WholeScreen);
         MoveCursor(GemMiddle + 1, GemMiddle + 1);
         PutMapSign(partyMark, (byte)(Green + SignBrightness));
-        var open = new Queue<(int Row, int Column)>([(GemMiddle, GemMiddle)]);
-        while (open.TryDequeue(out var from))
-            for (var row = from.Row - 1; row <= from.Row + 1; row++)
-                for (var column = from.Column - 1; column <= from.Column + 1; column++)
-                    if ((row, column) != from && ShowGemCell(row, column))
-                        open.Enqueue((row, column));
+        SpreadFrom(GemMiddle, GemMiddle);
+        // Solid rock with nothing beside it stays black.
+        if (!rules.PlaysAsProgram)
+            for (var row = 0; row < GemSide; row++)
+                for (var column = 0; column < GemSide; column++)
+                    if (GemCell(row, column) != WallCell && ShowGemCell(row, column))
+                        SpreadFrom(row, column);
         SelectWindow(MessageWindow);
         await ReadKey();
         SetColour(Black);
         Fill(ViewLeft, ViewTop, ViewRight, ViewBottom);
         ShowCorridor();
+
+        void SpreadFrom(int startRow, int startColumn)
+        {
+            var open = new Queue<(int Row, int Column)>([(startRow, startColumn)]);
+            while (open.TryDequeue(out var from))
+                for (var row = from.Row - 1; row <= from.Row + 1; row++)
+                    for (var column = from.Column - 1; column <= from.Column + 1; column++)
+                        if ((row, column) != from && ShowGemCell(row, column))
+                            open.Enqueue((row, column));
+        }
     }
+
+    private byte GemCell(int row, int column) => DungeonCell(State.Floor, row + State.Y - GemMiddle, column + State.X - GemMiddle);
 
     /// <summary>A sign of the map, in the runes' font but for those of the first font.</summary>
     private void PutMapSign(byte sign, byte colour, byte font = Runes, byte ground = Black)
@@ -134,7 +147,7 @@ public sealed partial class Ultima5Session
         if (row is < 0 or >= GemSide || column is < 0 or >= GemSide || FieldCellAt(row, column) == 0)
             return false;
         FieldCellAt(row, column) = 0;
-        var cell = DungeonCell(State.Floor, row + State.Y - GemMiddle, column + State.X - GemMiddle);
+        var cell = GemCell(row, column);
         MoveCursor(row + 1, column + 1);
         SetColour(White);
         int x = column * CellSize, y = row * CellSize;

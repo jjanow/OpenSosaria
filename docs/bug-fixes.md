@@ -6,6 +6,8 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-23, Ultima V armour.** In Origin's 1988 DOS edition (1.16) helms, shields, armour and the spell of protection make no difference in a fight: everybody is protected alike, whatever they wear. In OpenSosaria the defence
+  values of all that is worn add up, and the spell adds 3. In Doom only mystic armour protects, as the program's unused routine has it. Always active. [Details](differences/ultima5.md#armour-in-fights)
 - **2026-12-23, Ultima V attack on a whirlpool.** Origin's 1988 DOS edition (1.16) stops with a division by zero when the party attacks a whirlpool beside it. OpenSosaria answers that there is nothing to attack. No setting.
   [Details](re/ultima5/original-bugs.md)
 - **2026-12-23, Ultima V clouds without a direction.** In Origin's 1988 DOS edition (1.16), passing with Space when a spell of sleeping, poisonous, burning or deadly wind asks for its

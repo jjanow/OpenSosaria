@@ -20,7 +20,20 @@ internal enum Ultima5SpellPlaces : byte { None = 0, Fight = 1, Dungeon = 2, Plac
 /// <summary>Tables of spells and of the things that are used.</summary>
 public sealed partial class Ultima5Rules
 {
-    internal Ultima5SpellPlaces SpellPlaces(int spell) => (Ultima5SpellPlaces)Table("spell-places")[spell];
+    /// <summary>Where the program or the manual's chart allows a spell. Blink stays out of dungeons and towns, as the manual's own text has it.</summary>
+    internal Ultima5SpellPlaces SpellPlaces(int spell)
+    {
+        const Ultima5SpellPlaces travel = Ultima5SpellPlaces.Outdoors | Ultima5SpellPlaces.Place | Ultima5SpellPlaces.Dungeon;
+        var places = (Ultima5SpellPlaces)Table("spell-places")[spell];
+        if (PlaysAsProgram)
+            return places;
+        return places | (Ultima5Spell)spell switch
+        {
+            Ultima5Spell.DispelField or Ultima5Spell.MagicLock or Ultima5Spell.MagicUnlock => travel | Ultima5SpellPlaces.Fight,
+            Ultima5Spell.ChangeWind or Ultima5Spell.Locate or Ultima5Spell.XRay => travel,
+            _ => Ultima5SpellPlaces.None
+        };
+    }
     /// <summary>The two sweeps that sound with a spell of a circle: how the tone widens, where it starts and where it falls back from (4b2c, 4b08, 4b1a, 4af6).</summary>
     internal (short Step, int Start, int Fall, int Added) SpellSound(int circle) => ((short)Word("spell-sound-steps", circle), Word("spell-sound-starts", circle),
         Word("spell-sound-falls", circle), Word("spell-sound-added", circle));

@@ -48,7 +48,13 @@ public sealed partial class Ultima5Rules
     internal ReadOnlySpan<byte> PeoplesBarriers => Table("peoples-barriers");
 
     /// <summary>The reagents of each spell, sulfurous ash in the highest bit (1cc0).</summary>
-    internal ReadOnlySpan<byte> Recipes => Table("recipes");
+    internal int Recipe(int spell)
+    {
+        const int nightshade = 0x02;
+        int reagents = Table("recipes")[spell];
+        // The manual's sixth reagent. With it the program's mixture explodes.
+        return spell == (int)Ultima5Spell.Clone && !PlaysAsProgram ? reagents | nightshade : reagents;
+    }
     /// <summary>The tile of each dungeon's entrance, in the order of the words of power (4512).</summary>
     internal ReadOnlySpan<byte> DungeonEntrances => Table("dungeon-entrances");
 }

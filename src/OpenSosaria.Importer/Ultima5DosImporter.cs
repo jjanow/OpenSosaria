@@ -17,7 +17,7 @@ public static class Ultima5DosImporter
 {
     private const string Release = "origin-1988-retail-1.16";
     private const string Adapter = "ultima5-dos-retail-files-v1";
-    private const string Version = "1.0.0";
+    private const string Version = "1.1.0";
     private const string CgaSourcePath = "sources/" + Ultima5DosFile.CgaPackId + "/source.json";
     /// <summary>The program and its data segment, by SHA-256. Other versions have other addresses.</summary>
     private const string Program = "ULTIMA.EXE", ProgramHash = "15cb5666becd9c5171da441a20170c3465d8aef83348a03a678023aef9f64b24";

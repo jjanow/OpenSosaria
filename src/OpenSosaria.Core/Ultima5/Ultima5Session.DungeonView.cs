@@ -12,6 +12,8 @@ public sealed partial class Ultima5Session
     internal byte FountainStep { get; set; }
     /// <summary>Whether what is drawn is held to the opening of the doorway that the party stands in (52c4).</summary>
     private bool isInDoorway;
+    /// <summary>While the spell of sight works, walls, doors and the dark hide nothing.</summary>
+    private bool seesThroughWalls;
 
     /// <summary>The looks of dungeons (6604).</summary>
     private const byte CaveLooks = 1, MineLooks = 2, CryptLooks = 3;
@@ -98,7 +100,7 @@ public sealed partial class Ultima5Session
         SetColour(Black);
         Fill(CorridorMiddle, CorridorTop, CorridorRight, CorridorBottom);
         isInDoorway = false;
-        if (State.SpellLight == 0 && State.TorchLight == 0)
+        if (State.SpellLight == 0 && State.TorchLight == 0 && !seesThroughWalls)
             Fill(ViewLeft, ViewTop, ViewRight, ViewBottom);
         else
         {
@@ -131,6 +133,8 @@ public sealed partial class Ultima5Session
     private int SeenCell(int y, int x)
     {
         int cell = DungeonCell(State.Floor, y, x);
+        if (seesThroughWalls && cell >= OpenRoom)
+            return Corridor;
         return cell < OddCell ? cell & ~CeilingLadder : cell;
     }
 

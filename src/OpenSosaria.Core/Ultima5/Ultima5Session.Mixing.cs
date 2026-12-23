@@ -53,7 +53,7 @@ public sealed partial class Ultima5Session
             for (var reagent = 0; reagent < ReagentKinds; reagent++)
                 if (IsIn(reagents, reagent))
                     State.Reagents(reagent) -= (byte)amount;
-            if (spell >= 0 && rules.Recipes[spell] == reagents)
+            if (spell >= 0 && rules.Recipe(spell) == reagents)
             {
                 PrintText("mix-done");
                 Raise(ref State.Spells(spell), amount, most);

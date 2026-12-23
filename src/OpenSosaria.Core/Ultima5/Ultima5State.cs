@@ -36,7 +36,7 @@ public sealed class Ultima5Character
     public byte Level { get => record.Span[22]; set => record.Span[22] = value; }
     /// <summary>Months at an inn.</summary>
     public byte Months { get => record.Span[23]; set => record.Span[23] = value; }
-    /// <summary>What protects against hits (byte 24). It is 7 in every new game, and the 1.16 program never changes it.</summary>
+    /// <summary>What protects against hits (byte 24). It is 7 in every new game, and the 1.16 program never changes it. Fights here go by what is worn.</summary>
     public byte Armour { get => record.Span[24]; set => record.Span[24] = value; }
     /// <summary>What is worn: helmet, armour, weapon hand, shield hand, ring, amulet. <see cref="Empty"/> for nothing.</summary>
     public Span<byte> Worn => record.Span.Slice(25, 6);

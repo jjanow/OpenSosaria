@@ -125,14 +125,16 @@ public sealed partial class Ultima5Session
         return MagicResult.Told;
     }
 
-    /// <summary>The ground shakes, and hostile ones who are not nimble enough lose 1 to 20 hit points (CAST_c89e).</summary>
+    /// <summary>
+    /// The ground shakes, and all hostile ones lose 1 to 20 hit points, as the manual says (CAST_c89e). The program spares the nimble.
+    /// </summary>
     private MagicResult ShakeFoes()
     {
         const int most = 20;
         SoundSpell(6);
         ShakeView();
         for (var index = 0; index < Ultima5Actor.Count; index++)
-            if (!Actor(index).IsFree && IsHostile(index) && Roll30() >= Ability(AbilityKind.Evasion, index))
+            if (!Actor(index).IsFree && IsHostile(index) && (!rules.PlaysAsProgram || Roll30() >= Ability(AbilityKind.Evasion, index)))
             {
                 FlashObject(index);
                 HurtBySpell(Random.Next(most, 1), index, State.Acting);

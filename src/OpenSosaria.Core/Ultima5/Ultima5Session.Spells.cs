@@ -233,12 +233,13 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>
-    /// A field of energy is gone: the one here or ahead in a dungeon, or one beside the caster in a fight (CAST2_e99c). The Sceptre does this too.
+    /// A field of energy is gone: the one here or ahead in a dungeon, or one beside the caster in a fight (CAST2_e99c). The Sceptre does this too. The
+    /// spell also works outdoors and in places, as the manual allows, on a field beside the party.
     /// </summary>
     private async Task<MagicResult> DispelField(bool isSpell)
     {
         const int circle = 4;
-        if (!State.IsInFight)
+        if (State.IsInDungeon || !State.IsInFight && !isSpell)
         {
             if (isSpell)
                 SoundSpell(circle);
@@ -251,7 +252,7 @@ public sealed partial class Ultima5Session
         for (var index = 0; index < Ultima5Object.Count; index++)
         {
             var thing = State.Object(index);
-            if (Kind(thing.Tile) != Field || thing.X != State.StepX || thing.Y != State.StepY)
+            if (Kind(thing.Tile) != Field || !IsAt(thing, State.StepX, State.StepY, State.Floor))
                 continue;
             SetObject(index, 0, 0, 0, 0, 0, 0);
             return MagicResult.Succeeded;
