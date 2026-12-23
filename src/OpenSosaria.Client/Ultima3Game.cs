@@ -178,7 +178,7 @@ internal sealed partial class Ultima3Game : Game
     {
         // Six draws of the view to a beat. See docs/re/ultima3/startup.md for the measured time of one.
         const int viewLeft = 8, viewTop = 88, drawClocks = 176_600;
-        // The Amiga's window is a row lower and it draws four times to a beat, each time in three frames of the screen. [~]
+        // The Amiga's window is a row lower and it draws four times to a beat, each time in five frames of the screen.
         const int amigaViewTop = 96, amigaDraws = 4;
         var amiga = amigaArt is not null;
         if (startup!.Stage == Ultima3StartupStage.Journey)
@@ -191,7 +191,7 @@ internal sealed partial class Ultima3Game : Game
             viewDraws--;
             screen.Tiles.Step();
             screen.DrawTiles(startup.View, Ultima3Startup.ViewWidth, viewLeft, amiga ? amigaViewTop : viewTop);
-            Spend(amiga ? Ultima3Pace.Amiga.Pass : drawClocks);
+            Spend(amiga ? Ultima3Pace.Amiga.PassWithoutWind : drawClocks);
             return true;
         }
         if (keys.TryDequeue(out var key))

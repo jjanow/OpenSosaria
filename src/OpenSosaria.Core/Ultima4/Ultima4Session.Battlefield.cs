@@ -185,10 +185,7 @@ public sealed partial class Ultima4Session
         FightPlace = (Objects.X[objectIndex], Objects.Y[objectIndex]);
         var (left, top) = Party.Location == 0 ? (Origin.X * Block, Origin.Y * Block) : (0, 0);
         // The program does not wrap round the world here, so near its edge it looks at another cell or at other data.
-        const int pastNorth = -240 * MapSize;
-        var cell = (FightPlace.Y - top) * MapSize + FightPlace.X - left;
-        FightGround = cell >= 0 && cell < Cells.Length ? Cells[cell] :
-            cell is >= pastNorth and < pastNorth + 8 * MapSize ? rules.GroundPastNorth(cell - pastNorth) : (byte)0;
+        FightGround = CellOrMemory((FightPlace.Y - top) * MapSize + FightPlace.X - left);
         Objects.Tile[objectIndex] = Objects.Shown[objectIndex] = Objects.Behaviour[objectIndex] = 0;
         return StartFight();
     }
@@ -214,9 +211,12 @@ public sealed partial class Ultima4Session
             SceneBefore = Scene;
             Scene = Ultima4Scene.Combat;
         }
+        Play(Ultima4Music.Silence);
         PlaceFighters();
+        Play(Ultima4Music.Fight);
         await RunFight();
         Scene = SceneBefore;
+        Play(Ultima4Music.Resume);
     }
 
     /// <summary>Decides how many creatures come, and which (routine 7e7e).</summary>

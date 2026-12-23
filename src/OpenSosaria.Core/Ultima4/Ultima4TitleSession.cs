@@ -77,9 +77,19 @@ public sealed partial class Ultima4TitleSession
 
     private void Report(Ultima4Event value) => events.Enqueue(value);
 
-    // Time, in microseconds of a 10 MHz AT, for which the speed is 8. See title.md, "Time".
-    private const double ByteTime = 1, RowTime = 9, TileTime = 190, DissolveByteTime = 24, PointTime = 18, LoopTime = 3.5,
-        LookTurnTime = 240, BusyLoopTime = 2.2, PictureTime = 350_000;
+    /// <summary>Whether <see cref="Ultima4TitleMomentEvent"/> is reported, for a host with another edition's sound.</summary>
+    public bool ReportsMoments { get; set; }
+
+    private void Mark(Ultima4TitleMoment moment)
+    {
+        if (ReportsMoments)
+            Report(new Ultima4TitleMomentEvent(moment));
+    }
+
+    // Time, in microseconds, measured on a 10 MHz AT, for which the speed is 8. See title.md, "Time". How long a picture takes
+    // is up to the disk.
+    private const double ByteTime = 1.25, RowTime = 7.2, TileTime = 212, HiddenTileTime = 109, DissolveByteTime = 18.3, PointTime = 24.4,
+        LoopTime = 4, LookTurnTime = 565, BusyLoopTime = 2.7, PictureTime = 350_000;
 
     private void Spend(double microseconds) => owed += microseconds;
 

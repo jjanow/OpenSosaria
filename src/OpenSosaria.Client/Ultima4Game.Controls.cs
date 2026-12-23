@@ -154,18 +154,18 @@ internal sealed partial class Ultima4Game
         var place = new Point((point.X - Ultima3Canvas.ScreenLeft) / Ultima3Canvas.Scale, point.Y / Ultima3Canvas.Scale);
         if (host.Title is not null || host.Session is { Waiting: Ultima4Wait.AnyKey } or { DelayEndsOnKey: true, Waiting: Ultima4Wait.Delay })
             host.Type(Ultima3Keys.Space);
-        else if (host.Session is { } session && Ultima4Choices.TakesDirections(session) && DirectionAt(place, host.StandingCell) is { } direction)
+        else if (host.Session is { } session && Ultima4Choices.TakesDirections(session) && DirectionAt(place, host.StandingCell, display.ViewTop) is { } direction)
             host.Type(direction);
     }
 
     /// <summary>The arrow key from a cell of the view towards a point of the screen. None outside the view or on the cell.</summary>
-    internal static ushort? DirectionAt(Point place, (int Row, int Column) from)
+    internal static ushort? DirectionAt(Point place, (int Row, int Column) from, int viewTop = Ultima4Screen.ViewTop)
     {
         const int size = Ultima4Screen.TileSize, half = size / 2, view = Ultima4Screen.ViewPixels;
-        if (!new Rectangle(Ultima4Screen.ViewLeft, Ultima4Screen.ViewTop, view, view).Contains(place))
+        if (!new Rectangle(Ultima4Screen.ViewLeft, viewTop, view, view).Contains(place))
             return null;
         var (x, y) = (place.X - Ultima4Screen.ViewLeft - from.Column * size - half,
-            place.Y - Ultima4Screen.ViewTop - from.Row * size - half);
+            place.Y - viewTop - from.Row * size - half);
         if (Math.Abs(x) <= half && Math.Abs(y) <= half)
             return null;
         return Math.Abs(x) > Math.Abs(y) ? x > 0 ? Ultima3Keys.Right : Ultima3Keys.Left :
@@ -182,7 +182,14 @@ internal sealed partial class Ultima4Game
         if (optionsOpen)
         {
             Add(string.Format(CultureInfo.CurrentCulture, Own("sound"), Own(speaker.Muted ? "off" : "on")),
-                () => speaker.Muted = !speaker.Muted);
+                () =>
+                {
+                    speaker.Muted = !speaker.Muted;
+                    amigaSound?.Muted = speaker.Muted;
+                });
+            if (amigaSound is not null)
+                Add(string.Format(CultureInfo.CurrentCulture, Own("music"), Own(amigaSound.MusicOff ? "off" : "on")),
+                    () => amigaSound.MusicOff = !amigaSound.MusicOff);
             Add(Own("back"), () => optionsOpen = false);
             AddStarts();
             Add(Own("quit"), Exit);
@@ -224,6 +231,7 @@ internal sealed partial class Ultima4Game
     private void StartAgain(Action start)
     {
         speaker.Stop();
+        amigaSound?.Stop();
         (optionsOpen, focus) = (false, 0);
         start();
     }

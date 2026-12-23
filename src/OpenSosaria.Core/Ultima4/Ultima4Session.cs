@@ -106,14 +106,19 @@ public sealed partial class Ultima4Session
     public int TicksPerSecond { get; init; } = 18;
     /// <summary>The program's measure of the machine (8728). Animation and the moons' pace depend on it.</summary>
     public ushort Speed { get; init; } = 8;
-    private int ticksLeft;
+    private double secondsLeft, tickSeconds;
+    private bool isTimed;
 
     /// <summary>
     /// One turn of the loop that waits for a key or for time to pass (routine 16cd). It uses up random numbers, moves
     /// the moons and animates the view. A delay that is over ends, and a command that was awaited too long passes.
     /// </summary>
-    public void Tick()
+    public void Tick() => Tick(1.0 / TicksPerSecond);
+
+    /// <param name="seconds">How long this turn of the loop takes, for a host whose turns differ in length.</param>
+    public void Tick(double seconds)
     {
+        tickSeconds = seconds;
         if (Waiting == Ultima4Wait.None)
             throw new InvalidOperationException("The session is not waiting.");
         if (waitsQuietly)
@@ -133,7 +138,8 @@ public sealed partial class Ultima4Session
         Redraw();
         if (watchesKeys)
             TurnPointer();
-        if (ticksLeft == 0 || --ticksLeft > 0)
+        const double rounding = 1e-6;
+        if (!isTimed || (secondsLeft -= tickSeconds) > rounding)
             return;
         if (watchesKeys)
             HidePointer();
@@ -190,12 +196,13 @@ public sealed partial class Ultima4Session
         (Waiting, Expects, ChoiceKeys) = (wait, input, keys);
         beforeFirstLook = wait is Ultima4Wait.Key or Ultima4Wait.AnyKey;
         (pointerWait, pointerRest) = (1, drawingRest);
-        ticksLeft = TicksPerSecond * wait switch
+        secondsLeft = wait switch
         {
             Ultima4Wait.Command => IdleSeconds,
             Ultima4Wait.Delay => DelaySeconds,
             _ => 0
         };
+        isTimed = secondsLeft > 0;
         return pendingKey.Task;
     }
 
@@ -221,7 +228,7 @@ public sealed partial class Ultima4Session
     /// Reports a sound unless the player turned them off (routine 1d47). The noises take their pitches from the game's own
     /// generator, so that what follows depends on whether the sound is on.
     /// </summary>
-    private void Sound(byte cue, int argument = 0)
+    private void Sound(byte cue, int argument = 0, Ultima4Occasion occasion = Ultima4Occasion.AsCue)
     {
         const byte hurt = 6, noise = 7, hits = 10;
         if (!SoundOn)
@@ -234,7 +241,25 @@ public sealed partial class Ultima4Session
         }];
         for (var i = 0; i < pitches.Length; i++)
             pitches[i] = Random.Next();
-        Report(new Ultima4SoundEvent(cue, (ushort)argument) { Pitches = pitches });
+        Report(new Ultima4SoundEvent(cue, (ushort)argument) { Pitches = pitches, Occasion = occasion });
+    }
+
+    /// <summary>
+    /// Whether <see cref="Ultima4MusicEvent"/> is reported. The DOS edition has no music, so only a host with that of another
+    /// edition wants to know.
+    /// </summary>
+    public bool ReportsMusic { get; set; }
+
+    private void Play(Ultima4Music music)
+    {
+        if (ReportsMusic)
+            Report(new Ultima4MusicEvent(music, Party.Location));
+    }
+
+    private void RestartMusic(Ultima4Music music)
+    {
+        Play(Ultima4Music.Silence);
+        Play(music);
     }
 
     /// <summary>

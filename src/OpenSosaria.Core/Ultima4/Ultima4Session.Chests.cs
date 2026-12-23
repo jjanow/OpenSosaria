@@ -7,11 +7,13 @@ public sealed partial class Ultima4Session
     private async Task GetChestInFight()
     {
         await Print(text["battle-get-chest"]);
-        await TakeChestInFight();
+        await TakeChestInFight(Active);
     }
 
-    /// <summary>Opens the chest under the character whose turn it is (routine 7337).</summary>
-    private async Task TakeChestInFight()
+    /// <summary>
+    /// Opens the chest under the character whose turn it is (routine 7337). The spell has no member: a trap then harms nobody.
+    /// </summary>
+    private async Task TakeChestInFight(int member)
     {
         ref var cell = ref View[CellIndex(Battlefield.MemberX[Active], Battlefield.MemberY[Active])];
         if (cell != Ultima4Tiles.Chest)
@@ -24,6 +26,6 @@ public sealed partial class Ultima4Session
         var place = DungeonIndex(Party.X, Party.Y);
         if (place >= 0 && Cells[place] == DungeonChest)
             Cells[place] = 0;
-        await SpringAndEmptyChest(Active);
+        await SpringAndEmptyChest(member);
     }
 }

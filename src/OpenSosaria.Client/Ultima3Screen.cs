@@ -100,7 +100,7 @@ internal class Ultima3Screen(byte[] font, Ultima3Tiles tiles)
     }
 
     /// <summary>Changes a block by exclusive or with one byte of memory for even places across and one for odd.</summary>
-    internal virtual void Combine(int left, int top, int width, int height, byte even, byte odd)
+    internal void Combine(int left, int top, int width, int height, byte even, byte odd)
     {
         for (var y = top; y < top + height; y++)
         for (var x = left; x < left + width; x++)

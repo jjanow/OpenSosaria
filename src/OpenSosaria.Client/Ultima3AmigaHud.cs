@@ -7,15 +7,15 @@ namespace OpenSosaria.Client;
 internal sealed class Ultima3AmigaHud(Ultima3AmigaScreen screen, Ultima3AmigaArt art, Ultima3Text text)
     : Ultima3Hud(screen, text)
 {
-    private const byte Red = 1, Green = 2, Magenta = 5, Blue = 8, HighPlanes = 12, White = 15;
+    private const byte Red = 1, Green = 2, Magenta = 5, Blue = 8, White = 15;
     /// <summary>Where the dungeon view and the plan start.</summary>
     private const int PlanLeft = 30, PlanTop = 32;
     /// <summary>The DOS edition draws the dungeon two pixels further right.</summary>
     private const int DungeonShift = -2;
     /// <summary>Doors have their own entries after the walls. The first is the door the party stands in.</summary>
     private const int DoorEntries = 32;
-    /// <summary>The marker of a plan changes about eight times a second; the host asks once a frame of the monitor. [~]</summary>
-    private const int FramesPerBlink = 8;
+    /// <summary>The marker of a plan changes about six times a second; the host asks once a frame of the monitor.</summary>
+    private const int FramesPerBlink = 10;
     /// <summary>Pieces of the finished title that make the game's frame, and where they go.</summary>
     private static readonly (Ultima3AmigaRectangle From, int Left, int Top)[] frame =
     [
@@ -29,6 +29,8 @@ internal sealed class Ultima3AmigaHud(Ultima3AmigaScreen screen, Ultima3AmigaArt
         [(' ', 0), (0x5F, 0x000000FF), (0x5E, 0x0000FFFF), (0x40, 0x0000FFFF), (0x5B, 0x00FF0000), (0x5C, 0x00FF00FF), (0x5D, 0x00FFFF00)];
     private const uint ThingInk = 0x00FFFFFF;
     private byte[]? covered;
+    /// <summary>Draws the view again as it was drawn last.</summary>
+    private Action redraw = () => { };
 
     protected override int TextRows => 8;
     protected override int FootRow => 24;
@@ -64,9 +66,18 @@ internal sealed class Ultima3AmigaHud(Ultima3AmigaScreen screen, Ultima3AmigaArt
     internal override void InvertView() =>
         screen.Invert(ViewLeft + 1, screen.ViewTop + 1, ViewPixels - 1, ViewPixels - 1);
 
-    /// <summary>Only the two highest planes change.</summary>
-    internal override void InvertBox(int member) =>
-        Change(TextColumn * Cell, (member * BoxRows + 1) * Cell, 15 * Cell, 3 * Cell, HighPlanes);
+    /// <summary>Only the lowest plane changes. The view is drawn anew, which also undoes an inversion.</summary>
+    internal override void InvertBox(int member)
+    {
+        Change(TextColumn * Cell, (member * BoxRows + 1) * Cell, 15 * Cell, 3 * Cell, Red);
+        redraw();
+    }
+
+    internal override void DrawView(IReadOnlyList<byte> tiles)
+    {
+        redraw = () => base.DrawView(tiles);
+        redraw();
+    }
 
     /// <summary>Only the lowest plane changes.</summary>
     internal override void InvertMark(int member) => Change(NumberColumn * Cell, member * BoxRows * Cell, Cell, Cell, Red);
@@ -84,6 +95,7 @@ internal sealed class Ultima3AmigaHud(Ultima3AmigaScreen screen, Ultima3AmigaArt
     /// </summary>
     internal override void DrawDungeon(Ultima3DungeonView? dungeon)
     {
+        redraw = () => DrawDungeon(dungeon);
         ClearView();
         if (dungeon is null)
             return;

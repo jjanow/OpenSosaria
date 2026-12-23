@@ -93,6 +93,8 @@ public sealed partial class Ultima4Session
         return false;
     }
 
+    private Ultima4Occasion StepOccasion => IsRiding ? Ultima4Occasion.Ride : Ultima4Occasion.AsCue;
+
     /// <summary>A step on foot or horseback, two at a gallop. False when in a balloon.</summary>
     private async Task<bool> March(int direction, int x, int y)
     {
@@ -101,12 +103,12 @@ public sealed partial class Ultima4Session
             await RefuseDriftOnly();
             return false;
         }
-        Sound(Cue.Step);
+        Sound(Cue.Step, occasion: StepOccasion);
         await Print(text["go", direction]);
         if (await Step(direction, x, y) && gallops)
         {
             Redraw();
-            Sound(Cue.Step);
+            Sound(Cue.Step, occasion: StepOccasion);
             await Step(direction, x, y);
         }
         return true;
@@ -125,6 +127,8 @@ public sealed partial class Ultima4Session
         if (blocked)
         {
             await BlockStep();
+            if (tile == Ultima4Tiles.EnergyField && !PlaysAsProgram)
+                await DamageParty();
             return false;
         }
         if (IsSlowed(tile))
@@ -132,7 +136,7 @@ public sealed partial class Ultima4Session
             await Say("slow-progress");
             return true;
         }
-        Sound(Cue.Step);
+        Sound(Cue.Step, occasion: StepOccasion);
         if (Scene == Ultima4Scene.Outdoors)
         {
             Scroll(x, y);
@@ -151,7 +155,7 @@ public sealed partial class Ultima4Session
     private async Task BlockStep()
     {
         await Say("blocked");
-        Sound(Refused);
+        Sound(Refused, occasion: Ultima4Occasion.Blocked);
         Drain();
     }
 
@@ -263,11 +267,13 @@ public sealed partial class Ultima4Session
         }
     }
 
+    private const byte LightningCell = 0xA1;
+
     // In a dungeon. What happens on arriving there belongs to the dungeon's own turn.
 
     /// <summary>Whether a dungeon cell can be entered (routine 88e8). Backwards the party finds no doors.</summary>
     private static bool CanEnterDungeonCell(byte cell, bool forward) =>
-        forward && (cell & 0xF0) is 0xC0 or 0xD0 or 0xE0 || cell != 0xA1 && cell < 0xC0;
+        forward && (cell & 0xF0) is 0xC0 or 0xD0 or 0xE0 || cell != LightningCell && cell < 0xC0;
 
     /// <summary>A step ahead or back (routines 891e, 895f).</summary>
     private async Task StepInDungeon(string name, int sign)
@@ -276,9 +282,13 @@ public sealed partial class Ultima4Session
         var (acrossX, downY) = Party.Facing switch { West => (-1, 0), North => (0, -1), East => (1, 0), _ => (0, 1) };
         var (x, y) = ((byte)(Party.X + acrossX * sign & 7), (byte)(Party.Y + downY * sign & 7));
         if (CanEnterDungeonCell(DungeonCell(x, y), sign > 0))
+        {
             (Party.X, Party.Y) = (x, y);
-        else
-            await BlockStep();
+            return;
+        }
+        await BlockStep();
+        if (DungeonCell(x, y) == LightningCell && !PlaysAsProgram)
+            await DamageParty();
     }
 
     /// <summary>Turns the party, which takes no turn (routines 899f, 89bd).</summary>

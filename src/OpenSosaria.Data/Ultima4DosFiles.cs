@@ -13,13 +13,18 @@ internal sealed record Ultima4DosField(string Name, int Length);
 internal sealed record Ultima4DosFile(string Name, Ultima4DosFileKind Kind, bool IsPacked = false)
 {
     internal const string PackId = "dos-retail";
+    /// <summary>The pack of the CGA's own art. The Tandy shows the files of the EGA.</summary>
+    internal const string CgaPackId = "dos-cga";
     internal const string PixelsField = "pixels";
 
     internal string Id => Name.ToLowerInvariant();
     /// <summary>Kept as one palette index per pixel, not as the file's bytes.</summary>
     internal bool IsArt => Kind is Ultima4DosFileKind.Tiles or Ultima4DosFileKind.Font or Ultima4DosFileKind.Picture;
     internal bool IsSave => Kind is Ultima4DosFileKind.Party or Ultima4DosFileKind.Objects or Ultima4DosFileKind.DungeonLevels;
-    internal string Scope => IsArt ? PackId : "module";
+    /// <summary>Art for the CGA, in four colours.</summary>
+    internal bool IsCga => Name.EndsWith(".CGA", StringComparison.Ordinal) || Name.EndsWith(".PIC", StringComparison.Ordinal);
+    internal string Pack => IsCga ? CgaPackId : PackId;
+    internal string Scope => IsArt ? Pack : "module";
 
     /// <summary>The fields of the resource. For art this is not the length of the file.</summary>
     internal IReadOnlyList<Ultima4DosField> Fields => Ultima4DosFiles.Fields(this);
@@ -27,8 +32,8 @@ internal sealed record Ultima4DosFile(string Name, Ultima4DosFileKind Kind, bool
     internal int? Length => Kind switch
     {
         Ultima4DosFileKind.Picture => null,
-        Ultima4DosFileKind.Tiles => 32768,
-        Ultima4DosFileKind.Font => 8192,
+        Ultima4DosFileKind.Tiles => IsCga ? 16384 : 32768,
+        Ultima4DosFileKind.Font => IsCga ? 2048 : 8192,
         _ => Fields.Sum(part => part.Length)
     };
 
@@ -44,7 +49,7 @@ internal sealed record Ultima4DosFile(string Name, Ultima4DosFileKind Kind, bool
     } + "/" + (IsArt ? "dos" : "base") + "/" + (Kind == Ultima4DosFileKind.DungeonCamp ? "dungeon-camp" :
         Name == "PARTY.NEW" ? "new-party" : Path.GetFileNameWithoutExtension(Id));
 
-    internal string ResourcePath => (IsArt ? $"packs/{PackId}/" : "data/") + Key + ".json";
+    internal string ResourcePath => (IsArt ? $"packs/{Pack}/" : "data/") + Key + ".json";
 
     /// <summary>Splits a file that is not art into its fields.</summary>
     internal Dictionary<string, byte[]> Split(ReadOnlySpan<byte> file)
@@ -107,6 +112,12 @@ internal static class Ultima4DosFiles
             "SACHONOR.EGA SPIRHUM.EGA TITLE.EGA TREE.EGA VALJUS.EGA WAGON.EGA").Select(file => file with { IsPacked = true })
     ];
 
+    /// <summary>The same art for the CGA, in files of the same names.</summary>
+    internal static readonly Ultima4DosFile[] Cga = [.. All.Where(file => file.IsArt).Select(file => file with
+    {
+        Name = Path.ChangeExtension(file.Name, file.Kind == Ultima4DosFileKind.Picture ? ".PIC" : ".CGA")
+    })];
+
     internal static Ultima4DosFile? Find(string name) =>
         Array.Find(All, file => file.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
@@ -126,7 +137,7 @@ internal static class Ultima4DosFiles
         Ultima4DosFileKind.Objects => [new("objects", Ultima4Objects.Length)],
         Ultima4DosFileKind.DungeonLevels => [new("cells", 512)],
         Ultima4DosFileKind.Tiles => [Pixels(TileSize * TileSize * TileCount)],
-        Ultima4DosFileKind.Font => [Pixels(CharacterSize * CharacterSize * CharacterCount)],
+        Ultima4DosFileKind.Font => [Pixels(CharacterSize * CharacterSize * (file.IsCga ? CharacterCount / 2 : CharacterCount))],
         Ultima4DosFileKind.Picture => [Pixels(ScreenWidth * ScreenHeight)],
         _ => throw new ArgumentOutOfRangeException(nameof(file))
     };

@@ -53,7 +53,7 @@ public sealed class Ultima4ScreenTests
     public void Reveal_EndsWithTheWholePictureAndStaysInTheView()
     {
         var (screen, picture) = (Screen(), Enumerable.Repeat((byte)9, Width * Ultima4Screen.Height).ToArray());
-        for (var step = 1; step <= Ultima4Screen.RevealSteps; step++)
+        for (var step = 1; step <= screen.RevealSteps; step++)
         {
             screen.Reveal(picture, step);
             Assert.Equal(step * 16, Enumerable.Range(0, Width).Count(x => At(screen, x, 100) == 9));

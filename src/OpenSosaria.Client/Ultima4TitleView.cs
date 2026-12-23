@@ -27,7 +27,7 @@ internal sealed class Ultima4TitleView(Ultima4Screen screen, Ultima4DosModule mo
                 break;
             case Ultima4FlowTileEvent flow: screen.Flow(flow.Tile); break;
             case Ultima4FlickerTilesEvent: screen.Flicker(random); break;
-            case Ultima4TitlePictureEvent picture: pictures[picture.File] = [.. module.Picture(picture.File)]; break;
+            case Ultima4TitlePictureEvent picture: pictures[picture.File] = [.. screen.Picture(module, picture.File)]; break;
             case Ultima4TitleCopyEvent copy:
                 screen.Copy(Picture(copy.File), copy.Width, copy.Rows, copy.FromColumn, copy.FromRow, copy.Column, copy.Row);
                 break;
@@ -46,17 +46,20 @@ internal sealed class Ultima4TitleView(Ultima4Screen screen, Ultima4DosModule mo
 
     /// <summary>The picture in memory, which the small view is drawn into.</summary>
     private byte[] Picture(string file) => pictures.TryGetValue(file, out var picture) ? picture :
-        pictures[file] = [.. module.Picture(file)];
+        pictures[file] = [.. screen.Picture(module, file)];
 
     private void Dissolve(Ultima4TitleDissolveEvent copy)
     {
-        const int step = 0x1D, maskCount = 8, size = Ultima4Screen.CellSize;
+        const int step = 0x1D, maskCount = 8, cell = Ultima4Screen.CellSize;
+        var size = screen.DissolveWidth;
+        var columns = copy.Width * cell / size;
         var picture = Picture(copy.File);
         Hiss.Clear();
         for (var row = copy.Rows - 1; row >= 0; row--)
-            for (var column = 0; column < copy.Width; column++)
+            for (var i = 0; i < columns; i++)
             {
-                var from = picture.AsSpan((copy.FromRow + row) * Ultima4Screen.Width + (copy.FromColumn + column) * size, size);
+                var x = (screen.DissolvesFromTheRight ? columns - 1 - i : i) * size;
+                var from = picture.AsSpan((copy.FromRow + row) * Ultima4Screen.Width + copy.FromColumn * cell + x, size);
                 if (from.IndexOfAnyExcept((byte)0) < 0)
                 {
                     Hiss.Add(false);
@@ -65,8 +68,9 @@ internal sealed class Ultima4TitleView(Ultima4Screen screen, Ultima4DosModule mo
                 var sum = dissolveLow + step;
                 var carry = sum >> 8;
                 (dissolveLow, dissolveHigh) = ((byte)(sum + dissolveHigh + carry), (byte)sum);
-                Hiss.Add(dissolveLow + copy.Step < 256);
-                screen.Masked(from, masks[(copy.Step + dissolveLow % maskCount) * 2], copy.Column + column, copy.Row + row);
+                Hiss.Add(dissolveLow + copy.Step >= 256);
+                var mask = (copy.Step + dissolveLow % maskCount) * 2;
+                screen.Masked(from, (ushort)(masks[mask] | masks[mask + 1] << 8), copy.Column * cell + x, copy.Row + row);
             }
     }
 }

@@ -10,3 +10,8 @@ public sealed record Ultima4ActiveMarkEvent(int Row, int Column) : Ultima4Event;
 /// Codex (driver call 22 instead of 20).
 /// </summary>
 public sealed record Ultima4PictureEvent(string Name, bool Revealed = false) : Ultima4Event;
+/// <summary>
+/// The text that follows is a page of the ending, from 0. The last is the one with the number of <paramref name="Turns"/>.
+/// For a presentation that shows the ending in its own way.
+/// </summary>
+public sealed record Ultima4EndingPageEvent(int Page, uint Turns) : Ultima4Event;

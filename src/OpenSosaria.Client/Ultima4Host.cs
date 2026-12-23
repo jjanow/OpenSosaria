@@ -10,18 +10,14 @@ namespace OpenSosaria.Client;
 internal sealed class Ultima4Host
 {
     /// <summary>
-    /// Turns a second of the loop that waits for a key. Each draws the view twice. A redraw takes about 26,000 instructions and
-    /// 8,000 accesses to the screen's memory; the time is worked out from that. [~]
+    /// A turn of the loop that waits for a key, besides what is drawn in it; in a dungeon, where a redraw in which nothing changes
+    /// still takes time; and of the shorter loop that only looks at the keyboard while a page or a map is shown. These times
+    /// and the next were measured: docs/re/ultima4/measuring.md.
     /// </summary>
-    internal const int TicksPerSecond = 28;
-    private const double RedrawTime = 0.0175;
+    private const double LoopTime = 0.0006, DungeonLoopTime = 0.0045, QuietLoopTime = 0.000263;
     private const int Speed = 8;
-    /// <summary>Microseconds for each byte of the dissolving title and each row of a shaking view.</summary>
-    private const double DissolveByteTime = 24, ShakeRowTime = 25;
-    private const int ShakeRows = 173, Shakes = 4;
-    /// <summary>One step of the slow picture, which waits 65,536 turns of a loop.</summary>
-    private const double RevealTime = 0.065;
-    private const string StartPicture = "START";
+    /// <summary>The rows of a view that shakes. Each may switch the speaker.</summary>
+    internal const int ShakeRows = 173;
     private const byte NoPartyCue = 8;
     private const int NoPartyRow = 8, NoPartyColumn = 12, NoPartySeconds = 3;
     /// <summary>A PC keeps fifteen keys typed ahead.</summary>
@@ -29,26 +25,29 @@ internal sealed class Ultima4Host
 
     private readonly Ultima4DosModule module;
     private readonly IUltima4Files files;
-    private readonly Ultima4Screen screen;
+    private readonly IUltima4Display display;
     private readonly Func<int[], TimeSpan> play;
     private readonly Func<byte[]> seed;
     private readonly Func<byte> random;
-    private readonly Ultima4Painter painter;
+    private readonly Ultima4AmigaSound? amiga;
     private readonly Queue<Action> work = new();
     private readonly Queue<ushort> keys = new();
-    private Ultima4TitleView titleView;
     private bool waiting, cutDelay;
-    private double now, freeAt, nextTick;
+    private double now, freeAt, lastTick;
 
     /// <param name="play">Sounds periods of the speaker and tells how long they last.</param>
     /// <param name="seed">Gives the sixteen bytes of the clock that a program starts its generator with.</param>
     /// <param name="random">The display driver's own generator.</param>
+    /// <param name="amiga">The Amiga edition's music and effects, instead of the speaker.</param>
     internal Ultima4Host(Ultima4DosModule module, IUltima4Files files, Ultima4Screen screen, Func<int[], TimeSpan> play,
-        Func<byte[]> seed, Func<byte> random)
+        Func<byte[]> seed, Func<byte> random, Ultima4AmigaSound? amiga = null) :
+        this(module, files, new Ultima4DosDisplay(screen, module, random), play, seed, random, amiga) { }
+
+    internal Ultima4Host(Ultima4DosModule module, IUltima4Files files, IUltima4Display display, Func<int[], TimeSpan> play,
+        Func<byte[]> seed, Func<byte> random, Ultima4AmigaSound? amiga = null)
     {
-        (this.module, this.files, this.screen, this.play, this.seed, this.random) = (module, files, screen, play, seed, random);
-        painter = new(screen, module, random);
-        titleView = new(screen, module, random);
+        (this.module, this.files, this.display, this.play, this.seed, this.random) = (module, files, display, play, seed, random);
+        this.amiga = amiga;
         ShowTitle();
     }
 
@@ -62,7 +61,7 @@ internal sealed class Ultima4Host
     internal bool HasEnded => Session is { Waiting: Ultima4Wait.None } && work.Count == 0;
     /// <summary>The cell of the view that directions start from: the middle, or in a fight the character whose turn it is.</summary>
     internal (int Row, int Column) StandingCell =>
-        Session is { Scene: Ultima4Scene.Combat or Ultima4Scene.Camp or Ultima4Scene.DungeonRoom } && painter.Marked is { } marked ?
+        Session is { Scene: Ultima4Scene.Combat or Ultima4Scene.Camp or Ultima4Scene.DungeonRoom } && display.Marked is { } marked ?
             marked : (Ultima4Screen.ViewSize / 2, Ultima4Screen.ViewSize / 2);
     /// <summary>Whether keys are typed ahead.</summary>
     internal bool HasKeys => keys.Count > 0;
@@ -71,8 +70,9 @@ internal sealed class Ultima4Host
     internal void ShowTitle()
     {
         Reset();
-        titleView = new(screen, module, random);
+        display.BeginTitle();
         Title = module.CreateTitle(files, seed());
+        Title.ReportsMoments = amiga is not null;
         Try(Title.Play);
         TakeTitleEvents();
     }
@@ -81,10 +81,11 @@ internal sealed class Ultima4Host
     internal void LoadGame()
     {
         Reset();
-        screen.AddPicture(painter.Picture(StartPicture));
-        Try(() => Session = module.CreateSession(files, seed(), TicksPerSecond));
+        display.BeginGame();
+        Try(() => Session = module.CreateSession(files, seed()));
         if (Session is not { } session)
             return;
+        session.ReportsMusic = amiga is not null;
         if (session.HasParty)
         {
             Try(session.Play);
@@ -92,10 +93,10 @@ internal sealed class Ultima4Host
             return;
         }
         Session = null;
-        screen.Clear();
+        display.Clear();
         var row = NoPartyRow;
         foreach (var line in module.GameText()["no-party"].Split('\n'))
-            painter.Show(new Ultima4TextEvent(row++, NoPartyColumn, line));
+            display.Show(new Ultima4TextEvent(row++, NoPartyColumn, line));
         Play(new(NoPartyCue));
         work.Enqueue(() => Spend(NoPartySeconds));
         work.Enqueue(ShowTitle);
@@ -107,7 +108,8 @@ internal sealed class Ultima4Host
         (waiting, cutDelay, freeAt) = (false, false, now);
         work.Clear();
         keys.Clear();
-        screen.Clear();
+        display.Clear();
+        amiga?.StopMusic();
     }
 
     internal void Type(ushort key)
@@ -122,6 +124,7 @@ internal sealed class Ultima4Host
     internal void Advance(double seconds)
     {
         now += seconds;
+        display.Advance(seconds);
         while (now >= freeAt && Step()) { }
     }
 
@@ -130,6 +133,11 @@ internal sealed class Ultima4Host
 
     private void Play(Ultima4SoundEvent sound)
     {
+        if (amiga is not null)
+        {
+            Spend(amiga.Play(sound));
+            return;
+        }
         var next = 0;
         Spend(play(Ultima4Speaker.Periods(sound.Cue, sound.Argument, Speed, () => sound.Pitches[next++])).TotalSeconds);
     }
@@ -165,7 +173,8 @@ internal sealed class Ultima4Host
             // The program empties the keyboard before a turn and before it waits for any key.
             if (session.Waiting is Ultima4Wait.Command or Ultima4Wait.AnyKey && !cutDelay)
                 keys.Clear();
-            (waiting, cutDelay, nextTick) = (true, false, Math.Max(freeAt, now - 1.0 / 30));
+            Spend(0);
+            (waiting, cutDelay, lastTick) = (true, false, freeAt);
         }
         if (keys.Count > 0)
         {
@@ -182,11 +191,12 @@ internal sealed class Ultima4Host
                 return true;
             }
         }
-        if (now < nextTick)
-            return false;
-        nextTick = Math.Max(nextTick, now - 1.0 / 30) + 1.0 / TicksPerSecond;
-        painter.Blink();
-        Try(() => waiting = !session.TickEndsWait());
+        // The redraws of the last turn have been waited for, so the time since it is what a turn really takes.
+        Spend(session.IsQuiet ? QuietLoopTime : session.Scene == Ultima4Scene.Dungeon ? DungeonLoopTime : LoopTime);
+        var seconds = freeAt - lastTick;
+        lastTick = freeAt;
+        display.Blink();
+        Try(() => waiting = !session.TickEndsWait(seconds));
         TakeEvents();
         return true;
     }
@@ -223,12 +233,15 @@ internal sealed class Ultima4Host
 
     private void ShowInTitle(Ultima4Event value)
     {
-        if (value is Ultima4SoundEvent sound)
-            Play(sound);
-        titleView.Show(value);
+        switch (value)
+        {
+            case Ultima4SoundEvent sound: Play(sound); break;
+            case Ultima4TitleMomentEvent moment: amiga?.Play(moment.Moment); break;
+        }
+        display.ShowInTitle(value);
         // The title counts the time of the dissolve itself.
-        if (value is Ultima4TitleDissolveEvent)
-            play(Ultima4Speaker.Rattle(titleView.Hiss, DissolveByteTime));
+        if (value is Ultima4TitleDissolveEvent && amiga is null)
+            play(Ultima4Speaker.Rattle(display.Hiss, display.DissolveUnitTime));
     }
 
     private void TakeEvents()
@@ -242,37 +255,46 @@ internal sealed class Ultima4Host
         switch (value)
         {
             case Ultima4SoundEvent sound: Play(sound); break;
+            case Ultima4MusicEvent change: amiga?.Play(change); break;
             case Ultima4ShakeEvent: Shake(); break;
-            case Ultima4PictureEvent { Revealed: true } picture: Reveal(painter.Picture(picture.Name)); break;
+            case Ultima4PictureEvent { Revealed: true } picture: Reveal(picture.Name); break;
             default:
-                painter.Show(value);
-                if (value is Ultima4ViewEvent or Ultima4DungeonViewEvent)
-                    Spend(RedrawTime);
+                display.Show(value);
+                Spend(Ultima4DrawingTime.Of(value, Session?.Scene ?? default, display.ViewTime));
                 break;
         }
     }
 
-    /// <summary>The view goes up and down again four times (095e). What follows waits.</summary>
-    private void Shake() => DoFirst(Enumerable.Range(0, 2 * Shakes).Select(step => (Action)(() =>
+    /// <summary>The view goes up and down again some times (095e). What follows waits.</summary>
+    private void Shake() => DoFirst(display.ShakePreparation, Enumerable.Range(0, display.ShakeSteps).Select(step => (Action)(() =>
     {
-        screen.Shake(isDown: step % 2 != 0);
+        display.Shake(step);
+        if (amiga is not null)
+        {
+            if (step == 0 && Session!.SoundOn)
+                amiga.PlayShake();
+            Spend(display.ShakeStepTime(step));
+            return;
+        }
         // Even without sound the routine takes its time.
         var toggles = Enumerable.Range(0, ShakeRows).Select(_ => Session!.SoundOn && (random() & 1) != 0).ToArray();
-        play(Ultima4Speaker.Rattle(toggles, ShakeRowTime));
-        Spend(ShakeRows * ShakeRowTime / 1_000_000);
+        play(Ultima4Speaker.Rattle(toggles, display.ShakeStepTime(step) * 1_000_000 / ShakeRows));
+        Spend(display.ShakeStepTime(step));
     })));
 
     /// <summary>A picture that appears in steps.</summary>
-    private void Reveal(byte[] picture) => DoFirst(Enumerable.Range(1, Ultima4Screen.RevealSteps).Select(step => (Action)(() =>
+    private void Reveal(string picture) => DoFirst(display.RevealPreparation, Enumerable.Range(1, display.RevealSteps).Select(step => (Action)(() =>
     {
-        screen.Reveal(picture, step);
-        Spend(RevealTime);
+        display.Reveal(picture, step);
+        Spend(display.RevealStepTime(step));
     })));
 
-    private void DoFirst(IEnumerable<Action> steps)
+    private void DoFirst(double preparation, IEnumerable<Action> steps)
     {
         Action[] rest = [.. work];
         work.Clear();
+        if (preparation > 0)
+            work.Enqueue(() => Spend(preparation));
         foreach (var step in steps.Concat(rest))
             work.Enqueue(step);
     }

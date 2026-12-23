@@ -155,7 +155,7 @@ the D13 module and its reconstruction metadata.
 
 For Ultima I with the DOS pack, `--preview-ultima1 ... --adapter-font <file>` likewise supplies the
 player's own 8 by 8 display-adapter font: 2,048 bytes, 256 glyphs of eight scanline bytes, most
-significant bit leftmost ([format](re/ultima1/client-surface.md#dos-adapter-font)). The Client reads it
+significant bit leftmost. The Client reads it
 at launch for the DOS text cells; it never enters the module.
 
 Fresh Ultima I DOS imports index `sound/dos/speaker-cues` in the DOS presentation pack.
@@ -168,13 +168,13 @@ player's extracted Vitesse resource fork, and the dungeon feature rows from its 
 frames. `settlement-cells` holds the 352 8×8 text and settlement cells. `ending` and `ending-text`
 share one picture under the two palettes of the ending fade. `flight-sprites` stores 48 sprites in
 22×20 cells with a `sizes` array of each sprite's width and height. The binding of DOS frames to
-these tiles is in the [Vitesse presentation spec](re/ultima1/iigs-presentation.md#tile-atlas).
+these tiles is in the Vitesse presentation spec.
 `title-music` names the packed title sequence, a 64 KiB sound RAM image and each instrument's key
-ranges. The [Vitesse audio spec](re/ultima1/iigs-audio.md#music) describes the format.
+ranges. The Vitesse audio spec describes the format.
 The `pcm-u8-mono` payloads contain unsigned samples at the declared `sampleRate`.
 `table/iigs/dungeon-rows` holds nine arrays of viewport coordinates indexed by distance: `doorNear`,
 `doorFar`, `inset`, `nearFloor`, `farFloor`, `doorTop`, and the right-hand x rows `doorNearRight`,
-`doorFarRight` and `insetRight` (the [dungeon view spec](re/ultima1/iigs-presentation.md#projection-rows)
+`doorFarRight` and `insetRight` (the dungeon view spec
 lists them). The importer retains both forks in its own source set (adapter `ultima1-iigs-forks-v1`,
 importer version 1.1.0) for byte-for-byte verification. A pack from importer 1.0.0 has no rows and no
 data fork: it still loads with the DOS dungeon view, and verifying it asks for a new import.
@@ -303,7 +303,7 @@ The `ultima3-dos-retail` profile loads Origin's 1987 IBM PC edition via `Ultima3
 The three programs identify the edition by SHA-256. They are not kept, and neither are their instructions: the module takes
 only the named texts and tables that the rules and the title need. DUNGEON.DAT is a data file that also holds the
 original's drawing code. It is kept whole for the reconstruction, with its code in a field that nothing reads or runs.
-Pictures are stored one pixel a byte. The [file layouts](re/ultima3/dos-formats.md) name the fields.
+Pictures are stored one pixel a byte. `Ultima3DosFiles` names the fields.
 
 `Ultima3PlayerFiles` is the player's folder: PARTY.ULT, ROSTER.ULT and the changed maps in the original's
 format. A file that is not there is read from the module. `Ultima3DosModule.CreateSession(files, seed)` starts the game from it, and
@@ -315,17 +315,23 @@ The optional `amiga-origin` presentation pack adds `image/amiga/art` and `audio/
 contains the palette, tiles, characters, title pieces, dungeon walls and the layout of the character page. The audio resource
 contains the songs in the original player's form, its waves, periods and voices, and the samples of the effects. The program identifies the
 edition by SHA-256 and is not kept. Verification decodes the disk again and compares. The rules and texts stay those of the
-DOS edition. The Client uses the pack when the module holds it; `--dos-presentation` selects the DOS presentation. The
-[file layouts](re/ultima3/amiga-formats.md) name the fields.
+DOS edition. The Client uses the pack when the module holds it; `--dos-presentation` selects the DOS presentation.
 
 The `ultima4-dos-retail` profile loads Origin's 1987 IBM PC edition via `Ultima4DosModule`.
-`import-ultima4 <program-directory> <empty-module-directory> [--player-files <directory>]` reads the folder of the original disk,
+`import-ultima4 <program-directory> <empty-module-directory> [--player-files <directory>] [--amiga-disk <file>]` reads the folder of the original disk,
 with the player's files inside AVATAR.FLS, or an installed copy where they stand on their own. `--player-files` names another folder whose files come
 first, which also takes a saved game along. `verify-ultima4` takes the same arguments and compares the module with those files. Data files are put
 together again byte for byte. Pictures are kept as one palette index per pixel, so they are decoded again and compared. AVATAR.EXE
 and TITLE.EXE identify the edition by the SHA-256 of their expanded images. They are not kept: the module takes only named texts
-and tables. The [file layouts](re/ultima4/dos-formats.md) name the fields. `Ultima4PlayerFiles` is the folder of the engine's saves,
+and tables. `Ultima4DosFiles` names the fields. `Ultima4PlayerFiles` is the folder of the engine's saves,
 PARTY.SAV, MONSTERS.SAV, OUTMONST.SAV and DNGMAP.SAV in the original's format. The player's own files are never written.
+The Client refuses a module from an importer older than 1.1.0; import again into a new directory.
+
+The module holds a pack for each of the DOS edition's two sets of pictures: `dos-retail` for the EGA, which the Tandy also shows, and one for
+the CGA. The optional Amiga pack comes from an image of the 1988 Amiga disk, IPF or ADF, given with `--amiga-disk` to both commands. It holds the
+art, the songs, the waves and samples, and the layouts of dungeon walls. The program identifies the edition by SHA-256 and is not kept.
+Verification decodes the disk again and compares. The Client uses the Amiga pack when the module holds it; `--dos-presentation`,
+`--cga-presentation` and `--tandy-presentation` select the others.
 
 ## Byte-for-byte reconstruction
 

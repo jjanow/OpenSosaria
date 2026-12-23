@@ -29,5 +29,8 @@ public sealed class Ultima4Objects
     /// <summary>The eighth column (8c22): in a towne file, which conversation each person has.</summary>
     public Span<byte> Talk => bytes.AsSpan(224, Count);
 
+    /// <summary>A byte of the whole table. The memory after it is not kept.</summary>
+    internal byte ByteAt(int index) => index < Length ? bytes[index] : (byte)0;
+
     public byte[] ToFile() => [.. bytes];
 }

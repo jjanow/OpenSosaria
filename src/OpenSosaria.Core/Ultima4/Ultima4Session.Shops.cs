@@ -9,13 +9,16 @@ public sealed partial class Ultima4Session
     /// </summary>
     private Task TalkToSeller(byte row)
     {
-        const int stables = 8, seer = 9;
-        const byte stablesRow = 0x18, seerRow = 0x19;
+        const int healer = 5, stables = 8, seer = 9;
+        const byte stablesRow = 0x18, seerRow = 0x19, serpentHealerRow = 18;
         var kind = rules.SellerAt(Party.Location, row);
         if (kind < 0 && row == stablesRow && Party.Location == Ultima4Places.Buccaneers)
             kind = stables;
         if (kind < 0 && row == seerRow && Party.Location == Ultima4Places.Castle)
             kind = seer;
+        // The table has another row for this healer, so that in the program nobody answers.
+        if (kind < 0 && row == serpentHealerRow && Party.Location == Ultima4Places.SerpentsHold && !PlaysAsProgram)
+            kind = healer;
         return kind switch
         {
             0 => VisitSmith(Weaponsmith, rules.ShopAt("weapon-shop-at", Party.Location)),
@@ -23,7 +26,7 @@ public sealed partial class Ultima4Session
             2 => VisitProvisioner(rules.ShopAt("food-shop-at", Party.Location)),
             3 => VisitTavern(rules.ShopAt("tavern-at", Party.Location)),
             4 => VisitHerbalist(rules.ShopAt("herb-shop-at", Party.Location)),
-            5 => VisitHealer(rules.ShopAt("healer-at", Party.Location)),
+            healer => VisitHealer(rules.ShopAt("healer-at", Party.Location)),
             6 => VisitInn(rules.ShopAt("inn-at", Party.Location)),
             7 => VisitGuild(rules.ShopAt("guild-at", Party.Location)),
             stables => VisitStables(),
@@ -32,11 +35,15 @@ public sealed partial class Ultima4Session
         };
     }
 
-    /// <summary>What the shops for weapons and for armour have different: names of texts and tables, and small habits.</summary>
-    private sealed record Smith(string Prefix, string Goods, char LastLetter, char Separator, bool NamesMany);
+    /// <summary>
+    /// What the shops for weapons and for armour have different: names of texts and tables, small habits, and which part of
+    /// the price they pay. The program's armouries pay as well as its weapon shops.
+    /// </summary>
+    private sealed record Smith(string Prefix, string Goods, char LastLetter, char Separator, bool NamesMany, int PaysOneIn);
 
     private static readonly Smith
-        Weaponsmith = new("weapon-shop", "weapon", 'O', '-', true), Armourer = new("armour-shop", "armour", 'G', ' ', false);
+        Weaponsmith = new("weapon-shop", "weapon", 'O', '-', true, ProgramPaysOneIn), Armourer = new("armour-shop", "armour", 'G', ' ', false, 4);
+    private const int ProgramPaysOneIn = 2;
 
     private Ultima4Words Stock(Smith smith) => smith == Weaponsmith ? Party.Weapons : Party.Armours;
     private Task DrawStock(Smith smith) => smith == Weaponsmith ? DrawWeapons() : DrawArmour();
@@ -147,13 +154,13 @@ public sealed partial class Ultima4Session
         async Task Pay(int price, int count, int item)
         {
             // The program's product has sixteen bits, so that many dear things may cost next to nothing.
-            var cost = (ushort)(price * count);
+            var cost = PlaysAsProgram ? (ushort)(price * count) : price * count;
             if (Party.Gold < cost)
             {
                 await Say($"{smith.Prefix}-not-enough");
                 return;
             }
-            Party.Gold -= cost;
+            Party.Gold -= (ushort)cost;
             ShowGold();
             var owned = Stock(smith);
             owned[item] = (ushort)Math.Min(owned[item] + count, MaximumStock);
@@ -164,12 +171,13 @@ public sealed partial class Ultima4Session
         }
     }
 
-    /// <summary>The shop pays half of the price (routines cebe and d2f8).</summary>
+    /// <summary>The shop pays a part of the price (routines cebe and d2f8).</summary>
     private async Task SellTo(Smith smith)
     {
         const int digits = 2;
         var owned = Stock(smith);
         var hasDealt = false;
+        var paysOneIn = PlaysAsProgram ? ProgramPaysOneIn : smith.PaysOneIn;
         await Say($"{smith.Prefix}-sell");
         while (true)
         {
@@ -182,7 +190,7 @@ public sealed partial class Ultima4Session
             {
                 await Say($"{smith.Prefix}-not-owned");
                 // The program looks at the last answer, which there is only after an offer.
-                if (!hasDealt)
+                if (PlaysAsProgram && !hasDealt)
                     return;
                 continue;
             }
@@ -191,7 +199,7 @@ public sealed partial class Ultima4Session
             if (owned[item] == 1)
             {
                 await Say($"{smith.Prefix}-offer-one");
-                PutNumber(price / 2, 1);
+                PutNumber(price / paysOneIn, 1);
                 await Say($"{smith.Prefix}-offer-one-for");
                 await Print(text[smith.Goods, item]);
             }
@@ -215,7 +223,7 @@ public sealed partial class Ultima4Session
                     return;
                 }
                 await Say($"{smith.Prefix}-offer");
-                PutNumber(price * count / 2, 1);
+                PutNumber(price * count / paysOneIn, 1);
                 await Say($"{smith.Prefix}-offer-for");
                 await Say(count < 2 ? $"{smith.Prefix}-offer-it" : $"{smith.Prefix}-offer-them");
             }
@@ -230,7 +238,7 @@ public sealed partial class Ultima4Session
                 continue;
             }
             owned[item] -= (ushort)count;
-            Party.Gold = (ushort)Math.Min(Party.Gold + price * count / 2, MaximumGold);
+            Party.Gold = (ushort)Math.Min(Party.Gold + price * count / paysOneIn, MaximumGold);
             ShowGold();
             await DrawStock(smith);
             await Say($"{smith.Prefix}-sold");
@@ -432,8 +440,10 @@ public sealed partial class Ultima4Session
         do
         {
             await Say("food-shop-how-many");
+            var count = await ReadNumber(digits);
             // The program keeps this number in a signed byte.
-            var count = unchecked((sbyte)await ReadNumber(digits));
+            if (PlaysAsProgram)
+                count = unchecked((sbyte)count);
             if (count < 1)
             {
                 await Say("food-shop-too-bad");

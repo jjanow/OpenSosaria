@@ -73,4 +73,22 @@ public sealed class PreviewOptionsTests
         Assert.False(Program.TryReadUltima3Options(["--dos-presentation", "--amiga-presentation"], out _));
         Assert.False(Program.TryReadUltima3Options(["--pc98-presentation"], out _));
     }
+
+    [Fact]
+    public void Ultima4_OptionsSelectOnePresentation()
+    {
+        Assert.True(Ultima4Graphics.TryRead([], out var presentation));
+        Assert.Equal(Ultima4PresentationChoice.Automatic, presentation);
+        Assert.True(Ultima4Graphics.TryRead(["--dos-presentation"], out presentation));
+        Assert.Equal(Ultima4PresentationChoice.Dos, presentation);
+        Assert.True(Ultima4Graphics.TryRead(["--cga-presentation"], out presentation));
+        Assert.Equal(Ultima4PresentationChoice.Cga, presentation);
+        Assert.True(Ultima4Graphics.TryRead(["--tandy-presentation"], out presentation));
+        Assert.Equal(Ultima4PresentationChoice.Tandy, presentation);
+        Assert.False(Ultima4Graphics.TryRead(["--cga-presentation", "--tandy-presentation"], out _));
+        Assert.True(Ultima4Graphics.TryRead(["--amiga-presentation"], out presentation));
+        Assert.Equal(Ultima4PresentationChoice.Amiga, presentation);
+        Assert.False(Ultima4Graphics.TryRead(["--amiga-presentation", "--dos-presentation"], out _));
+        Assert.False(Ultima4Graphics.TryRead(["--other"], out _));
+    }
 }

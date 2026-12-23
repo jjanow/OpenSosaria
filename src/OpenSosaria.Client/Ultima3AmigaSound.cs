@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-using Microsoft.Xna.Framework.Audio;
 using OpenSosaria.Core;
 using OpenSosaria.Data;
 
@@ -13,21 +11,22 @@ internal sealed class Ultima3AmigaSound(Ultima3AmigaAudio audio) : IDisposable
 {
     internal const int UnlockedEffect = 0x15;
     private const int NoEffect = -1, ConflictEffect = 0x0E, VictoryEffect = 0x12;
+    /// <summary>A sinking ship makes no sound, but the program still counts as if it did. Measured: 103 frames.</summary>
+    private const byte SinkingCue = 0xF4;
+    private const double SinkingSeconds = 103.2 / 59.94;
     private const int EffectChannel = 3, NoiseChannel = 0, EffectVolume = 63, NoiseVolume = 64;
-    private const int FramesPerSecond = 60, BufferFrames = Ultima3AmigaPaula.SampleRate / FramesPerSecond, QueuedBuffers = 4;
-    /// <summary>One unit of a fanfare: the program counts to ten thousand. [~]</summary>
-    private const double FanfareUnit = 10_001 * 10 / 7_159_090.0;
+    /// <summary>Seconds of one unit of a fanfare. Both fanfares were measured: 200.4 and 210.5 frames for 202 and 212 units.</summary>
+    private const double FanfareUnit = 0.9925 / 59.94;
     private readonly Ultima3AmigaPaula paula = new();
     private readonly sbyte[][] waves = [.. audio.Waves.Select(Signed)];
     private readonly Dictionary<string, sbyte[]> samples = audio.Samples.ToDictionary(pair => pair.Key, pair => Signed(pair.Value));
     private readonly Queue<(int Period, int Volume, int Samples)> fanfare = new();
     private readonly Queue<Ultima3AmigaNoise> noises = new();
-    private readonly byte[] buffer = new byte[BufferFrames * 2 * sizeof(short)];
     private Ultima3AmigaMusic? music;
-    private DynamicSoundEffectInstance? stream;
+    private AmigaAudioStream? stream;
     private double noiseAt;
     private int demoSong;
-    private bool unavailable, demo, musicStarted;
+    private bool demo, musicStarted;
 
     private static sbyte[] Signed(byte[] bytes) => [.. bytes.Select(value => (sbyte)value)];
 
@@ -42,22 +41,22 @@ internal sealed class Ultima3AmigaSound(Ultima3AmigaAudio audio) : IDisposable
     /// </summary>
     internal static int EffectFor(Ultima3SoundEvent sound) => sound.Occasion switch
     {
-        Ultima3Occasion.Continued => NoEffect,
+        Ultima3Occasion.Continued or Ultima3Occasion.TradeRefused => NoEffect,
         Ultima3Occasion.TrapEvaded => 1,
         Ultima3Occasion.SpellHit => 2,
         Ultima3Occasion.SpellFailed => 3,
         Ultima3Occasion.Trap => 4,
         Ultima3Occasion.Alarm => 6,
         Ultima3Occasion.Raised => 7,
-        // The healers' and the shrines' own sound is in a part of the program that has not been read. [?]
-        Ultima3Occasion.Treated => 7,
+        Ultima3Occasion.Treated => 0x0F,
+        Ultima3Occasion.Blessed => 0x0D,
         Ultima3Occasion.Swing or Ultima3Occasion.Snake => 8,
         Ultima3Occasion.Horse => 9,
         Ultima3Occasion.MoonGate => 0x0D,
         Ultima3Occasion.Conflict => ConflictEffect,
         Ultima3Occasion.FoeSpell => 0x0F,
         Ultima3Occasion.DragonFire => 0x10,
-        Ultima3Occasion.Gremlins => 0x11,
+        Ultima3Occasion.Gremlins or Ultima3Occasion.OfferRefused => 0x11,
         Ultima3Occasion.Victory => VictoryEffect,
         Ultima3Occasion.Spell => 0x13,
         _ => sound.Cue switch
@@ -76,7 +75,7 @@ internal sealed class Ultima3AmigaSound(Ultima3AmigaAudio audio) : IDisposable
     /// <summary>Sounds what the game reports and returns the seconds it keeps the program from going on.</summary>
     internal double Play(Ultima3SoundEvent sound) => EffectFor(sound) switch
     {
-        NoEffect => 0,
+        NoEffect => sound.Cue == SinkingCue ? SinkingSeconds : 0,
         ConflictEffect => PlayFanfare(audio.Conflict),
         VictoryEffect => PlayFanfare(audio.Victory),
         var effect => PlayEffect(effect)
@@ -175,24 +174,9 @@ internal sealed class Ultima3AmigaSound(Ultima3AmigaAudio audio) : IDisposable
     /// <summary>Keeps the audio device supplied. Call it once a frame.</summary>
     internal void Update()
     {
-        try
-        {
-            if (!unavailable)
-                stream ??= new(Ultima3AmigaPaula.SampleRate, AudioChannels.Stereo);
-            while (!unavailable && stream!.PendingBufferCount < QueuedBuffers)
-            {
-                RenderFrame(MemoryMarshal.Cast<byte, short>(buffer.AsSpan()));
-                if (Muted)
-                    buffer.AsSpan().Clear();
-                stream.SubmitBuffer(buffer);
-            }
-            if (!unavailable && stream!.State != SoundState.Playing)
-                stream.Play();
-        }
-        catch (NoAudioHardwareException)
-        {
-            unavailable = true;
-        }
+        stream ??= new(RenderFrame);
+        stream.Muted = Muted;
+        stream.Update();
     }
 
     /// <summary>A sixtieth of a second: the player's work of one frame, and what is heard until the next.</summary>

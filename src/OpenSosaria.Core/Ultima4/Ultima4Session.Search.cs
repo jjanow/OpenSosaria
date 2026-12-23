@@ -159,6 +159,7 @@ public sealed partial class Ultima4Session
     private async Task Use()
     {
         await Say("use");
+        Play(Ultima4Music.Silence);
         var word = await ReadLine(WordLength);
         NewLine();
         var item = 0;
@@ -180,6 +181,7 @@ public sealed partial class Ultima4Session
             case 9: await UseSkull(); break;
             default: await Say("use-unknown"); break;
         }
+        Play(Scene is Ultima4Scene.Combat or Ultima4Scene.Camp or Ultima4Scene.DungeonRoom ? Ultima4Music.Fight : Ultima4Music.Resume);
     }
 
     private void Quake()

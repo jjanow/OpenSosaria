@@ -23,7 +23,8 @@ internal sealed class Ultima4TitleReplay(JsonElement root)
         {
             Speed = item.GetProperty("speed").GetInt32(),
             Clock = () => seconds++ % 60,
-            KeyIsThere = KeyIsThere
+            KeyIsThere = KeyIsThere,
+            ReportsMoments = true
         };
         foreach (var key in item.GetProperty("keys").EnumerateArray())
             session.Press(key.GetUInt16());
@@ -41,7 +42,7 @@ internal sealed class Ultima4TitleReplay(JsonElement root)
         {
         }
         events.AddRange(session.TakeEvents());
-        var ours = events.Select(Describe).ToList();
+        var ours = events.Where(value => value is not Ultima4TitleMomentEvent).Select(Describe).ToList();
         var theirs = item.GetProperty("events").EnumerateArray().Where(line => line[0].GetString() is not ("pause" or "screen"))
             .Select(line => string.Join(' ', line.EnumerateArray())).ToList();
         for (var i = 0; i < Math.Max(ours.Count, theirs.Count); i++)

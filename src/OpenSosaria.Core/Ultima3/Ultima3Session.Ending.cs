@@ -11,6 +11,7 @@ public sealed partial class Ultima3Session
     /// <summary>The victory, which ends the game after the party is saved.</summary>
     private async Task RunExodusEnding()
     {
+        ReportOccasion(Ultima3Occasion.EndingBegun);
         Print(text["ending-won"]);
         Write(string.Concat(Party.Header.Slice(3, 4).ToArray().Reverse().Select(pair => $"{pair:X2}")));
         Print(text["ending-moves"]);

@@ -86,6 +86,7 @@ public sealed partial class Ultima4Session
         files.Write(OutdoorObjectsFile, Objects.ToFile());
         LoadPlaceFile(text["place-file", Party.Location - 1]);
         Scene = Ultima4Scene.Building;
+        RestartMusic(Ultima4Music.Place);
     }
 
     /// <summary>A .ULT file: the 32 by 32 cells and the people.</summary>
@@ -119,6 +120,7 @@ public sealed partial class Ultima4Session
         Scene = Ultima4Scene.Dungeon;
         Party.Facing = East;
         Party.Level = 0;
+        RestartMusic(Ultima4Music.Place);
         return HandOver("dungeon", 0, RunDungeon);
     }
 
@@ -146,12 +148,14 @@ public sealed partial class Ultima4Session
     private async Task LeavePlace()
     {
         await Say("leaving");
+        Play(Ultima4Music.Silence);
         Scene = Ultima4Scene.Picture;
         Objects = new(files.Read(OutdoorObjectsFile));
         (Party.X, Party.Y) = (Party.OtherX, Party.OtherY);
         LoadSurroundings();
         Scene = Ultima4Scene.Outdoors;
         (Party.Location, Party.Lit) = (0, 0);
+        Play(Ultima4Music.Place);
         HasLineOfSight = true;
         // The balloon waits where the party comes out of the dungeon Hythloth.
         if ((Party.X, Party.Y) == (0xEF, 0xF0))
@@ -244,7 +248,7 @@ public sealed partial class Ultima4Session
     private async Task Yell()
     {
         await Say("yell");
-        if (Party.Transport is Ultima4WorldTiles.HorseWest or Ultima4WorldTiles.HorseEast)
+        if (IsRiding)
         {
             gallops = !gallops;
             await Say(gallops ? "giddyup" : "whoa");
@@ -336,6 +340,7 @@ public sealed partial class Ultima4Session
             }
             await Say("klimb-castle");
             LoadPlaceFile(text["castle-upstairs"]);
+            RestartMusic(Ultima4Music.Resume);
         }
         else
             await RefuseWhat();
@@ -393,6 +398,7 @@ public sealed partial class Ultima4Session
         {
             await Say("descend-castle");
             LoadPlaceFile(text["castle-downstairs"]);
+            RestartMusic(Ultima4Music.Resume);
         }
     }
 }

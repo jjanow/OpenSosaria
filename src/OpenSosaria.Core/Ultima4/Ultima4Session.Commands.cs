@@ -288,7 +288,12 @@ public sealed partial class Ultima4Session
     }
 
     /// <summary>Shows the place until a key (routine c403). The view spell does the same.</summary>
-    internal Task PeerFromAbove() => Party.Location < Ultima4Places.FirstDungeon ? ShowMap(true) : ShowLevel();
+    internal async Task PeerFromAbove()
+    {
+        Play(Ultima4Music.Vision);
+        await (Party.Location < Ultima4Places.FirstDungeon ? ShowMap(true) : ShowLevel());
+        Play(Ultima4Music.Resume);
+    }
 
     /// <summary>A towne, or Britannia's cells around the party, from above (routine b9ef).</summary>
     private async Task ShowMap(bool marksParty)
@@ -319,7 +324,7 @@ public sealed partial class Ultima4Session
         var count = 1;
         seen[Place(middle, middle)] = true;
         (Row, Column) = (middle, middle);
-        PutRaw(partySign);
+        PutSign(partySign, Ultima4TextEvent.PartyCell);
         do
         {
             var from = waiting[--count];
@@ -331,7 +336,7 @@ public sealed partial class Ultima4Session
                         continue;
                     var (x, y) = (from.X + across & 7, from.Y + down & 7);
                     var kind = DungeonCell(x, y) >> 4;
-                    PutRaw(rules.PeerSign(kind));
+                    PutSign(rules.PeerSign(kind), kind);
                     if (kind == 15)
                         continue;
                     waiting[count] = (Row, Column, x, y);
@@ -345,6 +350,8 @@ public sealed partial class Ultima4Session
         await WaitForKey();
         Scene = scene;
         redrawsDungeon = true;
+
+        void PutSign(char sign, int cell) => Report(new Ultima4TextEvent(Row, Column, sign.ToString()) { MapCell = cell });
 
         static int Place(int row, int column) => (row - 1) * side + column - 1;
     }
@@ -361,10 +368,12 @@ public sealed partial class Ultima4Session
             await Say("quit-refused");
             return;
         }
+        Play(Ultima4Music.Silence);
         files.Write(PartyFile, Party.ToFile());
         files.Write(ObjectsFile, Objects.ToFile());
         if (inDungeon)
             files.Write(SavedDungeonFile, Cells.AsSpan(0, 512));
+        Play(Ultima4Music.Resume);
     }
 
     /// <summary>Turns the sounds off and on (routine 70ad).</summary>

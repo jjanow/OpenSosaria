@@ -14,8 +14,8 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
   your machine.
 - **Compatible first.** Each game behaves as a chosen original version does, so your saves, maps and the manual's
   instructions all work. The engine is our own code: each rule is written up as a behavioural spec, implemented in
-  C#, and checked against your copy of the original running in an emulator. Anything not yet confirmed is marked
-  `[?]` in the specs and the code; nothing is guessed. Where the program and the manual disagree, the difference
+  C#, and checked against your copy of the original running in an emulator. Anything not yet confirmed or only estimated
+  is marked `[?]` or `[~]` in the specs and the code. Where the program and the manual disagree, the difference
   is written up.
 - **Quality of life as options.** Conveniences that later games and ports added (mouse support, larger maps, faster
   animation, better menus, auto-mapping and the like) are settings you switch on. Off means the original.
@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v3.0.1](https://github.com/jjanow/OpenSosaria/releases/tag/v3.0.1) plays Akalabeth and Ultima I, II and III.**
+**[OpenSosaria v4.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.0.0) plays Akalabeth and Ultima I, II, III and IV.**
 Akalabeth was first released in [v1.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v1.0.0).
 The importer supports the 1980 California Pacific Apple II retail Akalabeth D13.
 The Client plays the imported title plates and both wipes, then continues through roll review,
@@ -117,8 +117,9 @@ With the mouse, click the buttons below the screen, or a point of the view to mo
 directions count from the character whose turn it is. On a gamepad, the D-pad
 moves, LB and RB choose a key, A presses it, Y passes, Back is Esc and Start opens the options.
 
-**Ultima IV plays from the title through the ending when built from source**, with the rules, EGA graphics and speaker sound of Origin's
-1987 DOS edition. It is not in a release yet. Copy the files of your disk into one directory; an installed copy works too.
+**Ultima IV is available in [v4.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.0.0)** and plays from the title through the
+ending with the rules, graphics and speaker sound of Origin's 1987 DOS edition. Copy the files of your disk into one directory; an
+installed copy works too.
 
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima4 ultima4-dos ultima4-module
@@ -127,7 +128,20 @@ dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --previ
 ```
 
 Use an empty player directory. The game keeps its saves there and never changes your own files. Start a new game to answer the
-gypsy's questions, or choose **Journey Onward** to go on. Q saves, in Britannia and in dungeons.
+gypsy's questions, or choose **Journey Onward** to go on. Q saves, in Britannia and in dungeons. Where the DOS program breaks a
+promise of its manual, OpenSosaria follows the manual, and it fixes eight of the program's faults; see the
+[differences log](docs/original-game-differences.md) and the [bug-fix log](docs/bug-fixes.md).
+
+The game shows the EGA's graphics. Add `--cga-presentation` or `--tandy-presentation` for those of the other two adapters.
+
+With your own copy of Origin's 1988 Amiga edition, Ultima IV also plays with that version's graphics, music and sound effects, using
+the DOS rules and text. Append `--amiga-disk <file>` with an IPF or ADF image of its disk to both import and verify. The Client then uses
+the Amiga presentation by default; launch with `--dos-presentation` for the EGA's. The options (F1, or Start on a gamepad) turn the music
+and all sound off and on.
+
+```sh
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima4 ultima4-dos ultima4-module --amiga-disk ultima4-amiga.ipf
+```
 
 ### Run Ultima I
 

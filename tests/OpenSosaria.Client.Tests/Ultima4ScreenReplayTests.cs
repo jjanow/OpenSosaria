@@ -7,8 +7,9 @@ using OpenSosaria.Data;
 namespace OpenSosaria.Client.Tests;
 
 /// <summary>
-/// Compares whole screens with those that the EGA's own driver drew. Needs OPENSOSARIA_U4_MODULE, a folder made by import-ultima4,
+/// Compares whole screens with those that the driver of the EGA, the CGA or the Tandy drew. Needs OPENSOSARIA_U4_MODULE, a folder made by import-ultima4,
 /// and OPENSOSARIA_U4_SCREEN_REPLAY, made by tools/scripts/ultima4_screen_replay.py.
+/// Both variables for recordings take several files with a : between them.
 /// </summary>
 public sealed class Ultima4ScreenReplayTests
 {
@@ -22,8 +23,22 @@ public sealed class Ultima4ScreenReplayTests
         if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(directory))
             return;
         var module = Ultima4DosModule.Load(directory);
-        var screen = new Ultima4Screen(module.Font(), module.Tiles());
-        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        foreach (var recording in path.Split(':'))
+            DrawOperations(module, recording);
+    }
+
+    private static Ultima4Screen Screen(JsonDocument document, Ultima4DosModule module) => Ultima4Graphics.Screen(
+        document.RootElement.GetProperty("driver").GetString() switch
+        {
+            "cga" => Ultima4PresentationChoice.Cga,
+            "tandy" => Ultima4PresentationChoice.Tandy,
+            _ => Ultima4PresentationChoice.Dos
+        }, module);
+
+    private static void DrawOperations(Ultima4DosModule module, string recording)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(recording));
+        var screen = Screen(document, module);
         var number = 0;
         Ultima4Painter painter;
         foreach (var step in document.RootElement.GetProperty("operations").EnumerateArray())
@@ -54,7 +69,7 @@ public sealed class Ultima4ScreenReplayTests
             }
             else
                 Apply(screen, module, operation, arguments, random);
-            Assert.True(Digest(screen.Pixels) == step.GetProperty("screen").GetString(), $"step {number}: operation {operation:x2} {arguments}");
+            Assert.True(Digest(screen.Pixels) == step.GetProperty("screen").GetString(), $"{recording}, step {number}: operation {operation:x2} {arguments}");
             number++;
         }
     }
@@ -65,7 +80,7 @@ public sealed class Ultima4ScreenReplayTests
         switch (operation)
         {
             case 0x00: screen.Mark(At(0), At(1)); break;
-            case 0x02: screen.TileRow((byte)At(0), At(1), At(2), At(3) / 2 * 8, At(4) != 1); break;
+            case 0x02: screen.TileRow((byte)At(0), At(1), At(2), At(3), At(4) != 1); break;
             case 0x04: screen.TileBlock(At(0), At(1), (byte)At(2), At(3), At(4) * 4); break;
             case 0x06: screen.Shake(isDown: true); break;
             case 0x08: screen.Shake(isDown: false); break;
@@ -78,12 +93,12 @@ public sealed class Ultima4ScreenReplayTests
             case 0x1A: screen.ClearParty(); break;
             case 0x1C: screen.AddPoint(At(0), At(1), At(2)); break;
             case 0x1E: screen.TogglePoint(At(0), At(1), At(2)); break;
-            case 0x20: screen.AddPicture(module.Picture(arguments[0].GetString()!)); break;
+            case 0x20: screen.AddPicture(screen.Picture(module, arguments[0].GetString()!)); break;
             case 0x22:
-                for (var i = 1; i <= Ultima4Screen.RevealSteps; i++)
-                    screen.Reveal(module.Picture(arguments[0].GetString()!), i);
+                for (var i = 1; i <= screen.RevealSteps; i++)
+                    screen.Reveal(screen.Picture(module, arguments[0].GetString()!), i);
                 break;
-            case 0x24: screen.Wall(At(0), At(1), At(2), At(3), At(4), At(5), At(6), At(7) != 0); break;
+            case 0x24: screen.Wall(At(0), At(1), At(2), At(3), At(4), At(5), At(6), At(7)); break;
             case 0x26: screen.Ankh((byte)At(0)); break;
             case 0x28: screen.Burn(random.Dequeue); break;
             case 0x2E: screen.Flow((byte)At(0)); break;
@@ -104,23 +119,33 @@ public sealed class Ultima4ScreenReplayTests
         if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(directory))
             return;
         var module = Ultima4DosModule.Load(directory);
-        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        foreach (var recording in path.Split(':'))
+            DrawTitles(module, recording);
+    }
+
+    private static void DrawTitles(Ultima4DosModule module, string recording)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(recording));
         var (number, compared) = (0, 0);
         foreach (var item in document.RootElement.GetProperty("cases").EnumerateArray())
         {
             var random = new Queue<byte>();
-            var screen = new Ultima4Screen(module.Font(), module.Tiles());
+            var screen = Screen(document, module);
             var view = new Ultima4TitleView(screen, module, () => random.Dequeue());
             var last = "";
             foreach (var step in item.GetProperty("events").EnumerateArray())
             {
                 if (step[0].GetString() == "screen")
                 {
-                    Assert.True(Digest(screen.Pixels) == step[1].GetString(), $"case {number}, screen {compared}, after {last}");
+                    Assert.True(Digest(screen.Pixels) == step[1].GetString(), $"{recording}, case {number}, screen {compared}, after {last}");
                     compared++;
                 }
                 else if (Event(step, random) is { } value)
+                {
                     view.Show(value);
+                    if (value is Ultima4TitleDissolveEvent)
+                        Assert.True(view.Hiss.Count(isSwitched => isSwitched) == step[9].GetInt32(), $"{recording}, case {number}, speaker, {step}");
+                }
                 last = step.ToString();
             }
             number++;

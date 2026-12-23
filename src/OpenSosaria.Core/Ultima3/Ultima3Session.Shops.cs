@@ -331,7 +331,7 @@ public sealed partial class Ultima3Session
             if ((buying ? Buy(kind) : Sell(kind)) is { } failure)
             {
                 Print(text[failure]);
-                Sound(Refused);
+                Sound(Refused, occasion: Ultima3Occasion.TradeRefused);
                 return;
             }
             Print(text[buying ? "shop-bought" : "shop-sold"]);
@@ -434,7 +434,7 @@ public sealed partial class Ultima3Session
             if (!Pay(member, (ushort)(hundreds << 8)))
             {
                 Print(text["cannot-pay"]);
-                Sound(Refused);
+                Sound(Refused, occasion: Ultima3Occasion.OfferRefused);
                 return;
             }
             if (hundreds < verses)
@@ -468,7 +468,7 @@ public sealed partial class Ultima3Session
         else
         {
             Print(text["healer-no-gold"]);
-            Sound(Unable);
+            Sound(Unable, occasion: Ultima3Occasion.OfferRefused);
         }
     }
 }

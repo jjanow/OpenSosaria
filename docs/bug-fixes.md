@@ -6,6 +6,24 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-22, Ultima IV Amiga music.** Origin's 1988 Amiga edition never tells the sound chip where in memory its instruments are,
+  so its songs sound with whatever else is there, or not at all. Parts of the instruments are also overwritten on the
+  disk. OpenSosaria plays the disk's own instruments and fills the lost parts from what is left. The options turn the music off.
+- **2026-12-22, Ultima IV healer of Serpent's Hold.** In Origin's 1987 DOS edition the healer there never answers, because a table
+  names the wrong row of the castle. In OpenSosaria the healer does. All Ultima IV fixes here are always active.
+- **2026-12-22, Ultima IV large purchases.** The DOS edition keeps the sum for weapons and armour in 16 bits, so 33 suits of magic plate cost
+  far less than they should. OpenSosaria asks the whole sum.
+- **2026-12-22, Ultima IV food packs.** The DOS edition takes 128 to 255 packs for none and 300 for 44. OpenSosaria sells the number asked for.
+- **2026-12-22, Ultima IV selling.** Offered something the party does not have, the DOS edition's weapon and armour shops may end the
+  sale. In OpenSosaria the shop goes on asking.
+- **2026-12-22, Ultima IV mixing.** Choosing a reagent that has run out ends the mixing in the DOS edition and loses those already chosen.
+  OpenSosaria says that none is left and lets you go on.
+- **2026-12-22, Ultima IV Energy in dungeons.** Cast at a ladder, altar or chest, the DOS edition's spell says that it failed and destroys it all the
+  same. In OpenSosaria nothing is replaced.
+- **2026-12-22, Ultima IV moons of a saved game.** The DOS edition starts both moons anew when a game is continued. In OpenSosaria they go on
+  from their saved phases, with the moongate open if it was.
+- **2026-12-22, Ultima IV flaming oil.** Thrown at a range of 0, the DOS edition's oil strikes a creature anywhere on the field, or one
+  that is not there. In OpenSosaria it burns where it is dropped.
 - **2026-12-22, Ultima III chest traps.** The DOS edition combines two random numbers to pick a trap, but after the acid test it looks
   at the first number alone, so poison and gas hardly ever come. OpenSosaria uses the combined number throughout. This
   rule is always active.
@@ -102,6 +120,24 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-22, Ultima IV Amiga pages.** With the Amiga presentation the titles of the Ztats pages and of the lists for ready, wear, cast, mix
+  and the shops were lost, and their letters were drawn over the right moon. They now stand in the frame as in the Amiga program, with the
+  character's number there and the name below. In a fight a character's line stayed marked after such a list; now only
+  the mark of the turn comes back. The module has to be imported again from the disks.
+- **2026-12-22, Ultima IV brown.** Colour 6 of the EGA was drawn as a dark yellow. It is now the brown that a monitor shows
+  in the original's 200-line mode.
+- **2026-12-22, Ultima IV title hiss.** The sound while the title dissolves began loud and faded. It now begins with silence and grows, as in
+  the DOS edition.
+- **2026-12-22, Ultima III Amiga shops, shrines and ending.** With the Amiga presentation the healer's treatment, the shrine's
+  blessing and the ending used stand-in sounds and effects. They now follow the Amiga program: its effects in its order, the
+  view turned over twenty times at the end, and silence, then the shrines' song. The oracle and the stable have
+  their own sound for too little gold, and the weapon and armour shops refuse silently.
+- **2026-12-22, Ultima III Amiga status boxes.** With the Amiga presentation a character's box flashed in the wrong colours when it was hit,
+  and the view was not drawn again with it. Both now match the original.
+- **2026-12-22, Ultima III Amiga pace.** With the Amiga presentation the title, the passes of the view, the fanfares and a walk
+  over the map now take the time measured in an emulated Amiga 500. A sinking ship stops the game for 1.7 seconds. While an
+  amount, a word or a shop's question is answered, the view stands still and only the text pointer turns. The songs of
+  shops and shrines play to their end after the party has left.
 - **2026-12-22, Ultima II PC-9801 missing characters on macOS.** When no installed font had a Japanese character, the
   Client could draw the generic symbol of the macOS catch-all font. It now draws its own placeholder box, as on Linux
   and Windows.

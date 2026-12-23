@@ -8,7 +8,7 @@ internal static class Ultima4DosPictures
     private const int ScreenBytes = Ultima4DosFiles.ScreenWidth * Ultima4DosFiles.ScreenHeight / 2;
     private const byte RunMark = 2;
 
-    internal static byte[] Decode(Ultima4DosFile file, ReadOnlySpan<byte> content) => file.Kind switch
+    internal static byte[] Decode(Ultima4DosFile file, ReadOnlySpan<byte> content) => file.IsCga ? Ultima4CgaPictures.Decode(file, content) : file.Kind switch
     {
         Ultima4DosFileKind.Tiles or Ultima4DosFileKind.Font => Nibbles(content),
         Ultima4DosFileKind.Picture => Nibbles(Screen(file, content)),

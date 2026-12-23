@@ -98,16 +98,6 @@ internal sealed class Ultima3AmigaScreen(Ultima3AmigaArt art, Func<byte> random)
         base.DrawTiles([.. numbers.Select((number, cell) => tiles.InPose(number, cell))], across, left, top);
     }
 
-    /// <summary>The DOS edition's pattern of four colours, which the Amiga has no equal of, inverts what it touches.</summary>
-    internal override void Combine(int left, int top, int width, int height, byte even, byte odd)
-    {
-        const int pixelsPerByte = 4;
-        for (var y = top; y < top + height; y++)
-        for (var x = left; x < left + width; x++)
-            if (((x / pixelsPerByte % 2 == 0 ? even : odd) >> 2 * (pixelsPerByte - 1 - x % pixelsPerByte) & 3) != 0)
-                Set(x, y, (byte)(Pixels[y * Width + x] ^ Highest));
-    }
-
     /// <summary>A single tile, in its first pose.</summary>
     internal void DrawFigure(int tile, int left, int top) => base.DrawTiles([(byte)tile], 1, left, top);
 

@@ -26,7 +26,9 @@ internal sealed class Ultima3Journey
     private readonly Ultima3Screen screen;
     private readonly Ultima3Hud hud;
     private readonly Ultima3Pace pace;
+    private readonly bool amiga;
     private readonly Action<Ultima3Occasion>? notice;
+    private readonly Action<int>? playEffect;
     private readonly IUltima3Keyboard keyboard;
     private readonly Func<string, byte[]> picture;
     private readonly Action<long> spend;
@@ -36,21 +38,23 @@ internal sealed class Ultima3Journey
     private byte[]? pictured;
     private long idleAt;
     private int planTurn, memberTurn;
-    private bool waiting, reading, looked, drifted, pointerShown, planShown, pageShown, patterned;
+    private bool waiting, reading, looked, drifted, pointerShown, planShown, pageShown, shopping, pointerOnly;
 
     /// <param name="picture">Reads one of the original's pictures by its file name.</param>
     /// <param name="spend">Is told how many clocks the original needs for what was just done.</param>
     /// <param name="play">Sounds a cue. It keeps the program busy until it ends.</param>
-    /// <param name="amiga">The Amiga edition's art, or null for the DOS edition. It goes with the kind of screen.</param>
+    /// <param name="amigaArt">The Amiga edition's art, or null for the DOS edition. It goes with the kind of screen.</param>
     /// <param name="notice">Is told of occasions that have no sound in the DOS edition.</param>
+    /// <param name="playEffect">Sounds one of the Amiga edition's effects by its number.</param>
     internal Ultima3Journey(Ultima3Session session, Ultima3Screen screen, Ultima3Text text, IUltima3Keyboard keyboard,
-        Func<string, byte[]> picture, Action<long> spend, Action<Ultima3SoundEvent> play, Ultima3AmigaArt? amiga = null,
-        Action<Ultima3Occasion>? notice = null)
+        Func<string, byte[]> picture, Action<long> spend, Action<Ultima3SoundEvent> play, Ultima3AmigaArt? amigaArt = null,
+        Action<Ultima3Occasion>? notice = null, Action<int>? playEffect = null)
     {
         (Session, this.screen, this.keyboard, this.picture, this.spend, this.play) = (session, screen, keyboard, picture, spend, play);
-        this.notice = notice;
-        (hud, pace) = amiga is null ? (new Ultima3Hud(screen, text), Ultima3Pace.Dos) :
-            (new Ultima3AmigaHud((Ultima3AmigaScreen)screen, amiga, text), Ultima3Pace.Amiga);
+        (this.notice, this.playEffect) = (notice, playEffect);
+        amiga = amigaArt is not null;
+        (hud, pace) = amigaArt is null ? (new Ultima3Hud(screen, text), Ultima3Pace.Dos) :
+            (new Ultima3AmigaHud((Ultima3AmigaScreen)screen, amigaArt, text), Ultima3Pace.Amiga);
         hud.DrawFrame();
         hud.DrawWind((int)session.Wind);
         hud.DrawStatus(session.Party);
@@ -64,8 +68,8 @@ internal sealed class Ultima3Journey
     /// <summary>Everything the session reported has been shown.</summary>
     internal bool CaughtUp => events.Count == 0;
     internal bool PlanShown => planShown;
-    /// <summary>A picture is up, or a pattern has gone over the view as at a shrine and in the ending.</summary>
-    internal bool PictureShown => pictured is not null || patterned;
+    /// <summary>A picture is up in place of the view.</summary>
+    internal bool PictureShown => pictured is not null;
 
     /// <summary>Does the next piece of work. False when the session has ended.</summary>
     internal bool Advance(long now)
@@ -92,7 +96,10 @@ internal sealed class Ultima3Journey
     {
         (waiting, looked, drifted) = (true, false, false);
         // A command and a pause have a loop of their own that shows no pointer. The key is read after it.
-        reading = Session.ShowsPointer;
+        // The Amiga does that only for amounts, words and in shops. For other keys it goes on with its loop.
+        pointerOnly = amiga && Session.ShowsPointer &&
+            (shopping || Session.Expects is Ultima3Input.Number or Ultima3Input.Text);
+        reading = amiga ? pointerOnly : Session.ShowsPointer;
         idleAt = IdleEnd(now);
         if (Session.Waiting == Ultima3Wait.Command)
             memberTurn = FirstMemberTurn;
@@ -126,7 +133,13 @@ internal sealed class Ultima3Journey
         }
         drifted = false;
         looked = true;
-        reading = LookForKey();
+        if (!LookForKey())
+            return;
+        // The Amiga takes the key that its loop has found. The DOS edition looks for it again.
+        if (amiga)
+            TakeKey();
+        else
+            reading = true;
     }
 
     /// <summary>One turn of the routine that reads a key. The pointer appears when none is there yet.</summary>
@@ -134,10 +147,15 @@ internal sealed class Ultima3Journey
     {
         if (!LookForKey())
         {
-            if (!pointerShown)
+            if (!pointerShown || pointerOnly)
                 hud.ShowCursor(pointerShown = true);
             return;
         }
+        TakeKey();
+    }
+
+    private void TakeKey()
+    {
         if (pointerShown)
             hud.ShowCursor(pointerShown = false);
         ShowMember();
@@ -155,6 +173,11 @@ internal sealed class Ultima3Journey
         var found = keyboard.HasKey();
         if (planShown)
             return found;
+        if (pointerOnly)
+        {
+            spend(pace.Look);
+            return found;
+        }
         // Nothing moves in a dungeon or behind the page about a character.
         if (pageShown || Session.Place == Ultima3Place.Dungeon)
         {
@@ -162,7 +185,7 @@ internal sealed class Ultima3Journey
             return found;
         }
         var windy = Session.Place is not (Ultima3Place.Combat or Ultima3Place.Shrine);
-        spend(windy ? pace.Pass : pace.PassWithoutWind);
+        spend(windy && (!amiga || Session.Waiting == Ultima3Wait.Command) ? pace.Pass : pace.PassWithoutWind);
         Session.TurnWind();
         if (windy)
             hud.DrawWind((int)Session.Wind);
@@ -223,7 +246,8 @@ internal sealed class Ultima3Journey
 
     private void TakeEvents()
     {
-        foreach (var value in Session.TakeEvents())
+        var taken = Session.TakeEvents();
+        foreach (var value in amiga ? Ultima3AmigaEvents.Translate(taken) : taken)
             events.Enqueue(value);
     }
 
@@ -237,7 +261,7 @@ internal sealed class Ultima3Journey
                     hud.Type(print.Text);
                 else
                     hud.Print(print.Text);
-                spend(print.Text.Length * pace.Character);
+                spend(print.Text.Length * pace.Character + print.Text.Count(character => character == '\n') * (long)pace.Line);
                 break;
             case Ultima3BlankEvent blank:
                 hud.Type(new string(' ', blank.Count) + new string('\b', blank.Count));
@@ -262,15 +286,20 @@ internal sealed class Ultima3Journey
                 hud.InvertMark(mark.Member);
                 break;
             case Ultima3DelayEvent delay:
-                spend((long)delay.LoopCount * LoopClocks);
+                // The Amiga does not wait for its steps to sound.
+                if (!amiga)
+                    spend((long)delay.LoopCount * LoopClocks);
                 break;
             case Ultima3ViewEvent drawn:
-                (pictured, patterned) = (null, false);
-                ShowTiles(drawn.Tiles);
+                pictured = null;
+                hud.DrawView(drawn.Tiles);
+                // The Amiga leaves the view at the end of a turn to the loop that waits for the next command.
+                spend(amiga && Session.Waiting == Ultima3Wait.Command && events.All(later => later is Ultima3TextEvent) ? pace.Turn : pace.View);
                 break;
             case Ultima3PictureEvent shown:
                 pictured = picture(shown.File);
-                ShowTiles(pictured);
+                hud.DrawView(pictured);
+                spend(pace.View);
                 break;
             case Ultima3DungeonViewEvent dungeon:
                 hud.DrawDungeon(dungeon.View);
@@ -295,14 +324,25 @@ internal sealed class Ultima3Journey
                 break;
             case Ultima3ViewPatternEvent pattern:
                 hud.CombineView(pattern.Even, pattern.Odd);
-                patterned = true;
                 spend(pace.Invert);
+                break;
+            case Ultima3AmigaPauseEvent pause:
+                spend(pause.Clocks);
+                break;
+            case Ultima3AmigaEffectEvent effect:
+                playEffect?.Invoke(effect.Number);
                 break;
             case Ultima3FrameEvent:
                 hud.DrawFrame();
                 spend(pace.Frame);
                 break;
             case Ultima3OccasionEvent occasion:
+                shopping = occasion.Occasion switch
+                {
+                    Ultima3Occasion.ShopEntered => true,
+                    Ultima3Occasion.ShopLeft => false,
+                    _ => shopping
+                };
                 notice?.Invoke(occasion.Occasion);
                 break;
             case Ultima3CharacterPageEvent page:
@@ -313,11 +353,5 @@ internal sealed class Ultima3Journey
                 keyboard.Forget();
                 break;
         }
-    }
-
-    private void ShowTiles(IReadOnlyList<byte> tiles)
-    {
-        hud.DrawView(tiles);
-        spend(pace.View);
     }
 }

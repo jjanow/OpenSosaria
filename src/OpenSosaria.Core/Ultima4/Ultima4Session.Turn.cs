@@ -38,7 +38,10 @@ public sealed partial class Ultima4Session
         ShowParty();
         LoadSurroundings();
         if (Party.Location is < Ultima4Places.FirstDungeon or > Ultima4Places.LastDungeon)
+        {
             Party.Location = 0;
+            Play(Ultima4Music.Place);
+        }
         else
             try
             {
@@ -91,6 +94,7 @@ public sealed partial class Ultima4Session
         const int pause = 5, middle = 25, nameWidth = 12, food = 20099, gold = 200;
         for (var i = Party.Size - 1; i >= 0; i--)
             (Party.Members[i].Status, Party.Members[i].HitPoints) = (Ultima4Character.Dead, 0);
+        Play(Ultima4Music.Silence);
         ClearParty();
         ShowParty();
         await Delay(pause);
@@ -117,6 +121,7 @@ public sealed partial class Ultima4Session
         LoadPlaceFile(text["castle-upstairs"]);
         Scene = Ultima4Scene.Building;
         (Party.Location, Party.Lit) = (Ultima4Places.Castle, 0);
+        Play(Ultima4Music.Audience);
         (Aura, AuraTurns, Effect) = (NoAura, 0, 0);
         HasLineOfSight = true;
         gallops = false;

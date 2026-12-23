@@ -45,6 +45,7 @@ public sealed partial class Ultima4TitleSession
         hasFigures = false;
         await TellStory();
         await AskQuestions();
+        Mark(Ultima4TitleMoment.QuestionsAnswered);
         CreateParty(name, sex);
         Outcome = Ultima4TitleOutcome.NewGame;
         return true;
@@ -66,14 +67,17 @@ public sealed partial class Ultima4TitleSession
             switch (page)
             {
                 case 3:
+                    Mark(Ultima4TitleMoment.PortalRises);
                     await MovePortal(rises: true);
                     break;
                 case 5:
                     await MovePortal(rises: false);
+                    Mark(Ultima4TitleMoment.PortalSank);
                     LoadSheet("PORTAL.EGA");
                     break;
                 case 6: Next("TREE.EGA"); break;
                 case 11: Next("OUTSIDE.EGA"); break;
+                case 14: Mark(Ultima4TitleMoment.FairNears); break;
                 case 15: Next("INSIDE.EGA"); break;
                 case 17: Next("WAGON.EGA"); break;
                 case 20: Next("GYPSY.EGA"); break;

@@ -118,6 +118,7 @@ public sealed partial class Ultima4Session
         var size = Party.Size;
         Party.Size = 1;
         Scene = Ultima4Scene.Picture;
+        Play(Ultima4Music.Silence);
         ClearParty();
         ShowParty();
         Report(new Ultima4ClearViewEvent());
@@ -257,6 +258,7 @@ public sealed partial class Ultima4Session
         gallops = false;
         LoadSurroundings();
         ShowParty();
+        Play(Ultima4Music.Place);
         Drain();
     }
 
@@ -279,26 +281,32 @@ public sealed partial class Ultima4Session
         await Delay(3);
         Report(new Ultima4PictureEvent(Path.GetFileNameWithoutExtension(text["codex-picture"]), Revealed: true));
         await Delay(3);
+        Play(Ultima4Music.Audience);
         for (var page = 0; page < pages; page++)
         {
             await Print(text["codex-revealed", page]);
             await ReadPage();
         }
         Report(new Ultima4ClearViewEvent());
+        BeginPage(0);
         await Print(text["codex-darkness"]);
         await ReadPage();
         ShowPicture("codex-stones-picture");
         for (var page = 0; page < lastPages; page++)
         {
+            BeginPage(page + 1);
             await Print(text["codex-home", page]);
             await ReadPage();
         }
+        BeginPage(lastPages + 1);
         await Print(text["codex-won"]);
         PutNumber(Party.Moves, 0);
         await Print(text["codex-turns"]);
         HasEnded = true;
         // The program stands still from here on.
         await new TaskCompletionSource().Task;
+
+        void BeginPage(int page) => Report(new Ultima4EndingPageEvent(page, Party.Moves));
     }
 
     /// <summary>The game is won: the session waits for nothing more.</summary>

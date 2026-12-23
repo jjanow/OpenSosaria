@@ -13,8 +13,10 @@ public sealed partial class Ultima4Rules
     internal bool IsRanged(int weapon) => Table("weapon-ranged")[weapon] != 0;
     /// <summary>The chance of 256 that armour stops a hit (2460).</summary>
     internal byte ArmourDefence(int armour) => Table("armour-defence")[armour];
-    /// <summary>The ground of a fight north of the world's edge, where the program reads other data (6942).</summary>
-    internal byte GroundPastNorth(int place) => Table("ground-past-north")[place];
+    /// <summary>Data that the program reads as cells near the world's edge (8652). Past the table nothing is read.</summary>
+    internal byte MessageBeforeMap(int place) => Table("messages-before-map")[place];
+    /// <summary>The same, further from the map (6852).</summary>
+    internal byte TextBeforeMap(int place) => Table("text-before-map") is var table && (uint)place < table.Length ? table[place] : (byte)0;
     internal byte Ambusher(int number) => Table("ambusher")[number];
 
     internal byte SpellCost(int spell) => Table("spell-cost")[spell];

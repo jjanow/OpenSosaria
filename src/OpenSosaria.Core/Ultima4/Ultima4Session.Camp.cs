@@ -27,6 +27,7 @@ public sealed partial class Ultima4Session
         await Print(text["camp-resting"]);
         SceneBefore = Scene;
         Scene = Ultima4Scene.Camp;
+        Play(Ultima4Music.Silence);
         await Delay(hours);
         if ((Random.Next() & 7) == 0)
             await AmbushCamp();
@@ -52,6 +53,7 @@ public sealed partial class Ultima4Session
         }
         ShowParty();
         Scene = SceneBefore;
+        Play(Ultima4Music.Resume);
         if (Scene == Ultima4Scene.Dungeon)
             redrawsDungeon = true;
     }

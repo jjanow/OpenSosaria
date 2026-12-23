@@ -17,7 +17,8 @@ public sealed partial class Ultima4Session
 
     /// <summary>A cell of the party's level.</summary>
     private ref byte DungeonCell(int x, int y) => ref Cells[DungeonIndex(x, y)];
-    private int DungeonIndex(int x, int y) => (Party.Level * DungeonSide + (y & DungeonSide - 1)) * DungeonSide + (x & DungeonSide - 1);
+    /// <summary>Negative after a dungeon was left: the level is then -1.</summary>
+    private int DungeonIndex(int x, int y) => ((short)Party.Level * DungeonSide + (y & DungeonSide - 1)) * DungeonSide + (x & DungeonSide - 1);
     private bool HasLeftDungeon => (short)Party.Level < 0;
 
     /// <summary>Notes the cells around the party (routine ae41).</summary>
@@ -49,6 +50,7 @@ public sealed partial class Ultima4Session
     {
         Scene = Ultima4Scene.Dungeon;
         files.Read(SavedDungeonFile).AsSpan(0, DungeonLength).CopyTo(Cells);
+        Play(Ultima4Music.Place);
         return RunDungeon();
     }
 
@@ -300,11 +302,20 @@ public sealed partial class Ultima4Session
         }
     }
 
+    /// <summary>The harm of fire and lightning to the character at turn in a fight.</summary>
+    private void ScorchMember()
+    {
+        FlashHurt(Active);
+        Harm(Active, Random.Next() % 32 + 16);
+    }
+
     private async Task MeetField(byte tile)
     {
         switch (tile)
         {
             case Ultima4Tiles.Marsh or Ultima4Tiles.PoisonField: PoisonParty(); break;
+            // Lightning bars the way, and in the program does nothing else.
+            case Ultima4Tiles.EnergyField when !PlaysAsProgram:
             case Ultima4Tiles.FireField or Ultima4Tiles.Lava: await DamageParty(); break;
             case Ultima4Tiles.SleepField: SleepParty(); break;
         }
@@ -347,9 +358,9 @@ public sealed partial class Ultima4Session
                 Battlefield.MemberTile[Active] = Ultima4Tiles.Body;
                 AfflictMember(Active, Ultima4Character.Asleep);
                 break;
+            case Ultima4Tiles.EnergyField when !PlaysAsProgram:
             case Ultima4Tiles.FireField or Ultima4Tiles.Lava:
-                FlashHurt(Active);
-                Harm(Active, Random.Next() % 32 + 16);
+                ScorchMember();
                 break;
         }
     }

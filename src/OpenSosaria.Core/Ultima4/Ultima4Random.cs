@@ -44,5 +44,8 @@ internal sealed class Ultima4Random
         return state[0];
     }
 
+    /// <summary>A byte of the state, which lies right before the map in the program's memory (8732).</summary>
+    internal byte this[int index] { get => state[index]; set => state[index] = value; }
+
     internal byte[] Snapshot() => [.. state];
 }

@@ -88,8 +88,8 @@ internal static partial class Ultima4DosTables
         ("creature-hit-points", 0x23D2, 0x44), ("creature-companion", 0x2406, 0x24), ("creature-number", 0x242A, 0x44),
         ("weapon-damage", 0x2450, 16), ("weapon-ranged", 0x2468, 16), ("armour-defence", 0x2460, 8),
         ("ambusher", 0x26B8, 8),
-        // What the program finds instead of the ground north of the world's edge, 32 bytes a row.
-        ("ground-past-north", 0x6942, 0x100),
+        // What the program finds instead of cells near the world's edge.
+        ("text-before-map", 0x6852, 0x310), ("messages-before-map", 0x8652, 0xD0),
         ("spell-cost", 0x208C, 26), ("spell-recipe", 0x277E, 26),
         ("dungeon-step-x", 0x080C, 4), ("dungeon-step-y", 0x0810, 4), ("dungeon-ground", 0x256E, 32), ("dungeon-view", 0x2D74, 0x78),
         ("altar-room-exit", 0x261A, 12), ("altar-room-place-x", 0x0843, 25), ("altar-room-place-y", 0x0863, 25),

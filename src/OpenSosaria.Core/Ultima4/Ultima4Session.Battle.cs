@@ -29,10 +29,10 @@ public sealed partial class Ultima4Session
                         // An unknown key: the same character is asked again, without the end of a turn.
                         await Print(text["battle-bad-command"]);
                         Sound(UnknownCue);
-                        InvertMember(Active--);
+                        InvertMember(Active--, isTurn: true);
                         continue;
                     }
-                    InvertMember(Active);
+                    InvertMember(Active, isTurn: true);
                     activeMark = null;
                     ShowParty();
                 }
@@ -56,7 +56,7 @@ public sealed partial class Ultima4Session
     private async Task<ushort> StartMemberTurn()
     {
         markPhase = MarkShown;
-        InvertMember(Active);
+        InvertMember(Active, isTurn: true);
         activeMark = (Battlefield.MemberY[Active], Battlefield.MemberX[Active]);
         await Print(Party.Members[Active].Name);
         await Print(text["battle-with"]);
@@ -110,6 +110,8 @@ public sealed partial class Ultima4Session
             case "inn": return FightAtInn();
             case "cast": return Cast();
             case "mix": return Mix();
+            case "ready": return ReadyWeapon();
+            case "wear": return WearArmour();
             case "hazard": return MeetHazard();
             case "blast": return DamageParty();
             case "chest": return OpenChestHere(arguments[0]);
@@ -168,7 +170,11 @@ public sealed partial class Ultima4Session
         // The cells as shown, with everybody on them.
         var tile = Shown[CellIndex(x, y)];
         if (!IsWalkable(tile))
+        {
             await Block();
+            if (tile == Ultima4Tiles.EnergyField && !PlaysAsProgram)
+                ScorchMember();
+        }
         else if (IsSlowed(tile))
             await Print(text["slow-progress"]);
         else
@@ -183,7 +189,7 @@ public sealed partial class Ultima4Session
         async Task Block()
         {
             await Print(text["blocked"]);
-            Sound(Refused);
+            Sound(Refused, occasion: Ultima4Occasion.Blocked);
             Drain();
         }
     }
@@ -198,14 +204,14 @@ public sealed partial class Ultima4Session
             else if (ExitColumn != 0 ? x != ExitColumn : y != ExitRow)
             {
                 await Print(text["battle-one-exit"]);
-                Sound(Refused);
+                Sound(Refused, occasion: Ultima4Occasion.OtherExit);
                 return;
             }
         }
         // Routine 7962
         (Battlefield.MemberX[Active], Battlefield.MemberY[Active]) = (Ultima4Battlefield.Away, Ultima4Battlefield.Away);
         Battlefield.MemberTile[Active] = 0;
-        Sound(FleeCue);
+        Sound(FleeCue, occasion: Ultima4Occasion.MemberLeaves);
         var member = Party.Members[Active];
         if (Scene == Ultima4Scene.Combat && !IsInnocent(Attacker) && member.HitPoints == member.MaximumHitPoints)
         {
@@ -237,7 +243,7 @@ public sealed partial class Ultima4Session
             Effect = Ultima4Tiles.Missile;
             RedrawBattle();
             Effect = 0;
-            Sound(ThrowCue);
+            Sound(ThrowCue, occasion: member.Weapon == Halberd ? Ultima4Occasion.Missile : Ultima4Occasion.AsCue);
             var creature = CreatureAt(EffectAt.X, EffectAt.Y);
             if (creature >= 0)
             {
@@ -300,10 +306,10 @@ public sealed partial class Ultima4Session
                 weapons[member.Weapon]--;
         }
         Effect = member.Weapon == MagicWand ? Ultima4Tiles.MagicBolt : Ultima4Tiles.Missile;
-        Sound(ThrowCue);
+        Sound(ThrowCue, occasion: Ultima4Occasion.Missile);
         // With a range of 0 the program never sets the creature's number. What it finds there is always 1, so that one is
-        // struck wherever it is, even when there is none.
-        var (cells, creature) = (0, range == 0 ? struckAtNoRange : -1);
+        // struck wherever it is, even when there is none. Ours burns where it is dropped.
+        var (cells, creature) = (0, range == 0 && PlaysAsProgram ? struckAtNoRange : -1);
         while (creature < 0 && range-- > 0)
         {
             if (!MoveEffect(way))

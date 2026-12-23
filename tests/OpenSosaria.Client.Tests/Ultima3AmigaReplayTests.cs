@@ -51,6 +51,10 @@ public sealed class Ultima3AmigaReplayTests
                     break;
                 case "dungeon": hud.DrawDungeon(dungeonArt.View(new([.. data[4..], .. new byte[144]]), data[2], data[0], data[1], data[3])); break;
                 case "page": hud.ShowPage(new(data)); break;
+                case "shop" or "view" or "treatment" or "shrine" or "ending":
+                    foreach (var step in item.GetProperty("steps").EnumerateArray())
+                        Show(hud, step[0].GetString()!, step[1]);
+                    break;
                 default: continue;
             }
             using var packed = new ZLibStream(new MemoryStream(item.GetProperty("screen").GetBytesFromBase64()), CompressionMode.Decompress);
@@ -67,10 +71,56 @@ public sealed class Ultima3AmigaReplayTests
         Assert.True(number > 0);
     }
 
-    /// <summary>The wind's names are the DOS edition's, and the original draws the map as it inverts a box.</summary>
+    /// <summary>One thing that a shop, a shrine or the ending asks the original's routines for.</summary>
+    private static void Show(Ultima3AmigaHud hud, string kind, JsonElement value)
+    {
+        switch (kind)
+        {
+            // Unlike the DOS edition's, a character in the last column does not start a new line.
+            case "text" or "character": hud.Print(value.GetString()!); break;
+            case "placed": hud.Write(value[0].GetInt32(), value[1].GetInt32(), value[2].GetString()!); break;
+            case "invert": hud.InvertView(); break;
+            case "box": hud.InvertBox(value.GetInt32()); break;
+            case "clear": hud.ClearView(); break;
+            case "view": hud.DrawView([.. value.EnumerateArray().Select(cell => cell.GetByte())]); break;
+            default: Assert.Equal("effect", kind); break;
+        }
+    }
+
+    [Fact]
+    public void EffectsAndPicturesComeInTheOrderOfTheOriginal()
+    {
+        if (Read() is not var (_, _, audio, cases))
+            return;
+        var names = new HashSet<string>();
+        foreach (var item in cases.GetProperty("orders").EnumerateArray())
+        {
+            var (name, order) = (item[0].GetString()!, item[1].EnumerateArray().Select(step => $"{step[0]} {step[1]}").ToArray());
+            var member = order.FirstOrDefault(step => step.StartsWith("box", StringComparison.Ordinal)) is { } box ? box[^1] - '0' : 0;
+            if (Ultima3AmigaEventsTests.Reported(name, member) is not { } reported)
+                continue;
+            names.Add(name);
+            Assert.Equal(order, Ultima3AmigaEvents.Translate(reported).Select(Describe).OfType<string>());
+        }
+        Assert.Equal(3, names.Count);
+        foreach (var effect in cases.GetProperty("effects").EnumerateArray())
+            Assert.Equal(effect.GetProperty("period").GetInt32(), audio.Effects[effect.GetProperty("number").GetInt32()]!.Period);
+
+        static string? Describe(Ultima3Event value) => value switch
+        {
+            Ultima3InvertViewEvent => "invert 0",
+            Ultima3FlashMemberEvent flash => $"box {flash.Member}",
+            Ultima3SoundEvent sound => $"effect {Ultima3AmigaSound.EffectFor(sound)}",
+            Ultima3AmigaEffectEvent effect => $"effect {effect.Number}",
+            Ultima3ClearViewEvent => "clear 0",
+            _ => null
+        };
+    }
+
+    /// <summary>The wind's names are the DOS edition's.</summary>
     private static bool IsElsewhere(string name, int x, int y) =>
         name is not ("title" or "finish" or "page") && y >= Ultima3Screen.Height - 8 && x < 184 ||
-        name is "status" or "box" && x < 184;
+        name is "status" && x < 184;
 
     [Fact]
     public void SongsWriteWhatTheOriginalPlayerWrites()

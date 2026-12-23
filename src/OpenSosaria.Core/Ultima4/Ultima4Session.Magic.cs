@@ -31,7 +31,7 @@ public sealed partial class Ultima4Session
         DrawPartyBorder();
         ShowParty();
         if (fights)
-            InvertMember(Active);
+            InvertMember(Active, isTurn: true);
         if (spell < 0)
             return;
         await Print(text["spell", spell]);
@@ -105,7 +105,7 @@ public sealed partial class Ultima4Session
     {
         await Print(text["spell-failed"]);
         Effect = 0;
-        Sound(FleeCue);
+        Sound(FleeCue, occasion: Ultima4Occasion.SpellFailed);
     }
 
     /// <summary>Fails a spell that does not work here, for the mixture but no magic points (routines 6409, 6428, 6447).</summary>
@@ -259,9 +259,13 @@ public sealed partial class Ultima4Session
             {
                 if (!await Invoke(spell))
                     return;
-                // The program says that it failed and puts the field over whatever is there all the same.
+                // The program says that it failed and puts the field over whatever is there all the same, ladders and altars too.
                 if (CellAhead != 0)
+                {
                     await FailSpell();
+                    if (!PlaysAsProgram)
+                        return;
+                }
                 CellAhead = (byte)(field & 3 | DungeonField);
                 return;
             }
@@ -371,7 +375,8 @@ public sealed partial class Ultima4Session
         else if (Scene < Ultima4Scene.Combat)
             await OpenChestHere(NoMember);
         else
-            await TakeChestInFight();
+            // In the program the spell does not disarm the trap here.
+            await TakeChestInFight(PlaysAsProgram ? Active : NoMember);
     }
 
     // Routine 6b68
@@ -517,7 +522,7 @@ public sealed partial class Ultima4Session
         DrawPartyBorder();
         ShowParty();
 
-        // True when it was given up, which returns the reagents. A reagent that is not there ends it without that.
+        // True when it was given up, which returns the reagents. In the program a reagent that is not there ends it without that.
         async Task<bool> MixReagents(int spell)
         {
             const int none = -1, first = 0x80;
@@ -541,7 +546,9 @@ public sealed partial class Ultima4Session
                 if (reagents[choice] == 0)
                 {
                     await Print(text["none-left"]);
-                    return false;
+                    if (PlaysAsProgram)
+                        return false;
+                    continue;
                 }
                 mixed |= first >> choice;
                 reagents[choice]--;

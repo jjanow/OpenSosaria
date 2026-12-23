@@ -91,6 +91,27 @@ public class Ultima4JourneyTests
     }
 
     [Fact]
+    public void HealerOfSerpentsHoldAnswers()
+    {
+        if (Environment.GetEnvironmentVariable("OPENSOSARIA_U4_MODULE") is not { } directory)
+            return;
+        const int serpentsHold = 4;
+        var module = Ultima4DosModule.Load(directory);
+        var driver = new Driver(module);
+        var party = new Ultima4Party(new Files(module).Read("PARTY.NEW")) { Size = 1, Food = 900_000, Gold = 99 };
+        (party.Members[0].Status, party.Members[0].HitPoints, party.Members[0].MaximumHitPoints) = (Ultima4Character.Poisoned, 200, 300);
+        driver.Travel(party, 86, 108);
+        driver.Enter(serpentsHold);
+        // In front of the counter, whose sign is in row 18.
+        driver.StandAt(22, 17);
+        driver.Type(" t");
+        driver.Press(0x5000);
+        driver.Type("ya");
+        driver.Type("yb");
+        Assert.Equal((99, Ultima4Character.Good, 300), (driver.Party.Gold, driver.Party.Members[0].Status, (int)driver.Party.Members[0].HitPoints));
+    }
+
+    [Fact]
     public void AvatarhoodAndTheCodexAreWithinReach()
     {
         if (Environment.GetEnvironmentVariable("OPENSOSARIA_U4_MODULE") is not { } directory)

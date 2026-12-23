@@ -12,10 +12,10 @@ internal sealed class Ultima4Speaker(bool enabled = true) : IDisposable
     internal const int Cues = 13;
     private const byte TwoStepSweep = 9, Hits = 10;
     /// <summary>
-    /// Clocks a second of the machine for which the program measures a speed of one: 71 clocks a turn of its loop, a thousand
-    /// turns in a tick of the timer. A machine of speed 8 has 10.3 MHz.
+    /// Clocks a second for each step of the program's speed: an AT of 10 MHz without wait states measures itself as speed 8. See
+    /// docs/re/ultima4/measuring.md.
     /// </summary>
-    private const double ClocksPerSpeed = 71 * 1000 * (1_193_182.0 / 65536);
+    private const double ClocksPerSpeed = 10_000_000 / 8.0;
     /// <summary>Clocks of a turn of the waiting loops, which hold different numbers of instructions that do nothing.</summary>
     private const int Tight = 10, OneNop = 13, TwoNops = 16, FourNops = 22, Pushing = 26;
     /// <summary>Clocks around a loop: writing the port, and working out the next count.</summary>

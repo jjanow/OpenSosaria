@@ -34,11 +34,14 @@ public sealed partial class Ultima4TitleSession
                     ShowMenu();
                     break;
                 case NewGameKey:
+                    Mark(Ultima4TitleMoment.MenuLeft);
                     if (await RunNewGame())
                         return;
                     await ShowScreen();
+                    Mark(Ultima4TitleMoment.ViewStarts);
                     break;
                 case JourneyKey:
+                    Mark(Ultima4TitleMoment.MenuLeft);
                     Outcome = Ultima4TitleOutcome.Journey;
                     return;
                 default:
@@ -168,7 +171,7 @@ public sealed partial class Ultima4TitleSession
         void DrawIntoPicture()
         {
             Report(new Ultima4TitleViewEvent(rules.Table("view-ground").ToArray(), TitleSheet));
-            Spend(ViewTiles * TileTime);
+            Spend(ViewTiles * HiddenTileTime);
         }
     }
 
@@ -244,6 +247,7 @@ public sealed partial class Ultima4TitleSession
     /// <summary>Plays the battle in the view until a key is pressed (05a4).</summary>
     private async Task ShowView()
     {
+        Mark(Ultima4TitleMoment.ViewStarts);
         moveFiguresNow = true;
         hasPointer = false;
         while (!HasKey())

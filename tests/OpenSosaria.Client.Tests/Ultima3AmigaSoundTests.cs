@@ -13,6 +13,10 @@ public sealed class Ultima3AmigaSoundTests
     [InlineData(0xF6, Ultima3Occasion.Continued, -1)]
     [InlineData(0xFB, Ultima3Occasion.DragonFire, 0x10)]
     [InlineData(0xF4, Ultima3Occasion.AsCue, -1)]
+    [InlineData(0xFC, Ultima3Occasion.Treated, 0x0F)]
+    [InlineData(0xFC, Ultima3Occasion.Raised, 7)]
+    [InlineData(0xFE, Ultima3Occasion.OfferRefused, 0x11)]
+    [InlineData(0xFE, Ultima3Occasion.TradeRefused, -1)]
     public void WhatASoundIsForGoesBeforeItsCue(byte cue, Ultima3Occasion occasion, int effect) =>
         Assert.Equal(effect, Ultima3AmigaSound.EffectFor(new(cue, 0, occasion)));
 
@@ -29,11 +33,19 @@ public sealed class Ultima3AmigaSoundTests
     }
 
     [Fact]
+    public void ASinkingShipIsSilentButHoldsTheGameUp()
+    {
+        using var sound = new Ultima3AmigaSound(Audio());
+        Assert.InRange(sound.Play(new Ultima3SoundEvent(0xF4)), 1.7, 1.75);
+        Assert.Equal((0, 0), Loudness(sound, 10));
+    }
+
+    [Fact]
     public void AFanfareHoldsTheGameUpAndEnds()
     {
         using var sound = new Ultima3AmigaSound(Audio());
         var seconds = sound.Play(new Ultima3SoundEvent(0xFD, 0, Ultima3Occasion.Conflict));
-        Assert.InRange(seconds, 0.41, 0.43);
+        Assert.InRange(seconds, 0.49, 0.5);
         Assert.True(Loudness(sound, 10).Left > 100);
         Loudness(sound, 40);
         Assert.Equal((0, 0), Loudness(sound, 10));

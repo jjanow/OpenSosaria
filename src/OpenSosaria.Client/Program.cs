@@ -88,12 +88,16 @@ internal static class Program
             }
         }
 
-        if (args is ["--preview-ultima4", var ultima4Module, var ultima4Player] &&
+        if (args is ["--preview-ultima4", var ultima4Module, var ultima4Player, ..] &&
+            Ultima4Graphics.TryRead(args.AsSpan(3), out var ultima4Graphics) &&
             !string.IsNullOrWhiteSpace(ultima4Module) && !string.IsNullOrWhiteSpace(ultima4Player))
         {
             try
             {
-                using var game = new Ultima4Game(Ultima4DosModule.Load(ultima4Module), ultima4Player);
+                var module = Ultima4DosModule.Load(ultima4Module);
+                var amiga = Ultima4Graphics.LoadAmiga(ultima4Graphics, ultima4Module);
+                using var game = new Ultima4Game(module, ultima4Player, Ultima4Graphics.Display(ultima4Graphics, module, amiga?.Art),
+                    amiga?.Audio);
                 game.Run();
                 return 0;
             }
@@ -161,7 +165,8 @@ internal static class Program
             "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] " +
             "[--dos-presentation | --pc98-presentation] [--pc98-font <file>] | " +
             "--preview-ultima3 <module-directory> <player-directory> [--dos-presentation | --amiga-presentation] | " +
-            "--preview-ultima4 <module-directory> <player-directory>]");
+            "--preview-ultima4 <module-directory> <player-directory> " +
+            "[--dos-presentation | --cga-presentation | --tandy-presentation | --amiga-presentation]]");
         return 2;
     }
 

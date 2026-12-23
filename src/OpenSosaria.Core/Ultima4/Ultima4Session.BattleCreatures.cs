@@ -62,6 +62,7 @@ public sealed partial class Ultima4Session
         switch (CellOrBeyond(Battlefield.X[i], Battlefield.Y[i]))
         {
             case Ultima4Tiles.PoisonField:
+            case Ultima4Tiles.EnergyField when !PlaysAsProgram && tile is not Ultima4Creatures.LavaLizard and < Ultima4Creatures.Daemon:
             case Ultima4Tiles.FireField or Ultima4Tiles.Lava when tile is not Ultima4Creatures.LavaLizard and < Ultima4Creatures.Daemon:
                 Sound(HarmCue);
                 await HarmCreature((byte)(Random.Next() & 0x7F), NoMember, i);
@@ -178,7 +179,7 @@ public sealed partial class Ultima4Session
     {
         Effect = missile;
         EffectAt = (Battlefield.X[creature], Battlefield.Y[creature]);
-        Sound(HeavyCue);
+        Sound(HeavyCue, occasion: Ultima4Occasion.Missile);
         var member = NoMember;
         while (member == NoMember && MoveEffect(way))
         {
@@ -309,7 +310,7 @@ public sealed partial class Ultima4Session
         const uint meal = 2500;
         Party.Food = Party.Food < meal ? 0 : Party.Food - meal;
         ShowParty();
-        Sound(FleeCue);
+        Sound(FleeCue, occasion: Ultima4Occasion.Theft);
     }
 
     // Routine 9ba6
@@ -319,7 +320,7 @@ public sealed partial class Ultima4Session
             return;
         Party.Gold = (ushort)Math.Max(Party.Gold - (Random.Next() & 0x3F), 0);
         ShowParty();
-        Sound(FleeCue);
+        Sound(FleeCue, occasion: Ultima4Occasion.Theft);
     }
 
     /// <summary>Under a jinx creatures fight whoever of their own is in the way (routine 9b03).</summary>
@@ -349,7 +350,7 @@ public sealed partial class Ultima4Session
             RaiseKarma(Ultima4Virtue.Compassion, 1);
             RaiseKarma(Ultima4Virtue.Justice, 1);
         }
-        Sound(FleeCue);
+        Sound(FleeCue, occasion: Ultima4Occasion.CreatureFlees);
         Battlefield.HitPoints[creature] = Battlefield.Tile[creature] = 0;
     }
 

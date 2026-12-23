@@ -237,7 +237,7 @@ public sealed partial class Ultima3Session
             var index = IndexOf(member);
             Report(new Ultima3FlashMemberEvent(index));
             Report(new Ultima3InvertViewEvent());
-            Sound(Transition, Tone(pitch, length), Ultima3Occasion.Raised);
+            Sound(Transition, Tone(pitch, length), Ultima3Occasion.Blessed);
             Report(new Ultima3InvertViewEvent());
             Report(new Ultima3FlashMemberEvent(index));
         }

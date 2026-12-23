@@ -18,13 +18,13 @@ public sealed class Ultima4HostTests(ITestOutputHelper output)
         public void Write(string name, ReadOnlySpan<byte> content) => Written[name] = content.ToArray();
     }
 
-    private static (Ultima4Host Host, Files Files, Ultima4Screen Screen)? Start(int seed = 4)
+    private static (Ultima4Host Host, Files Files, Ultima4Screen Screen)? Start(int seed = 4, Ultima4AmigaSound? amiga = null)
     {
         if (Environment.GetEnvironmentVariable("OPENSOSARIA_U4_MODULE") is not { } directory)
             return null;
         var module = Ultima4DosModule.Load(directory);
         var (files, random, screen) = (new Files(module), new Random(seed), new Ultima4Screen(module.Font(), module.Tiles()));
-        return (new(module, files, screen, periods => Ultima4Speaker.Length(periods, 8), () => [.. Enumerable.Repeat((byte)(seed * 37), 16)], () => (byte)random.Next(256)),
+        return (new(module, files, screen, periods => Ultima4Speaker.Length(periods, 8), () => [.. Enumerable.Repeat((byte)(seed * 37), 16)], () => (byte)random.Next(256), amiga),
             files, screen);
     }
 
@@ -52,15 +52,20 @@ public sealed class Ultima4HostTests(ITestOutputHelper output)
     private static bool Asks(Ultima4Host host, Ultima4TitleInput input) =>
         host.Title is { Waiting: Ultima4TitleWait.Key } title && title.Expects == input;
 
-    [Fact]
-    public void NewGame_WithTheKeysOffered_ReachesBritanniaAndGoesOn()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NewGame_WithTheKeysOffered_ReachesBritanniaAndGoesOn(bool withAmigaSound)
     {
-        if (Start() is not var (host, files, screen))
+        using var amiga = withAmigaSound ? new Ultima4AmigaSound(Ultima4AmigaSoundTests.Audio()) : null;
+        if (Start(amiga: amiga) is not var (host, files, screen))
             return;
         void PressSpace() => host.Type(Ultima3Keys.Space);
         RunUntil(host, () => Asks(host, Ultima4TitleInput.Menu), "menu", PressSpace);
+        CheckSong('O');
         host.Type(Ultima3Keys.ForCharacter('i')!.Value);
         RunUntil(host, () => Asks(host, Ultima4TitleInput.Name), "name", PressSpace);
+        CheckSong(null);
         foreach (var letter in "Ann\r")
             host.Type(Ultima3Keys.ForCharacter(letter)!.Value);
         RunUntil(host, () => Asks(host, Ultima4TitleInput.Sex), "sex");
@@ -75,6 +80,7 @@ public sealed class Ultima4HostTests(ITestOutputHelper output)
 
         var session = host.Session!;
         RunUntil(host, () => session.Waiting == Ultima4Wait.Command, "command");
+        CheckSong('O');
         var before = screen.Pixels.ToArray();
         Run(host, 2);
         Assert.False(screen.Pixels.SequenceEqual(before), "The view must move while the player thinks.");
@@ -88,6 +94,16 @@ public sealed class Ultima4HostTests(ITestOutputHelper output)
         Run(host, 6);
         Assert.Equal(moves + 2, session.Party.Moves);
         Assert.Null(host.Failure);
+
+        void CheckSong(char? set)
+        {
+            if (amiga is null)
+                return;
+            // The host shows and plays what the rules have done a little later.
+            Run(host, 0.1);
+            amiga.RenderFrame(new short[2]);
+            Assert.Equal(set, amiga.Song?.Set);
+        }
     }
 
     [Fact]
@@ -141,7 +157,7 @@ public sealed class Ultima4HostTests(ITestOutputHelper output)
         {
             if (Environment.GetEnvironmentVariable("OPENSOSARIA_U4_ENDING_SCREENS") is not { } directory)
                 return;
-            var pixels = screen.Pixels.ToArray().SelectMany(pixel => new[] { Ultima4Screen.Palette[pixel].Red, Ultima4Screen.Palette[pixel].Green, Ultima4Screen.Palette[pixel].Blue });
+            var pixels = screen.Pixels.ToArray().SelectMany(pixel => new[] { screen.Colours[pixel].Red, screen.Colours[pixel].Green, screen.Colours[pixel].Blue });
             File.WriteAllBytes(Path.Combine(directory, $"{pictures++:000}.ppm"),
                 [.. System.Text.Encoding.ASCII.GetBytes($"P6 {Ultima4Screen.Width} {Ultima4Screen.Height} 255\n"), .. pixels]);
         }

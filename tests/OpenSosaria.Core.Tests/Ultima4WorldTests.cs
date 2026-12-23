@@ -56,7 +56,7 @@ public class Ultima4WorldTests
                 karma[i] = 50;
         }
 
-        internal Ultima4Session Start()
+        internal Ultima4Session Start(Func<Ultima4Session, Task>? routine = null)
         {
             if (InTowne)
             {
@@ -83,7 +83,7 @@ public class Ultima4WorldTests
                 Place.AsSpan(0, 1024).CopyTo(session.Cells);
                 session.Local = (10, 10);
             }
-            session.Start(session.PlayTurns);
+            session.Start(() => routine?.Invoke(session) ?? session.PlayTurns());
             return session;
         }
 
@@ -149,6 +149,26 @@ public class Ultima4WorldTests
         Assert.Equal((Ultima4Scene.Outdoors, 0, 100, 100),
             (session.Scene, (int)session.Party.Location, (int)session.Party.X, (int)session.Party.Y));
         Assert.Equal(0x3C, session.Objects.Tile[9]);
+    }
+
+    [Fact]
+    public void MusicIsReportedOnRequestAndChangesNothingElse()
+    {
+        var (with, without) = (Leave(true), Leave(false));
+        Assert.Equal([new(Ultima4Music.Silence, Towne), new(Ultima4Music.Place, 0)], with.Events.OfType<Ultima4MusicEvent>());
+        Assert.Equal(without.Events.Select(value => value.GetType()),
+            with.Events.Where(value => value is not Ultima4MusicEvent).Select(value => value.GetType()));
+        Assert.Equal(without.Random, with.Random);
+
+        static (Ultima4Event[] Events, byte[] Random) Leave(bool reportsMusic)
+        {
+            var world = new World { InTowne = true };
+            world.Files["OUTMONST.SAV"][96 + 9] = 0x3C;
+            var session = world.Start();
+            session.ReportsMusic = reportsMusic;
+            Type(session, new string('<', 11));
+            return ([.. session.TakeEvents()], session.Random.Snapshot());
+        }
     }
 
     [Fact]
@@ -306,6 +326,93 @@ public class Ultima4WorldTests
         var session = world.Start();
         Type(session, "t>ya");
         Assert.Equal((99, Ultima4Character.Good), (session.Party.Gold, session.Party.Members[0].Status));
+    }
+
+    [Fact]
+    public void ArmouryPaysAQuarterAndGoesOnAfterWhatIsNotOwned()
+    {
+        var world = WithShop(1, ("armour-shop-at", ShopAt(1)), ("armour-shop-price", Words(0, 40, 100)));
+        var owned = world.Party.Armours;
+        owned[2] = 2;
+        var session = world.Start();
+        Type(session, "t>sbc2\ny ");
+        Assert.Equal((1050, 0), (session.Party.Gold, session.Party.Armours[2]));
+    }
+
+    [Fact]
+    public void LargeSumsAreAskedInFull()
+    {
+        var world = WithShop(0, ("weapon-shop-at", ShopAt(1)), ("weapon-shop-stock", [1, 2, 3, 4]), ("weapon-shop-price", Words(0, 700)));
+        var session = world.Start();
+        // 94 for 700 are 65,800, of which sixteen bits keep 264.
+        Type(session, "t>bb94\nn");
+        Assert.Equal((1000, 0), (session.Party.Gold, session.Party.Weapons[1]));
+    }
+
+    [Fact]
+    public void FoodIsSoldInLargeNumbers()
+    {
+        var world = WithShop(2, ("food-shop-at", ShopAt(1)), ("food-shop-price", Words(1)));
+        var session = world.Start();
+        Type(session, "t>y300\nn");
+        Assert.Equal((700, 849999u), (session.Party.Gold, session.Party.Food));
+    }
+
+    [Theory]
+    [InlineData('b', Ultima4Character.Good, 100)]
+    [InlineData('c', Ultima4Character.Dead, 7)]
+    public void HealerHelpsThePoorWithEverything(char service, byte status, int hitPoints)
+    {
+        var world = WithShop(5, ("healer-at", ShopAt(1)));
+        world.Party.Gold = 199;
+        (world.Party.Size, world.Party.Members[1].Status, world.Party.Members[1].HitPoints) = (2, status, 7);
+        var session = world.Start();
+        Type(session, $"t>y{service}2");
+        Assert.Equal((199, Ultima4Character.Good, hitPoints),
+            (session.Party.Gold, session.Party.Members[1].Status, (int)session.Party.Members[1].HitPoints));
+    }
+
+    [Fact]
+    public void LightningBarsTheWayAndHurts()
+    {
+        var world = new World { InTowne = true };
+        world.Party.Size = 8;
+        world.Place[10 * 32 + 11] = 0x45;
+        var session = world.Start();
+        Type(session, ">");
+        Assert.Equal(10, session.Party.X);
+        Assert.Contains(session.Party.Members, member => member.HitPoints is >= 76 and <= 90);
+    }
+
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(11, false)]
+    public void ShipSinksWithoutHull(int hull, bool sinks)
+    {
+        var world = new World();
+        Array.Fill(world.Britannia, Water);
+        (world.Party.Transport, world.Party.Hull) = (0x10, (ushort)hull);
+        var session = world.Start(session => session.RunFightRoutine("blast", []));
+        // Death begins with a pause.
+        Assert.Equal((sinks ? Ultima4Wait.Delay : Ultima4Wait.None, sinks ? 0 : 1), (session.Waiting, (int)session.Party.Hull));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0, 0)]
+    [InlineData(2, 6, 64, 192)]
+    [InlineData(2, 7, 76, 228)]
+    [InlineData(3, 3, 118, 98)]
+    [InlineData(1, 0, 32, 0)]
+    public void MoonsOfASavedGameGoOn(int trammel, int felucca, int trammelStep, int feluccaStep)
+    {
+        var world = new World();
+        (world.Party.Trammel, world.Party.Felucca) = ((ushort)trammel, (ushort)felucca);
+        (world.Tables["moon-gate-x"][trammel], world.Tables["moon-gate-y"][trammel]) = (12, 34);
+        var session = world.Start(_ => Task.CompletedTask);
+        session.PrepareMoonGate();
+        Assert.Equal((trammelStep, feluccaStep), (session.MoonSteps.Trammel, session.MoonSteps.Felucca));
+        // Within a phase the gate is open; at its start the next move of the moons opens it.
+        Assert.Equal(((12, 34), trammelStep % 32 == 0 ? 0 : 0x43), (session.MoonGate, (int)session.MoonGateTile));
     }
 
     private static World AtShrine(int karma)

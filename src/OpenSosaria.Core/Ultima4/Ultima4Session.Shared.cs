@@ -42,6 +42,7 @@ public sealed partial class Ultima4Session
         (byte)Enumerable.Range(0, Ultima4Party.Virtues).Where(i => Party.Karma[i] == 0).Sum(i => 1 << i)));
 
     /// <summary>Whether the party is a ship: its tiles come before the horses' (compared with 0x14).</summary>
+    private bool IsRiding => Party.Transport is Ultima4WorldTiles.HorseWest or Ultima4WorldTiles.HorseEast;
     private bool IsSailing => Party.Transport < 0x14;
 
     /// <summary>Takes hit points and shows them (routine 1135). True when the character dies.</summary>
@@ -63,7 +64,8 @@ public sealed partial class Ultima4Session
     /// <summary>Lays a dead character down on the battlefield.</summary>
     partial void MemberFell(int member);
 
-    private void InvertMember(int member) => Report(new Ultima4InvertMemberEvent(member));
+    private void InvertMember(int member, bool isTurn = false) =>
+        Report(new Ultima4InvertMemberEvent(member) { IsTurn = isTurn });
 
     /// <summary>Gives hit points, up to the maximum (routine 09b1).</summary>
     private void Heal(int member, int amount)

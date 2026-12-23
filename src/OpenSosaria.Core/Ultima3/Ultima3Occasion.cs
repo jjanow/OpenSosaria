@@ -27,11 +27,18 @@ public enum Ultima3Occasion
     Snake,
     Raised,
     Treated,
+    /// <summary>A shrine takes an offering.</summary>
+    Blessed,
+    /// <summary>The oracle or the stable is offered more gold than there is.</summary>
+    OfferRefused,
+    /// <summary>The weapon or armour shop does not trade.</summary>
+    TradeRefused,
     // Occasions for which the DOS edition has no sound of its own.
     DoorUnlocked,
     ShopEntered,
     ShopLeft,
-    AudienceBegun
+    AudienceBegun,
+    EndingBegun
 }
 
 /// <summary>

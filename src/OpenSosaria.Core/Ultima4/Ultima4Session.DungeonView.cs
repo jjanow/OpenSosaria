@@ -39,8 +39,21 @@ public sealed partial class Ultima4Session
             DrawThings();
         if (parts.Count == 0)
             return;
-        Report(new Ultima4DungeonViewEvent([.. parts]));
+        Report(new Ultima4DungeonViewEvent([.. parts]) { Sight = LookAhead() });
         parts.Clear();
+    }
+
+    private Ultima4DungeonSight LookAhead()
+    {
+        return new(Party.Lit != 0, Party.Facing, Column(0), Column(-1), Column(1));
+
+        byte[] Column(int side)
+        {
+            var cells = new byte[FarthestDepth];
+            for (depth = 0; depth < FarthestDepth; depth++)
+                cells[depth] = CellBeside(side);
+            return cells;
+        }
     }
 
     private void AddPart(int operation, params int[] arguments) => parts.Add(new(operation, arguments));

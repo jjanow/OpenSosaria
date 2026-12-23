@@ -74,13 +74,18 @@ public sealed partial class Ultima4Session
                 if (sellerX < MapSize && sellerY < MapSize && FindObject(sellerX, sellerY) is >= 0 and var seller &&
                     Objects.Tile[seller] == Ultima4WorldTiles.Merchant)
                 {
+                    Play(Ultima4Music.Shop);
                     await TalkToSeller(y);
+                    Play(Ultima4Music.Resume);
                     return;
                 }
             }
             else if (FindObject(x, y) is >= 0 and var index && Objects.Talk[index] != 0)
             {
-                await (Objects.Tile[index] == Ultima4WorldTiles.LordBritish ? TalkToLordBritish() : TalkTo(index));
+                var isKing = Objects.Tile[index] == Ultima4WorldTiles.LordBritish;
+                Play(isKing ? Ultima4Music.Audience : Ultima4Music.Silence);
+                await (isKing ? TalkToLordBritish() : TalkTo(index));
+                RestartMusic(isKing ? Ultima4Music.Place : Ultima4Music.Resume);
                 return;
             }
         await Say("no-response");

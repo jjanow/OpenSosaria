@@ -55,7 +55,12 @@ internal sealed class Ultima3AmigaPaula
         target.Next = null;
     }
 
-    internal void TurnOff(int channel) => (channels[channel].On, channels[channel].Next) = (false, null);
+    internal void TurnOff(int channel)
+    {
+        var target = channels[channel];
+        // The chip keeps the wave it was told last.
+        (target.On, target.Wave, target.Next) = (false, target.Next ?? target.Wave, null);
+    }
 
     internal void PlayOnce(int channel, sbyte[] sample, int period, int volume)
     {

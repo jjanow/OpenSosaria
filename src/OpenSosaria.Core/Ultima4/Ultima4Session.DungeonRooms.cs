@@ -50,8 +50,11 @@ public sealed partial class Ultima4Session
             Battlefield.Shown[i] = tile == Ultima4Creatures.Mimic ? Ultima4Tiles.Chest : tile;
         }
         bytes.Span.Slice(cellsAt, View.Length).CopyTo(View);
+        Play(Ultima4Music.Silence);
+        Play(Ultima4Music.Fight);
         await RunFight();
         Scene = SceneBefore;
+        Play(Ultima4Music.Resume);
     }
 
     /// <summary>Changes the cells that a step on (x, y) works on (routine 7a15).</summary>

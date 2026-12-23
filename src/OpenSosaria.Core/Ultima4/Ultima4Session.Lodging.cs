@@ -168,10 +168,18 @@ public sealed partial class Ultima4Session
         // The answer 0 names nobody, but these three go on. The program then looks at bytes in front of the party's, which
         // are never a sick person's.
 
-        // Routine daa2: the poor are cured for nothing.
+        async Task HelpThePoor()
+        {
+            const int thought = 5;
+            await Say("healer-cure-poor");
+            await PauseForKey(thought);
+            await Say("healer-cure-free");
+        }
+
+        // Routine daa2. In the program only this is done for nothing for the poor; the other two are refused.
         async Task Cure(int member)
         {
-            const int price = 100, thought = 5;
+            const int price = 100;
             if (member < 0 || Party.Members[member].Status != Ultima4Character.Poisoned)
             {
                 await Say("healer-not-poisoned");
@@ -179,11 +187,7 @@ public sealed partial class Ultima4Session
             }
             await Say("healer-cure-price");
             if (Party.Gold < price)
-            {
-                await Say("healer-cure-poor");
-                await PauseForKey(thought);
-                await Say("healer-cure-free");
-            }
+                await HelpThePoor();
             else if (!await Pay(price))
                 return;
             Party.Members[member].Status = Ultima4Character.Good;
@@ -202,10 +206,14 @@ public sealed partial class Ultima4Session
             await Say("healer-heal-price");
             if (Party.Gold < price)
             {
-                await Say("healer-heal-poor");
-                return;
+                if (PlaysAsProgram)
+                {
+                    await Say("healer-heal-poor");
+                    return;
+                }
+                await HelpThePoor();
             }
-            if (!await Pay(price))
+            else if (!await Pay(price))
                 return;
             Party.Members[member].HitPoints = Party.Members[member].MaximumHitPoints;
             ShowHealing(member);
@@ -223,10 +231,14 @@ public sealed partial class Ultima4Session
             await Say("healer-resurrect-price");
             if (Party.Gold < price)
             {
-                await Say("healer-resurrect-poor");
-                return;
+                if (PlaysAsProgram)
+                {
+                    await Say("healer-resurrect-poor");
+                    return;
+                }
+                await HelpThePoor();
             }
-            if (!await Pay(price))
+            else if (!await Pay(price))
                 return;
             Party.Members[member].Status = Ultima4Character.Good;
             ShowHealing(member);

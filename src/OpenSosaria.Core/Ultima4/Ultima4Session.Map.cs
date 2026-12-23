@@ -64,8 +64,32 @@ public sealed partial class Ultima4Session
                 Cells[row * MapSize + column] = Britannia((byte)(Origin.X * Block + column), (byte)(Origin.Y * Block + row));
     }
 
-    /// <summary>Puts the moongate where the saved phases say, as the program's start does.</summary>
-    internal void PrepareMoonGate() => MoonGate = (rules.MoonGate(Party.Trammel).X, rules.MoonGate(Party.Felucca).Y);
+    /// <summary>
+    /// Puts the moongate where the saved phases say, as the program's start does. The moons go on from those phases, which
+    /// the program forgets to do.
+    /// </summary>
+    internal void PrepareMoonGate()
+    {
+        MoonGate = (rules.MoonGate(Party.Trammel).X, rules.MoonGate(Party.Felucca).Y);
+        if (PlaysAsProgram)
+            return;
+        var (trammel, felucca) = (Party.Trammel & MoonPhases - 1, Party.Felucca & MoonPhases - 1);
+        // Felucca is three times as fast, so its phase tells how far Trammel is in its own. Phases that never meet start whole.
+        (trammelStep, feluccaStep) = ((byte)(trammel * PhaseSteps), (byte)(felucca * PhaseSteps));
+        for (var step = 0; step < GateCloses; step += TrammelPace)
+        {
+            var steps = trammel * PhaseSteps + step;
+            if ((steps * FeluccaPace / PhaseSteps & MoonPhases - 1) != felucca)
+                continue;
+            (trammelStep, feluccaStep) = ((byte)steps, (byte)(steps * FeluccaPace));
+            break;
+        }
+        MoonGate = rules.MoonGate(trammel);
+        if ((trammelStep & PhaseSteps - 1) != 0)
+            MoonGateTile = Ultima4WorldTiles.OpenGate;
+    }
+
+    private const int MoonPhases = 8, PhaseSteps = 32, TrammelPace = 2, FeluccaPace = 3, GateCloses = PhaseSteps - TrammelPace;
 
     /// <summary>A cell of WORLD.MAP, which is stored in 64 blocks of 32 by 32.</summary>
     internal byte Britannia(byte x, byte y) => britannia[
@@ -184,19 +208,19 @@ public sealed partial class Ultima4Session
     /// <summary>Moves the moons, opens and closes the moongates and writes the phases (routine 3a80).</summary>
     private void MoveMoons()
     {
-        const int phaseSteps = 0x1F, gateCloses = 0x1E, gateTile = 0x40;
+        const int gateTile = 0x40;
         if (moonWait-- == 0)
         {
             moonWait = Speed >> 1;
             moonStep += 0x40;
             if (moonStep == 0)
             {
-                trammelStep += 2;
-                feluccaStep += 6;
+                trammelStep += TrammelPace;
+                feluccaStep += TrammelPace * FeluccaPace;
             }
             (Party.Trammel, Party.Felucca) = ((ushort)(trammelStep >> 5), (ushort)(feluccaStep >> 5));
-            var step = trammelStep & phaseSteps;
-            if (step is 0 or gateCloses)
+            var step = trammelStep & PhaseSteps - 1;
+            if (step is 0 or GateCloses)
             {
                 MoonGate = rules.MoonGate(trammelStep >> 5);
                 MoonGateTile = (byte)((step == 0 ? moonStep >> 6 : moonStep >> 6 ^ 3) + gateTile);
@@ -243,7 +267,11 @@ public sealed partial class Ultima4Session
         var tiles = (byte[])Shown.Clone();
         if (Effect != 0)
             tiles[EffectAt.Y * ViewSize + EffectAt.X] = Effect;
-        Report(new Ultima4ViewEvent(tiles));
+        Report(new Ultima4ViewEvent(tiles)
+        {
+            IsFight = Scene >= Ultima4Scene.Combat,
+            IsUnderground = Party.Location is >= Ultima4Places.FirstDungeon and <= Ultima4Places.LastDungeon
+        });
         ShowActiveMark();
     }
 
@@ -286,7 +314,7 @@ public sealed partial class Ultima4Session
 /// <summary>Numbers of places and craft that several rules compare with.</summary>
 internal static class Ultima4Places
 {
-    internal const int Castle = 1, Lycaeum = 2, FirstTowne = 5, Buccaneers = 13, FirstDungeon = 17, Hythloth = 23, LastDungeon = 24,
+    internal const int Castle = 1, Lycaeum = 2, SerpentsHold = 4, FirstTowne = 5, Buccaneers = 13, FirstDungeon = 17, Hythloth = 23, LastDungeon = 24,
         FirstShrine = 25, SpiritualityShrine = 31;
     internal const byte OnFoot = 0x1F, Balloon = 0x18;
 }

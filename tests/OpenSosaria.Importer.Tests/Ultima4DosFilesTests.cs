@@ -20,7 +20,8 @@ public sealed class Ultima4DosFilesTests
 
     [Fact]
     public void ResourcesHaveKeysOfTheirOwn() =>
-        Assert.Equal(Ultima4DosFiles.All.Length, Ultima4DosFiles.All.Select(file => file.ResourcePath).Distinct().Count());
+        Assert.Equal(Ultima4DosFiles.All.Length + Ultima4DosFiles.Cga.Length,
+            Ultima4DosFiles.All.Concat(Ultima4DosFiles.Cga).Select(file => file.ResourcePath).Distinct().Count());
 
     [Fact]
     public void DamagedFilesAreRefused()

@@ -164,7 +164,8 @@ public sealed partial class Ultima4Session
         InvertEveryone();
         if (Scene < Ultima4Scene.Combat && IsSailing)
         {
-            if (Party.Hull < hullLoss)
+            // The program lets a ship sail on with a hull of 0.
+            if (Party.Hull < hullLoss || !PlaysAsProgram && Party.Hull == hullLoss)
             {
                 Party.Hull = 0;
                 InvertEveryone();

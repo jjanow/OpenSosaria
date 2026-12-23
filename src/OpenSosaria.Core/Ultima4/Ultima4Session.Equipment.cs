@@ -21,7 +21,7 @@ public sealed partial class Ultima4Session
         var (weapon, character) = (letter - 'A', Party.Members[member]);
         if (weapon != 0 && Party.Weapons[weapon] == 0)
             await Say("none-left");
-        else if (weapon != 0 && !rules.CanReady(weapon, character.Profession))
+        else if (weapon != 0 && !CanReady(weapon, character.Profession))
             await RefuseEquipment(text["weapon", weapon], true, character);
         else
         {
@@ -47,7 +47,7 @@ public sealed partial class Ultima4Session
         var (armour, character) = (letter - 'A', Party.Members[member]);
         if (armour != 0 && Party.Armours[armour] == 0)
             await Say("none-left");
-        else if (armour != 0 && !rules.CanWear(armour, character.Profession))
+        else if (armour != 0 && !CanWear(armour, character.Profession))
             await RefuseEquipment(text["armour", armour], false, character);
         else
         {
@@ -58,6 +58,14 @@ public sealed partial class Ultima4Session
         }
     }
 
+    /// <summary>The program's table, and what the manual promises beyond it: a fighter uses everything, a tinker and a paladin any weapon.</summary>
+    private bool CanReady(int weapon, Ultima4Profession profession) => rules.CanReady(weapon, profession) ||
+        !PlaysAsProgram && (profession == Ultima4Profession.Fighter ||
+            weapon == MagicWand && profession is Ultima4Profession.Tinker or Ultima4Profession.Paladin);
+
+    private bool CanWear(int armour, Ultima4Profession profession) =>
+        rules.CanWear(armour, profession) || !PlaysAsProgram && profession == Ultima4Profession.Fighter;
+
     private async Task<int> ChooseEquipment(char last, string prompt)
     {
         (Row, Column) = (WindowRow, WindowColumn);
@@ -66,7 +74,7 @@ public sealed partial class Ultima4Session
         DrawPartyBorder();
         ShowParty();
         if (Scene >= Ultima4Scene.Combat)
-            InvertMember(Active);
+            InvertMember(Active, isTurn: true);
         return letter;
     }
 
@@ -99,9 +107,9 @@ public sealed partial class Ultima4Session
         if (Scene >= Ultima4Scene.Combat)
         {
             await Say("ztats");
-            InvertMember(Active);
+            InvertMember(Active, isTurn: true);
             await TurnPages(Active);
-            InvertMember(Active);
+            InvertMember(Active, isTurn: true);
             return;
         }
         var member = await ReadMember(text["ztats-member"]);
@@ -162,7 +170,7 @@ public sealed partial class Ultima4Session
 
     private Task DrawPage(int page) => page switch
     {
-        < WeaponsPage => DrawCharacter(Party.Members[page]),
+        < WeaponsPage => DrawCharacter(page),
         WeaponsPage => DrawWeapons(),
         9 => DrawArmour(),
         10 => DrawEquipment(),
@@ -170,6 +178,13 @@ public sealed partial class Ultima4Session
         12 => DrawReagents(),
         _ => DrawMixtures()
     };
+
+    private Task DrawPageTitle(Ultima4Page page, string title, int shift = 0, int member = 0, string profession = "")
+    {
+        Report(new Ultima4PageEvent(page, title, member, profession));
+        Row = 0;
+        return DrawTitle(title, shift);
+    }
 
     /// <summary>A title in the middle of the window, in the frame when it is on the top line (routine 45d6).</summary>
     private async Task DrawTitle(string title, int shift = 0)
@@ -195,11 +210,11 @@ public sealed partial class Ultima4Session
     }
 
     // Routine 4689
-    private async Task DrawCharacter(Ultima4Character character)
+    private async Task DrawCharacter(int member)
     {
         const int second = 32;
-        Row = 0;
-        await DrawTitle(character.Name);
+        var character = Party.Members[member];
+        await DrawPageTitle(Ultima4Page.Member, character.Name, member: member, profession: text["person", (int)character.Profession]);
         (Row, Column) = (1, WindowColumn);
         Put((char)character.Sex);
         Row = 1;
@@ -226,8 +241,7 @@ public sealed partial class Ultima4Session
     private async Task DrawWeapons()
     {
         const int half = 8;
-        Row = 0;
-        await DrawTitle(text["ztats-weapons"]);
+        await DrawPageTitle(Ultima4Page.Weapons, text["ztats-weapons"]);
         await PrintAt(1, WindowColumn, text["ztats-hands"]);
         (Row, Column) = (2, WindowColumn);
         for (var i = 1; i < Party.Weapons.Count; i++)
@@ -259,8 +273,7 @@ public sealed partial class Ultima4Session
     // Routine 48f8
     private async Task DrawArmour()
     {
-        Row = 0;
-        await DrawTitle(text["ztats-armours"]);
+        await DrawPageTitle(Ultima4Page.Armour, text["ztats-armours"]);
         await PrintAt(1, WindowColumn, text["ztats-no-armour"]);
         Row = 2;
         for (var i = 1; i < Party.Armours.Count; i++)
@@ -294,8 +307,7 @@ public sealed partial class Ultima4Session
     // Routine 4987
     private async Task DrawEquipment()
     {
-        Row = 0;
-        await DrawTitle(text["ztats-equipment"], -1);
+        await DrawPageTitle(Ultima4Page.Equipment, text["ztats-equipment"], -1);
         await Line(1, Party.Torches, "ztats-torches");
         await Line(2, Party.Gems, "ztats-gems");
         await Line(3, Party.Keys, "ztats-keys");
@@ -315,8 +327,7 @@ public sealed partial class Ultima4Session
     // Routine 4a3d
     private async Task DrawItems()
     {
-        Row = 0;
-        await DrawTitle(text["ztats-items"]);
+        await DrawPageTitle(Ultima4Page.Items, text["ztats-items"]);
         Row = 1;
         await Letters(Party.Stones, "ztats-stones", "ztats-stone-letters");
         await Letters(Party.Runes, "ztats-runes", "ztats-rune-letters");
@@ -380,8 +391,7 @@ public sealed partial class Ultima4Session
     // Routine 4bc7
     private async Task DrawReagents()
     {
-        Row = 0;
-        await DrawTitle(text["ztats-reagents"]);
+        await DrawPageTitle(Ultima4Page.Reagents, text["ztats-reagents"]);
         Row = 1;
         for (var i = 0; i < Party.Reagents.Count; i++)
             if (Party.Reagents[i] != 0)
@@ -393,8 +403,7 @@ public sealed partial class Ultima4Session
     private async Task DrawMixtures()
     {
         const int width = 5, lastColumn = 38;
-        Row = 0;
-        await DrawTitle(text["ztats-mixtures"]);
+        await DrawPageTitle(Ultima4Page.Mixtures, text["ztats-mixtures"]);
         (Row, Column) = (1, WindowColumn);
         for (var i = 0; i < Party.Mixtures.Count; i++)
         {

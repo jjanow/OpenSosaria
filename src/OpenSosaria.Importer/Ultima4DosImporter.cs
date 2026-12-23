@@ -11,11 +11,11 @@ namespace OpenSosaria.Importer;
 /// Imports Origin's 1987 IBM DOS edition of Ultima IV: from the folder of the original disk, whose AVATAR.FLS holds the
 /// player's files, or from an installed copy where they stand on their own.
 /// </summary>
-public static class Ultima4DosImporter
+public static partial class Ultima4DosImporter
 {
     private const string Release = "origin-1987-retail";
     private const string Adapter = "ultima4-dos-retail-files-v1";
-    private const string Version = "1.0.0";
+    private const string Version = "1.1.0";
     private const string Archive = "AVATAR.FLS";
     private const string GameProgram = "AVATAR.EXE", TitleProgram = "TITLE.EXE";
 
@@ -33,17 +33,25 @@ public static class Ultima4DosImporter
     /// Where the player's files are when they are not with the program. They come before those of AVATAR.FLS, so that a saved
     /// game can be taken along.
     /// </param>
-    public static void Import(string programDirectory, string moduleDirectory, string? playerDirectory = null)
+    /// <param name="amigaDisk">An IPF or ADF image of the 1988 Amiga edition, for its art.</param>
+    public static void Import(string programDirectory, string moduleDirectory, string? playerDirectory = null, string? amigaDisk = null)
     {
         var inputs = ReadInputs(programDirectory, playerDirectory, out var programs);
         var output = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        foreach (var file in Ultima4DosFiles.All)
+        foreach (var file in Files(inputs))
             output.Add(file.ResourcePath, Json(Decode(file, inputs[file.Name])));
         foreach (var (key, value) in ProgramData(programs))
             output.Add(ProgramPath(key), value);
         output.Add(SourcePath, Json(Sources(inputs)));
         output.Add(PackPath, Json(Pack()));
-        output.Add(ManifestPath, Json(Manifest()));
+        if (HasCga(inputs))
+        {
+            output.Add(CgaSourcePath, Json(CgaSources(inputs)));
+            output.Add(CgaPackPath, Json(CgaPack()));
+        }
+        if (amigaDisk is not null)
+            Ultima4AmigaPack.Export(amigaDisk, output);
+        output.Add(ManifestPath, Json(Manifest(HasCga(inputs), amigaDisk is not null)));
         new RetailModuleFiles(moduleDirectory).Write(output);
     }
 
@@ -51,15 +59,24 @@ public static class Ultima4DosImporter
     /// Compares every resource with the player's files: files kept whole are put together again, art is decoded again.
     /// </summary>
     public static IReadOnlyList<(string Name, int Length)> Verify(string programDirectory, string moduleDirectory,
-        string? playerDirectory = null)
+        string? playerDirectory = null, string? amigaDisk = null)
     {
         var inputs = ReadInputs(programDirectory, playerDirectory, out var programs);
         var files = new RetailModuleFiles(moduleDirectory);
         var module = Load(moduleDirectory);
-        Require(files.ReadJson<ModuleManifest>(ManifestPath), Manifest(), "module manifest");
+        var hasAmiga = Ultima4AmigaPresentation.Load(moduleDirectory) is not null;
+        if (hasAmiga != amigaDisk is not null)
+            throw new InvalidDataException(hasAmiga ? "The module has an Amiga pack. Give the Amiga disk image as well." :
+                "The module has no Amiga pack.");
+        Require(files.ReadJson<ModuleManifest>(ManifestPath), Manifest(HasCga(inputs), hasAmiga), "module manifest");
         Require(files.ReadJson<PackManifest>(PackPath), Pack(), "DOS pack");
         Require(files.ReadJson<SourceManifest>(SourcePath), Sources(inputs), "source manifest");
-        foreach (var file in Ultima4DosFiles.All)
+        if (HasCga(inputs))
+        {
+            Require(files.ReadJson<PackManifest>(CgaPackPath), CgaPack(), "CGA pack");
+            Require(files.ReadJson<SourceManifest>(CgaSourcePath), CgaSources(inputs), "CGA source manifest");
+        }
+        foreach (var file in Files(inputs))
         {
             var (actual, expected) = file.IsArt ? (module.Fields(file)[Ultima4DosFile.PixelsField],
                 Ultima4DosPictures.Decode(file, inputs[file.Name])) : (module.OriginalFile(file.Name)!, inputs[file.Name]);
@@ -75,7 +92,8 @@ public static class Ultima4DosImporter
             if (!bytes.AsSpan().SequenceEqual(expected))
                 throw new InvalidDataException($"'{key}' differs from the player's program. Import the module again.");
         }
-        return [.. Ultima4DosFiles.All.Select(file => (file.Name, inputs[file.Name].Length))];
+        return [.. Files(inputs).Select(file => (file.Name, inputs[file.Name].Length)),
+            .. amigaDisk is null ? [] : Ultima4AmigaPack.Verify(amigaDisk, moduleDirectory)];
     }
 
     private static Dictionary<string, byte[]> Decode(Ultima4DosFile file, byte[] content)
@@ -122,21 +140,31 @@ public static class Ultima4DosImporter
 
     private static string ProgramPath(string key) => $"data/{key}.json";
 
-    private static ModuleManifest Manifest() => new(1, Profile, "ultima4", Profile, "en",
+    private static ModuleManifest Manifest(bool hasCga, bool hasAmiga) => new(1, Profile, "ultima4", Profile, "en",
         [
             .. Resources(art: false),
             .. new[] { GameTextKey, GameTablesKey, TitleTextKey, TitleTablesKey }.Select(key => new ResourceIndex(key, ProgramPath(key)))
         ],
-        [new Index(Ultima4DosFile.PackId, PackPath)], [new Index("rules", SourcePath)], Ultima4DosFile.PackId);
+        [
+            new Index(Ultima4DosFile.PackId, PackPath), .. hasCga ? [new Index(Ultima4DosFile.CgaPackId, CgaPackPath)] : (Index[])[],
+            .. hasAmiga ? [Ultima4AmigaPack.PackIndex] : (Index[])[]
+        ],
+        [
+            new Index("rules", SourcePath), .. hasCga ? [new Index(Ultima4DosFile.CgaPackId, CgaSourcePath)] : (Index[])[],
+            .. hasAmiga ? [Ultima4AmigaPack.SourceIndex] : (Index[])[]
+        ],
+        Ultima4DosFile.PackId);
 
     private static PackManifest Pack() => new("rules", [.. Resources(art: true)], []);
 
     private static IEnumerable<ResourceIndex> Resources(bool art) => Ultima4DosFiles.All
         .Where(file => file.IsArt == art).Select(file => new ResourceIndex(file.Key, file.ResourcePath));
 
-    private static SourceManifest Sources(Dictionary<string, byte[]> inputs) => new("dos", Release, Adapter, Version,
-        [.. Ultima4DosFiles.All.Select(file => new Input(file.Name, file.Id))],
-        [.. Ultima4DosFiles.All.Select(file => new Block(file.Id, inputs[file.Name].Length, Hash(inputs[file.Name]), Recipe(file, inputs[file.Name].Length)))]);
+    private static SourceManifest Sources(Dictionary<string, byte[]> inputs) => Sources(inputs, Ultima4DosFiles.All);
+
+    private static SourceManifest Sources(Dictionary<string, byte[]> inputs, Ultima4DosFile[] files) => new("dos", Release, Adapter, Version,
+        [.. files.Select(file => new Input(file.Name, file.Id))],
+        [.. files.Select(file => new Block(file.Id, inputs[file.Name].Length, Hash(inputs[file.Name]), Recipe(file, inputs[file.Name].Length)))]);
 
     private static Part[] Recipe(Ultima4DosFile file, int length) =>
         [new("encode", length, Codec: $"ultima4-{file.Kind.ToString().ToLowerInvariant()}-v1", Scope: file.Scope,
@@ -157,13 +185,18 @@ public static class Ultima4DosImporter
         }
         // A file in the archive is as Origin made it. The same name beside it may be a game that was played.
         var archive = Loose(program, Archive) is { } packed ? Ultima4DosArchive.Read(packed) : [];
-        return Ultima4DosFiles.All.ToDictionary(file => file.Name, file =>
+        // A copy that was set up for another adapter may have none of the CGA's files.
+        var hasCga = Ultima4DosFiles.Cga.Any(file => Find(file) is not null);
+        return Ultima4DosFiles.All.Concat(hasCga ? Ultima4DosFiles.Cga : []).ToDictionary(file => file.Name, file =>
         {
-            var content = (player is null ? null : Loose(player, file.Name)) ?? archive.GetValueOrDefault(file.Name) ?? Loose(program, file.Name) ??
+            var content = Find(file) ??
                 throw new InvalidDataException($"No {file.Name}. Give the folder with the player's files with --player-files.");
             return file.Length is not { } length || content.Length == length ? content :
                 throw new InvalidDataException($"{file.Name} must contain {length} bytes; found {content.Length}.");
         });
+
+        byte[]? Find(Ultima4DosFile file) => (player is null ? null : Loose(player, file.Name)) ??
+            archive.GetValueOrDefault(file.Name) ?? Loose(program, file.Name);
 
         static ILookup<string?, string> Names(string directory) =>
             Directory.EnumerateFiles(directory).ToLookup(Path.GetFileName, StringComparer.OrdinalIgnoreCase);

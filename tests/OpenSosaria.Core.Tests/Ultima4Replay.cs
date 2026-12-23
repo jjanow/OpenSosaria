@@ -58,6 +58,8 @@ internal sealed class Ultima4Replay(JsonElement root)
             PlaysAsProgram = true,
             StandIn = StandIn is null ? null : (routine, argument) => StandIn(session, routine, argument),
             TicksPerSecond = 1,
+            // The music of another edition changes nothing that the program does.
+            ReportsMusic = true,
             Speed = item.GetProperty("speed").GetUInt16(),
             Scene = (Ultima4Scene)before.GetProperty("scene").GetInt32(),
             Wind = before.GetProperty("wind").GetInt32(),
@@ -111,7 +113,7 @@ internal sealed class Ultima4Replay(JsonElement root)
                 return;
             var isCommand = session.Waiting == Ultima4Wait.Command;
             // After a command that nobody gave the main loop looks once more (19c2), before the turn passes.
-            if (session.TickEndsWait() && isCommand)
+            if (session.TickEndsWait(1) && isCommand)
                 looks--;
         }
     }
@@ -219,7 +221,7 @@ internal sealed class Ultima4Replay(JsonElement root)
         Ultima4AnkhEvent => "O 38",
         Ultima4SoundEvent sound => $"S {sound.Cue} {sound.Argument & 0xFF}",
         Ultima4ViewEvent view => "V " + Convert.ToHexStringLower(view.Tiles),
-        Ultima4FlowTileEvent => "",
+        Ultima4FlowTileEvent or Ultima4PageEvent or Ultima4EndingPageEvent or Ultima4MusicEvent => "",
         Ultima4ShakeEvent => "K ",
         Ultima4PeerEvent => "P ",
         Ultima4PictureEvent picture => "Q " + (picture.Revealed ? "revealed" : picture.Name),

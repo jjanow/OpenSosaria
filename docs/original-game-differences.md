@@ -6,21 +6,47 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-22, Ultima IV Amiga graphics.** Origin's 1988 Amiga edition has its own rules, words and pace. OpenSosaria shows its graphics,
+  title, story pictures and ending with the rules, texts, random numbers and pace of the 1987 DOS edition. The menu has no "Create new play disk",
+  the map of a dungeon's level shows places that the Amiga's leaves out, and the party window's pages have
+  the Amiga's layout with the DOS edition's words, at the moments when the DOS edition shows them. Water, flags, shakes and the
+  opening of the Codex move at the speed measured on an emulated A500; only in dungeons, where an object in sight
+  slows the original down, ours keeps the speed of an empty corridor. A module imported with the Amiga disk uses this presentation; `--dos-presentation`,
+  `--cga-presentation` and `--tandy-presentation` select the DOS ones.
+- **2026-12-22, Ultima IV Amiga music and effects.** They go with the rules of Origin's 1987 DOS edition. The Volume command turns
+  the effects off and on as in the DOS edition, where the Amiga's has four levels; the music has a switch in the options. The
+  sound of an opening door or chest is not played. The songs use the instruments of the disk, which the original fails to
+  ([bug fixes](bug-fixes.md)), and run at the pace of an American machine.
+- **2026-12-22, Ultima IV weapons and armour.** In Origin's 1987 DOS edition a fighter cannot use the magic axe, bow, wand and magic
+  plate, nor tinkers and paladins the wand. In OpenSosaria they can, as the History of Britannia says. This rule is always active.
+- **2026-12-22, Ultima IV ships.** The DOS edition lets a ship sail on with a hull of 0. In OpenSosaria it sinks as soon as its hull
+  reaches 0, as the History of Britannia says. This rule is always active.
+- **2026-12-22, Ultima IV healers.** The DOS edition cures the poor for nothing but refuses them healing and resurrection. In OpenSosaria
+  all three are free for a party with less gold than the price. This rule is always active.
+- **2026-12-22, Ultima IV used armour.** The DOS edition's armouries pay half the price for used goods, as weapon shops do. In
+  OpenSosaria they pay a quarter, because the manual says that they pay badly. This rule is always active.
+- **2026-12-22, Ultima IV lightning fields.** In the DOS edition they only bar the way. In OpenSosaria touching one also does the harm of a
+  fire field, as the manual warns. This rule is always active.
+- **2026-12-22, Ultima IV Open.** In fights and dungeon rooms the DOS edition's spell does not disarm a trapped chest. In OpenSosaria it
+  is safe everywhere, as the Book of Mystic Wisdom says. This rule is always active.
 - **2026-12-22, Ultima IV copy protection.** Origin's 1987 DOS edition checks that its original disk is in the drive. OpenSosaria
   makes no such check.
 - **2026-12-22, Ultima IV disks.** The DOS edition asks for its disks. In OpenSosaria all files are in one place and nothing is
   asked. Saved games go to the player folder given at the start; the original's files are never changed.
-- **2026-12-22, Ultima IV display.** The DOS edition also has CGA and Tandy graphics. OpenSosaria shows the EGA graphics. The pace is
-  that of one machine, worked out from the program and not measured.
+- **2026-12-22, Ultima IV display.** OpenSosaria shows the DOS edition's EGA graphics, or with `--cga-presentation` or
+  `--tandy-presentation` those of the other adapters; the original looks for the adapter itself. The pace of drawing
+  and sound is that of one machine, a 10 MHz AT, on which the original was measured; the original follows the machine it runs on. Pictures
+  load in a third of a second. With a CGA the original waits a little longer in its delays and moves the figures of the title faster.
+  In OpenSosaria those are the same with all three displays.
 - **2026-12-22, Ultima IV controls.** Below the original's screen the Client shows a strip with the keys the prompt of the moment can
   use, for mouse and gamepad. The original only takes the keyboard. Every key can still be typed.
 - **2026-12-22, Ultima IV ending.** After the last page the DOS edition stands still until the machine is restarted. OpenSosaria ends
   the game.
 - **2026-12-22, Ultima III Amiga presentation.** Origin's 1986 Amiga edition has its own texts in places, menus and windows for the
   mouse, and a party program built from them. OpenSosaria shows the Amiga's graphics, title, character page, music and
-  effects with the rules, texts, menus and party program of the DOS edition. Shrines and the ending show the DOS
-  edition's sequence in the Amiga's graphics, because that part of the Amiga disk is encrypted. The pace is worked out from the
-  program and not measured on an Amiga. A module imported with the Amiga disk uses this presentation;
+  effects with the rules, texts, menus and party program of the DOS edition. The time that the Amiga
+  takes to read shops and places from its disk is left out. At the end of the game the Amiga asks after a while to reset the
+  machine; OpenSosaria ends the game. The pace was measured in an emulated Amiga 500. A module imported with the Amiga disk uses this presentation;
   `--dos-presentation` selects the DOS one.
 - **2026-12-22, Ultima III chest traps.** In Origin's 1987 DOS edition poison and gas each come about once in 500 traps, and a
   bomb leaves the chest's contents whole. In OpenSosaria 3 traps in 16 are poison, 3 gas, 9 acid and 1 a bomb, and a bomb destroys the

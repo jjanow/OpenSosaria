@@ -128,7 +128,7 @@ internal class Ultima3Hud(Ultima3Screen screen, Ultima3Text text)
         }
     }
 
-    internal void DrawView(IReadOnlyList<byte> tiles) => screen.DrawTiles(tiles, ViewSize, ViewLeft, screen.ViewTop);
+    internal virtual void DrawView(IReadOnlyList<byte> tiles) => screen.DrawTiles(tiles, ViewSize, ViewLeft, screen.ViewTop);
     internal void ClearView() => screen.Clear(ViewLeft, screen.ViewTop, ViewPixels, ViewPixels);
     internal virtual void InvertView() => screen.Invert(ViewLeft, screen.ViewTop, ViewPixels, ViewPixels);
 

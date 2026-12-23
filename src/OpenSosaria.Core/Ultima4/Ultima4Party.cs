@@ -24,7 +24,7 @@ public sealed class Ultima4Character
     public ushort Dexterity { get => Word(8); set => Word(8, value); }
     public ushort Intelligence { get => Word(10); set => Word(10, value); }
     public ushort MagicPoints { get => Word(12); set => Word(12, value); }
-    /// <summary>Two bytes whose use is not known [?].</summary>
+    /// <summary>Two bytes that no program of the game reads or changes. PARTY.NEW has numbers in two of the eight records.</summary>
     public ushort Unknown { get => Word(14); set => Word(14, value); }
     public ushort Weapon { get => Word(16); set => Word(16, value); }
     public ushort Armour { get => Word(18); set => Word(18, value); }

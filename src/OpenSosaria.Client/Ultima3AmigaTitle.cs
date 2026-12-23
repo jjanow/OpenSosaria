@@ -9,14 +9,15 @@ namespace OpenSosaria.Client;
 internal sealed record Ultima3AmigaNoise((byte First, byte Second)[] Waves, int Period, double Seconds);
 
 /// <summary>
-/// The title of the Amiga edition. A key ends it, and the finished picture appears. The times are counted from the
-/// program's memory accesses, not measured. See docs/re/ultima3/amiga-title.md.
+/// The title of the Amiga edition. A key ends it, and the finished picture appears. The times were
+/// measured in an emulated A500. See docs/re/ultima3/amiga-title.md.
 /// </summary>
 internal sealed class Ultima3AmigaTitle(Ultima3AmigaScreen screen, Ultima3AmigaArt art, Func<bool> keyPending) : IUltima3Title
 {
-    /// <summary>Clocks of the 7.16 MHz Amiga for a unit of the title's delay and a pass of each dissolve. [~]</summary>
-    private const int WaitClocks = 15_672, ExodusPassClocks = 480_000, UltimaPassClocks = 238_000;
-    private const double AmigaClockRate = 7_159_090;
+    /// <summary>Seconds for a pass of each dissolve and for a unit of the title's delay, and for a pose of the walk.</summary>
+    private const double ExodusPass = 9.29 / FrameRate, UltimaPass = 4.75 / FrameRate, WaitUnit = 0.25 / FrameRate,
+        PoseSeconds = 7 / FrameRate;
+    private const double FrameRate = 59.94;
     private const int BlastEffect = 0x14;
     private const byte SignatureColor = 1;
     private const int SignatureLeft = 0x17, SignatureBottom = 0xC3;
@@ -73,11 +74,11 @@ internal sealed class Ultima3AmigaTitle(Ultima3AmigaScreen screen, Ultima3AmigaA
     {
         const int thresholds = 256;
         for (var threshold = 0; threshold < thresholds; threshold += 4)
-            yield return Dissolve(4, 0x0C, 33, 67, threshold, ExodusPassClocks);
+            yield return Dissolve(4, 0x0C, 33, 67, threshold, ExodusPass);
         Reveal(4, 0x0C, 33, 67, null, null);
         yield return Wait(9);
         for (var threshold = 0; threshold < thresholds; threshold += 2)
-            yield return Dissolve(7, 0x58, 26, 43, threshold, UltimaPassClocks);
+            yield return Dissolve(7, 0x58, 26, 43, threshold, UltimaPass);
         Reveal(7, 0x58, 26, 43, null, null);
         yield return Wait(4);
         screen.CopyRectangle(art.Picture, by, ByLeft, ByTop);
@@ -96,7 +97,7 @@ internal sealed class Ultima3AmigaTitle(Ultima3AmigaScreen screen, Ultima3AmigaA
                 for (var pose = 0; pose < 4; pose++)
                 {
                     DrawFigures(forward ? pose : 3 - pose, x);
-                    yield return Wait(0x19);
+                    yield return new(Clocks(PoseSeconds));
                 }
                 x += forward ? 2 : -2;
             }
@@ -110,14 +111,14 @@ internal sealed class Ultima3AmigaTitle(Ultima3AmigaScreen screen, Ultima3AmigaA
         screen.CopyRectangle(art.Picture, blankLine, 8, CreditTop);
     }
 
-    private static long Clocks(double amigaClocks) => (long)(amigaClocks / AmigaClockRate * Ultima1DosAudio.ClockRate);
-    private static Ultima3TitleStep Wait(int units) => new(Clocks((units + 1) * (double)WaitClocks));
+    private static long Clocks(double seconds) => (long)(seconds * Ultima1DosAudio.ClockRate);
+    private static Ultima3TitleStep Wait(int units) => new(Clocks(units * WaitUnit));
 
-    private Ultima3TitleStep Dissolve(int column, int top, int columns, int rows, int threshold, int clocks)
+    private Ultima3TitleStep Dissolve(int column, int top, int columns, int rows, int threshold, double seconds)
     {
         var waves = new List<(byte, byte)>();
         Reveal(column, top, columns, rows, threshold, waves);
-        return new(Clocks(clocks), Noise: new([.. waves], FirstShortPeriod + PeriodStep * threshold, clocks / AmigaClockRate));
+        return new(Clocks(seconds), Noise: new([.. waves], FirstShortPeriod + PeriodStep * threshold, seconds));
     }
 
     /// <summary>

@@ -263,10 +263,12 @@ public sealed partial class Ultima4Session
         {
             files.Read(text["shrine-file"]).AsSpan(0, View.Length).CopyTo(View);
             Scene = Ultima4Scene.Shrine;
+            Play(Ultima4Music.Silence);
             await Meditate(virtue);
         }
         Party.Location = 0;
         Scene = Ultima4Scene.Outdoors;
+        Play(Ultima4Music.Resume);
     }
 
     private async Task Meditate(int virtue)
@@ -291,6 +293,7 @@ public sealed partial class Ultima4Session
         }
         Party.LastMeditation = (ushort)MeditationTime;
         await Say("shrine-begin");
+        Play(Ultima4Music.Vision);
         for (var cycle = 0; cycle < cycles; cycle++)
         {
             for (var i = 0; i < breaths; i++)

@@ -154,13 +154,6 @@ public sealed partial class Ultima4Session
     /// </summary>
     private int UnwrappedCell(byte x, byte y) => (y - Origin.Y * Block) * MapSize + x - Origin.X * Block;
 
-    /// <summary>What a pirate finds there. Below the map the program has the object table; zero stands for what is above.</summary>
-    private byte PirateCell(byte x, byte y)
-    {
-        var at = UnwrappedCell(x, y);
-        return at < 0 ? (byte)0 : at < Cells.Length ? Cells[at] : at < Cells.Length + MapSize ? Objects.Shown[at - Cells.Length] : (byte)0;
-    }
-
     /// <summary>Whether a creature is still in the loaded cells, without the wrap round the world (routine 56d3).</summary>
     private bool IsLoaded(int index) =>
         (uint)(Objects.X[index] - Origin.X * Block) < MapSize && (uint)(Objects.Y[index] - Origin.Y * Block) < MapSize;
@@ -295,7 +288,7 @@ public sealed partial class Ultima4Session
         var (stepX, stepY) = heading switch { West => (-1, 0), North => (0, -1), East => (1, 0), _ => (0, 1) };
         // Routine 53af
         var (toX, toY) = ((byte)(Objects.X[index] + stepX), (byte)(Objects.Y[index] + stepY));
-        if (!CanStand(PirateCell(toX, toY), toX, toY, index))
+        if (!CanStand(CellOrMemory(UnwrappedCell(toX, toY)), toX, toY, index))
             Objects.Shown[index] = (byte)(RandomStep() + Objects.Shown[index] & 3 | Ultima4WorldTiles.PirateShip);
         else if (WindAllows(heading & 3))
             MoveObject(index, toX, toY);
@@ -340,16 +333,7 @@ public sealed partial class Ultima4Session
                     PutOffObject(struck);
                 return false;
             }
-            var cell = UnwrappedCell(atX, atY);
-            if (cell < 0 || cell >= Cells.Length)
-            {
-                Redraw();
-                continue;
-            }
-            var kept = Cells[cell];
-            Cells[cell] = tile;
-            Redraw();
-            Cells[cell] = kept;
+            RedrawWith(UnwrappedCell(atX, atY), tile);
         }
     }
 

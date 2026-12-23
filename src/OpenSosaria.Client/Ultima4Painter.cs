@@ -8,7 +8,7 @@ namespace OpenSosaria.Client;
 internal sealed class Ultima4Painter(Ultima4Screen screen, Ultima4DosModule module, Func<byte> random)
 {
     private const int PeerLeft = 32, PeerTop = 32, PeerCells = 32, PeerSize = 4;
-    private const byte OtherKind = 5, DeepWater = 12;
+    private const byte OtherKind = 5, Solid = 7, DeepWater = 12;
     /// <summary>
     /// Sixteen points for each kind of cell seen from above, row by row, in the colours of the CGA. Deep water has one point,
     /// two rows lower in every second column.
@@ -67,7 +67,7 @@ internal sealed class Ultima4Painter(Ultima4Screen screen, Ultima4DosModule modu
         }
     }
 
-    internal byte[] Picture(string name) => module.Picture(name.EndsWith(".EGA", StringComparison.OrdinalIgnoreCase) ? name : name + ".EGA");
+    internal byte[] Picture(string name) => screen.Picture(module, name.EndsWith(".EGA", StringComparison.OrdinalIgnoreCase) ? name : name + ".EGA");
 
     /// <summary>A call of the display driver by its number, with the arguments the program gives it.</summary>
     private void Draw(Ultima4DungeonPart part)
@@ -76,12 +76,12 @@ internal sealed class Ultima4Painter(Ultima4Screen screen, Ultima4DosModule modu
         var at = part.Arguments;
         switch (part.Operation)
         {
-            case 0x02: screen.TileRow((byte)at[0], at[1], at[2], at[3] / 2 * Ultima4Screen.CellSize, at[4] != 1); break;
+            case 0x02: screen.TileRow((byte)at[0], at[1], at[2], at[3], at[4] != 1); break;
             case 0x04: screen.TileBlock(at[0], at[1], (byte)at[2], at[3], at[4] * halfByte); break;
             case 0x0C: screen.Point(at[0], at[1], at[2]); break;
             case 0x14: screen.ClearView(); break;
             case 0x1C: screen.AddPoint(at[0], at[1], at[2]); break;
-            case 0x24: screen.Wall(at[0], at[1], at[2], at[3], at[4], at[5], at[6], at[7] != 0); break;
+            case 0x24: screen.Wall(at[0], at[1], at[2], at[3], at[4], at[5], at[6], at[7]); break;
             default: throw new NotSupportedException($"The dungeon view uses driver call {part.Operation:x2}, which is not drawn yet.");
         }
     }
@@ -89,16 +89,21 @@ internal sealed class Ultima4Painter(Ultima4Screen screen, Ultima4DosModule modu
     // Routine b9ef
     private void Peer(Ultima4PeerEvent peer)
     {
-        for (var i = 0; i < peer.Cells.Length; i++)
+        ReadOnlySpan<int> middleFirst = [1, 2, 0, 3];
+        for (var place = 0; place < peer.Cells.Length; place++)
         {
-            var (row, column, cell) = (i / PeerCells, i % PeerCells, peer.Cells[i]);
+            var (row, column, cell) = (place / PeerCells, place % PeerCells, peer.Cells[place]);
             var kind = cell < peerKinds.Length ? peerKinds[cell] : OtherKind;
             var pattern = PeerPatterns[kind];
             var lower = kind == DeepWater ? column % 2 * 2 : 0;
-            for (var point = 0; point < pattern.Length; point++)
+            for (var i = 0; i < pattern.Length; i++)
+            {
+                // The program sets the middle of a solid cell first. That shows where a point is not set on its own, as on the Tandy.
+                var point = kind == Solid && i / PeerSize is 1 or 2 ? i / PeerSize * PeerSize + middleFirst[i % PeerSize] : i;
                 if (pattern[point] != '0')
                     screen.Point(PeerTop + row * PeerSize + point / PeerSize + lower, PeerLeft + column * PeerSize + point % PeerSize,
                         pattern[point] - '0');
+            }
         }
         (marker, markerPhase) = (peer.Marker, 0);
     }
