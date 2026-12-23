@@ -8,6 +8,7 @@ public sealed class RulesProfile
     internal const string Ultima2DosRetailId = "ultima2-dos-retail";
     internal const string Ultima3DosRetailId = "ultima3-dos-retail";
     internal const string Ultima4DosRetailId = "ultima4-dos-retail";
+    internal const string Ultima5DosRetailId = "ultima5-dos-retail";
 
     private static readonly RulesProfile[] Known =
     [
@@ -15,7 +16,8 @@ public sealed class RulesProfile
         new(Ultima1DosRetailId, "ultima1", "rule-table/base/overworld-map", "rule-table/base/settlement-layouts"),
         new(Ultima2DosRetailId, "ultima2", "map/player-master/20", "actor-table/player-master/20", "save/base/player"),
         new(Ultima3DosRetailId, "ultima3", "map/base/sosaria", "save/base/party", "save/base/roster"),
-        new(Ultima4DosRetailId, "ultima4", "map/base/world", "save/base/party", "save/base/new-party")
+        new(Ultima4DosRetailId, "ultima4", "map/base/world", "save/base/party", "save/base/new-party"),
+        new(Ultima5DosRetailId, "ultima5", "file/base/brit-dat", "file/base/init-gam", "string-table/base/ultima")
     ];
 
     private RulesProfile(string id, string game, params string[] requiredResources)

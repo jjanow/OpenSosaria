@@ -17,11 +17,30 @@ internal static class Program
             Console.WriteLine("  verify-ultima3 <program-directory> <module-directory> [--amiga-disk <image.ipf|image.adf>]");
             Console.WriteLine("  import-ultima4 <program-directory> <empty-module-directory> [--player-files <directory>] [--amiga-disk <image.ipf|image.adf>]");
             Console.WriteLine("  verify-ultima4 <program-directory> <module-directory> [--player-files <directory>] [--amiga-disk <image.ipf|image.adf>]");
+            Console.WriteLine("  import-ultima5 <program-directory> <empty-module-directory> [--player-files <directory>]");
+            Console.WriteLine("  verify-ultima5 <program-directory> <module-directory> [--player-files <directory>]");
             return 0;
         }
 
         try
         {
+            if (args is ["import-ultima5" or "verify-ultima5", var ultima5Files, var ultima5Module, ..] &&
+                (args.Length == 3 || args is [_, _, _, "--player-files", _]))
+            {
+                var playerFiles = args.Length == 5 ? args[4] : null;
+                if (args[0] == "import-ultima5")
+                {
+                    Ultima5DosImporter.Import(ultima5Files, ultima5Module, playerFiles);
+                    Console.WriteLine($"Imported Ultima V DOS files into '{ultima5Module}'.");
+                }
+                else
+                {
+                    foreach (var (name, length) in Ultima5DosImporter.Verify(ultima5Files, ultima5Module, playerFiles))
+                        PrintBlock("rules", name.ToLowerInvariant(), length, false);
+                }
+                return 0;
+            }
+
             if (args is ["import-ultima4" or "verify-ultima4", var ultima4Files, var ultima4Module, ..] &&
                 TryReadUltima4Options(args.AsSpan(3), out var player, out var ultima4Amiga))
             {

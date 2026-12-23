@@ -27,7 +27,8 @@ public sealed record FoundSources(IReadOnlyList<FoundSource> Sources, bool IsCut
 /// <summary>Finds the player's copies of the games in a folder and makes modules of them.</summary>
 public static class GameImports
 {
-    public const string Akalabeth = "akalabeth", Ultima1 = "ultima1", Ultima2 = "ultima2", Ultima3 = "ultima3", Ultima4 = "ultima4";
+    public const string Akalabeth = "akalabeth", Ultima1 = "ultima1", Ultima2 = "ultima2", Ultima3 = "ultima3", Ultima4 = "ultima4",
+        Ultima5 = "ultima5";
     private const int DeepestFolder = 8, MostFolders = 20_000;
     private const string ResourceForkEnd = "#b3db02r";
 
@@ -36,7 +37,7 @@ public static class GameImports
         or JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException;
 
     /// <summary>
-    /// The parts a game cannot do without. Ultima IV's player files are needed only for a copy that keeps them apart, and the
+    /// The parts a game cannot do without. The player files of Ultima IV and V are needed only for a copy that keeps them apart, and the
     /// importer says so.
     /// </summary>
     public static IReadOnlyList<string> Needed(string game) =>
@@ -72,6 +73,11 @@ public static class GameImports
                 var files = sources.GetValueOrDefault(SourcePart.PlayerFiles);
                 Ultima4DosImporter.Import(rules, moduleDirectory, files, amiga);
                 Ultima4DosImporter.Verify(rules, moduleDirectory, files, amiga);
+                break;
+            case Ultima5:
+                var playerDisk = sources.GetValueOrDefault(SourcePart.PlayerFiles);
+                Ultima5DosImporter.Import(rules, moduleDirectory, playerDisk);
+                Ultima5DosImporter.Verify(rules, moduleDirectory, playerDisk);
                 break;
             default:
                 throw new ArgumentException($"No importer for '{game}'.", nameof(game));
@@ -133,6 +139,8 @@ public static class GameImports
                 Add(Ultima3, SourcePart.Rules, directory, () => Ultima3DosImporter.Check(directory));
             if (names.Contains("AVATAR.EXE") && names.Contains("TITLE.EXE"))
                 Add(Ultima4, SourcePart.Rules, directory, () => Ultima4DosImporter.Check(directory));
+            if (names.Contains("ULTIMA.EXE") && names.Contains("DATA.OVL"))
+                Add(Ultima5, SourcePart.Rules, directory, () => Ultima5DosImporter.Check(directory));
             foreach (var path in paths)
                 LookAt(path);
         }

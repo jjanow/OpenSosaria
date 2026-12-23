@@ -22,6 +22,8 @@
   <data name="left" xml:space="preserve"><value>Turn left</value></data>
   <data name="right" xml:space="preserve"><value>Turn right</value></data>
   <data name="around" xml:space="preserve"><value>Turn around</value></data>
+  <data name="to-left" xml:space="preserve"><value>Left</value></data>
+  <data name="to-right" xml:space="preserve"><value>Right</value></data>
   <data name="trap" xml:space="preserve"><value>A trap!</value></data>
   <data name="falling" xml:space="preserve"><value>Falling to floor </value></data>
   <data name="treasure" xml:space="preserve"><value>Treasure!</value></data>
@@ -107,4 +109,12 @@ ESC RETURNS TO THE MENU.</value></data>
   <data name="ultima4-load" xml:space="preserve"><value>Load the saved game</value></data>
   <data name="ultima4-help-pad" xml:space="preserve"><value>D-pad: choose. {0}: press. {1}: erase. {2}: space. {3}: options.</value></data>
   <data name="ultima4-failed" xml:space="preserve"><value>The game cannot go on from here. {0}</value></data>
+  <data name="ultima5-load" xml:space="preserve"><value>Load the saved game</value></data>
+  <data name="ultima5-restart" xml:space="preserve"><value>Back to the title</value></data>
+  <data name="ultima5-help-pad" xml:space="preserve"><value>D-pad: choose. {0}: press. {1}: erase. {2}: space. {3}: options.</value></data>
+  <data name="ultima5-failed" xml:space="preserve"><value>The game cannot go on from here. {0}</value></data>
+  <data name="ultima5-up" xml:space="preserve"><value>Up</value></data>
+  <data name="ultima5-down" xml:space="preserve"><value>Down</value></data>
+  <data name="ultima5-page-up" xml:space="preserve"><value>Page up</value></data>
+  <data name="ultima5-page-down" xml:space="preserve"><value>Page down</value></data>
 </root>

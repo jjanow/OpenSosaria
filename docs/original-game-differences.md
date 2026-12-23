@@ -6,6 +6,18 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-23, Ultima V computer and disks.** Origin's 1988 DOS edition (1.16) runs at the speed of its machine, asks for its disks and has a Hercules driver. OpenSosaria keeps the pace of an AT, and shows the EGA
+  (default), CGA (`--cga-presentation`) or Tandy graphics (`--tandy-presentation`); Hercules is not offered. A Tandy always keeps its 16 colours, while the original shows a slow one in four. The Avatar of Ultima IV is
+  looked for in Ultima IV's folder of saved games, whichever drive letter you press, and Escape ends the question for the disk, which the original repeats for ever.
+- **2026-12-23, Ultima V attack on a whirlpool.** In Origin's 1988 DOS edition (1.16) it stops the program. In OpenSosaria there is nothing to attack. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V magic.** Origin's 1988 DOS edition (1.16) hangs when the direction of a cloud spell is passed, and can hang when the charm spell turns the active player. Its Sceptre can damage the saved game away
+  from dungeons. OpenSosaria ends the spell, ends the active player, and lets the Sceptre have no effect. See [bug fixes](bug-fixes.md).
+- **2026-12-23, Ultima V all asleep in a dungeon.** Origin's 1988 DOS edition (1.16) hangs when a field of sleep takes the whole party in a dungeon. In OpenSosaria turns pass until somebody wakes. See [bug fixes](bug-fixes.md).
+- **2026-12-23, Ultima V chests and values from nowhere.** Origin's 1988 DOS edition (1.16) stops at some chests on a dungeon's first floor, and in some places uses whatever lies in memory. OpenSosaria leaves that gold out and
+  uses fixed values. It also does not write the file of the Underworld's objects again with the same content at every save. See [bug fixes](bug-fixes.md).
+- **2026-12-23, Ultima V loading.** The original stops while it reads its floppy disks. OpenSosaria does not wait.
+- **2026-12-23, Ultima V endless fight.** In Origin's 1988 DOS edition (1.16) a battlefield without anyone left alive hangs the program. OpenSosaria
+  ends the fight as lost. See [bug fixes](bug-fixes.md).
 - **2026-12-23, all games: launcher and window.** The originals start from their own disks and fill the screen. OpenSosaria has a launcher
   that finds your copies in a folder, imports them and starts the games, each with up to nine folders for saved games. The
   window can be shown at one to four times its size or on the full screen (F11), and there is a volume. F10, or holding the gamepad's Back button, asks whether to quit from any screen; the game stands still meanwhile. Akalabeth's three rules options and Ultima II's

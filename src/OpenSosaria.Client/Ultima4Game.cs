@@ -5,10 +5,8 @@ using OpenSosaria.Data;
 namespace OpenSosaria.Client;
 
 /// <summary>Plays Ultima IV by the rules of the 1987 DOS edition from an imported module, in a window.</summary>
-internal sealed partial class Ultima4Game : ScaledGame
+internal sealed partial class Ultima4Game : PromptedGame
 {
-    private static readonly System.Resources.ResourceManager CommandText =
-        new("OpenSosaria.Client.CommandHudText", typeof(Ultima4Game).Assembly);
     private readonly Ultima4Speaker speaker = new();
     private readonly IUltima4Display display;
     private readonly Ultima4Host host;
@@ -19,7 +17,7 @@ internal sealed partial class Ultima4Game : ScaledGame
     /// <param name="display">The edition or adapter whose graphics are shown, from <see cref="Ultima4Graphics"/>.</param>
     /// <param name="amigaAudio">The sound of the Amiga edition, or null for the speaker.</param>
     internal Ultima4Game(Ultima4DosModule module, string playerDirectory, IUltima4Display display,
-        Ultima4AmigaAudio? amigaAudio = null) : base(Ultima3Canvas.Width, Ultima3Canvas.Height)
+        Ultima4AmigaAudio? amigaAudio = null) : base("ultima4-")
     {
         const int speed = 8;
         this.display = display;
@@ -30,10 +28,6 @@ internal sealed partial class Ultima4Game : ScaledGame
         Window.Title = "OpenSosaria | Ultima IV";
     }
 
-    /// <summary>What a prompt is called: Ultima IV's own words, or those it shares with Ultima III.</summary>
-    private static string Own(string name) =>
-        CommandText.GetString("ultima4-" + name) ?? CommandText.GetString("ultima3-" + name) ?? CommandText.GetString(name)!;
-
     protected override void LoadContent()
     {
         sprites = new(GraphicsDevice);
@@ -42,16 +36,11 @@ internal sealed partial class Ultima4Game : ScaledGame
 
     private protected override void Advance(GameTime gameTime)
     {
-        controls.Poll(IsActive, HandleKey, HandleAction, Click);
-        if (IsActive && !optionsOpen)
-        {
-            // A long stall is not made up for.
-            const double longestStep = 0.25;
-            RepeatHeldKey(gameTime.ElapsedGameTime.TotalSeconds);
-            host.Advance(Math.Min(gameTime.ElapsedGameTime.TotalSeconds, longestStep));
-        }
-        else
-            held = null;
+        // A long stall is not made up for.
+        const double longestStep = 0.25;
+        var seconds = gameTime.ElapsedGameTime.TotalSeconds;
+        if (PollControls(seconds))
+            host.Advance(Math.Min(seconds, longestStep));
         amigaSound?.Update();
     }
 

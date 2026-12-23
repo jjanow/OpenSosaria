@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v4.1.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.1.0) plays Akalabeth and Ultima I, II, III and IV.** Ultima V is next.
+**[OpenSosaria v4.1.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.1.0) plays Akalabeth and Ultima I, II, III and IV.** Ultima V can be played from this source and is released next.
 
 ### Start here: the launcher
 

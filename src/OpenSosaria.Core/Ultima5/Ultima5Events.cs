@@ -1,0 +1,106 @@
+namespace OpenSosaria.Core;
+
+/// <summary>What the session is waiting for.</summary>
+public enum Ultima5Wait
+{
+    /// <summary>Nothing: the session has ended.</summary>
+    None,
+    /// <summary>A key. The view moves on meanwhile (routine 266c).</summary>
+    Key,
+    /// <summary>A key, with the screen at rest (routine 1dda).</summary>
+    StillKey,
+    /// <summary>The program only looks for a key and goes on at once: the host gives one that was typed, or a tick that takes no time.</summary>
+    Look
+}
+
+/// <summary>What a waiting routine can use. It refuses other keys itself; this tells a host what to offer.</summary>
+public enum Ultima5Input { Command, Direction, Aim, Choice, YesNo, Text, Number, Member, List, AnyKey }
+
+/// <summary>The display by the program's own numbers. The Hercules is 3 and not offered.</summary>
+public enum Ultima5Adapter { Cga, Ega, Tandy }
+
+/// <summary>One thing for the host to show, play or wait for, in the order the original does it.</summary>
+public abstract record Ultima5Event;
+
+/// <summary>A character in a cell of the 40 by 25 screen. The letters' font is 0, the runes' 1.</summary>
+public sealed record Ultima5CharacterEvent(int Row, int Column, byte Code, byte Colour, byte Ground, byte Font, Ultima5Style Style) : Ultima5Event;
+
+[Flags]
+public enum Ultima5Style { Plain = 0, Underlined = 1, Centred = 2, Inverse = 4 }
+
+/// <summary>The display driver's drawing operations, by the program's own numbers. Co-ordinates are pixels of 320 by 200.</summary>
+public enum Ultima5Drawing
+{
+    /// <summary>Which page is drawn on: 0 is the one shown.</summary>
+    Page = 0x0F,
+    /// <summary>A rectangle of one page appears on the other: left, top, right, bottom, and 1 from the hidden page.</summary>
+    CopyArea = 0x18,
+    /// <summary>A whole page to the other: from, to.</summary>
+    CopyPage = 0x1B,
+    /// <summary>A rectangle moves by a number of rows, upwards when negative: left, top, right, bottom, rows.</summary>
+    Scroll = 0x27,
+    Colour = 0x2D,
+    Point = 0x30,
+    Line = 0x33,
+    /// <summary>left, row, right.</summary>
+    Row = 0x39,
+    /// <summary>column, top, bottom.</summary>
+    Column = 0x3C,
+    /// <summary>left, top, right, bottom, and 1 to turn the colours over instead of filling.</summary>
+    Area = 0x3F,
+    /// <summary>A picture's part with see-through pixels: picture, part, 1 to turn it upside down, x, y. The pictures are those of <see cref="Ultima5PictureFile"/>.</summary>
+    Sprite = 0x4B,
+    /// <summary>A picture's part: picture, part, x, y.</summary>
+    Picture = 0x4E,
+    /// <summary>One tile outside the drawing of the whole view: row and column in one word, tile.</summary>
+    Tile = 0x51,
+    /// <summary>The program lets go of its tiles. When it needs them again it loads them anew, without the changes that <see cref="Effect"/> made.</summary>
+    ReleaseTiles = 0x5A,
+    /// <summary>The flowing tiles move on, or with a carry a tile is drawn partly: height, column, row, carry.</summary>
+    Flow = 0x60,
+    /// <summary>The mirror image of what <see cref="Sprite"/> draws, with the same numbers.</summary>
+    Mirrored = 0x63,
+    /// <summary>
+    /// One pixel of a tile appears: column, row, tile, step, 1. Or a rectangle of the hidden page appears dot by dot, with a noise,
+    /// unless a key is typed: left, top, right, bottom, 0.
+    /// </summary>
+    Dissolve = 0x66,
+    /// <summary>The title's flames show their next picture: 0. Or words are burnt into the hidden page's flames: 1, picture.</summary>
+    Flames = 0x69,
+    /// <summary>0 and 1 join the ladders' tiles to those above and part them again, 2 sets the clock tile's hands to an hour and minute,
+    /// 3 changes green and red in the tiles of plants, for dungeons.</summary>
+    Effect = 0x6C,
+    /// <summary>A line of the logo turns about its middle: the line, and which of its 13 pictures.</summary>
+    Spin = 0x6F
+}
+
+/// <summary>A drawing operation and its numbers, as listed in <see cref="Ultima5Drawing"/>.</summary>
+public sealed record Ultima5DrawEvent(Ultima5Drawing Operation, params int[] Numbers) : Ultima5Event;
+
+/// <summary>
+/// The view of 11 by 11 cells drawn whole, row by row: a tile from 0 to 511, <see cref="Hidden"/> for a cell left as it was,
+/// or <see cref="Rising"/> or <see cref="RisingIndoors"/> and the height of a moongate that comes out of the ground.
+/// </summary>
+public sealed record Ultima5ViewEvent(ushort[] Cells) : Ultima5Event
+{
+    public const ushort Hidden = 0xFFFF, Rising = 0x8000, RisingIndoors = 0xC000;
+    public const int Size = 11;
+}
+
+/// <summary>The program waits for a number of the timer's ticks, 18.2 to the second.</summary>
+public sealed record Ultima5PauseEvent(int Ticks) : Ultima5Event;
+/// <summary>The program waits by counting, about a millisecond a count.</summary>
+public sealed record Ultima5CountEvent(int Count, int Shift = 1) : Ultima5Event;
+/// <summary>Random pitches from 100 to the highest, one for each step, until the length is over. The game stands still.</summary>
+public sealed record Ultima5NoiseEvent(int Highest, int Length, int Step, ushort Seed, bool IsHeard) : Ultima5Event;
+/// <summary>A tone whose pulse width sweeps: the threshold starts at a value and changes by a step each time round.</summary>
+public sealed record Ultima5SweepEvent(int Step, int Start, int Count, int Delay, int Added, bool IsHeard) : Ultima5Event;
+/// <summary>The speaker sounds at a frequency until it is silenced.</summary>
+public sealed record Ultima5ToneEvent(int Frequency) : Ultima5Event;
+public sealed record Ultima5SilenceEvent : Ultima5Event;
+
+/// <summary>What the drawing that follows shows, for a host that has pictures of its own. The original has no counterpart.</summary>
+public enum Ultima5Scene { View, Dungeon, GemMap, Entrance, Statistics, Title, Creation, Introduction, Ending }
+/// <param name="Details">Which one, where a scene has several: a place, a page or a member.</param>
+public sealed record Ultima5SceneEvent(Ultima5Scene Scene, params int[] Details) : Ultima5Event;
+

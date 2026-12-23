@@ -6,6 +6,23 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-23, Ultima V attack on a whirlpool.** Origin's 1988 DOS edition (1.16) stops with a division by zero when the party attacks a whirlpool beside it. OpenSosaria answers that there is nothing to attack. No setting.
+  [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V clouds without a direction.** In Origin's 1988 DOS edition (1.16), passing with Space when a spell of sleeping, poisonous, burning or deadly wind asks for its
+  direction hangs the program. OpenSosaria ends the spell; its mixture and magic points are used up. This rule is always active.
+- **2026-12-23, Ultima V Sceptre away from dungeons.** With no wall of force around, the DOS edition (1.16) looks for a dungeon's field even outdoors and in places, and can change unrelated parts of the
+  saved game. In OpenSosaria the Sceptre has no effect there. This rule is always active.
+- **2026-12-23, Ultima V charmed active player.** The DOS edition (1.16) keeps the active player when the charm spell turns that member against the party, and the fight can then go on for ever without asking for a
+  key. It needs a companion whose name has a j as its fifth letter. OpenSosaria ends the active player, as the original does when a foe possesses it. This rule is always active.
+- **2026-12-23, Ultima V all asleep in a dungeon.** Origin's 1988 DOS edition (1.16) lets sleepers wake at the end of a turn, but in a dungeon it never comes to one while all who live are asleep: it hangs. OpenSosaria ends
+  the turn each time, so that hunger, poison and whoever wanders there go on and somebody wakes in the end. This is always active.
+- **2026-12-23, Ultima V chest on a dungeon's first floor.** The DOS edition (1.16) stops with a division by zero when it puts gold into a chest there. OpenSosaria leaves the gold out. Always active.
+- **2026-12-23, Ultima V values from nowhere.** In five places the DOS edition (1.16) uses whatever happens to lie in memory: a number that is asked for and answered with Enter alone, the person whose hatred
+  hurts the party, who loses a hit point by looking at the sun when nobody is able to, the text of a sign that has none, and the record of a Shadowlord without a person. OpenSosaria takes 0, the person who is talked to, nobody,
+  a plain sign, and no record. At night within some steps of the edge of the world it takes cells that the original looks up far outside its table as dark. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V endless fight.** Origin's 1988 DOS edition (1.16) counts who is left only after somebody's turn. When a lone member dies in
+  a won fight by other than a blow, as by a chest's trap, nobody has a turn again and the program hangs. OpenSosaria ends the fight as lost.
+  This rule is always active.
 - **2026-12-22, Ultima IV Amiga music.** Origin's 1988 Amiga edition never tells the sound chip where in memory its instruments are,
   so its songs sound with whatever else is there, or not at all. Parts of the instruments are also overwritten on the
   disk. OpenSosaria plays the disk's own instruments and fills the lost parts from what is left. The options turn the music off.

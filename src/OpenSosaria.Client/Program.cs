@@ -119,6 +119,23 @@ internal static class Program
             }
         }
 
+        if (args is ["--preview-ultima5", var ultima5Module, var ultima5Player, ..] &&
+            !string.IsNullOrWhiteSpace(ultima5Module) && !string.IsNullOrWhiteSpace(ultima5Player) &&
+            TryReadUltima5Options(args.AsSpan(3), out var ultima5Presentation, out var ultima4Folder))
+        {
+            try
+            {
+                using var game = new Ultima5Game(Ultima5DosModule.Load(ultima5Module), ultima5Player, ultima5Presentation, ultima4Folder);
+                game.Run();
+                return 0;
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Ultima V preview failed. {exception.Message}");
+                return 1;
+            }
+        }
+
         if (args is ["--preview-title", _, ..] &&
             (args.Length == 2 || args is [_, _, "--character-rom", var romPath] && !string.IsNullOrWhiteSpace(romPath)) &&
             !string.IsNullOrWhiteSpace(args[1]))
@@ -214,7 +231,9 @@ internal static class Program
             "[--dos-presentation | --pc98-presentation] [--pc98-font <file>] | " +
             "--preview-ultima3 <module-directory> <player-directory> [--dos-presentation | --amiga-presentation] | " +
             "--preview-ultima4 <module-directory> <player-directory> " +
-            "[--dos-presentation | --cga-presentation | --tandy-presentation | --amiga-presentation]]");
+            "[--dos-presentation | --cga-presentation | --tandy-presentation | --amiga-presentation] | " +
+            "--preview-ultima5 <module-directory> <player-directory> [--ultima4 <player-directory>] " +
+            "[--dos-presentation | --cga-presentation | --tandy-presentation]]");
         return 2;
     }
 
@@ -227,6 +246,18 @@ internal static class Program
             _ => Ultima3PresentationChoice.Automatic
         };
         return options.IsEmpty || options.Length == 1 && presentation != Ultima3PresentationChoice.Automatic;
+    }
+
+    /// <param name="ultima4Folder">Where the Avatar of Ultima IV is saved, for the transfer.</param>
+    internal static bool TryReadUltima5Options(ReadOnlySpan<string> options, out Ultima5PresentationChoice presentation, out string? ultima4Folder)
+    {
+        ultima4Folder = null;
+        if (options is ["--ultima4", var folder, ..] && !string.IsNullOrWhiteSpace(folder))
+        {
+            ultima4Folder = folder;
+            options = options[2..];
+        }
+        return Ultima5Display.TryRead(options, out presentation);
     }
 
     internal static bool TryReadUltima2Options(ReadOnlySpan<string> options,

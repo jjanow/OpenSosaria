@@ -27,7 +27,7 @@ internal sealed record GameEntry(string Id, string Command, int SaveFolders, IRe
 internal static class GameCatalog
 {
     internal const string Akalabeth = GameImports.Akalabeth, Ultima1 = GameImports.Ultima1, Ultima2 = GameImports.Ultima2,
-        Ultima3 = GameImports.Ultima3, Ultima4 = GameImports.Ultima4;
+        Ultima3 = GameImports.Ultima3, Ultima4 = GameImports.Ultima4, Ultima5 = GameImports.Ultima5;
     internal const string On = "on", Off = "off", Automatic = "automatic";
     internal const string Art = "art", SaveFolder = "save-folder";
     internal const string MusicOff = "music-off", ManualStrength = "manual-strength", DifficultyScaling = "difficulty-scaling",
@@ -49,7 +49,8 @@ internal static class GameCatalog
         new(Ultima4, "--preview-ultima4", Folders,
             [Usual, Dos, new("cga", "dos-cga", "--cga-presentation"), new("tandy", null, "--tandy-presentation"),
                 new("amiga", Ultima4AmigaPresentation.PackId, "--amiga-presentation")],
-            [new(MusicOff, Switch, Ultima4AmigaPresentation.PackId)])
+            [new(MusicOff, Switch, Ultima4AmigaPresentation.PackId)]),
+        new(Ultima5, "--preview-ultima5", Folders, [Usual, Dos, new("cga", "dos-cga", "--cga-presentation"), new("tandy", null, "--tandy-presentation")], [])
     ];
 
     internal static GameEntry Find(string id) => All.First(game => game.Id == id);
@@ -83,6 +84,8 @@ internal static class GameCatalog
             Directory.CreateDirectory(player);
             arguments.Add(player);
         }
+        if (game.Id == Ultima5)
+            arguments.AddRange(["--ultima4", library.PlayerFolder(Ultima4, settings)]);
         var packs = Packs(module);
         var art = ArtFor(game, packs).FirstOrDefault(choice => choice.Name == chosen.Options.GetValueOrDefault(Art));
         if (art?.Argument is { } argument)
