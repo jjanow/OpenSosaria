@@ -158,6 +158,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-24, Ultima V fights with FM Towns graphics.** Arrows, stones, axes and clouds of magic were drawn with hairlines and dots of a single pixel, and the sight blinked and let the one aimed at show through. They now have
+  the original's thicker pens, and the sight stays in view. A summoned creature is there at once instead of dot by dot, and a tremor moves the whole view instead of stripes. In the show under the title, figures appear by pairs
+  of pixels as in the original. The DOS graphics are as they were. [Details](re/ultima5/fmtowns-screen.md#fights)
 - **2026-12-24, Ultima V transfer with FM Towns graphics.** From the change of the experience on, each message of the transfer from Ultima IV stood among letters of the one before ("TExperience has been converted").
   The line is now emptied first, as in both originals. Always active. [Details](re/ultima5/fmtowns-screen.md)
 - **2026-12-24, launcher, Ultima IV and V in two folders.** With the files of the Program and the Player disk in a folder each, the launcher said that the game cannot be used and named an option of the command line. Now it finds

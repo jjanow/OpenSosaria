@@ -58,6 +58,18 @@ public sealed class Ultima5TownsDisplayTests
     }
 
     [Fact]
+    public void A_pen_of_two_pixels_draws_squares_and_one_of_three_crosses()
+    {
+        var screen = new Ultima5TownsScreen(Art());
+        screen.Line(10, 10, 12, 10, 15, Ultima5TownsScreen.Pen.Square);
+        Assert.Equal((0, 15, 15, 0), (At(screen, 9, 10), At(screen, 13, 10), At(screen, 13, 11), At(screen, 10, 12)));
+        screen.Line(30, 10, 30, 10, 15, Ultima5TownsScreen.Pen.Cross);
+        Assert.Equal((15, 15, 0), (At(screen, 29, 10), At(screen, 30, 11), At(screen, 31, 11)));
+        screen.Line(50, 10, 50, 10, 15);
+        Assert.Equal((15, 0), (At(screen, 50, 10), At(screen, 51, 10)));
+    }
+
+    [Fact]
     public void A_picture_can_be_drawn_with_the_pixels_of_each_pair_exchanged()
     {
         var screen = new Ultima5TownsScreen(Art());

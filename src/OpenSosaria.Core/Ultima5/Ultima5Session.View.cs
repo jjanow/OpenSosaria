@@ -577,12 +577,15 @@ public sealed partial class Ultima5Session
         if (!State.IsInFight)
             return;
         State.FrameBlinks = (byte)(State.FrameBlinks == 0 ? 1 : 0);
-        if (State.FrameBlinks == 0 || State.Acting == None || IsHostile(State.Acting))
-            return;
-        var actor = Actor(State.Acting);
-        DrawActorFrame(actor.X * CellPixels + 8, actor.Y * CellPixels + 8);
+        if (State.FrameBlinks != 0 && State.Acting != None && !IsHostile(State.Acting))
+        {
+            var actor = Actor(State.Acting);
+            DrawActorFrame(actor.X * CellPixels + 8, actor.Y * CellPixels + 8);
+            if (State.Aims != 0)
+                DrawAim(State.AimX * CellPixels, State.AimY * CellPixels);
+        }
         if (State.Aims != 0)
-            DrawAim(State.AimX * CellPixels, State.AimY * CellPixels);
+            Report(new Ultima5SightEvent(State.AimX, State.AimY));
     }
 
     private void DrawActorFrame(int x, int y)

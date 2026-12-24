@@ -30,7 +30,9 @@ public sealed partial class Ultima5Session
             LocatePixel(x, y);
             if (State.StepX == -1)
                 break;
+            Report(new Ultima5FlightEvent(true));
             DrawMissile(missile, turn, at);
+            Report(new Ultima5FlightEvent(false));
             Count(shown);
             var left = x & 0xF8;
             CopyArea(1, left - 8, y - 8, left + 15, y + 15);

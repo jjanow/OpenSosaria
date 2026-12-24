@@ -93,6 +93,9 @@ internal sealed class Ultima5TownsScreen(Ultima5TownsArt art)
 
     // Points, lines and areas
 
+    /// <summary>The machine's pens of one, two and three pixels.</summary>
+    internal enum Pen { Fine, Square, Cross }
+
     internal void Set(int x, int y, byte colour)
     {
         if (x is >= 0 and < Width && y is >= 0 and < Height)
@@ -112,11 +115,28 @@ internal sealed class Ultima5TownsScreen(Ultima5TownsArt art)
                 pages[Page][y * Width + x] ^= colour;
     }
 
-    internal void Line(int fromX, int fromY, int toX, int toY, byte colour)
+    internal void Line(int fromX, int fromY, int toX, int toY, byte colour, Pen pen = Pen.Fine)
     {
         var steps = Math.Max(Math.Abs(toX - fromX), Math.Abs(toY - fromY));
         for (var i = 0; i <= steps; i++)
-            Set(Along(fromX, toX, i), Along(fromY, toY, i), colour);
+        {
+            int x = Along(fromX, toX, i), y = Along(fromY, toY, i);
+            Set(x, y, colour);
+            switch (pen)
+            {
+                case Pen.Square:
+                    Set(x + 1, y, colour);
+                    Set(x, y + 1, colour);
+                    Set(x + 1, y + 1, colour);
+                    break;
+                case Pen.Cross:
+                    Set(x - 1, y, colour);
+                    Set(x + 1, y, colour);
+                    Set(x, y - 1, colour);
+                    Set(x, y + 1, colour);
+                    break;
+            }
+        }
 
         // The middle between two pixels goes to the farther one.
         int Along(int from, int to, int step) => steps == 0 ? from : from + Math.Sign(to - from) * ((2 * Math.Abs(to - from) * step + steps) / (2 * steps));
@@ -211,14 +231,13 @@ internal sealed class Ultima5TownsScreen(Ultima5TownsArt art)
             pixels.Slice(y * TileSize, TileSize).CopyTo(pages[Page].AsSpan((top + y) * Width + left));
     }
 
-    internal void ShowPairOfTile(int number, int left, int top, int x, int y)
+    internal const int PairsInTile = TilePixels / 2;
+
+    /// <summary>Two neighbours of a tile's pixels.</summary>
+    internal void ShowPairOfTile(int number, int left, int top, int pair)
     {
-        var tile = Tile(number);
-        for (var i = 0; i < 4; i++)
-        {
-            int column = x * 2 + i % 2, row = y * 2 + i / 2;
-            pages[0][(top + row) * Width + left + column] = tile[row * TileSize + column];
-        }
+        var (row, column) = Math.DivRem(pair * 2, TileSize);
+        Tile(number).Slice(pair * 2, 2).CopyTo(pages[0].AsSpan((top + row) * Width + left + column));
     }
 
     private Span<byte> Tile(int number) => tiles.AsSpan(number * TilePixels, TilePixels);

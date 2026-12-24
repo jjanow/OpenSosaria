@@ -414,6 +414,7 @@ public sealed partial class Ultima5Session
     /// <summary>The view trembles and breaks up (routine 3072).</summary>
     internal void ShakeView()
     {
+        // The FM Towns display knows the tremor by its two rows, which no other scroll has.
         const int times = 8, left = 8, right = 0xB7, first = 8, end = 0xB4, stripe = 4, between = 3, rows = 2;
         CopyPage(0, 1);
         SelectPage(1);

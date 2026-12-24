@@ -193,6 +193,66 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
         Assert.All(pixels, pixel => Assert.Equal(black, pixel));
     }
 
+    /// <summary>The sight covers what lies between its lines, what flies has a pen of two pixels, and a tile appears at once.</summary>
+    [Fact]
+    public void Fights_have_the_sight_the_flights_and_the_arrivals_of_the_original()
+    {
+        if (Start() is not var (_, _, display))
+            return;
+        const uint black = 0xFF000000, white = 0xFFFFFFFF;
+        const int left = 16, top = 80, tile = 32, stones = 0x4F;
+        var pixels = new uint[display.Width * display.Height];
+        uint At(int x, int y) => pixels[(top + y) * display.Width + left + x];
+        void Draw(Ultima5Drawing drawing, params int[] numbers) => display.Show(new Ultima5DrawEvent(drawing, numbers));
+        display.Show(new Ultima5SceneEvent(Ultima5Scene.Frame, 1));
+        display.Show(new Ultima5ViewEvent([.. Enumerable.Repeat((ushort)stones, Ultima5ViewEvent.Size * Ultima5ViewEvent.Size)]));
+        display.Paint(pixels);
+        var (before, beside) = (At(3 * tile + 14, 5 * tile + 6), At(4 * tile + 14, 5 * tile + 6));
+        Assert.Equal(before, beside);
+        display.Show(new Ultima5SightEvent(3, 5));
+        display.Paint(pixels);
+        Assert.Equal((black, black, white), (At(3 * tile + 14, 5 * tile + 6), At(3 * tile + 15, 5 * tile + 15), At(3 * tile + 4, 5 * tile + 12)));
+        Assert.Equal(beside, At(4 * tile + 14, 5 * tile + 6));
+
+        display.Show(new Ultima5FlightEvent(true));
+        Draw(Ultima5Drawing.Colour, 15);
+        Draw(Ultima5Drawing.Point, 8 + 16 * 7, 8 + 16 * 7);
+        display.Show(new Ultima5FlightEvent(false));
+        display.Paint(pixels);
+        Assert.Equal((white, white), (At(7 * tile, 7 * tile), At(7 * tile + 1, 7 * tile + 1)));
+
+        Draw(Ultima5Drawing.Tile, 1 << 8 | 1, 0x1D8);
+        Draw(Ultima5Drawing.Dissolve, 2, 1, 0x1D8, 0, 1);
+        display.Paint(pixels);
+        for (var i = 0; i < tile * tile; i++)
+            Assert.Equal(At(tile + i % tile, tile + i / tile), At(2 * tile + i % tile, tile + i / tile));
+    }
+
+    /// <summary>When the view trembles it moves up by three pixels and down again, and what comes in is black.</summary>
+    [Fact]
+    public void The_trembling_view_moves_whole()
+    {
+        if (Start() is not var (_, _, display))
+            return;
+        const int left = 16, top = 80, side = 352, rows = 3, stones = 0x4F;
+        display.Show(new Ultima5SceneEvent(Ultima5Scene.Frame, 1));
+        display.Show(new Ultima5ViewEvent([.. Enumerable.Repeat((ushort)stones, Ultima5ViewEvent.Size * Ultima5ViewEvent.Size)]));
+        uint[] before = new uint[display.Width * display.Height], after = new uint[before.Length];
+        display.Paint(before);
+        for (var y = 8; y < 0xB4; y += 3)
+            display.Show(new Ultima5DrawEvent(Ultima5Drawing.Scroll, 8, y, 0xB7, y + 4, -2));
+        display.Paint(after);
+        for (var y = top; y < top + side; y++)
+            for (var x = left; x < left + side; x++)
+                Assert.Equal(y < top + side - rows ? before[(y + rows) * display.Width + x] : 0xFF000000, after[y * display.Width + x]);
+        for (var y = 0xB3; y >= 8; y -= 3)
+            display.Show(new Ultima5DrawEvent(Ultima5Drawing.Scroll, 8, y, 0xB7, y + 4, 2));
+        display.Paint(after);
+        for (var y = top; y < top + side; y++)
+            for (var x = left; x < left + side; x++)
+                Assert.Equal(y >= top + rows ? before[y * display.Width + x] : 0xFF000000, after[y * display.Width + x]);
+    }
+
     /// <summary>A pack without its pictures leaves the DOS edition's, and one without its sound leaves the speaker.</summary>
     [Theory]
     [InlineData("image/")]

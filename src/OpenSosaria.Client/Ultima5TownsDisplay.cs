@@ -41,6 +41,7 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
     private Ultima5TownsScreen screen;
     private Mode mode;
     private byte colour;
+    private Ultima5TownsScreen.Pen pen;
     private int flame, cursor;
     private bool drawsFrame, isInDungeon, dungeonTitle, asksSex;
     /// <summary>What the session's next turning of the page shows, and what a key shows before the session gets one.</summary>
@@ -127,6 +128,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
                     case Ultima5CharacterEvent character: Write(character); break;
                     case Ultima5ViewEvent view: ShowView(view); break;
                     case Ultima5DrawEvent drawing: Draw(drawing); break;
+                    case Ultima5FlightEvent flight: pen = flight.Begins ? Ultima5TownsScreen.Pen.Square : Ultima5TownsScreen.Pen.Fine; break;
+                    case Ultima5SightEvent sight: DrawSight(sight.X, sight.Y); break;
                 }
                 break;
         }
@@ -425,6 +428,7 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
             case Ultima5Drawing.CopyArea when mode == Mode.Title: screen.CopyArea(n[4], 0, LogoTop, Width - 1, LogoTop + LogoRows - 1); break;
             // The corridor stands a pixel of the DOS edition lower.
             case Ultima5Drawing.CopyArea: screen.CopyArea(n[4], n[0] * Scale, Y(n[1]), n[2] * Scale + 1, Y(n[3]) + (isInDungeon ? 3 : 1)); break;
+            case Ultima5Drawing.Scroll when Math.Abs((short)n[4]) == ShakenRows: ShakeView(n[1], (short)n[4] < 0); break;
             case Ultima5Drawing.Scroll: screen.Scroll(n[0] * Scale, Y(n[1]), n[2] * Scale + 1, Math.Min(Y(n[3]) + 1, Height - 1), (short)n[4] * Scale); break;
             case Ultima5Drawing.Point when mode == Mode.Opening: DrawPen(n[0], n[1]); break;
             case Ultima5Drawing.Point: Line(n[0], n[1], n[0], n[1]); break;
@@ -515,7 +519,49 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
             case Mode.Name or Mode.Opening or Mode.Certificate:
                 return;
         }
-        screen.Line(fromX * Scale, Y(fromY), toX * Scale, Y(toY), colour);
+        screen.Line(fromX * Scale, Y(fromY), toX * Scale, Y(toY), colour, pen);
+    }
+
+    /// <summary>
+    /// The four corners of the sight (29ac0), at every drawing and not only at every second. The lines are the DOS edition's in their order, but the pen is a
+    /// cross of five pixels, so that the black ones also cover what lies between the white.
+    /// </summary>
+    private void DrawSight(int column, int row)
+    {
+        int left = column * Ultima5Screen.TileSize, top = row * Ultima5Screen.TileSize;
+        for (var i = 0; i < 2; i++)
+            for (var j = 0; j < 2; j++)
+            {
+                int cornerX = left + 10 + j * 11, cornerY = top + 10 + i * 11, whiteX = left + 14 + j * 3, whiteY = top + 14 + i * 3,
+                    blackX = left + 13 + j * 5, blackY = top + 13 + i * 5;
+                Stroke(cornerX, whiteY, whiteX, whiteY, White);
+                Stroke(whiteX, whiteY, whiteX, cornerY, White);
+                Stroke(cornerX, blackY, blackX, blackY, Black);
+                Stroke(blackX, blackY, blackX, cornerY, Black);
+                Stroke(cornerX, top + 15 + i, whiteX, top + 15 + i, Black);
+                Stroke(left + 15 + j, whiteY, left + 15 + j, cornerY, Black);
+            }
+
+        void Stroke(int fromX, int fromY, int toX, int toY, byte ink) =>
+            screen.Line(fromX * Scale, Y(fromY), toX * Scale, Y(toY), ink, Ultima5TownsScreen.Pen.Cross);
+    }
+
+    private const int ShakenRows = 2;
+
+    /// <summary>
+    /// The view trembles (2ac08): where the DOS edition moves its stripes one after the other, the whole view goes up at once by three pixels, then down.
+    /// The other page gets the same, so that the stripes that the DOS edition brings back change nothing.
+    /// </summary>
+    private void ShakeView(int stripe, bool goesUp)
+    {
+        const int rows = 3, right = 369, bottom = 431, firstUp = 8, firstDown = 0xB3;
+        if (stripe != (goesUp ? firstUp : firstDown))
+            return;
+        var page = screen.Page;
+        screen.Page = 0;
+        screen.Scroll(ViewLeft, ViewTop, right, bottom, goesUp ? -rows : rows);
+        screen.Page = page;
+        screen.CopyArea(0, ViewLeft, ViewTop, right, bottom);
     }
 
     private const int PartyLeft = 382, PartyRight = 625;
@@ -639,20 +685,30 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         screen.Fill(left, top + edge, right, top + Letter - 1 - edge, Blue);
     }
 
-    /// <summary>One of the 256 dots in which the DOS edition lets a tile appear, here a square of four.</summary>
+    /// <summary>
+    /// A tile appears in the 256 steps of the DOS edition. In the view it is there at once (25de4). In the show (25e18) pairs of pixels come in any order, a row
+    /// higher than the tile will stand, so that its first row stays behind over the picture. That row also outlasts the figure: of several that go one after the
+    /// other the program lets only the last dissolve.
+    /// </summary>
     private void RevealTile(int column, int row, int tile, int step, bool isInShow)
     {
-        const int taps = 0xB8, side = Ultima5Screen.TileSize;
-        if (step == 1)
-            tileStep = 1;
-        var dot = step == 0 ? 0 : tileStep;
-        if (step != 0)
-            tileStep = tileStep >> 1 ^ ((tileStep & 1) != 0 ? taps : 0);
+        const int pairsInStep = Ultima5TownsScreen.PairsInTile / 256, pairsInRow = Ultima5TownsScreen.TileSize / 2, figures = 0x100;
         var (left, top) = PlaceOf(column, row, isInShow);
-        screen.ShowPairOfTile(tile, left, top, dot / side, dot % side);
+        if (!isInShow)
+        {
+            if (step == 0)
+                screen.DrawTile(tile, left, top);
+            return;
+        }
+        if (step == 0)
+            random.Shuffle(pairs);
+        var isGoing = tile < figures;
+        for (var i = 0; i < pairsInStep; i++)
+            if (pairs[step * pairsInStep + i] is var pair && (!isGoing || pair >= pairsInRow))
+                screen.ShowPairOfTile(tile, left, top - 1, pair);
     }
 
-    private int tileStep = 1;
+    private readonly int[] pairs = [.. Enumerable.Range(0, Ultima5TownsScreen.PairsInTile)];
 
     /// <summary>A dot of the title's logo is a square of four, too.</summary>
     public void Reveal(int left, int top, int width, int dot)

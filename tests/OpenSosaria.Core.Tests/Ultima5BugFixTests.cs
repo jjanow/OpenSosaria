@@ -519,4 +519,22 @@ public class Ultima5BugFixTests
         }
         Assert.Fail("No trolls came.");
     }
+
+    /// <summary>The DOS edition's sight blinks. An edition whose sight does not is told at every turn of the view.</summary>
+    [Fact]
+    public void The_sight_is_told_at_every_turn_and_drawn_at_every_second()
+    {
+        var session = Begin(asProgram: false, 0xFF);
+        Place(session, 0, Ultima5ActorFlags.Member, 0);
+        // In stopped time nothing needs the tables of what moves.
+        (session.State.Acting, session.State.ViewShown, session.State.Aura) = (0, 1, (byte)'T');
+        (session.State.Aims, session.State.AimX, session.State.AimY) = (1, 7, 5);
+        session.TakeEvents();
+        var turns = Enumerable.Range(0, 4).Select(_ => { session.Redraw(); return session.TakeEvents().ToArray(); }).ToArray();
+        Assert.All(turns, turn => Assert.Equal(new(7, 5), Assert.Single(turn.OfType<Ultima5SightEvent>())));
+        Assert.Equal(2, turns.Count(turn => turn.OfType<Ultima5DrawEvent>().Any(drawing => drawing.Operation == Ultima5Drawing.Row)));
+        session.State.Aims = 0;
+        session.Redraw();
+        Assert.Empty(session.TakeEvents().OfType<Ultima5SightEvent>());
+    }
 }

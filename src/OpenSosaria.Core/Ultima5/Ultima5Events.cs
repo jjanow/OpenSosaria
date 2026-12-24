@@ -91,6 +91,15 @@ public sealed record Ultima5ViewEvent(ushort[] Cells) : Ultima5Event
     public const int Size = 11;
 }
 
+/// <summary>
+/// The sight stands on a cell of the view: at every drawing of a fight while one aims. The DOS edition draws it with lines, and only every
+/// second time; an edition that keeps it in sight goes by this.
+/// </summary>
+public sealed record Ultima5SightEvent(int X, int Y) : Ultima5Event;
+
+/// <summary>What flies is drawn from here on, or was. An edition may use a thicker pen for it.</summary>
+public sealed record Ultima5FlightEvent(bool Begins) : Ultima5Event;
+
 /// <summary>The program waits for a number of the timer's ticks, 18.2 to the second.</summary>
 public sealed record Ultima5PauseEvent(int Ticks) : Ultima5Event;
 /// <summary>The program waits by counting, about a millisecond a count.</summary>
