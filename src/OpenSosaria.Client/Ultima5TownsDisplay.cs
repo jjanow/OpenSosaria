@@ -531,7 +531,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         switch (mode)
         {
             case Mode.Opening: return;
-            case Mode.Transfer: FillInTransfer(left, top); return;
+            // Black empties a window before its next text. Only the frames in colour have places of their own.
+            case Mode.Transfer when colour != Black: FillInTransfer(left, top); return;
             case Mode.Title or Mode.Name: FillInTitle(left, top, right); return;
             case Mode.Game when colour == DosBlue && !IsInView(left, top):
                 FillFrame(left, top, right, bottom);

@@ -174,6 +174,25 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
         Assert.Equal((blue, white, white, black, black), (At(349, 79), At(350, 79), At(383, 79), At(384, 79), At(360, 80)));
     }
 
+    /// <summary>What the transfer tells next does not stand among the letters of what it told before.</summary>
+    [Fact]
+    public void The_transfers_messages_are_cleared()
+    {
+        if (Start() is not var (_, _, display))
+            return;
+        const uint black = 0xFF000000;
+        const int column = 5, row = 21;
+        display.Show(new Ultima5SceneEvent(Ultima5Scene.Title, 3));
+        display.Show(new Ultima5CharacterEvent(row, column, (byte)'T', 15, 0, 0, Ultima5Style.Plain));
+        var pixels = new uint[display.Width * display.Height];
+        display.Paint(pixels);
+        Assert.Contains(pixels, pixel => pixel != black);
+        display.Show(new Ultima5DrawEvent(Ultima5Drawing.Colour, 0));
+        display.Show(new Ultima5DrawEvent(Ultima5Drawing.Area, 24, 168, 303, 175, 0));
+        display.Paint(pixels);
+        Assert.All(pixels, pixel => Assert.Equal(black, pixel));
+    }
+
     /// <summary>A pack without its pictures leaves the DOS edition's, and one without its sound leaves the speaker.</summary>
     [Theory]
     [InlineData("image/")]
