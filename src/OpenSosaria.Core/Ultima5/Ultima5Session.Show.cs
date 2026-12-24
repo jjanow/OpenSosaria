@@ -26,6 +26,7 @@ public sealed partial class Ultima5Session
 
     internal async Task RunShow()
     {
+        (goingSteps, going) = (0, null);
         (showLeft, showRight, showRests) = (9, 9, false);
         ClearMenuTitle(199);
         if (State.Location != HoldsShow)
@@ -85,6 +86,11 @@ public sealed partial class Ultima5Session
                 case ShowStep.Appear or ShowStep.Vanish:
                     figure = NextFigure();
                     var tile = figure.Tile;
+                    if (HasTownsLayout)
+                    {
+                        going = (figure.X, figure.Y, (ShowStep)step == ShowStep.Appear ? ObjectTiles | tile : Ground(figure.X, figure.Y));
+                        break;
+                    }
                     figure.Tile = figure.Shown = Appearing;
                     isOver = await DissolveInShow(figure, (ShowStep)step == ShowStep.Appear ? ObjectTiles | tile : Ground(figure.X, figure.Y));
                     if (!isOver)
@@ -103,7 +109,8 @@ public sealed partial class Ultima5Session
                         break;
                     position++;
                     figure = NextFigure();
-                    DrawTile(figure.Y + ShowTop, figure.X, 0);
+                    // The FM Towns edition places it by the game's view (253d4), so it flashes a cell above the figure.
+                    DrawTile(figure.Y + ShowTop - (HasTownsLayout ? 1 : 0), figure.X, 0);
                     Noise(4000, 1200, 1);
                     isOver = await PlayShow(3);
                     break;
@@ -164,6 +171,7 @@ public sealed partial class Ultima5Session
         do
         {
             Animate();
+            DissolveMeanwhile();
             MoveFlames();
             for (var i = 0; i < Ultima5Object.Count; i++)
                 if (State.Object(i) is { Tile: not 0 } figure)
@@ -173,7 +181,7 @@ public sealed partial class Ultima5Session
                 }
             for (var column = showLeft; column <= showRight; column++)
                 for (var row = 0; row < ShowRows; row++)
-                    if (State.Cells[row * Ultima5State.MapSide + column] is not LeftAlone and var tile)
+                    if (State.Cells[row * Ultima5State.MapSide + column] is not LeftAlone and var tile && !(going is var (x, y, _) && (x, y) == (column, row)))
                         ShowCell(row, column, tile);
             if (showLeft != 0 && showRests)
                 (showLeft, showRight) = (showLeft - 1, showRight + 1);
@@ -219,6 +227,26 @@ public sealed partial class Ultima5Session
                 return true;
         }
         return false;
+    }
+
+    /// <summary>The figure that comes or goes while the script runs on, and how many of its 256 steps are shown (25e18). Only the FM Towns layout uses it.</summary>
+    private (int X, int Y, int Tile)? going;
+    private int goingSteps;
+
+    /// <summary>
+    /// A quarter of the figure at each turn (25e4c). When another one follows before it is done, that one goes on with the steps reached, and the
+    /// former is there, or gone, at once.
+    /// </summary>
+    private void DissolveMeanwhile()
+    {
+        const int steps = 0x100, inTurn = steps / 4;
+        if (going is not var (x, y, tile))
+            return;
+        goingSteps += inTurn;
+        for (var step = 0; step < goingSteps; step++)
+            Draw(Ultima5Drawing.Dissolve, x, y + ShowTop, tile, step, 1);
+        if (goingSteps == steps)
+            (goingSteps, going) = (0, null);
     }
 
     /// <summary>A bolt of five pieces crosses the scene.</summary>

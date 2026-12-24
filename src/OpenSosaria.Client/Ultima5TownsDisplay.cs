@@ -53,6 +53,7 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
     internal Ultima5TownsDisplay(Ultima5DosModule module, Ultima5TownsArt art, Func<string, Ultima5TownsPicture> load, byte[]? machineLetters = null, Random? random = null)
     {
         (this.art, this.load, this.machineLetters, this.random) = (art, load, machineLetters, random ?? new Random());
+        this.random.Shuffle(pairs);
         dos = new(module, Ultima5PresentationChoice.Dos);
         screen = new(art);
     }
@@ -61,15 +62,33 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
     public int Height => Ultima5TownsScreen.Height;
     public int RowsAbove => TextTop;
     public Ultima5Adapter Adapter => Ultima5Adapter.Ega;
+    public Ultima5Layout Layout => Ultima5Layout.FmTowns;
     public Ultima5Picture Picture(Ultima5PictureFile name, int part) => dos.Picture(name, part);
     public void Paint(Span<uint> pixels) => screen.Paint(pixels);
     internal Ultima5TownsScreen Screen => screen;
-    public void Advance(double seconds) { }
+
+    /// <summary>
+    /// The cursor behind the text of the ending's pages turns as fast as the program's loop runs (27814), so every picture of the screen shows another
+    /// one of its three.
+    /// </summary>
+    public void Advance(double seconds)
+    {
+        const double turn = 0.915e-3;
+        if (mode != Mode.Page || pageText is null)
+            return;
+        cursorTime += seconds;
+        pageText.ShowCursor(FirstTownsCursor + (int)(cursorTime / turn % TownsCursorFrames));
+    }
+
+    private const int FirstTownsCursor = 128, TownsCursorFrames = 3;
+    private Ultima5TownsConsole? pageText;
+    private double cursorTime;
 
     public void Reset()
     {
         screen = new(art);
         (mode, colour, drawsFrame, isInDungeon, nextPage) = (Mode.Plain, 0, false, false, null);
+        pageText = null;
         ownPages.Clear();
     }
 
@@ -87,7 +106,9 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         Mode.Page or Mode.Acknowledgements => value is Ultima5DrawEvent or Ultima5CharacterEvent or Ultima5PauseEvent or Ultima5WorkEvent,
         // There is no logo that turns, and words are not burnt into the flames.
         Mode.Opening => value is Ultima5DrawEvent { Operation: Ultima5Drawing.Spin },
-        Mode.Title => value is Ultima5DrawEvent { Operation: Ultima5Drawing.Flames, Numbers: [not 0, ..] },
+        Mode.Title => value is Ultima5DrawEvent { Operation: Ultima5Drawing.Flames, Numbers: [not 0, ..] } or
+            // A figure of the show goes in the time of the turns that it takes.
+            Ultima5DrawEvent { Operation: Ultima5Drawing.Dissolve, Numbers: [_, _, _, _, not 0] },
         Mode.Game => value is Ultima5DrawEvent { Operation: Ultima5Drawing.Dissolve, Numbers: [_, _, _, _, 0] },
         _ => false
     };
@@ -201,6 +222,7 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         screen.Page = 0;
         screen.Clear(0);
         screen.ClearPicture();
+        pageText = null;
     }
 
     // The title
@@ -317,7 +339,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         if (page == dream)
             screen.Draw(Picture("DREAM"), 350, 0);
         // The last two begin two lines higher and have two more.
-        new Ultima5TownsConsole(screen, 0, 0, 39, page < firstHigh ? 24 : 26, page < firstHigh ? 0 : 2).Print(art.EndingPages[page]);
+        pageText = new(screen, 0, 0, 39, page < firstHigh ? 24 : 26, page < firstHigh ? 0 : 2);
+        pageText.Print(art.EndingPages[page]);
     }
 
     // Letters
@@ -329,9 +352,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         if (!isRune && code is >= FirstCursor and < FirstCursor + CursorFrames)
         {
             // Three pictures, where the DOS edition has four.
-            const int first = 128, frames = 3;
-            code = first + cursor;
-            cursor = (cursor + 1) % frames;
+            code = FirstTownsCursor + cursor;
+            cursor = (cursor + 1) % TownsCursorFrames;
         }
         switch (mode)
         {
@@ -687,12 +709,11 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
 
     /// <summary>
     /// A tile appears in the 256 steps of the DOS edition. In the view it is there at once (25de4). In the show (25e18) pairs of pixels come in any order, a row
-    /// higher than the tile will stand, so that its first row stays behind over the picture. That row also outlasts the figure: of several that go one after the
-    /// other the program lets only the last dissolve.
+    /// higher than the tile will stand, so that its first row stays behind over the picture, until ground that goes the same way covers it.
     /// </summary>
     private void RevealTile(int column, int row, int tile, int step, bool isInShow)
     {
-        const int pairsInStep = Ultima5TownsScreen.PairsInTile / 256, pairsInRow = Ultima5TownsScreen.TileSize / 2, figures = 0x100;
+        const int pairsInStep = Ultima5TownsScreen.PairsInTile / 256, steps = 0x100;
         var (left, top) = PlaceOf(column, row, isInShow);
         if (!isInShow)
         {
@@ -700,12 +721,11 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
                 screen.DrawTile(tile, left, top);
             return;
         }
-        if (step == 0)
-            random.Shuffle(pairs);
-        var isGoing = tile < figures;
         for (var i = 0; i < pairsInStep; i++)
-            if (pairs[step * pairsInStep + i] is var pair && (!isGoing || pair >= pairsInRow))
-                screen.ShowPairOfTile(tile, left, top - 1, pair);
+            screen.ShowPairOfTile(tile, left, top - 1, pairs[step * pairsInStep + i]);
+        // The next one comes in another order, but one that follows earlier goes on with this.
+        if (step == steps - 1)
+            random.Shuffle(pairs);
     }
 
     private readonly int[] pairs = [.. Enumerable.Range(0, Ultima5TownsScreen.PairsInTile)];

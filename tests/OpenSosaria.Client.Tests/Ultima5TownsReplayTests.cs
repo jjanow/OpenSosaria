@@ -154,6 +154,179 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
         Save(display, "transfer");
     }
 
+    private static Ultima5Session? Session(Ultima5Layout layout, byte[]? party = null)
+    {
+        if (Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE") is not { } directory)
+            return null;
+        var module = Ultima5DosModule.Load(directory);
+        var files = new Ultima5HostTests.Files(module);
+        if (party is not null)
+            files.Written["PARTY.SAV"] = party;
+        var session = module.CreateSession(files, 1, layout: layout);
+        files.Read("INIT.GAM").AsSpan(0, Ultima5State.SaveLength).CopyTo(session.State.Save);
+        "Thomas\0"u8.CopyTo(session.State.Save.AsSpan(2));
+        return session;
+    }
+
+    /// <summary>Runs a routine with these keys and gives the lines it wrote before each, as "row:column:text", and whether a cursor turned.</summary>
+    private static List<(string[] Lines, bool HasCursor)> Lines(Ultima5Session session, Func<Task> routine, string keys)
+    {
+        List<(string[], bool)> pages = [];
+        session.Start(routine);
+        foreach (var key in keys + "\0")
+        {
+            if (session.Waiting != Ultima5Wait.None)
+                session.Tick();
+            var letters = session.TakeEvents().OfType<Ultima5CharacterEvent>().ToArray();
+            List<string> lines = [];
+            (int Row, int Column) next = (-1, -1);
+            foreach (var letter in letters.Where(letter => letter.Code >= ' '))
+            {
+                if ((letter.Row, letter.Column) != next)
+                    lines.Add($"{letter.Row}:{letter.Column}:");
+                lines[^1] += (char)letter.Code;
+                next = (letter.Row, letter.Column + 1);
+            }
+            pages.Add(([.. lines], letters.Any(letter => letter.Code < ' ')));
+            if (key != 0)
+                session.Press(key);
+        }
+        return pages;
+    }
+
+    /// <summary>The program counts a line's end as letters of it when it centres.</summary>
+    [Theory]
+    [InlineData(Ultima5Layout.FmTowns, "2:11:the Fifth Day of", "8:10:Thomas the Avatar")]
+    [InlineData(Ultima5Layout.Dos, "2:12:the Fifth Day of", "8:11:Thomas the Avatar")]
+    public void The_certificates_lines_are_centred_as_in_their_edition(Ultima5Layout layout, string day, string name)
+    {
+        if (Session(layout) is not { } session)
+            return;
+        var lines = Lines(session, () => session.RunEnding("pages"), "      ")[^1].Lines;
+        Assert.Contains(day, lines);
+        Assert.Contains(name, lines);
+    }
+
+    private static byte[] FormerAvatar(byte strength)
+    {
+        var party = new byte[502];
+        void Word(int at, int value) => BitConverter.TryWriteBytes(party.AsSpan(at), (ushort)value);
+        foreach (var (at, value) in new[] { (8, 800), (10, 800), (12, 9234), (14, strength), (16, 45), (18, 41) })
+            Word(at, value);
+        "Iolanthe"u8.CopyTo(party.AsSpan(28));
+        (party[44], party[45], party[46]) = (0x0C, 3, (byte)'G');
+        return party;
+    }
+
+    /// <summary>The places of the transfer's texts, read off the original's screens.</summary>
+    [Fact]
+    public void The_transfers_texts_stand_where_the_original_has_them()
+    {
+        if (Session(Ultima5Layout.FmTowns, FormerAvatar(50)) is not { } session)
+            return;
+        var pages = Lines(session, () => session.RunTitle("transfer"), "a yn ");
+        Assert.Equal((false, false, true), (pages[0].HasCursor, pages[1].HasCursor, pages[2].HasCursor));
+        foreach (var line in new[] { "11:17:Found:", "12:17:Iolanthe", "13:10:a level 8 Female ", "15:17:STR: 50", "17:17:INT: 41", "20:10:Iolanthe is an Avatar." })
+            Assert.Contains(line, pages[1].Lines);
+        foreach (var line in new[] { "3:7:Iolanthe", "15:9:Avatar" })
+            Assert.Contains(line, pages[2].Lines);
+        Assert.Contains("21:3:Experience has been converted", pages[5].Lines);
+    }
+
+    [Fact]
+    public void The_transfers_refusal_runs_on()
+    {
+        if (Session(Ultima5Layout.FmTowns, FormerAvatar(99)) is not { } session)
+            return;
+        var lines = Lines(session, () => session.RunTitle("transfer"), "a")[1].Lines;
+        Assert.Equal(["5:0", "7:0", "9:14", "10:0", "13:11", "14:0"], lines.Select(line => string.Join(':', line.Split(':')[..2])));
+        // The first line is filled up with one space more than the DOS edition's.
+        Assert.Contains("   ", lines[0]);
+    }
+
+    /// <summary>
+    /// Figures come and go while the show's script runs on, a quarter at each turn. The three that go together follow each other after a turn, so that only
+    /// the last is seen to the end. The flash of the bolt stands a cell above the one who is hit.
+    /// </summary>
+    [Fact]
+    public void Figures_of_the_show_go_while_it_runs_on()
+    {
+        const int figures = 0x100, allTurns = 20_000;
+        if (Session(Ultima5Layout.FmTowns) is not { } session)
+            return;
+        List<(int X, int Y, int Steps)> going = [];
+        List<(int X, int Y)> flashes = [];
+        session.Start(() => session.RunTitle("show"));
+        for (var turn = 0; turn < allTurns && flashes.Count < 2; turn++)
+        {
+            var shown = session.TakeEvents().OfType<Ultima5DrawEvent>().ToArray();
+            foreach (var part in shown.Where(value => value.Operation == Ultima5Drawing.Dissolve))
+                if (part.Numbers[2] < figures)
+                    if (part.Numbers[3] == 0)
+                        going.Add((part.Numbers[0], part.Numbers[1], 1));
+                    else
+                        going[^1] = going[^1] with { Steps = part.Numbers[3] + 1 };
+            flashes.AddRange(shown.Where(value => value is { Operation: Ultima5Drawing.Tile, Numbers: [_, 0] }).Select(value => (value.Numbers[0] & 0xFF, value.Numbers[0] >> 8)));
+            session.Tick();
+        }
+        // The one of the first scene goes alone, then those of the third.
+        Assert.Equal([(4, 9, 64), (4, 9, 128), (4, 9, 192), (4, 9, 256), (7, 7, 64), (5, 9, 128), (6, 8, 192), (6, 8, 256)], going.Take(8));
+        Assert.Equal((10, 8), flashes[0]);
+    }
+
+    /// <summary>
+    /// On the screen a figure that comes shows a quarter of its pairs at each turn, and one that follows goes on with the same pairs. It stands a row too
+    /// high until the whole tile is drawn.
+    /// </summary>
+    [Fact]
+    public void A_figure_of_the_show_comes_by_pairs_a_row_too_high()
+    {
+        if (Start() is not var (_, _, display))
+            return;
+        const int size = 32, left = 16, top = 112, row = 7, filled = 0x4F, steps = 0x100;
+        const uint black = 0xFF000000;
+        var pixels = new uint[display.Width * display.Height];
+        display.Show(new Ultima5SceneEvent(Ultima5Scene.Title, 2));
+        display.Paint(pixels);
+        var before = pixels.ToArray();
+        void Come(int column, int first, int end)
+        {
+            for (var step = first; step < end; step++)
+                display.Show(new Ultima5DrawEvent(Ultima5Drawing.Dissolve, column, row, filled, step, 1) { IsInShow = true });
+            display.Paint(pixels);
+        }
+        bool[] Shown(int column) => [.. Enumerable.Range(0, size * size)
+            .Select(place => (top + row * size - 1 + place / size) * display.Width + left + column * size + place % size).Select(place => pixels[place] != before[place])];
+        Come(3, 0, steps / 4);
+        var quarter = Shown(3);
+        Come(5, 0, steps / 2);
+        var half = Shown(5);
+        Assert.Equal(quarter, Shown(3));
+        Assert.True(quarter.Count(shown => shown) is > 0 and < size * size / 4 + 1);
+        Assert.All(Enumerable.Range(0, quarter.Length).Where(place => quarter[place]), place => Assert.True(half[place]));
+        Assert.True(half.Count(shown => shown) > quarter.Count(shown => shown));
+        Come(3, 0, steps);
+        Assert.Contains(Enumerable.Range(0, size), column => pixels[(top + row * size - 1) * display.Width + left + 3 * size + column] != black);
+    }
+
+    /// <summary>The turning cursor stands behind the text of the ending's pages.</summary>
+    [Fact]
+    public void The_endings_pages_have_a_cursor_behind_the_text()
+    {
+        if (Start() is not var (_, _, display))
+            return;
+        const int left = 240, top = 288, size = 16;
+        uint[] before = new uint[display.Width * display.Height], after = new uint[before.Length];
+        display.Show(new Ultima5SceneEvent(Ultima5Scene.Ending, 0));
+        display.Show(new Ultima5DrawEvent(Ultima5Drawing.CopyPage, 1, 0));
+        display.Paint(before);
+        display.Advance(1.0 / 60);
+        display.Paint(after);
+        var changed = Enumerable.Range(0, before.Length).Where(place => before[place] != after[place]).ToArray();
+        Assert.NotEmpty(changed);
+        Assert.All(changed, place => Assert.True(place % display.Width is >= left and < left + size && place / display.Width is >= top and < top + size));
+    }
+
     /// <summary>The windows of the transfer stand where the original's program draws them.</summary>
     [Fact]
     public void The_transfers_windows_have_places_of_their_own()

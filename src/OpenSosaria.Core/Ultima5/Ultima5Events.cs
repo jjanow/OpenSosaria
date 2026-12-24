@@ -19,6 +19,12 @@ public enum Ultima5Input { Command, Direction, Aim, Choice, YesNo, Text, Number,
 /// <summary>The display by the program's own numbers. The Hercules is 3 and not offered.</summary>
 public enum Ultima5Adapter { Cga, Ega, Tandy }
 
+/// <summary>
+/// Whose places the texts of the transfer and the certificate have, and whose way the figures of the title's show come and go. The rules, the words and
+/// the keys are the DOS edition's either way.
+/// </summary>
+public enum Ultima5Layout { Dos, FmTowns }
+
 /// <summary>One thing for the host to show, play or wait for, in the order the original does it.</summary>
 public abstract record Ultima5Event;
 

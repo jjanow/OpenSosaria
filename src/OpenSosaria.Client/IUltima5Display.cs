@@ -19,6 +19,8 @@ internal interface IUltima5Display
 
     /// <summary>The adapter of the DOS edition that the session plays for and whose pace it has.</summary>
     Ultima5Adapter Adapter { get; }
+    /// <summary>The edition whose places the texts have where the editions differ.</summary>
+    Ultima5Layout Layout => Ultima5Layout.Dos;
     /// <summary>A picture's part as that adapter draws it, for the pace.</summary>
     Ultima5Picture Picture(Ultima5PictureFile name, int part);
 

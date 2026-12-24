@@ -113,8 +113,9 @@ public sealed class Ultima5DosModule
 
     /// <summary>The program: the title, the menu and then the game over the player's files.</summary>
     /// <param name="seed">The word of DOS's clock that the generator starts from.</param>
-    public Ultima5Session CreateSession(IUltima5Files files, ushort seed, Ultima5Adapter adapter = Ultima5Adapter.Ega) =>
-        new(files, Text(), Rules(), seed) { Adapter = adapter };
+    public Ultima5Session CreateSession(IUltima5Files files, ushort seed, Ultima5Adapter adapter = Ultima5Adapter.Ega,
+        Ultima5Layout layout = Ultima5Layout.Dos) =>
+        new(files, Text(), Rules(), seed) { Adapter = adapter, Layout = layout };
 
     private static T Deserialize<T>(JsonElement element) => element.Deserialize<T>(JsonOptions)
         ?? throw new InvalidDataException("Missing Ultima V resource.");

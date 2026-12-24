@@ -48,6 +48,14 @@ internal sealed class Ultima5TownsConsole
         row = Math.Min(row + 1, bottom - 1);
     }
 
+    /// <summary>A picture of the cursor behind the text. In the first columns of the screen the program shows none (27230).</summary>
+    internal void ShowCursor(int picture)
+    {
+        const int firstWithCursor = 8;
+        if (column >= firstWithCursor)
+            screen.Write(picture, column * Size, Ultima5TownsDisplay.TextTop + (row - rowsAbove) * Size);
+    }
+
     private void NextLine()
     {
         column = left;

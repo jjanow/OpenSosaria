@@ -30,6 +30,9 @@ public sealed partial class Ultima5Session
     public Ultima5State State { get; } = new();
     /// <summary>What the program draws with (52c8). It chooses some colours by it.</summary>
     public Ultima5Adapter Adapter { get; init; } = Ultima5Adapter.Ega;
+    /// <summary>The edition whose layout the display shows.</summary>
+    public Ultima5Layout Layout { get; init; }
+    private bool HasTownsLayout => Layout == Ultima5Layout.FmTowns;
     public bool SoundOn { get; internal set; } = true;
     /// <summary>The time of day, for the seeds the program takes from it (2056).</summary>
     public Func<TimeOnly> Clock { get; init; } = () => TimeOnly.FromDateTime(DateTime.Now);

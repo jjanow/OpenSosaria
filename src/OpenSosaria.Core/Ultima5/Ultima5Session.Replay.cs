@@ -83,6 +83,10 @@ public sealed partial class Ultima5Session
             case "visit": await ShowEntrance(); break;
             case "quit": await Quit(); break;
             case "ending": await EndGame(); break;
+            case "pages":
+                await TellEnding();
+                WriteCertificate();
+                break;
             default: throw new ArgumentException(name);
         }
         return null;

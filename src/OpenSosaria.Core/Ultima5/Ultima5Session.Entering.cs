@@ -49,8 +49,11 @@ public sealed partial class Ultima5Session
             PrintText("what");
             return Refused;
         }
-        PlayMusic(MusicOf(ground));
-        return EnterTown(name);
+        var turn = EnterTown(name);
+        // The song begins once the place's name is told. A keep has none of its own, so the one of the land goes on.
+        if (turn == NoTurn && ground != Keep)
+            PlayMusic(MusicOf(ground));
+        return turn;
     }
 
     private int FindPlace(ReadOnlySpan<byte> columns, ReadOnlySpan<byte> rows, int first, int end)

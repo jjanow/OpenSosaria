@@ -98,8 +98,9 @@ public sealed partial class Ultima5Session
                 {
                     PrintText("victory");
                     IsWon = 1;
-                    SoundFanfare();
+                    // The song stands for the speaker's fanfare, whose time passes all the same.
                     PlayMusic(Ultima5Music.Victory);
+                    SoundFanfare();
                 }
             }
         State.BeamStep = None;

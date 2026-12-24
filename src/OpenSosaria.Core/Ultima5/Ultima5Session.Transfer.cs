@@ -58,7 +58,7 @@ public sealed partial class Ultima5Session
             byte key;
             do
             {
-                key = UpperCased(await ReadKey(Ultima5Input.Choice, "ABCDE" + EscapeKey));
+                key = UpperCased(await ReadKey(Ultima5Input.Choice, "ABCDE" + EscapeKey, cursor: !HasTownsLayout));
                 if (key == Ultima5Keys.Escape)
                     return null;
             }
@@ -92,12 +92,23 @@ public sealed partial class Ultima5Session
             Array.Exists(name, letter => letter is > 0 and < (byte)' '))
         {
             Put(ClearWindow);
-            Put(CentreOn);
-            MoveCursor(5, 0);
-            PrintText("transfer-bad");
-            PrintText("transfer-stop");
-            PrintText("transfer-return");
-            Put(CentreOff);
+            if (HasTownsLayout)
+            {
+                // Its lines are filled up with spaces instead of being centred, and two of them do not fit (71d0).
+                MoveCursor(5, 0);
+                Print(text["transfer-bad"].Replace("  ", "   ", StringComparison.Ordinal));
+                PrintAt(Current.Row, 14, "transfer-stop");
+                PrintAt(Current.Row, 11, "transfer-return");
+            }
+            else
+            {
+                Put(CentreOn);
+                MoveCursor(5, 0);
+                PrintText("transfer-bad");
+                PrintText("transfer-stop");
+                PrintText("transfer-return");
+                Put(CentreOff);
+            }
             await ReadKey();
             return false;
         }
@@ -124,28 +135,30 @@ public sealed partial class Ultima5Session
     private async Task ShowFound(Ultima5Character character)
     {
         Put(ClearWindow);
-        MoveCursor(11, 0);
-        Put(CentreOn);
-        PrintText("transfer-found");
-        MoveCursor(12, 0);
-        Print(character.Name);
-        Put(CentreOff);
-        PrintAt(13, 12, "transfer-level");
+        const int foundColumn = 17;
+        PrintBeside(11, foundColumn, text["transfer-found"]);
+        PrintBeside(12, foundColumn, character.Name);
+        PrintAt(13, HasTownsLayout ? 10 : 12, "transfer-level");
         PrintNumber(character.Level, 1);
         PrintText(character.Sex == Male ? "transfer-is-male" : "transfer-is-female");
         PrintProfession(character);
-        PrintAt(15, 17, "transfer-str");
-        PrintNumber(character.Strength, 1);
-        PrintAt(16, 17, "transfer-dex");
-        PrintNumber(character.Dexterity, 1);
-        PrintAt(17, 17, "transfer-int");
-        PrintNumber(character.Intelligence, 1);
+        PrintAttribute(15, "transfer-str", character.Strength);
+        PrintAttribute(16, "transfer-dex", character.Dexterity);
+        PrintAttribute(17, "transfer-int", character.Intelligence);
         MoveCursor(20, 10);
         Print(character.Name);
         PrintText("transfer-is");
         PrintText(transfersAvatar ? "transfer-an-avatar" : "transfer-not-avatar");
-        await ReadKey();
+        await ReadKey(cursor: !HasTownsLayout);
         Put(ClearWindow);
+
+        void PrintAttribute(int row, string name, int value)
+        {
+            MoveCursor(row, foundColumn);
+            // One space less stands before the value here.
+            Print(HasTownsLayout ? text[name].TrimEnd() + " " : text[name]);
+            PrintNumber(value, 1);
+        }
     }
 
     /// <summary>The conversion, one line after another.</summary>
@@ -161,7 +174,7 @@ public sealed partial class Ultima5Session
             }
 
         SelectWindow(FormerWindow);
-        PrintCentred(3, character.Name);
+        PrintBeside(3, LabelColumn + 4, character.Name);
         MoveCursor((int)TransferLine.Sex, ValueColumn);
         PrintSex(character);
         MoveCursor((int)TransferLine.Class, ValueColumn);
@@ -171,7 +184,7 @@ public sealed partial class Ultima5Session
         ShowValue(TransferLine.Strength, character.Strength);
         ShowValue(TransferLine.Dexterity, character.Dexterity);
         ShowValue(TransferLine.Intelligence, character.Intelligence);
-        PrintCentred(15, text[transfersAvatar ? "transfer-avatar" : "transfer-non-avatar"]);
+        PrintKind();
         // This window goes on writing turned over until its next line is marked.
         Put(Invert);
         MarkLine(TransferLine.Name, false);
@@ -190,7 +203,7 @@ public sealed partial class Ultima5Session
             }
             while (character.Name.Length == 0);
         SelectWindow(ConvertedWindow);
-        PrintCentred(3, character.Name);
+        PrintBeside(3, LabelColumn + 4, character.Name);
         MarkLine(TransferLine.Name, false);
         MarkLine(TransferLine.Sex, true);
         SelectWindow(FormerWindow);
@@ -249,11 +262,13 @@ public sealed partial class Ultima5Session
         MarkLine(TransferLine.Intelligence, false);
         SelectWindow(ConvertedWindow);
         MarkLine(TransferLine.Intelligence, false);
-        PrintCentred(15, text[transfersAvatar ? "transfer-avatar" : "transfer-non-avatar"]);
+        PrintKind();
         SelectWindow(QuestionWindow);
         DefineWindow(QuestionWindow, 2, 21, 37, 22);
         Put(ClearWindow);
         PrintText("transfer-saving");
+
+        void PrintKind() => PrintBeside(15, transfersAvatar ? 9 : 5, text[transfersAvatar ? "transfer-avatar" : "transfer-non-avatar"]);
     }
 
     /// <summary>An attribute of up to 50 in Ultima IV on Ultima V's scale of up to 30 (INTRO_94aa).</summary>
@@ -299,8 +314,15 @@ public sealed partial class Ultima5Session
         PrintText(name);
     }
 
-    private void PrintCentred(int row, string value)
+    /// <summary>A line in the middle of its window, or in the FM Towns layout from a column on.</summary>
+    private void PrintBeside(int row, int townsColumn, string value)
     {
+        if (HasTownsLayout)
+        {
+            MoveCursor(row, townsColumn);
+            Print(value);
+            return;
+        }
         MoveCursor(row, 0);
         Put(CentreOn);
         Print(value);
@@ -316,9 +338,7 @@ public sealed partial class Ultima5Session
     private async Task Tell(string name)
     {
         ClearQuestion();
-        Put(CentreOn);
-        PrintText(name);
-        Put(CentreOff);
+        PrintBeside(0, 0, text[name]);
         await ReadKey();
     }
 

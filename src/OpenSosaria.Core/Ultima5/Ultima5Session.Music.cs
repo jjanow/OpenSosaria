@@ -41,7 +41,8 @@ public sealed partial class Ultima5Session
     /// <summary>The song of the entrance on which the party stands outdoors.</summary>
     private static Ultima5Music MusicOf(byte entrance) => entrance switch
     {
-        Hut or Keep or Village => Ultima5Music.Dwelling,
+        Hut or Village => Ultima5Music.Dwelling,
+        Keep => Ultima5Music.Britannia,
         Ultima5Ground.Castle => Ultima5Music.Castle,
         Ultima5Ground.Lighthouse => Ultima5Music.Lighthouse,
         BlackthornsCastle => Ultima5Music.BlackthornsCastle,

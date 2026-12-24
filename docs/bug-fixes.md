@@ -158,6 +158,11 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-24, Ultima V small things with FM Towns graphics.** The certificate's lines, the texts of the transfer from Ultima IV and its refusal stand where Fujitsu's edition has them, no longer where the DOS edition centres them. The
+  cursor turns behind the text of the ending's pages. In the show under the title the figures come and go while the scene goes on instead of stopping it, and the flash of the bolt is where the original has it. No setting; the DOS
+  graphics are as they were. [Details](re/ultima5/fmtowns-screen.md)
+- **2026-12-24, Ultima V beginning of songs with FM Towns music.** The song of a town began before its name was told, that of a ship before the warning about skiffs, and that of a victory more than two seconds late. All begin as in
+  Fujitsu's edition now. Keeps no longer have the song of huts: the original starts none there, so Britannia's goes on. Always active. [Details](re/ultima5/fmtowns-audio.md)
 - **2026-12-24, Ultima V fights with FM Towns graphics.** Arrows, stones, axes and clouds of magic were drawn with hairlines and dots of a single pixel, and the sight blinked and let the one aimed at show through. They now have
   the original's thicker pens, and the sight stays in view. A summoned creature is there at once instead of dot by dot, and a tremor moves the whole view instead of stripes. In the show under the title, figures appear by pairs
   of pixels as in the original. The DOS graphics are as they were. [Details](re/ultima5/fmtowns-screen.md#fights)

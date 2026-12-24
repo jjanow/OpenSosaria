@@ -57,10 +57,10 @@ public sealed partial class Ultima5Session
                 State.Carpets++;
             if (IsInSkiff)
                 skiffs++;
-            else
-                PlayMusic(Ultima5Music.Water);
             if (skiffs == 0)
                 PrintText("board-no-skiffs");
+            if (!IsInSkiff)
+                PlayMusic(Ultima5Music.Water);
             (State.Object(0).Quality, State.Object(0).Extra, State.Vehicle) = (ship.Quality, skiffs, tile);
             PartyChanged = true;
         }

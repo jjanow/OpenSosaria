@@ -76,7 +76,7 @@ internal sealed class Ultima5Host
         hear?.Invoke(new Ultima5MusicEvent(Ultima5Music.Silence));
         if (key is { } typed)
             keys.Enqueue(typed);
-        Session = module.CreateSession(files, (ushort)Random.Shared.Next(0x10000), display.Adapter);
+        Session = module.CreateSession(files, (ushort)Random.Shared.Next(0x10000), display.Adapter, display.Layout);
         Run(Session.Begin);
     }
 

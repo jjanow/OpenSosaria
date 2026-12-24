@@ -6,8 +6,8 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
-- **2026-12-24, Ultima V FM Towns graphics.** They go with the rules, the texts and the pace of Origin's 1988 DOS edition (1.16). Statistics, the texts of the transfer from Ultima IV, the lines of messages and the trembling of the view keep the DOS edition's
-  layout. Any key turns a page of the introduction, where Fujitsu's edition wants Return. Its message that the disc is read never comes, as nothing is read. The introduction's small letters come from the
+- **2026-12-24, Ultima V FM Towns graphics.** They go with the rules, the texts and the pace of Origin's 1988 DOS edition (1.16). The first page of the statistics and the lines of messages keep the DOS edition's
+  layout, and the transfer from Ultima IV asks for the letter of a drive, not for any key ([list](differences/ultima5.md#layout-with-fm-towns-graphics)). Any key turns a page of the introduction, where Fujitsu's edition wants Return. Its message that the disc is read never comes, as nothing is read. The introduction's small letters come from the
   computer's own memory: without a dump of it (`--fmtowns-font`) the disc's letters of 8 by 8 stand in at twice their height. `--dos-presentation`, `--cga-presentation` and `--tandy-presentation` give the DOS edition's graphics and speaker.
   [Details](re/ultima5/fmtowns-screen.md)
 - **2026-12-24, Ultima V FM Towns music and effects.** They go with the rules and the pace of Origin's 1988 DOS edition (1.16). Where that edition has a sound and Fujitsu's has none, as for

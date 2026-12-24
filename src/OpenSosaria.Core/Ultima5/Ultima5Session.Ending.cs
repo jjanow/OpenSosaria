@@ -273,15 +273,16 @@ public sealed partial class Ultima5Session
         var line = "";
         MoveCursor(1, 0);
         Put(Invert);
-        Put(CentreOn);
-        PrintText("certificate-known");
+        if (!HasTownsLayout)
+            Put(CentreOn);
+        PrintLine(text["certificate-known"]);
         Add("certificate-day-the");
         AddOrdinal(State.Day);
         Add("certificate-day");
         Add("certificate-month-the");
         AddOrdinal(State.Month);
         Add("certificate-month");
-        PrintText("certificate-year");
+        PrintLine(text["certificate-year"]);
         AddNumber(State.Year / hundred);
         Add("certificate-hundred");
         AddNumber(State.Year % hundred);
@@ -289,13 +290,13 @@ public sealed partial class Ultima5Session
         AddWords(State.Character(0).Name);
         Add("certificate-avatar");
         for (var i = 0; i < 5; i++)
-            Print(text["certificate-deed", i]);
+            PrintLine(text["certificate-deed", i]);
         Font = Runes;
-        PrintText("certificate-runes-1");
-        PrintText("certificate-runes-2");
+        PrintLine(text["certificate-runes-1"]);
+        PrintLine(text["certificate-runes-2"]);
         Font = Letters;
         Put(Invert);
-        PrintText("certificate-report");
+        PrintLine(text["certificate-report"]);
         int years = State.Year - firstYear, monthsPassed = State.Month - firstMonth, daysPassed = State.Day - firstDay;
         if (daysPassed < 0)
             (daysPassed, monthsPassed) = (daysPassed + days, monthsPassed - 1);
@@ -316,7 +317,15 @@ public sealed partial class Ultima5Session
         if (daysPassed != 0)
             AddCount(daysPassed, "days");
         Add("certificate-time-end");
-        PrintText("certificate-origin");
+        PrintLine(text["certificate-origin"]);
+
+        // The FM Towns edition counts the ends of line at a line's end as letters of it (23c18), so that many lines stand a column further left.
+        void PrintLine(string value)
+        {
+            if (HasTownsLayout)
+                MoveCursor(Current.Row, (Current.Width + 1 - value.Length) / 2);
+            Print(value);
+        }
 
         void AddCount(int count, string unit)
         {
@@ -332,7 +341,7 @@ public sealed partial class Ultima5Session
             line += words[..Math.Min(words.Length, longest - line.Length)];
             if (!line.EndsWith('\n'))
                 return;
-            Print(line);
+            PrintLine(line);
             line = "";
         }
 

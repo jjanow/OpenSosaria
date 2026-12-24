@@ -42,6 +42,7 @@ public sealed class Ultima5MusicTests
     [InlineData(2, 0, 0x1C, Ultima5Music.Towne)]
     [InlineData(13, 0, 0x1C, Ultima5Music.Dwelling)]
     [InlineData(9, 0, 0x1C, Ultima5Music.Lighthouse)]
+    [InlineData(29, 0, 0x1C, Ultima5Music.Britannia)]   // A keep has no song of its own.
     [InlineData(17, 0, 0x1C, Ultima5Music.BritishsCastle)]
     [InlineData(18, 0, 0x1C, Ultima5Music.BlackthornsCastle)]
     [InlineData(0x21, 0, 0x1C, Ultima5Music.Dungeon)]
@@ -107,6 +108,79 @@ public sealed class Ultima5MusicTests
         })!);
     }
 
+    /// <summary>
+    /// As monitor points in the original showed it: a song begins behind the name of the place, and behind the ship's warning.
+    /// A keep changes nothing.
+    /// </summary>
+    [Fact]
+    public void Songs_begin_behind_the_words_and_a_keep_has_none()
+    {
+        const byte britainX = 81, britainY = 106, stonegateX = 148, stonegateY = 74, ship = 0x24;
+        if (Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE") is null)
+            return;
+        Assert.Equal(["BRITAIN", "Towne"], Order(britainX, britainY, "enter", _ => { }, "BRITAIN"));
+        Assert.Equal(["STONEGATE"], Order(stonegateX, stonegateY, "enter", _ => { }, "STONEGATE"));
+        Assert.Equal(["SKIFFS", "Water"], Order(britainX, britainY, "board", state =>
+        {
+            var thing = state.Object(1);
+            (thing.Tile, thing.Shown, thing.X, thing.Y, thing.Floor, thing.Quality) = (ship, ship, state.X, state.Y, state.Floor, 99);
+        }, "SKIFFS"));
+
+        // Which comes first, some words or the song, after the song of the land.
+        static string[] Order(byte x, byte y, string routine, Action<Ultima5State> change, string words)
+        {
+            var heard = EventsOf(0, session =>
+            {
+                (session.State.X, session.State.Y) = (x, y);
+                session.TakeEvents();
+                session.LoadBritannia();
+                change(session.State);
+                return session.RunWorld(routine, []);
+            })!;
+            List<string> order = [];
+            var text = "";
+            foreach (var value in heard.SkipWhile(value => value is not Ultima5CharacterEvent))
+                if (value is Ultima5MusicEvent song)
+                    order.Add(song.Music.ToString());
+                else if (value is Ultima5CharacterEvent letter && (text += (char)letter.Code).EndsWith(words, StringComparison.Ordinal))
+                    order.Add(words);
+            return [.. order];
+        }
+    }
+
+    /// <summary>The song of victory stands for the speaker's fanfare, so it does not wait until that is over.</summary>
+    [Fact]
+    public void The_song_of_victory_begins_before_the_time_of_the_fanfare()
+    {
+        if (Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE") is not { } directory)
+            return;
+        const int turns = 1000;
+        var module = Ultima5DosModule.Load(directory);
+        var files = new Ultima5HostTests.Files(module);
+        var session = module.CreateSession(files, 1);
+        files.Read("INIT.GAM").AsSpan(0, Ultima5State.SaveLength).CopyTo(session.State.Save);
+        List<Ultima5Event> heard = [];
+        session.Start(async () =>
+        {
+            await session.RunFights("place-party", []);
+            await session.RunFights("fight", []);
+        });
+        // As if the last foe had just fallen: nobody is left to fight, and the victory has not been told.
+        session.IsWon = 0;
+        for (var turn = 0; turn < turns && !heard.Exists(value => value is Ultima5SweepEvent); turn++)
+        {
+            heard.AddRange(session.TakeEvents());
+            if (session.Waiting == Ultima5Wait.Look)
+                session.Tick();
+            else if (session.Waiting != Ultima5Wait.None)
+                session.Press(' ');
+        }
+        var song = heard.FindIndex(value => value is Ultima5MusicEvent { Music: Ultima5Music.Victory });
+        Assert.True(song >= 0);
+        Assert.DoesNotContain(heard.Take(song), value => value is Ultima5SweepEvent);
+        Assert.Contains(heard.Skip(song), value => value is Ultima5SweepEvent);
+    }
+
     [Fact]
     public void Switching_the_sound_off_ends_what_sounds()
     {
@@ -122,7 +196,9 @@ public sealed class Ultima5MusicTests
     }
 
     /// <summary>The songs of one routine, after that of the place where it begins. Keys that it asks for are 2 and then space.</summary>
-    private static Ultima5Music[]? SongsOf(byte location, Func<Ultima5Session, Task<int?>> routine)
+    private static Ultima5Music[]? SongsOf(byte location, Func<Ultima5Session, Task<int?>> routine) => EventsOf(location, routine) is { } heard ? Songs(heard) : null;
+
+    private static List<Ultima5Event>? EventsOf(byte location, Func<Ultima5Session, Task<int?>> routine)
     {
         const int longest = 100_000;
         if (Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE") is not { } directory)
@@ -152,7 +228,7 @@ public sealed class Ultima5MusicTests
         }
         heard.AddRange(session.TakeEvents());
         Assert.True(isDone);
-        return Songs(heard);
+        return heard;
     }
 
     private static Ultima5Host? Start(out List<Ultima5Event> heard, Func<Ultima5State, Ultima5State> change)
