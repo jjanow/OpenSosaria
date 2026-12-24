@@ -25,10 +25,6 @@ internal sealed class Ultima5Host
     private const int DotsPerStep = 256, DotsPerTone = 2, FirstDotPitch = 240;
     private const int CracklePitch = 1500, CrackleTones = 25, CrackleWait = 45, FlameWait = 50;
     private const double CrackleTone = 90e-6;
-    /// <summary>
-    /// Drawing in the title: a dot pair of what appears with its tone and without, what the flames take besides their wait, and a picture of the turning logo.
-    /// </summary>
-    private const double DotPair = 0.000276, SilentDotPair = 0.0001428, FlameDrawing = 0.0555, SpinDrawing = 0.0269;
     /// <summary>What the program does with a key before anything is seen.</summary>
     private const double TakingKey = 0.0014;
     /// <summary>DOS keeps fifteen keys typed ahead.</summary>
@@ -205,7 +201,7 @@ internal sealed class Ultima5Host
                 break;
             case Ultima5DrawEvent { Operation: Ultima5Drawing.Spin }:
                 display.Show(value);
-                Spend(SpinDrawing, tone);
+                Spend(pace.Title.Spin, tone);
                 break;
             default:
                 if (value is Ultima5CharacterEvent)
@@ -303,9 +299,9 @@ internal sealed class Ultima5Host
                     display.Reveal(left, top, width, dot);
                 for (var i = 0; i < some.Length / DotsPerTone; i++)
                     if (dotsAreHeard)
-                        Spend(DotPair, Session.SoundOn ? NextPitch(ref noise, pitch++ / 2) : Ultima5Sound.Off);
+                        Spend(pace.Title.DotPair, Session.SoundOn ? NextPitch(ref noise, pitch++ / 2) : Ultima5Sound.Off);
                     else
-                        Spend(SilentDotPair, tone);
+                        Spend(pace.Title.SilentDotPair, tone);
             };
         }
         if (dotsAreHeard)
@@ -329,7 +325,7 @@ internal sealed class Ultima5Host
                         Spend(CrackleTone, NextPitch(ref noise, CracklePitch));
                     Silence();
                 }
-                Spend((crackles ? CrackleWait : FlameWait) * Count + FlameDrawing, Ultima5Sound.Off);
+                Spend((crackles ? CrackleWait : FlameWait) * Count + pace.Title.Flames, Ultima5Sound.Off);
             };
         }
     }

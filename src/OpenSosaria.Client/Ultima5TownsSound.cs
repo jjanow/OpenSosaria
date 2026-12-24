@@ -16,7 +16,7 @@ internal sealed class Ultima5TownsSound : IDisposable
     private const int UsualNote = 60, TockNote = 57, ThunderNote = 38;
     private const int HarpsichordInstrument = 20, HarpsichordVelocity = 120;
     /// <summary>How long the program holds a key, by counting: its own harpsichord's and that of a tune near by.</summary>
-    private const double KeyTime = 0.050, TuneKeyTime = 0.040;
+    private const double KeyTime = 0.067, TuneKeyTime = 0.053;
     private const int SampleRate = Ultima3AmigaPaula.SampleRate;
 
     // 8,000,000 / 144 to 44,100 is 5000 for 3969, and 8,000,000 / 384 to 44,100 is 625 for 1323.

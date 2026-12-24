@@ -158,6 +158,12 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-24, Ultima V FM Towns fades and harpsichord.** Before another song the last one faded in 0.42 s, and a key of the harpsichord was held for 50 ms, 40 ms in a tune played near by. In the original, run in an emulator, it is
+  about 0.59, 0.067 and 0.053 s, and so it is now. Where a song only ends, the fade is 0.93 s instead of 0.68, by the same measure. Always active. [Details](re/ultima5/fmtowns-audio.md)
+- **2026-12-24, Ultima V views that change, with FM Towns graphics.** When a dungeon's corridor changed after digging or searching, and at death, the whole screen went black, with the frame and the party's window. Now only the view
+  changes, at once, as Fujitsu's edition has nothing that appears dot by dot. It never was in a release. [Details](re/ultima5/fmtowns-screen.md)
+- **2026-12-24, Ultima V with FM Towns graphics.** The paper of the ending's certificate had the two pixels of each pair the wrong way round, and the transfer from Ultima IV had dim frames with doubled lines. Both now are as in
+  Fujitsu's English edition. No setting. [Details](re/ultima5/fmtowns-screen.md)
 - **2026-12-24, Ultima V noise of what appears dot by dot.** OpenSosaria played the title's noise also in play: when a dungeon's corridor changes, at death, in the story and at the ending. It took twice as long as in the DOS
   edition (1.16), and a key cut it. The original is silent there, and so is OpenSosaria now. Always active. [Details](re/ultima5/sound.md)
 - **2026-12-23, Ultima V prompts.** The prompts under the picture offered Enter and Esc at questions that take neither, and left out keys that they do
@@ -178,6 +184,8 @@ the fix. See also [differences from the original games](original-game-difference
   three to four semitones too high; noises were up to a third too short. All now have the pitch and length recorded from Origin's 1988 DOS edition (1.16) on a 10 MHz AT.
 - **2026-12-23, Ultima V gaps in sounds.** A sound of several parts could have short silences between them, when a frame came late. It now plays in one piece.
 - **2026-12-23, Ultima V burnt words of the title.** The flames moved, and could crackle, half as often as in the DOS edition on an AT. They now do so ten times a second.
+- **2026-12-24, Ultima V title and changed views with CGA and Tandy.** The turning logo, the name and the burnt words of the title, and what appears dot by dot in play, took the time of the EGA on all three displays.
+  With the CGA and the Tandy's driver the name and the words now appear in about three quarters of it and a view in play in two fifths, as in the DOS edition (1.16); the EGA's logo turns 5% faster.
 - **2026-12-23, Ultima II PC-9801 music.** A song began again 38 ms after its end, as on the original's title page. In the game it now takes 107 ms,
   the mean of what the original was measured to take there.
 - **2026-12-23, Amiga sound of Ultima III and IV.** The second low-pass filter of the A500 was set to an estimate of 3,275 Hz. It now follows

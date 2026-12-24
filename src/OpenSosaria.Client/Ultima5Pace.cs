@@ -16,6 +16,13 @@ internal sealed class Ultima5Pace(Ultima5Adapter adapter, Func<Ultima5PictureFil
         internal double Of(int rows, int bytes) => Call + rows * (Row + bytes * Byte);
     }
 
+    /// <summary>The seconds that the title's drawing takes, and what appears dot by dot in play.</summary>
+    /// <param name="Spin">A picture of the turning logo.</param>
+    /// <param name="DotPair">Two dots of what appears with a noise.</param>
+    /// <param name="SilentDotPair">The same without one.</param>
+    /// <param name="Flames">The flames' next picture while words are burnt in, besides its wait.</param>
+    internal readonly record struct TitlePace(double Spin, double DotPair, double SilentDotPair, double Flames);
+
     /// <summary>What a computer with one of the displays takes.</summary>
     /// <param name="PixelsInByte">How many pixels side by side share a byte's address.</param>
     /// <param name="Cell">A tile, with the program's part.</param>
@@ -24,16 +31,17 @@ internal sealed class Ultima5Pace(Ultima5Adapter adapter, Func<Ultima5PictureFil
     /// <param name="Dot">A dot of a slanting line.</param>
     /// <param name="Page">A page copied whole.</param>
     /// <param name="HiddenFill">Filling on the hidden page.</param>
-    private sealed record Costs(int PixelsInByte, double Cell, double Tiles, double Letter, double Point, double Dot, double Page, Cost Fill, Cost HiddenFill, Cost Invert,
+    /// <param name="Title">What the title's own drawing takes.</param>
+    private sealed record Costs(TitlePace Title, int PixelsInByte, double Cell, double Tiles, double Letter, double Point, double Dot, double Page, Cost Fill, Cost HiddenFill, Cost Invert,
         Cost Copy, Cost Scroll, Cost Row, Cost Column, Cost Picture, Cost Mirrored, Cost Masked, Cost MirroredMasked);
 
-    private static readonly Costs Ega = new(8, 0.2976, 23.5, 0.407, 0.083, 0.038, 59.8, Fill: new(0.05, 0.0353, 0.00132), HiddenFill: new(0.1, 0.107, 0.00527),
+    private static readonly Costs Ega = new(new(0.02546, 0.000276, 0.0001428, 0.0555), 8, 0.2976, 23.5, 0.407, 0.083, 0.038, 59.8, Fill: new(0.05, 0.0353, 0.00132), HiddenFill: new(0.1, 0.107, 0.00527),
         Invert: new(0, 0, 0.0118), Copy: new(0, 0.1307, 0.00483), Scroll: new(0, 0, 0.0123), Row: new(0.1, 0, 0.0045), Column: new(0.026, 0.0272, 0),
         Picture: new(0, 0.0431, 0.0048), Mirrored: new(0, 0.0405, 0.0394), Masked: new(0.066, 0.0281, 0.0364), MirroredMasked: new(0.06, 0.0493, 0.0771));
-    private static readonly Costs Cga = new(4, 0.4179, 18.7, 0.2, 0.028, 0.0245, 13.7, Fill: new(0.034, 0.017, 0.00106), HiddenFill: new(0.02, 0.0169, 0.0005),
+    private static readonly Costs Cga = new(new(0.0266, 0.0001907, 0.0000562, 0.0286), 4, 0.4179, 18.7, 0.2, 0.028, 0.0245, 13.7, Fill: new(0.034, 0.017, 0.00106), HiddenFill: new(0.02, 0.0169, 0.0005),
         Invert: new(0, 0.017, 0.0028), Copy: new(0, 0.0248, 0.0008), Scroll: new(0, 0, 0.00209), Row: new(0.05, 0, 0.00103), Column: new(0.014, 0.0155, 0),
         Picture: new(0, 0.0147, 0.0004), Mirrored: new(0, 0.0078, 0.0098), Masked: new(0.061, 0.0084, 0.0084), MirroredMasked: new(0.173, 0, 0.0268));
-    private static readonly Costs Tandy = new(2, 0.4692, 18.4, 0.31, 0.029, 0.026, 27.5, Fill: new(0.046, 0.0196, 0.00103), HiddenFill: new(0.07, 0.0168, 0.0005),
+    private static readonly Costs Tandy = new(new(0.01833, 0.0001914, 0.0000567, 0.032), 2, 0.4692, 18.4, 0.31, 0.029, 0.026, 27.5, Fill: new(0.046, 0.0196, 0.00103), HiddenFill: new(0.07, 0.0168, 0.0005),
         Invert: new(0.02, 0.0168, 0.0028), Copy: new(0.01, 0.016, 0.00109), Scroll: new(0, 0, 0.00186), Row: new(0.048, 0, 0.001), Column: new(0.014, 0.0166, 0),
         Picture: new(0, 0.0161, 0.00042), Mirrored: new(0, 0.0079, 0.0076), Masked: new(0.0635, 0.0129, 0.0098), MirroredMasked: new(0.227, -0.0103, 0.0126));
 
@@ -44,6 +52,8 @@ internal sealed class Ultima5Pace(Ultima5Adapter adapter, Func<Ultima5PictureFil
 
     private readonly Costs costs = adapter switch { Ultima5Adapter.Cga => Cga, Ultima5Adapter.Tandy => Tandy, _ => Ega };
     private int page;
+
+    internal TitlePace Title => costs.Title;
 
     /// <summary>The seconds that an event keeps the program busy. The order of events matters: they choose the page that is drawn on.</summary>
     internal double SecondsOf(Ultima5Event value) => value switch

@@ -25,6 +25,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         /// <summary>The DOS edition's screen with this one's letters, where nothing else is known.</summary>
         Plain,
         Opening, Title, Acknowledgements, Name,
+        /// <summary>The windows of the transfer from Ultima IV.</summary>
+        Transfer,
         /// <summary>A page of the introduction, the creation or the ending: only its turning is taken from the session.</summary>
         Page,
         Certificate, Game
@@ -142,7 +144,7 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
                 ownPages.Clear();
                 break;
             case Ultima5Scene.Title when scene.Details is [transfer]:
-                mode = Mode.Plain;
+                mode = Mode.Transfer;
                 screen.Page = 0;
                 screen.Clear(0);
                 break;
@@ -171,7 +173,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
                 {
                     mode = Mode.Certificate;
                     ClearAll();
-                    screen.Draw(Picture(LastPicture), 80, 40, scale: Scale);
+                    // The program takes the halves of its bytes in the other order than the file has them, and so shows each two pixels exchanged.
+                    screen.Draw(Picture(LastPicture), 80, 40, scale: Scale, exchangesPairs: true);
                 });
                 break;
             case Ultima5Scene.Frame:
@@ -440,9 +443,13 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
                 break;
             case Ultima5Drawing.Flow: screen.MoveTiles(random); break;
             case Ultima5Drawing.Dissolve when n[4] != 0: RevealTile(n[0], n[1], n[2], n[3], drawing.IsInShow); break;
-            case Ultima5Drawing.Dissolve:
+            case Ultima5Drawing.Dissolve when n[0] == 0:
                 // The game's last picture goes at once.
                 screen.Clear(0);
+                break;
+            case Ultima5Drawing.Dissolve:
+                // So does what appears in the view, as this edition has nothing that appears dot by dot: a changed corridor, and death.
+                Show(new Ultima5DrawEvent(Ultima5Drawing.CopyArea, n[0], n[1], n[2], n[3], hiddenPage));
                 break;
             case Ultima5Drawing.Flames when n[0] == 0: MoveFlames(); break;
             case Ultima5Drawing.Sprite or Ultima5Drawing.Mirrored:
@@ -459,6 +466,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
 
     /// <summary>The same colour here: red and green have each other's bit.</summary>
     private static byte Swap(int colour) => (byte)(colour & 0b1001 | (colour & 2) << 1 | (colour & 4) >> 1);
+
+    private const int hiddenPage = 1;
 
     /// <summary>The line of the title's pictures that comes under the signature.</summary>
     private const int by = 9;
@@ -496,6 +505,9 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
                 return;
             case Mode.Title when fromX == toX || fromY == toY || fromY is < menuTop or >= menuBottom:
                 return;
+            case Mode.Transfer:
+                LineInTransfer(fromX, fromY, toX, toY);
+                return;
             case Mode.Plain:
                 screen.Line(fromX * Scale, Y(fromY), toX * Scale, Y(toY), colour);
                 screen.Line(fromX * Scale + 1, Y(fromY) + 1, toX * Scale + 1, Y(toY) + 1, colour);
@@ -519,6 +531,7 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
         switch (mode)
         {
             case Mode.Opening: return;
+            case Mode.Transfer: FillInTransfer(left, top); return;
             case Mode.Title or Mode.Name: FillInTitle(left, top, right); return;
             case Mode.Game when colour == DosBlue && !IsInView(left, top):
                 FillFrame(left, top, right, bottom);
@@ -529,6 +542,45 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
                 return;
         }
         screen.Fill(left * Scale, Y(top), right * Scale + 1, Y(bottom) + 1, colour);
+    }
+
+    // The transfer from Ultima IV
+
+    /// <summary>A side or the bottom of a character's window, in bright blue. The openings beside its title are in the letters here.</summary>
+    private void FillInTransfer(int left, int top)
+    {
+        const int secondWindow = 168, leftSide = 0, rightSide = 143, bottom = 7;
+        if (colour != DosBlue)
+            return;
+        var window = left >= secondWindow ? secondWindow : 0;
+        (int Left, int Top, int Right, int Bottom)? area = (left - window, top) switch
+        {
+            (leftSide, 0) => (0, 64, 13, 350),
+            (rightSide, 0) => (287, 64, 303, 338),
+            (bottom, not 0) => (12, 337, 300, 351),
+            _ => null
+        };
+        if (area is { } place)
+            screen.Fill(window * Scale + place.Left, place.Top, window * Scale + place.Right, place.Bottom, Blue);
+    }
+
+    /// <summary>
+    /// A white line, one pixel wide. Around the question it is doubled like others. In a character's window it lies on the edge of the blue.
+    /// </summary>
+    private void LineInTransfer(int fromX, int fromY, int toX, int toY)
+    {
+        const int secondWindow = 168, question = 159;
+        if (fromY >= question)
+            screen.Line(fromX * Scale, Y(fromY), toX * Scale, Y(toY), colour);
+        else if (Place(fromX, fromY) is var (left, top) && Place(toX, toY) is var (right, bottom))
+            screen.Line(left, top, right, bottom, colour);
+
+        static (int X, int Y)? Place(int x, int y)
+        {
+            var window = x >= secondWindow ? secondWindow : 0;
+            int? column = (x - window) switch { 7 => 14, 24 => 47, 128 => 256, 143 => 287, _ => null }, row = y switch { 7 => 79, 136 => 336, _ => null };
+            return column is { } inWindow && row is { } line ? (window * Scale + inWindow, line) : null;
+        }
     }
 
     private void FillInTitle(int left, int top, int right)

@@ -25,6 +25,33 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
         return (new(module, files, display, _ => { }), files, display);
     }
 
+    /// <summary>A corridor that changes, and death, replace only the view. The frame and the party's window stay.</summary>
+    [Fact]
+    public void What_appears_in_the_view_leaves_the_rest_of_the_screen()
+    {
+        const int dungeon = 0x21, noon = 12, viewRight = 368;
+        if (Start() is not var (host, files, display))
+        {
+            output.WriteLine("skipped: no module with an FM Towns pack");
+            return;
+        }
+        var module = Ultima5DosModule.Load(Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE")!);
+        files.Written["SAVED.GAM"] = Ultima5PaceTests.Party(module, dungeon, noon);
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        host.LoadGame();
+        Ultima5HostTests.Settle(host);
+        Ultima5HostTests.Pass(host, 2);
+        uint[] before = new uint[Ultima5TownsScreen.Width * Ultima5TownsScreen.Height], after = new uint[before.Length];
+        display.Paint(before);
+        host.Perform(session => session.DissolveView());
+        Ultima5HostTests.Pass(host, 0.5);
+        display.Paint(after);
+        Assert.Null(host.Failure);
+        var beside = Enumerable.Range(0, before.Length).Where(place => place % Ultima5TownsScreen.Width > viewRight).ToArray();
+        Assert.True(beside.Select(place => before[place]).Distinct().Count() > 1);
+        Assert.All(beside, place => Assert.Equal(before[place], after[place]));
+    }
+
     private static void Save(Ultima5TownsDisplay display, string name)
     {
         var pixels = new uint[display.Width * display.Height];
@@ -125,6 +152,26 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
         Ultima5HostTests.Settle(host);
         Ultima5HostTests.Pass(host, 1);
         Save(display, "transfer");
+    }
+
+    /// <summary>The windows of the transfer stand where the original's program draws them.</summary>
+    [Fact]
+    public void The_transfers_windows_have_places_of_their_own()
+    {
+        if (Start() is not var (_, _, display))
+            return;
+        const uint black = 0xFF000000, blue = 0xFFFF0000, white = 0xFFFFFFFF;
+        void Draw(Ultima5Drawing drawing, params int[] numbers) => display.Show(new Ultima5DrawEvent(drawing, numbers));
+        display.Show(new Ultima5SceneEvent(Ultima5Scene.Title, 3));
+        Draw(Ultima5Drawing.Colour, 1);
+        Draw(Ultima5Drawing.Area, 168, 0, 174, 143, 0);
+        Draw(Ultima5Drawing.Colour, 15);
+        Draw(Ultima5Drawing.Line, 192, 7, 175, 7);
+        var pixels = new uint[display.Width * display.Height];
+        display.Paint(pixels);
+        uint At(int x, int y) => pixels[y * display.Width + x];
+        Assert.Equal((black, blue, blue, black, black), (At(335, 200), At(336, 64), At(349, 350), At(350, 200), At(349, 351)));
+        Assert.Equal((blue, white, white, black, black), (At(349, 79), At(350, 79), At(383, 79), At(384, 79), At(360, 80)));
     }
 
     /// <summary>A pack without its pictures leaves the DOS edition's, and one without its sound leaves the speaker.</summary>

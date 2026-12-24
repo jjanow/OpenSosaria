@@ -82,12 +82,13 @@ internal sealed class Ultima5TownsScreen(Ultima5TownsArt art)
     }
 
     /// <summary>Rows of a picture of 16 colours, each pixel once or as a square.</summary>
-    internal void Draw(Ultima5TownsPicture part, int left, int top, int firstRow = 0, int rows = int.MaxValue, int scale = 1)
+    /// <param name="exchangesPairs">Whether the two pixels of each pair change places.</param>
+    internal void Draw(Ultima5TownsPicture part, int left, int top, int firstRow = 0, int rows = int.MaxValue, int scale = 1, bool exchangesPairs = false)
     {
         rows = Math.Min(rows, part.Height - firstRow);
         for (var y = 0; y < rows * scale; y++)
             for (var x = 0; x < part.Width * scale; x++)
-                Set(left + x, top + y, (byte)part.Colour(x / scale, firstRow + y / scale));
+                Set(left + x, top + y, (byte)part.Colour(exchangesPairs ? x / scale ^ 1 : x / scale, firstRow + y / scale));
     }
 
     // Points, lines and areas

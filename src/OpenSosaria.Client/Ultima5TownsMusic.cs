@@ -19,7 +19,7 @@ internal sealed class Ultima5TownsMusic
     private const int FirstTempo = 120, FirstVolume = 100;
     /// <summary>A volume goes down by one so often, with waits that the program counts: before another song and where a song only ends.</summary>
     private const int FadeSteps = 128;
-    internal const double ShortFadeStep = 0.0033, LongFadeStep = 0.0053;
+    internal const double ShortFadeStep = 0.0046, LongFadeStep = 0.0073;
 
     private const double SamplesPerSecond = (double)Ym2612.ClockRate / Ym2612.ClocksPerSample;
 
@@ -145,6 +145,8 @@ internal sealed class Ultima5TownsMusic
 
     private void Begin(int number)
     {
+        if (untilKeyUp > 0)
+            voices.KeyOff(0);
         untilKeyUp = 0;
         song = audio.Songs[Playing = number];
         for (var voice = 0; voice < Ultima5TownsAudio.Voices; voice++)

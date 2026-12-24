@@ -58,6 +58,14 @@ public sealed class Ultima5TownsDisplayTests
     }
 
     [Fact]
+    public void A_picture_can_be_drawn_with_the_pixels_of_each_pair_exchanged()
+    {
+        var screen = new Ultima5TownsScreen(Art());
+        screen.Draw(new(2, 1, false, [0x9F]), 10, 20, scale: 2, exchangesPairs: true);
+        Assert.Equal((9, 9, 15, 15), (At(screen, 10, 20), At(screen, 11, 21), At(screen, 12, 20), At(screen, 13, 21)));
+    }
+
+    [Fact]
     public void The_picture_behind_shows_where_the_screen_is_black()
     {
         var screen = new Ultima5TownsScreen(Art());

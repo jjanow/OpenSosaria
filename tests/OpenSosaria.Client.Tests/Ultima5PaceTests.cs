@@ -94,12 +94,14 @@ public sealed class Ultima5PaceTests
     /// The first letter switches the driver's noise for what appears dot by dot off. In play the view appeared in 2.212 s without a sound, and no key cuts it.
     /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void The_view_appears_silently_in_play(bool isKeyTyped)
+    [InlineData(Ultima5PresentationChoice.Dos, 2.212, false)]
+    [InlineData(Ultima5PresentationChoice.Dos, 2.212, true)]
+    [InlineData(Ultima5PresentationChoice.Cga, 0.870, false)]
+    [InlineData(Ultima5PresentationChoice.Tandy, 0.878, false)]
+    public void The_view_appears_silently_in_play(object look, double measured, bool isKeyTyped)
     {
-        const double step = 0.001, measured = 2.212;
-        if (Ultima5HostTests.Start(Ultima5PresentationChoice.Dos) is not var (_, files, display, module))
+        const double step = 0.001;
+        if (Ultima5HostTests.Start((Ultima5PresentationChoice)look) is not var (_, files, display, module))
             return;
         files.Written["SAVED.GAM"] = Party(module, 0, 12);
         files.Written["SAVED.OOL"] = new byte[0x200];
@@ -146,6 +148,72 @@ public sealed class Ultima5PaceTests
             Assert.Equal(pairs, tones);
     }
 
+    /// <summary>The logo turns, the signature is written, the name appears and the words are burnt in, as long as in the running original.</summary>
+    [Theory]
+    [InlineData(Ultima5PresentationChoice.Dos, 2.164, 4.783, 4.463, 21.184)]
+    [InlineData(Ultima5PresentationChoice.Cga, 2.261, 4.783, 3.082, 15.276)]
+    [InlineData(Ultima5PresentationChoice.Tandy, 1.558, 4.783, 3.093, 16.008)]
+    public void The_title_lasts_as_long_as_the_programs(object look, double logo, double signature, double name, double words)
+    {
+        const double step = 0.001, longest = 60, tolerance = 0.02;
+        if (Ultima5HostTests.Start((Ultima5PresentationChoice)look) is not var (_, files, display, module))
+            return;
+        var time = 0.0;
+        var watched = new WatchedDisplay(display, () => time);
+        var host = new Ultima5Host(module, files, watched, _ => { });
+        for (; time < longest && !watched.Times.ContainsKey(Ultima5Drawing.Row); time += step)
+            host.Advance(step);
+        Assert.Null(host.Failure);
+        Lasts(logo, Ultima5Drawing.Spin);
+        Lasts(signature, Ultima5Drawing.Point);
+        Lasts(name, Ultima5Drawing.Dissolve);
+        Lasts(words, Ultima5Drawing.Flames);
+
+        void Lasts(double measured, Ultima5Drawing part)
+        {
+            var (first, last) = watched.Times[part];
+            Assert.InRange(last - first, measured * (1 - tolerance) - 0.03, measured * (1 + tolerance));
+        }
+    }
+
+    /// <summary>Notes when each kind of drawing is first and last seen.</summary>
+    private sealed class WatchedDisplay(IUltima5Display display, Func<double> now) : IUltima5Display
+    {
+        internal Dictionary<Ultima5Drawing, (double First, double Last)> Times { get; } = [];
+
+        public int Width => display.Width;
+        public int Height => display.Height;
+        public Ultima5Adapter Adapter => display.Adapter;
+        public void Paint(Span<uint> pixels) => display.Paint(pixels);
+        public Ultima5Picture Picture(Ultima5PictureFile name, int part) => display.Picture(name, part);
+        public void Reset() => display.Reset();
+        public void Advance(double seconds) => display.Advance(seconds);
+
+        public void Show(Ultima5Event value)
+        {
+            if (value is Ultima5DrawEvent { Operation: Ultima5Drawing.Spin or Ultima5Drawing.Point or Ultima5Drawing.Row } drawing)
+                Note(drawing.Operation);
+            display.Show(value);
+        }
+
+        public void Reveal(int left, int top, int width, int dot)
+        {
+            Note(Ultima5Drawing.Dissolve);
+            display.Reveal(left, top, width, dot);
+        }
+
+        public IEnumerable<int> BurnIn(int file)
+        {
+            foreach (var crackle in display.BurnIn(file))
+            {
+                Note(Ultima5Drawing.Flames);
+                yield return crackle;
+            }
+        }
+
+        private void Note(Ultima5Drawing part) => Times[part] = (Times.TryGetValue(part, out var times) ? times.First : now(), now());
+    }
+
     private static void TurnsLast(int ticks, Ultima5PresentationChoice look, Func<Ultima5DosModule, byte[]> party)
     {
         const double step = 0.001;
@@ -174,7 +242,7 @@ public sealed class Ultima5PaceTests
     }
 
     /// <summary>A party of one outdoors by its start, or in a passage of a dungeon with walls on both sides.</summary>
-    private static byte[] Party(Ultima5DosModule module, int place, int hour, bool hasWalls = true)
+    internal static byte[] Party(Ultima5DosModule module, int place, int hour, bool hasWalls = true)
     {
         const int start = 0x55A6, torch = 0x58A7, cells = 0x595A, cellCount = 0x200, rowLength = 8;
         const byte wall = 0xB0, column = 1;

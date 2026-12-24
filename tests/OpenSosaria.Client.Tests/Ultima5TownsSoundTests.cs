@@ -73,13 +73,14 @@ public sealed class Ultima5TownsSoundTests
         var full = Loudness(Render(sound, 0.4));
         sound.Hear(new Ultima5MusicEvent(Ultima5Music.Fight));
         Assert.Equal(1, sound.Song);
-        Render(sound, 0.3);
+        Render(sound, 0.4);
         Assert.InRange(Loudness(Render(sound, 0.05)), 0, full / 2);
-        Render(sound, 0.15);
+        Assert.Equal(1, sound.Song);
+        Render(sound, 0.2);
         Assert.Equal(3, sound.Song);
         Assert.InRange(Loudness(Render(sound, 0.4)), full * 0.8, full * 1.2);
         sound.Hear(new Ultima5MusicEvent(Ultima5Music.Silence));
-        Render(sound, 0.9);
+        Render(sound, 1);
         Assert.Equal(Ultima5TownsMusic.NoSong, sound.Song);
         Assert.InRange(Loudness(Render(sound, 0.1)), 0, 2);
     }
@@ -224,7 +225,8 @@ public sealed class Ultima5TownsSoundTests
     }
 
     /// <summary>
-    /// Writes what is heard for songs and effects into OPENSOSARIA_U5_TOWNS_RENDER as raw pairs of 16-bit samples at 44,100 a second, for comparisons with recordings.
+    /// Writes what is heard for songs and effects into OPENSOSARIA_U5_TOWNS_RENDER as raw pairs of 16-bit samples at 44,100 a second, and the songs' writes to the
+    /// chip, for comparisons with recordings.
     /// </summary>
     [Fact]
     public void Renders_for_comparison()
@@ -232,13 +234,30 @@ public sealed class Ultima5TownsSoundTests
         if (LoadAudio() is not { } audio || Environment.GetEnvironmentVariable("OPENSOSARIA_U5_TOWNS_RENDER") is not { Length: > 0 } folder)
             return;
         Directory.CreateDirectory(folder);
-        foreach (var occasion in new[] { Ultima5Music.Dwelling, Ultima5Music.Britannia, Ultima5Music.Fight, Ultima5Music.Towne })
-            Save(occasion.ToString(), new Ultima5MusicEvent(occasion), 20);
+        foreach (var occasion in Enum.GetValues<Ultima5Music>().Where(occasion => Ultima5TownsSound.SongFor(occasion) != Ultima5TownsMusic.NoSong)
+                     .DistinctBy(Ultima5TownsSound.SongFor))
+            Save($"s{Ultima5TownsSound.SongFor(occasion)}", new Ultima5MusicEvent(occasion), 20);
+        for (var number = 0; number < audio.Songs.Length; number++)
+        {
+            // What a song writes to the chip in its first 20 seconds: sample, bank, register and value.
+            List<int[]> writes = [];
+            var time = 0;
+            var music = new Ultima5TownsMusic(audio, (bank, register, value) => writes.Add([time, bank, register, value]));
+            for (music.Play(number); time < 20 * FmRate; time++)
+                music.Clock();
+            File.WriteAllText(Path.Combine(folder, $"s{number}-writes.json"), JsonSerializer.Serialize(writes));
+        }
         foreach (var cue in Enum.GetValues<Ultima5Cue>())
-            Save("cue-" + cue, new Ultima5CueEvent(cue, 1), 2);
+            Save("cue-" + cue, new Ultima5CueEvent(cue, cue == Ultima5Cue.Clock ? 0 : 1), 5);
         Save("steps", new Ultima5NoiseEvent(1500, 25, 1, 0, true), 1);
         Save("foe-hit", new Ultima5NoiseEvent(2000, 3000, 10, 0, true), 1);
-        Save("spell", new Ultima5NoiseEvent(700, 9600, 800, 0, true), 4);
+        Save("spell", new Ultima5NoiseEvent(700, 8000, 800, 0, true), 5);
+        Save("spell-8", new Ultima5NoiseEvent(700, 20800, 800, 0, true), 7);
+        Save("member-hit", new Ultima5NoiseEvent(500, 3000, 40, 0, true), 1);
+        Save("harm", new Ultima5NoiseEvent(2000, 1600, 10, 0, true), 1);
+        Save("waterfall", new Ultima5NoiseEvent(10000, 60, 20, 0, true), 9);
+        Save("fountain", new Ultima5NoiseEvent(25000, 30, 10, 0, true), 9);
+        Save("cue-Tock", new Ultima5CueEvent(Ultima5Cue.Clock, 1), 1);
 
         void Save(string name, Ultima5Event value, double seconds)
         {
