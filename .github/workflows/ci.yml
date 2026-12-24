@@ -1,5 +1,5 @@
-# Tests on macOS and builds the macOS downloads (signing needs a Mac). Everything else is tested, built and published
-# from the maintainer's PC, which starts this workflow. Tags, pushes and pull requests run nothing.
+# Tests on macOS, started by hand when wanted. Releases do not wait for it: the maintainer's PC tests, builds and publishes
+# them, the macOS downloads included (tools/scripts/package_release.py). Tags, pushes and pull requests run nothing.
 name: macOS
 
 on:

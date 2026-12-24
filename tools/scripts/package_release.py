@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a player download of OpenSosaria for one platform (used by the release script and the Mac workflow).
+"""Build a player download of OpenSosaria for one platform (used by the release script).
 
     python3 tools/scripts/package_release.py --rid linux-x64 --version 1.0.0 [--out dist]
 
@@ -8,8 +8,10 @@ Publishes the Client self-contained (no .NET install needed) for the runtime id 
 
 - Windows: `OpenSosaria-<version>-win-x64.zip`, a folder `OpenSosaria/` with `OpenSosaria.exe`;
 - Linux:   `OpenSosaria-<version>-linux-x64.tar.gz`, a folder `OpenSosaria/` with `OpenSosaria` (executable);
-- macOS:   `OpenSosaria-<version>-osx-<arch>.tar.gz`, an `OpenSosaria.app` bundle (program in `Contents/MacOS/`),
-           signed ad hoc with `codesign` when run on a Mac (Apple silicon refuses unsigned programs).
+- macOS:   `OpenSosaria-<version>-osx-<arch>.tar.gz`, an `OpenSosaria.app` bundle, signed ad hoc (Apple silicon refuses unsigned programs) with
+           `codesign` on a Mac and with `rcodesign` elsewhere (github.com/indygreg/apple-platform-rs, 0.29.0).
+           `Contents/MacOS/` holds only the program and `Contents/Resources/app/` all else: whatever lies beside the
+           program must be signed code, which .NET's .dll and .json files are not, and only a Mac can sign them there.
 
 No game data is in the build: the launcher imports the player's own copies. Prints the archive's path.
 The unpacked build stays in `<out>/work-<rid>/` (the script deletes nothing; `--out` must not hold a `work-<rid>`
@@ -21,6 +23,7 @@ import argparse
 import json
 import os
 import platform
+import plistlib
 import shutil
 import subprocess
 import sys
@@ -57,6 +60,35 @@ def run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True)
 
 
+def point_to_library(program: Path, library: str) -> None:
+    """Has the starter look for the program's library elsewhere. .NET leaves 1,024 bytes for this path in it."""
+    room = 1024
+    data, built = program.read_bytes(), f"{BUILT}.dll".encode()
+    at, new = data.find(built), library.encode()
+    if data.count(built) != 1 or any(data[at + len(built):at + len(new) + 1]) or len(new) >= room:
+        raise SystemExit(f"{program}: the place of the library's path is not as expected")
+    program.write_bytes(data[:at] + new + data[at + len(new):])
+
+
+def sign(app: Path, program: Path) -> None:
+    """Signs every native file ad hoc and then the bundle, and checks that the bundle's list has every file."""
+    on_mac = platform.system() == "Darwin"
+    signer = ["codesign", "--force", "--sign", "-"] if on_mac else [shutil.which("rcodesign") or "", "sign"]
+    if not signer[0]:
+        raise SystemExit("rcodesign is needed to sign a Mac download here: github.com/indygreg/apple-platform-rs")
+    resources = app / "Contents" / "Resources"
+    machine_code = (b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
+    for native in sorted(f for f in resources.rglob("*") if f.is_file()):
+        with native.open("rb") as file:
+            if file.read(4) in machine_code:
+                run([*signer, str(native)])
+    run([*signer, str(app)])
+    listed = plistlib.loads((app / "Contents" / "_CodeSignature" / "CodeResources").read_bytes())["files2"]
+    missing = [f for f in resources.rglob("*") if f.is_file() and f.relative_to(app / "Contents").as_posix() not in listed]
+    if missing or [f for f in program.parent.iterdir() if f != program]:
+        raise SystemExit(f"not covered by the signature: {missing or program.parent}")
+
+
 def copy_licences(publish: Path, target: Path) -> None:
     """Copies the licence files of every package in the build, as its .deps.json lists them, from NuGet's folder."""
     cache = Path(os.environ.get("NUGET_PACKAGES") or Path.home() / ".nuget" / "packages")
@@ -87,16 +119,21 @@ def main() -> int:
     mac = args.rid.startswith("osx")
     win = args.rid.startswith("win")
     root_name = "OpenSosaria.app" if mac else "OpenSosaria"
-    publish = work / root_name / "Contents" / "MacOS" if mac else work / root_name
+    contents = work / root_name / "Contents"
+    publish = contents / "Resources" / "app" if mac else work / root_name
 
     run(["dotnet", "publish", str(CLIENT), "-c", "Release", "-r", args.rid, "--self-contained", "true",
          f"-p:Version={args.version}", "-p:DebugType=none", "-o", str(publish)])
 
     # The player looks for the game's name; the program finds its library by the name built into it.
     suffix = ".exe" if win else ""
-    (publish / (BUILT + suffix)).rename(publish / (PROGRAM + suffix))
+    program = (contents / "MacOS" if mac else publish) / (PROGRAM + suffix)
+    program.parent.mkdir(parents=True, exist_ok=True)
+    (publish / (BUILT + suffix)).rename(program)
+    if mac:
+        point_to_library(program, f"../Resources/app/{BUILT}.dll")
 
-    docs_root = publish if not mac else work / root_name / "Contents" / "Resources"
+    docs_root = publish if not mac else contents / "Resources"
     docs_root.mkdir(parents=True, exist_ok=True)
     for name in DOCS:
         src = REPO / name
@@ -109,14 +146,11 @@ def main() -> int:
 
     if mac:
         plist = INFO_PLIST.format(program=PROGRAM, version=args.version.split("-")[0])
-        (work / root_name / "Contents" / "Info.plist").write_text(plist, encoding="utf-8")
-        if platform.system() == "Darwin":
-            run(["codesign", "--force", "--deep", "--sign", "-", str(work / root_name)])
-        else:
-            print("note: not on a Mac, the bundle is not signed (Apple silicon will refuse it)", file=sys.stderr)
+        (contents / "Info.plist").write_text(plist, encoding="utf-8")
     if not win:
-        program = publish / PROGRAM
         program.chmod(program.stat().st_mode | 0o111)
+    if mac:
+        sign(work / root_name, program)
 
     out.mkdir(parents=True, exist_ok=True)
     stem = f"OpenSosaria-{args.version}-{args.rid}"
