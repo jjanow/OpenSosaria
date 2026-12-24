@@ -10,7 +10,7 @@ public sealed partial class Ultima5Session
     /// Yell (CMDS_d398). On a ship it sets or furls the sails. Else words are asked for: outdoors words of power work, in the keeps of the three flames the
     /// names of the Shadowlords.
     /// </summary>
-    /// <returns>Whether it takes a turn. What only prints a line does not.</returns>
+    /// <returns>Whether it takes a turn. For the program nothing does that ends with a line of text.</returns>
     internal async Task<int> Yell()
     {
         const int longest = 30;
@@ -19,20 +19,20 @@ public sealed partial class Ultima5Session
             var isSailing = Kind(State.Vehicle) == ShipUnderSail;
             PrintText(isSailing ? "yell-furl" : "yell-hoist");
             State.Vehicle = (byte)(State.Vehicle ^ ShipUnderSail ^ Ship);
-            return NoTurn;
+            return Refused;
         }
         PrintText("yell-what");
         var words = await ReadLine(longest);
         if (words.Length == 0)
         {
             PrintText("yell-nothing");
-            return NoTurn;
+            return Refused;
         }
         Put((byte)'\n');
         if (State.IsInPlace)
         {
             CallShadowlord(words);
-            return NoTurn;
+            return Refused;
         }
         if (State.IsOutdoors)
             await SpeakPower(words);

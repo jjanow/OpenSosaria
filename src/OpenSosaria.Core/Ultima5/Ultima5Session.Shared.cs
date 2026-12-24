@@ -102,7 +102,7 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// A direction by the arrows (routine 35ec), left in <see cref="Ultima5State.StepX"/> and <see cref="Ultima5State.StepY"/>.
-    /// Space and Escape pass, which is 0.
+    /// Space passes, which is 0.
     /// </summary>
     internal async Task<bool> ChooseDirection()
     {

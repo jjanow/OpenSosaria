@@ -147,14 +147,14 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>A buried moonstone comes to light, unless it lies there already (routine c328).</summary>
-    private bool DigUpMoonstone(int floor, int y, int x)
+    internal bool DigUpMoonstone(int floor, int y, int x)
     {
         for (var stone = Moonstones - 1; stone >= 0; stone--)
         {
             if (StoneX(stone) != x || StoneY(stone) != y || StoneFloor(stone) != floor || StoneLocation(stone) != State.Location)
                 continue;
-            // Only the first object of the cell is looked at.
-            if (FindObject(x, y, floor) == MoonstoneThing && State.Object(State.StepX).Quality == stone)
+            // The program looks at the first object of the cell only.
+            if (rules.PlaysAsProgram ? FindObject(x, y, floor) == MoonstoneThing && State.Object(State.StepX).Quality == stone : IsUncovered(stone))
                 continue;
             SetObject(FindFreeObject(), MoonstoneThing, MoonstoneThing, (byte)x, (byte)y, (byte)floor, (byte)stone);
             PrintText("search-rock");
@@ -162,6 +162,14 @@ public sealed partial class Ultima5Session
             return true;
         }
         return false;
+
+        bool IsUncovered(int stone)
+        {
+            for (var index = 0; index < Ultima5Object.Count; index++)
+                if (State.Object(index) is { Tile: MoonstoneThing } thing && thing.Quality == stone && thing.X == (byte)x && thing.Y == (byte)y && thing.Floor == (byte)floor)
+                    return true;
+            return false;
+        }
     }
 
     /// <summary>Mandrake and nightshade grow in three places, in the hour of midnight, once a day (routine c3da).</summary>

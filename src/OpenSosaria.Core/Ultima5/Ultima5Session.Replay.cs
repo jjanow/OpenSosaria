@@ -61,6 +61,20 @@ public sealed partial class Ultima5Session
         return null;
     }
 
+    /// <summary>The program's sounds by routine, with the numbers in the order of the routine here. See tools/scripts/ultima5_sound_replay.py.</summary>
+    internal void RunSound(string routine, params int[] numbers)
+    {
+        switch (routine)
+        {
+            case "noise": Noise(numbers[0], numbers[1], numbers[2]); break;
+            case "sweep": Sweep(numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]); break;
+            case "tone": Tone(numbers[0], numbers[1]); break;
+            case "slide": Slide(numbers[0], numbers[1], numbers[2], numbers[3]); break;
+            case "count": Count(numbers[0]); break;
+            default: throw new ArgumentException(routine);
+        }
+    }
+
     /// <summary>Shrines, saving and the ending. See tools/scripts/ultima5_ending_replay.py.</summary>
     internal async Task<int?> RunEnding(string name)
     {

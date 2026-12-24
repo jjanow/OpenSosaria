@@ -109,6 +109,7 @@ public sealed partial class Ultima5Session
     /// <summary>
     /// A shot flies to a cell, or to one beside it if it misses, and stops at what bars its way (routine ea02). Oil and field spells leave a
     /// field there. A morning star and a halberd reach over everything. A shot that missed can hit another one; a spell that failed does not.
+    /// The program has no answer for the miss of a polearm, which then counts as a hit on whoever stands beside the target. Ours hits nobody.
     /// </summary>
     /// <returns>Who was struck, or -1. StepX and StepY tell where the shot ended.</returns>
     internal int Shoot(int missile, bool hits, int row, int column, int attacker)
@@ -131,6 +132,8 @@ public sealed partial class Ultima5Session
             }
             PressPlate(row, column);
         }
+        else if (!hits && !rules.PlaysAsProgram)
+            return -1;
         var struck = ActorAt(row, column);
         byte field = AttackInUse switch
         {
@@ -241,7 +244,7 @@ public sealed partial class Ultima5Session
     /// </summary>
     internal async Task AttackWith(byte attack, int index)
     {
-        // The program looks up a charmed foe's range in the weapons' table, past its end; it finds a number larger than the field.
+        // The program looks up a charmed foe's range in the weapons' table, past its end; it finds a number larger than the field. Ours has its own.
         const int everywhere = 105;
         var actor = Actor(index);
         if (attack > Ultima5Attack.Halberd)
@@ -252,7 +255,7 @@ public sealed partial class Ultima5Session
         else
         {
             var foe = rules.Foe(actor.Number);
-            (range, missile) = (foe.Range <= 1 ? 0 : everywhere, foe.Missile);
+            (range, missile) = (foe.Range <= 1 ? 0 : rules.PlaysAsProgram ? everywhere : foe.Range, foe.Missile);
         }
         if (range != 0)
         {
@@ -288,6 +291,9 @@ public sealed partial class Ultima5Session
         thing.Extra = None;
         var target = ActorAt(State.AimY, State.AimX);
         var hits = true;
+        // In the program a shot at an empty cell takes nothing, and a thrown weapon comes back from there.
+        if (target < 0 && !rules.PlaysAsProgram)
+            UseUp(distance, attack);
         if (target >= 0)
         {
             thing.Extra = (byte)target;

@@ -29,7 +29,7 @@ public sealed partial class Ultima5Session
 
     /// <summary>The deal is made (routine e9ee). A ship waits at the place's own mooring.</summary>
     /// <returns>Whether that is all.</returns>
-    private async Task<bool> CloseShipDeal(int member, bool pays, bool delivers)
+    internal async Task<bool> CloseShipDeal(int member, bool pays, bool delivers)
     {
         if (delivers)
         {
@@ -45,7 +45,7 @@ public sealed partial class Ultima5Session
         ShowParty();
         PrintShopText("ship-anything-more");
         // The program compares the sex with a letter that no member has, so everyone is a sir.
-        PrintText(State.Character(member).Sex == 'F' ? "ship-lady" : "ship-sir");
+        PrintText(State.Character(member).Sex == (rules.PlaysAsProgram ? (byte)'F' : FemaleSign) ? "ship-lady" : "ship-sir");
         PrintText("ship-more");
         return !await AskYesNo("ship-more-yes", "ship-more-no");
     }
@@ -57,7 +57,7 @@ public sealed partial class Ultima5Session
         while (true)
         {
             PrintShopText("ship-choice");
-            switch (await ReadCommandKey(Ultima5Input.Choice, "FS"))
+            switch (await ReadCommandKey(Ultima5Input.Choice, "FS" + EscapeKey))
             {
                 case Ultima5Keys.Escape or ' ':
                     return;

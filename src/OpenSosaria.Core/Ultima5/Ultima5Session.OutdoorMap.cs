@@ -75,7 +75,8 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// One part (OUTSUBS_a328). Britannia's file leaves out those that are all deep water. Entrances to dungeons are shut until their word of
-    /// power is said, and shrines may lie in ruins. The program compares the parts of the southern half wrongly, so shrines there always look whole.
+    /// power is said, and shrines may lie in ruins. The program compares the parts of the southern half wrongly, so there
+    /// shrines always look whole.
     /// </summary>
     private void LoadPart(Span<byte> cells, int part)
     {
@@ -91,7 +92,7 @@ public sealed partial class Ultima5Session
             return;
         }
         var dungeon = rules.DungeonParts.IndexOf((byte)part);
-        var shrine = part < southernHalf ? rules.ShrineParts.IndexOf((byte)part) : -1;
+        var shrine = part < southernHalf || !rules.PlaysAsProgram ? rules.ShrineParts.IndexOf((byte)part) : -1;
         foreach (ref var cell in cells)
             if (cell is >= Cave and <= Ultima5Ground.Dungeon && (dungeon < 0 || State.DungeonOpen(dungeon) == 0))
                 cell = ClosedDungeon;

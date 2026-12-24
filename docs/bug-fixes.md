@@ -6,6 +6,24 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## Original-game fixes
 
+- **2026-12-23, Ultima V fights.** In Origin's 1988 DOS edition (1.16) a glass sword can break for the wrong member, a sleeping potion can work on the wrong one, a polearm that misses can strike a bystander, a charmed foe
+  fights with its target's skill and reaches everywhere, an ambush of a guarded camp can raise a dead Avatar without hit points, shots at empty cells cost nothing, a fleeing foe that is penned in counts as moving, a member who
+  comes to sends its foe the wrong way, very long shots can follow an older one, one of the fifteen places of foes at night is never mixed, and a clone without room says nothing. All are corrected. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V fleeing.** In the DOS edition (1.16) a creature or person disappears even when the party flees from it. In OpenSosaria it stays and may attack again. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V turns.** In the DOS edition (1.16) some commands take no turn by mistake: setting and lowering sails, calling a name, attacks outdoors and in dungeons, some refusals. In OpenSosaria every command takes
+  its turn. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V people and words.** In the DOS edition (1.16) a guard's password passes by its first four letters, keywords behind a similar beginning are missed, the 17th letter of a long word is lost, the shipwright calls
+  women "sir", a tavern keeper asks after the third drink since the program was started and never again, a Shadowlord's hold on a town goes by its fourth person, a person who reaches a ladder stops others for a turn, long ways lead
+  people astray, and Blackthorn's prisoners are shown and named wrongly when some are dead. All are corrected. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V outdoors and places.** In the DOS edition (1.16) more creatures appear from midnight although the evening was meant, ruined shrines in the south look whole, trolls pay a party whose leader has a strength over 33,
+  lamps light cells at the other side of a map, light is wrong at the edge of the world, In Por can lead backwards there, a sign can show the text of another place, a moonstone under something can be dug up again and again, and
+  sleep past midnight lasts an hour too long. All are corrected; the evening begins at eight. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V dungeons.** In the DOS edition (1.16) Doom's first floor leads to Britannia although its entrance is in the Underworld, a party that attacks and leaves by a side stays where it was, Look shows a trapdoor
+  below a hole, doorways lack posts to the south and east, a camp ends stopped time, X-it is not refused, and the cell of a dungeon that was left still has effects. All are corrected. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V Codex.** In the DOS edition (1.16) the Codex repeats the passage of the first open task until its shrine is visited, and more than eight urns stand at random places. In OpenSosaria it goes on to the next task
+  that it has not spoken for, and up to thirteen urns have places. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V transfers.** In the DOS edition (1.16) whoever is transferred from Ultima IV after an Avatar, without leaving the program, counts as an Avatar too. OpenSosaria looks at each character anew. Always active. [Details](re/ultima5/original-bugs.md)
+- **2026-12-23, Ultima V pictures.** One row of the title's logo never shows in any graphics of the DOS edition (1.16), and on a Tandy three tiles behind lava and the brazier gather stray pixels. Both are corrected. Always active. [Details](re/ultima5/original-bugs.md)
 - **2026-12-23, Ultima V armour.** In Origin's 1988 DOS edition (1.16) helms, shields, armour and the spell of protection make no difference in a fight: everybody is protected alike, whatever they wear. In OpenSosaria the defence
   values of all that is worn add up, and the spell adds 3. In Doom only mystic armour protects, as the program's unused routine has it. Always active. [Details](differences/ultima5.md#armour-in-fights)
 - **2026-12-23, Ultima V attack on a whirlpool.** Origin's 1988 DOS edition (1.16) stops with a division by zero when the party attacks a whirlpool beside it. OpenSosaria answers that there is nothing to attack. No setting.
@@ -139,6 +157,24 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-23, Ultima V prompts.** The prompts under the picture offered Enter and Esc at questions that take neither, and left out keys that they do
+  take. By mouse or pad a shop's first question could not be left, the mix key was missing and the pages of the statistics could not be turned. Each
+  question now offers exactly the keys it takes.
+- **2026-12-23, Ultima V lists by pad.** The A button pressed "Up" in lists instead of taking the marked line. It now takes the marked line, and lists
+  have a line of help of their own.
+- **2026-12-23, Ultima V back to the title.** The title was drawn over what was left of the game's screen. It now starts on an empty screen, with the
+  tiles' colours as they were before the ending changed them.
+- **2026-12-23, Ultima V without the king's box.** When the party stays with the king for ever, the window went on offering a key that did nothing. It
+  now says that the journey has ended and where the options are. The game itself is unchanged.
+- **2026-12-23, help in the options of Ultima IV and V.** The line of help still described the game's keys while the options were open. It now tells how
+  to choose there and how to get back.
+- **2026-12-23, Ultima V title show.** The scenes under the title stood half a tile too high and covered the upper edge of their frame. They now stand where the DOS edition (1.16) has them.
+- **2026-12-23, Ultima V moongates.** A moongate that takes the party away, and the one in the title's show, stood still and then was gone. It now sinks into the ground, and rises in the show, row by row as in the DOS
+  edition (1.16).
+- **2026-12-23, Ultima V sweeps, noises and slides.** The sounds of magic, moongates, clocks, harpsichords, shrines, death and the ending were a quarter too short and
+  three to four semitones too high; noises were up to a third too short. All now have the pitch and length recorded from Origin's 1988 DOS edition (1.16) on a 10 MHz AT.
+- **2026-12-23, Ultima V gaps in sounds.** A sound of several parts could have short silences between them, when a frame came late. It now plays in one piece.
+- **2026-12-23, Ultima V burnt words of the title.** The flames moved, and could crackle, half as often as in the DOS edition on an AT. They now do so ten times a second.
 - **2026-12-23, Ultima II PC-9801 music.** A song began again 38 ms after its end, as on the original's title page. In the game it now takes 107 ms,
   the mean of what the original was measured to take there.
 - **2026-12-23, Amiga sound of Ultima III and IV.** The second low-pass filter of the A500 was set to an estimate of 3,275 Hz. It now follows

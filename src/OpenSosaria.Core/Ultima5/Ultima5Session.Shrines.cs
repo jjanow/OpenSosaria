@@ -101,14 +101,30 @@ public sealed partial class Ultima5Session
         }
     }
 
-    /// <summary>The urns of those who are dead for good stand in a pattern of their own for each number (CAST2_eaf4).</summary>
+    /// <summary>
+    /// The urns of those who are dead for good stand in a pattern of their own for each number (CAST2_eaf4). There are eight patterns; for more urns the program
+    /// reads past their end. In ours the ninth and on stand between the first eight, in one of the patterns of up to five that leave the sides free.
+    /// Thirteen find room.
+    /// </summary>
     private void PlaceUrns(int urns)
     {
-        const byte urn = 3;
-        for (var i = 0; i < urns; i++)
+        const int patterns = 8, between = 5;
+        if (rules.PlaysAsProgram || urns <= patterns)
         {
-            var place = rules.UrnPatterns[urns] + i;
-            SetObject(i + 1, urn, urn, rules.UrnX[place], rules.UrnY[place], State.Floor, 0);
+            Place(urns, 1);
+            return;
+        }
+        Place(patterns, 1);
+        Place(Math.Min(urns - patterns, between), patterns + 1);
+
+        void Place(int count, int first)
+        {
+            const byte urn = 3;
+            for (var i = 0; i < count; i++)
+            {
+                var place = rules.UrnPatterns[count] + i;
+                SetObject(first + i, urn, urn, rules.UrnX[place], rules.UrnY[place], State.Floor, 0);
+            }
         }
     }
 
@@ -200,7 +216,7 @@ public sealed partial class Ultima5Session
             PrintShrine(ShrineText.AskGift);
             int key;
             do
-                key = await ReadCommandKey(Ultima5Input.Number, "0123456789");
+                key = await ReadCommandKey(Ultima5Input.Choice, "0123456789");
             while (key is < '0' or > '9');
             Put((byte)key);
             var hundreds = key - '0';
@@ -272,7 +288,8 @@ public sealed partial class Ultima5Session
             Sweep(0, start, length, 1, added);
     }
 
-    /// <summary>At the Codex (CAST2_ef04). It speaks for the first shrine whose task is open, and once it has for all, tells where to go.</summary>
+    /// <summary>At the Codex (CAST2_ef04). It speaks for the first shrine whose task is open, and once it has for all, tells where to go. The
+    /// program stays with the same one until that shrine is visited; ours goes on to the next that it has not spoken for.</summary>
     private async Task ReadCodex()
     {
         const byte all = 0xFF;
@@ -284,6 +301,8 @@ public sealed partial class Ultima5Session
         var shrine = 0;
         while (shrine < Shrines && (State.ShrineTasks & 1 << shrine) == 0)
             shrine++;
+        if (!rules.PlaysAsProgram && (State.ShrineTasks & ~State.CodexTasks) is not 0 and var unread)
+            shrine = System.Numerics.BitOperations.TrailingZeroCount(unread);
         if (shrine == Shrines)
         {
             PrintShrine(ShrineText.CodexSilent);

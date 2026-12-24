@@ -222,7 +222,7 @@ internal sealed class Ultima5Replay
         var all = events.EnumerateArray().ToArray();
         var saved = all.Where(value => value[0].GetString() == "S").Select(value => value[1].GetString() + " " + value[2].GetString()).ToArray();
         var theirs = all.Where(value => value[0].GetString() is not ("S" or "R")).Select(value => string.Join(' ', value.EnumerateArray())).ToArray();
-        var ours = session.TakeEvents().Where(value => value is not Ultima5SceneEvent).Select(Write).ToArray();
+        var ours = session.TakeEvents().Where(value => value is not (Ultima5SceneEvent or Ultima5WorkEvent)).Select(Write).ToArray();
         for (var i = 0; i < Math.Max(theirs.Length, ours.Length); i++)
             if (At(theirs, i) != At(ours, i))
                 return $"event {i} of {theirs.Length}: the original has '{At(theirs, i)}' before '{At(theirs, i + 1)}', ours '{At(ours, i)}' of {ours.Length}, after '{At(ours, i - 1)}'";

@@ -13,8 +13,8 @@ public sealed partial class Ultima5Session
     private const byte TimeStopAura = (byte)'T', QuicknessAura = (byte)'Q';
 
     /// <summary>
-    /// A camp in stopped time ends with a turn that takes time. The call after it (3c9a, b32e) lacks its number, so the program loses the place on its
-    /// stack where the loop keeps whether time passes, and finds something other than 0.
+    /// In the program a camp in stopped time ends with a turn that takes time. The call after it (3c9a, b32e) lacks its number, so the program loses the
+    /// place on its stack where the loop keeps whether time passes, and finds something other than 0. Ours never sets this.
     /// </summary>
     private bool hasCampedInDungeon;
 
@@ -274,13 +274,13 @@ public sealed partial class Ultima5Session
     /// <summary>
     /// The cell whose traps the party suffers. When a fight has led it out of the dungeon, the program takes its place in Britannia for one in
     /// the first floor and finds any byte of the saved game there. For the dungeons that have a ladder there it is nothing. The Underworld's
-    /// places are bytes that do nothing. Ours lets nobody fall through a trapdoor that is not there.
+    /// places are bytes that do nothing. In ours there is no cell then.
     /// </summary>
     private byte CellAfterTurn()
     {
         if (!State.IsOutdoors)
             return OwnDungeonCell;
-        var cell = State.Floor == 0 ? CellOutside : (byte)0;
+        var cell = State.Floor == 0 && rules.PlaysAsProgram ? CellOutside : (byte)0;
         return (cell & 0xF0) == PitCell ? (byte)0 : cell;
     }
 
@@ -311,14 +311,14 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// Out of the dungeon (routine 9ed8): from the first floor to Britannia, from any other to the Underworld. Doom's entrance is in the
-    /// Underworld, but the program makes no exception for it.
+    /// Underworld too, but the program makes no exception for it.
     /// </summary>
     internal void LeaveDungeon()
     {
         const byte underworld = 0xFF;
         (State.X, State.Y) = (rules.PlaceColumns[State.Location - 1], rules.PlaceRows[State.Location - 1]);
         PrintText("exit-to");
-        var toUnderworld = State.Floor != 0;
+        var toUnderworld = State.Floor != 0 || State.Location == Doom && !rules.PlaysAsProgram;
         State.Floor = toUnderworld ? underworld : (byte)0;
         PrintText(toUnderworld ? "exit-underworld" : "exit-britannia");
         State.Location = 0;
@@ -355,7 +355,7 @@ public sealed partial class Ultima5Session
         else
         {
             PrintText(isHole ? "klimb-with-what" : "klimb-nothing");
-            return NoTurn;
+            return Refused;
         }
         if (ChangeLevel(0, goesUp ? -1 : 1) != 0)
             LeaveDungeon();

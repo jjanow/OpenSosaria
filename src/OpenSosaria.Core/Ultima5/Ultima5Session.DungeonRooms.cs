@@ -104,16 +104,18 @@ public sealed partial class Ultima5Session
         await RunFight(0, Wanderer.Quality, DungeonFight);
         TakeExit();
         BeginDungeonView(true);
-        PlaceWanderer(true);
+        // Outside there is nowhere to wander, but the program still looks for a place.
+        if (State.IsInDungeon || rules.PlaysAsProgram)
+            PlaceWanderer(true);
         if (State.IsInDungeon)
             ShowCorridor();
     }
 
     /// <summary>
-    /// Attack in a corridor: the wanderer in front of the party (routine 9f1a). Afterwards only a ladder leads elsewhere: whoever leaves by a side
-    /// stays in this cell.
+    /// Attack in a corridor: the wanderer in front of the party (routine 9f1a). The party goes on where it left the field, as after a fight
+    /// that it did not begin. In the program only a ladder leads elsewhere, and whoever leaves by a side stays in this cell.
     /// </summary>
-    /// <returns>0: it takes no turn.</returns>
+    /// <returns>Whether it takes a turn, which it never does in the program.</returns>
     internal async Task<int> AttackInDungeon()
     {
         PrintText("attack-ahead");
@@ -121,14 +123,16 @@ public sealed partial class Ultima5Session
         if ((State.X + ahead.X & 7) != Wanderer.X || (State.Y + ahead.Y & 7) != Wanderer.Y)
         {
             PrintText("attack-nobody");
-            return NoTurn;
+            return Refused;
         }
         FightKind = DungeonFight;
         EndDungeonView();
         BuildCorridorWalls();
         BuildCorridorField();
         await RunFight(0, Wanderer.Quality, DungeonFight);
-        if (ExitUsed is ExitUp or ExitDown)
+        if (!rules.PlaysAsProgram)
+            TakeExit();
+        else if (ExitUsed is ExitUp or ExitDown)
         {
             if (State.Floor == (ExitUsed == ExitUp ? 0 : LowestFloor))
                 LeaveDungeon();
@@ -141,7 +145,7 @@ public sealed partial class Ultima5Session
             PlaceWanderer(true);
             ShowCorridor();
         }
-        return NoTurn;
+        return Refused;
     }
 
     /// <summary>

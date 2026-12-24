@@ -8,7 +8,8 @@ public sealed partial class Ultima5Session
     private const byte TopLeftCorner = 0x7B, TopRightCorner = 0x7C, BottomLeftCorner = 0x7D, TitleRight = 1, TitleLeft = 2, ActiveMark = 0x1A;
     private int penX, penY;
 
-    private void Draw(Ultima5Drawing operation, params int[] numbers) => Report(new Ultima5DrawEvent(operation, numbers));
+    private void Draw(Ultima5Drawing operation, params int[] numbers) =>
+        Report(new Ultima5DrawEvent(operation, numbers) { IsInShow = State.Location == HoldsShow });
 
     /// <summary>Routine 0a70.</summary>
     private void SetColour(int colour)
@@ -321,6 +322,7 @@ public sealed partial class Ultima5Session
             CloseTitle();
         }
         SelectWindow(MessageWindow);
+        Report(new Ultima5WorkEvent(Ultima5Work.Party));
     }
 
     /// <summary>A ship, with its sails up or down.</summary>
@@ -408,7 +410,7 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>The view trembles and breaks up (routine 3072).</summary>
-    private void ShakeView()
+    internal void ShakeView()
     {
         const int times = 8, left = 8, right = 0xB7, first = 8, end = 0xB4, stripe = 4, between = 3, rows = 2;
         CopyPage(0, 1);

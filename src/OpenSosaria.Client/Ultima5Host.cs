@@ -16,23 +16,28 @@ internal sealed class Ultima5Host
     /// This is what they last on the AT of 10 MHz that Ultima IV is measured on: 20 counts take 16.39 ms.
     /// </summary>
     internal const double Count = 0.01639 / 20;
-    /// <summary>A tone of the noise and a step of the sweep are parts of a count.</summary>
-    private const double NoiseStep = Count / 16, SweepStep = Count / 24;
+    /// <summary>
+    /// The sounds' own steps on that computer, from recordings: a unit of a noise's step and what each of its tones takes besides, a step of a sweep with
+    /// the wave on and off, what a sweep takes to begin, and what each tone of a slide takes besides its count. They set the pitch of all sweeps.
+    /// </summary>
+    internal const double NoiseStep = 52.26e-6, NoiseTone = 14.9e-6, SweepOn = 42.23e-6, SweepOff = 43.53e-6, SweepStart = 20.9e-6, ToneStart = 29e-6;
     /// <summary>A key cuts what appears dot by dot. The noise has a tone for every second dot.</summary>
     private const int DotsPerStep = 256, DotsPerTone = 2, FirstDotPitch = 240;
     private const int CracklePitch = 1500, CrackleTones = 25, CrackleWait = 45, FlameWait = 50;
+    private const double CrackleTone = 90e-6;
     /// <summary>
-    /// Drawing on that computer: a dot pair of what appears, what the flames take besides their wait, a picture of the turning logo, the tiles that
-    /// move, and a turn in a dungeon's corridor, which lasts four ticks.
+    /// Drawing in the title: a dot pair of what appears, what the flames take besides their wait, and a picture of the turning logo.
     /// </summary>
-    private const double DotPair = 0.00028, FlameDrawing = 0.16, SpinDrawing = 0.0269, TilesMoving = 0.0235, CorridorTurn = 0.19;
-    private const int CorridorTop = 14, CorridorBottom = 178;
+    private const double DotPair = 0.000276, FlameDrawing = 0.0555, SpinDrawing = 0.0269;
+    /// <summary>What the program does with a key before anything is seen.</summary>
+    private const double TakingKey = 0.0014;
     /// <summary>DOS keeps fifteen keys typed ahead.</summary>
     private const int KeyBufferSize = 15;
 
     private readonly Ultima5DosModule module;
     private readonly IUltima5Files files;
     private readonly Ultima5Display display;
+    private readonly Ultima5Pace pace;
     private readonly Action<IReadOnlyList<Ultima5Sound>> play;
     private readonly Queue<Action> work = new();
     private readonly Queue<ushort> keys = new();
@@ -45,6 +50,7 @@ internal sealed class Ultima5Host
     internal Ultima5Host(Ultima5DosModule module, IUltima5Files files, Ultima5Display display, Action<IReadOnlyList<Ultima5Sound>> play)
     {
         (this.module, this.files, this.display, this.play) = (module, files, display, play);
+        pace = new(display.Adapter, display.Picture);
         Restart();
     }
 
@@ -65,6 +71,7 @@ internal sealed class Ultima5Host
         (Failure, freeAt, tone) = (null, now, Ultima5Sound.Off);
         work.Clear();
         keys.Clear();
+        display.Reset();
         if (key is { } typed)
             keys.Enqueue(typed);
         Session = module.CreateSession(files, (ushort)Random.Shared.Next(0x10000), display.Adapter);
@@ -84,6 +91,7 @@ internal sealed class Ultima5Host
     {
         now += seconds;
         while (now >= freeAt && Step()) { }
+        Sound();
     }
 
     /// <summary>The next piece of work. False when the program is over.</summary>
@@ -92,7 +100,6 @@ internal sealed class Ultima5Host
         if (work.TryDequeue(out var next))
         {
             next();
-            Sound();
             return true;
         }
         if (Failure is not null)
@@ -103,6 +110,7 @@ internal sealed class Ultima5Host
                 // The program throws away what was typed ahead, unless the player wants it kept.
                 if (!Session.KeepsKeys)
                     keys.Clear();
+                Spend(TakingKey, tone);
                 Run(() => Session.Press(key));
                 return true;
             case Ultima5Wait.Look:
@@ -112,7 +120,6 @@ internal sealed class Ultima5Host
                 return false;
             default:
                 WaitTicks(1);
-                Sound();
                 work.Enqueue(() => Run(Session.Tick));
                 return true;
         }
@@ -131,9 +138,32 @@ internal sealed class Ultima5Host
         {
             Failure = exception.Message;
         }
+        // Sounds that follow each other are given to the speaker together, so that no late frame parts them.
+        List<Ultima5Event> sounds = [];
         foreach (var value in Session.TakeEvents())
+        {
+            if (value is Ultima5CountEvent or Ultima5ToneEvent or Ultima5SilenceEvent or Ultima5NoiseEvent or Ultima5SweepEvent)
+            {
+                sounds.Add(value);
+                continue;
+            }
+            AddSounds();
             work.Enqueue(() => Show(value));
+        }
+        AddSounds();
+
+        void AddSounds()
+        {
+            if (sounds.Count == 0)
+                return;
+            Ultima5Event[] together = [.. sounds];
+            work.Enqueue(() => Array.ForEach(together, Show));
+            sounds.Clear();
+        }
     }
+
+    /// <summary>Has the session do something of its own and shows it, for tools that play single sounds.</summary>
+    internal void Perform(Action<Ultima5Session> action) => Run(() => action(Session));
 
     private void Show(Ultima5Event value)
     {
@@ -141,8 +171,11 @@ internal sealed class Ultima5Host
         {
             case Ultima5PauseEvent pause: WaitTicks(pause.Ticks); break;
             case Ultima5CountEvent count: Spend(count.Count * Count, tone); break;
-            case Ultima5ToneEvent sound: tone = Ultima5Speaker.ClocksOf(sound.Frequency); break;
-            case Ultima5SilenceEvent: tone = Ultima5Sound.Off; break;
+            case Ultima5ToneEvent sound:
+                tone = Ultima5Speaker.ClocksOf(sound.Frequency);
+                Spend(ToneStart, tone);
+                break;
+            case Ultima5SilenceEvent: Silence(); break;
             case Ultima5NoiseEvent sound: Noise(sound); break;
             case Ultima5SweepEvent sound: Sweep(sound); break;
             case Ultima5ViewEvent view: DoFirst(DrawRows(view)); break;
@@ -152,31 +185,15 @@ internal sealed class Ultima5Host
             case Ultima5DrawEvent { Operation: Ultima5Drawing.Flames, Numbers: [not 0, var picture] }:
                 DoFirst(BurnIn(picture));
                 break;
+            case Ultima5DrawEvent { Operation: Ultima5Drawing.Spin }:
+                display.Show(value);
+                Spend(SpinDrawing, tone);
+                break;
             default:
                 display.Show(value);
-                Spend(DrawingTime(value), tone);
+                Spend(pace.SecondsOf(value), tone);
                 break;
         }
-    }
-
-    /// <summary>
-    /// What drawing takes. The program makes up for it by waiting for whole ticks. A redraw of 64 to 67 ms makes every wait two ticks long.
-    /// </summary>
-    private static double DrawingTime(Ultima5Event value)
-    {
-        const double tile = 0.036 / 121, character = 0.000105, area = 0.0000004;
-        return value switch
-        {
-            Ultima5ViewEvent view => view.Cells.Count(cell => cell != Ultima5ViewEvent.Hidden) * tile,
-            Ultima5CharacterEvent => character,
-            Ultima5DrawEvent { Operation: Ultima5Drawing.Spin } => SpinDrawing,
-            Ultima5DrawEvent { Operation: Ultima5Drawing.Flow, Numbers: [] } => TilesMoving,
-            Ultima5DrawEvent { Operation: Ultima5Drawing.CopyArea, Numbers: [_, CorridorTop, _, CorridorBottom, ..] } => CorridorTurn,
-            Ultima5DrawEvent { Operation: Ultima5Drawing.Tile } => tile,
-            Ultima5DrawEvent { Operation: Ultima5Drawing.CopyArea, Numbers: var n } => (n[2] - n[0] + 1) * (n[3] - n[1] + 1) * area,
-            Ultima5DrawEvent { Operation: Ultima5Drawing.CopyPage } => Ultima5Screen.Width * Ultima5Screen.Height * area,
-            _ => 0
-        };
     }
 
     private void Spend(double seconds, int sound)
@@ -193,12 +210,21 @@ internal sealed class Ultima5Host
         Spend((Math.Floor(start / Tick + 1e-6) + ticks) * Tick - start, tone);
     }
 
+    /// <summary>Even a sound that follows at once begins with a wave of its own.</summary>
+    private void Silence()
+    {
+        tone = Ultima5Sound.Off;
+        passage.Add(new(tone, 0));
+    }
+
     private void Noise(Ultima5NoiseEvent sound)
     {
         var state = sound.Seed;
+        if (sound.IsHeard)
+            passage.Add(new(Ultima5Sound.Last, 0));
         for (var passed = 0; passed < sound.Length; passed += sound.Step)
-            Spend(sound.Step * NoiseStep, sound.IsHeard ? NextPitch(ref state, sound.Highest) : tone);
-        tone = Ultima5Sound.Off;
+            Spend(sound.Step * NoiseStep + NoiseTone, sound.IsHeard ? NextPitch(ref state, sound.Highest) : tone);
+        Silence();
     }
 
     private static int NextPitch(ref ushort state, int highest)
@@ -211,15 +237,16 @@ internal sealed class Ultima5Host
     /// <summary>The carrier is on while one number that grows is above another, so its share of the time changes.</summary>
     private void Sweep(Ultima5SweepEvent sound)
     {
+        Spend(SweepStart, Ultima5Sound.Off);
         ushort value = 0, threshold = (ushort)sound.Start;
         for (var i = 0; i < (sound.Count == 0 ? 0x10000 : sound.Count); i++)
         {
             value += (ushort)sound.Added;
             var isOn = sound.IsHeard && value > threshold;
             threshold += (ushort)sound.Step;
-            Spend((ushort)sound.Delay * SweepStep, isOn ? Ultima5Sound.Carrier : Ultima5Sound.Off);
+            Spend(isOn ? SweepOn : SweepOff, isOn ? Ultima5Sound.Carrier : Ultima5Sound.Off);
         }
-        tone = Ultima5Sound.Off;
+        Silence();
     }
 
     /// <summary>
@@ -237,7 +264,7 @@ internal sealed class Ultima5Host
             yield return () =>
             {
                 display.Show(part);
-                Spend(DrawingTime(part), tone);
+                Spend(pace.SecondsOf(part), tone);
             };
         }
     }
@@ -272,8 +299,12 @@ internal sealed class Ultima5Host
                 const int nineBits = 0x1FF;
                 var crackles = Random.Shared.Next(nineBits + 1) < threshold;
                 if (crackles)
+                {
+                    passage.Add(new(Ultima5Sound.Last, 0));
                     for (var i = 0; i < CrackleTones; i++)
-                        Spend(NoiseStep, NextPitch(ref noise, CracklePitch));
+                        Spend(CrackleTone, NextPitch(ref noise, CracklePitch));
+                    Silence();
+                }
                 Spend((crackles ? CrackleWait : FlameWait) * Count + FlameDrawing, Ultima5Sound.Off);
             };
         }
@@ -301,7 +332,7 @@ internal sealed class Ultima5Host
         }
     }
 
-    /// <summary>Gives the speaker what it does until the next piece of work.</summary>
+    /// <summary>Gives the speaker what it does until the next pieces of work. Many are shorter than a frame, so they go together.</summary>
     private void Sound()
     {
         if (passage.Count > 0)

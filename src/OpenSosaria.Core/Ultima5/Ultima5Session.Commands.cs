@@ -5,6 +5,11 @@ public sealed partial class Ultima5Session
 {
     /// <summary>What a command tells the loop that called it.</summary>
     internal const int NoTurn = 0, TurnTaken = 1, TalkedToPlace = 2;
+    /// <summary>
+    /// A command that came to nothing, or ends with a line of text. It takes its turn like any other. In the program some of them take none, because it
+    /// takes the result of printing for the command's own. Keys that are no command never take a turn.
+    /// </summary>
+    private int Refused => rules.PlaysAsProgram ? NoTurn : TurnTaken;
     /// <summary>A turn in which the people of a place stand still. The program takes what the speaker's port holds after a sound for the result.</summary>
     internal const int TurnWithoutPeople = 4;
 
@@ -137,7 +142,10 @@ public sealed partial class Ultima5Session
                 return TurnTaken;
             case 'P':
                 if (!isAbove && State.Location <= lastDungeon)
-                    return Refuse("push-not-here");
+                {
+                    PrintText("push-not-here");
+                    return Refused;
+                }
                 PrintText("push");
                 await Push();
                 return TurnTaken;

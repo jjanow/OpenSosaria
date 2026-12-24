@@ -85,6 +85,8 @@ public sealed partial class Ultima5Session
             // The program does not set a cell for the one who comes to. It finds what lies on its stack: a number past the right side, and the own column.
             (x, y) = (ViewSide, actor.X);
             target = FreeCharmed();
+            if (target != -1 && !rules.PlaysAsProgram)
+                (x, y) = (Actor(target).X, Actor(target).Y);
         }
         if (target == -1)
         {
@@ -106,7 +108,7 @@ public sealed partial class Ultima5Session
     /// A step towards the target or away from it, or a teleport (routine b174). Mimics and reapers stay where they are. The step is along one axis: half the time
     /// the vertical one is tried first and alone. If that is barred, four random directions are tried.
     /// </summary>
-    /// <returns>Whether it moved. One that found no way in its last try counts as moved, unless that try was to the south.</returns>
+    /// <returns>Whether it moved. For the program one that found no way in its last try counts as moved, unless that try was to the south.</returns>
     internal bool StepFoe(int index)
     {
         var actor = Actor(index);
@@ -138,7 +140,7 @@ public sealed partial class Ultima5Session
             if (moves)
                 break;
             (State.StepX, State.StepY) = (0, 0);
-            if (tries == 1 && direction == 0)
+            if (tries == 1 && (direction == 0 || !rules.PlaysAsProgram))
                 return false;
         }
         MoveActor(index, actor.X + State.StepX, actor.Y + State.StepY);

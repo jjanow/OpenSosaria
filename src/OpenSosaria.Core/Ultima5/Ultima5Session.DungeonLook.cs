@@ -18,8 +18,8 @@ public sealed partial class Ultima5Session
             return;
         var cell = DungeonCell(State.Floor, State.StepY, State.StepX);
         PrintText("glance");
-        // A trapdoor looks like a passage, but not one below another that somebody fell through.
-        if (cell == PitTrap)
+        // A trapdoor looks like a passage. The program shows one below another that somebody fell through.
+        if ((rules.PlaysAsProgram ? cell : cell & ~CeilingLadder) == PitTrap)
             cell = Corridor;
         var kind = cell & 0xF0;
         switch (kind)

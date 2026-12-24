@@ -38,7 +38,7 @@ public sealed partial class Ultima5Session
         PrintText("leave");
         int key;
         do
-            key = await ReadCommandKey(Ultima5Input.YesNo, "YN");
+            key = await ReadCommandKey(Ultima5Input.YesNo, "YN" + EscapeKey);
         while (key is not ('Y' or 'N' or Ultima5Keys.Escape));
         if (key != 'Y')
         {
@@ -104,7 +104,7 @@ public sealed partial class Ultima5Session
         if (IsRiding)
         {
             PrintText("klimb-on-foot");
-            return NoTurn;
+            return Refused;
         }
         var ground = State.Cell(State.Y, State.X);
         if (ground is LadderUp or LadderDown or Grate)
@@ -118,7 +118,7 @@ public sealed partial class Ultima5Session
         if (State.Cell(State.Y + State.StepY, State.X + State.StepX) is not (RockPile or FenceFirst or FenceLast))
         {
             PrintText("what");
-            return NoTurn;
+            return Refused;
         }
         State.X += (byte)State.StepX;
         State.Y += (byte)State.StepY;

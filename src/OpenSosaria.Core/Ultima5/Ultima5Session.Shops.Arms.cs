@@ -13,7 +13,7 @@ public sealed partial class Ultima5Session
         PrintText("arms-says-end");
         int key;
         do
-            key = await ReadCommandKey(Ultima5Input.Choice, "BS");
+            key = await ReadCommandKey(Ultima5Input.Choice, "BS ");
         while (key is not (' ' or 'B' or 'S'));
         var result = NothingBought;
         switch (key)
@@ -59,7 +59,7 @@ public sealed partial class Ultima5Session
             PrintText("arms-list-end");
             int key;
             do
-                key = await ReadCommandKey(Ultima5Input.Choice, "ABCDEFGH"[..stock.Length]);
+                key = await ReadCommandKey(Ultima5Input.Choice, "ABCDEFGH"[..stock.Length] + EscapeKey);
             while (key is not (Ultima5Keys.Escape or ' ') && (key < 'A' || key >= 'A' + stock.Length));
             if (key is Ultima5Keys.Escape or ' ')
                 return result;

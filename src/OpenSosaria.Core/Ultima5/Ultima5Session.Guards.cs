@@ -84,12 +84,16 @@ public sealed partial class Ultima5Session
         }
     }
 
-    /// <summary>The party fights a person, who is gone afterwards (TOWN_8b8c).</summary>
+    /// <summary>The party fights a person, who is gone afterwards (TOWN_8b8c), unless the party fled. The program takes it away then too.</summary>
     private async Task FightPerson(int number)
     {
-        LosePerson(number);
+        if (rules.PlaysAsProgram)
+            LosePerson(number);
         await BeginFight(State.Person(number).Object);
-        RemovePerson(number);
+        if (!rules.PlaysAsProgram && IsWon != 0)
+            LosePerson(number);
+        if (rules.PlaysAsProgram || IsWon != 0)
+            RemovePerson(number);
         LoadFloor(false);
         BringShadowlord();
     }
@@ -105,7 +109,7 @@ public sealed partial class Ultima5Session
         if (State.Cell(State.Y, State.X) < Swamp && State.Vehicle != OnFoot)
         {
             PrintText("on-foot");
-            return NoTurn;
+            return Refused;
         }
         if (!await ChooseDirection())
             return TurnTaken;

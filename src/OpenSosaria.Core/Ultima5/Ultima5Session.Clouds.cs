@@ -66,7 +66,7 @@ public sealed partial class Ultima5Session
     /// The middle one goes straight on, the others aside, the outer ones most.
     /// </summary>
     /// <returns>The cells with somebody or something in them that a ray reached, in that order.</returns>
-    private List<(int X, int Y)> SpreadCloud(int direction, int caster, int colour)
+    internal List<(int X, int Y)> SpreadCloud(int direction, int caster, int colour)
     {
         const int atOnce = 15, middleRay = 10, unit = 10, most = 63;
         var cells = new List<(int X, int Y)>();

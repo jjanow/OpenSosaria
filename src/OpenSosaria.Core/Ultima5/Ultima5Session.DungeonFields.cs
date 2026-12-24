@@ -160,18 +160,19 @@ public sealed partial class Ultima5Session
             FieldCellAt(FieldMiddle + step.Y * 4 + step.X * i, FieldMiddle + step.X * 4 + step.Y * i) = State.ArenaGround;
     }
 
-    /// <summary>Behind a wall there is nothing (routine ac0e). A doorway is narrower: north and west walls bring its two posts.</summary>
+    /// <summary>Behind a wall there is nothing (routine ac0e). A doorway is narrower: a wall at its side brings its two posts. The program knows
+    /// only walls to the north and west.</summary>
     private void CloseSide(int side, bool isDoorway)
     {
-        const int north = 0, west = 3, post = 3;
+        const int north = 0, east = 1, south = 2, west = 3, post = 3;
         var step = StepTo(side);
         for (var i = -FieldMiddle; i <= FieldMiddle; i++)
             FieldCellAt(FieldMiddle + step.Y * FieldMiddle + step.X * i, FieldMiddle + step.X * FieldMiddle + step.Y * i) = None;
         if (!isDoorway)
             return;
-        if (side == north)
+        if (side == north || side == south && !rules.PlaysAsProgram)
             FieldCellAt(FieldMiddle - post, FieldMiddle) = FieldCellAt(FieldMiddle + post, FieldMiddle) = State.ArenaWall;
-        else if (side == west)
+        else if (side == west || side == east && !rules.PlaysAsProgram)
             FieldCellAt(FieldMiddle, FieldMiddle - post) = FieldCellAt(FieldMiddle, FieldMiddle + post) = State.ArenaWall;
     }
 }

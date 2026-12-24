@@ -21,7 +21,7 @@ public sealed partial class Ultima5Session
             PrintText("inn-asks-end");
             int key;
             do
-                key = await ReadCommandKey(Ultima5Input.Choice, "PLR");
+                key = await ReadCommandKey(Ultima5Input.Choice, "PLR ");
             while (key is not (' ' or 'L' or 'P' or 'R'));
             if (key == ' ')
                 break;

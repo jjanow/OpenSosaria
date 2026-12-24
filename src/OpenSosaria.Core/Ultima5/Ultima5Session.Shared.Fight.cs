@@ -109,11 +109,11 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// Where a text stands in another, or -1 (routine 6f1e). Capitals and small letters are alike. After a part that did not
-    /// match to its end the program looks on behind it, so it does not find a text in "NNAME" that is there.
+    /// match to its end the program looks on behind it, so it does not find "NAME" in "NNAME".
     /// </summary>
-    internal static int FindText(string text, string part)
+    internal int FindText(string text, string part)
     {
-        for (int start = 0, i; part != "" && start <= text.Length - part.Length; start += i + 1)
+        for (int start = 0, i; part != "" && start <= text.Length - part.Length; start += rules.PlaysAsProgram ? i + 1 : 1)
         {
             i = 0;
             while (i < part.Length && Alike(text[start + i], part[i]))

@@ -41,8 +41,12 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     private protected abstract bool IsInTitle { get; }
     /// <summary>Whether the arrows mean directions now, so that a gamepad's cross gives them and does not choose a prompt.</summary>
     private protected abstract bool TakesDirections { get; }
+    /// <summary>The line of help for a gamepad whose cross gives the arrows.</summary>
+    private protected virtual string SteeringHelp => "help-pad-game";
     private protected abstract bool TakesText { get; }
     private protected abstract IEnumerable<Ultima3Choice> Choices(bool capitals);
+    /// <summary>The key whose prompt has the focus at first, where that is not the first one: the one that takes what a mark is on.</summary>
+    private protected virtual ushort? FirstKey => null;
     /// <summary>A click on the original's screen, in its pixels.</summary>
     private protected abstract void ClickScreen(Point place);
     private protected abstract IEnumerable<(string Label, Action Activate)> SoundOptions();
@@ -205,6 +209,7 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     private protected void DrawStrip(Ultima3Canvas target)
     {
         buttons.Clear();
+        var first = 0;
         target.ClearStrip();
         target.Text(Help(), StripLeft, Ultima3Canvas.StripTop, new SKColor(170, 170, 170));
         var (x, y) = (StripLeft, Ultima3Canvas.StripTop + Ultima3Canvas.RowHeight);
@@ -221,7 +226,11 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
         else
         {
             foreach (var choice in Choices(capitals))
+            {
+                if (choice.Key == FirstKey)
+                    first = buttons.Count;
                 Add(choice.IsNamed ? Own(choice.Label) : choice.Label, () => Type(choice.Key));
+            }
             if (TakesText)
                 Add(Own("capitals"), () => capitals = !capitals);
             Add(Own("options"), () => optionsOpen = true);
@@ -229,7 +238,7 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
         // The focus stays while the same keys are offered, so that a word can be spelled from letter to letter.
         var labels = string.Join('\n', buttons.Select(button => button.Label)).ToUpperInvariant();
         if (labels != offered)
-            (offered, focus) = (labels, 0);
+            (offered, focus) = (labels, first);
         for (var index = 0; index < buttons.Count; index++)
             target.Button(buttons[index].Label, buttons[index].Bounds, index == focus);
         target.CommitStrip();
@@ -263,10 +272,12 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
             return string.Format(CultureInfo.CurrentCulture, Own("failed"), failure);
         if (!optionsOpen && HasEnded)
             return Format("ended", StartupAction.Options);
+        if (optionsOpen)
+            return Format(padUsed ? "help-options-pad" : "help-options", StartupAction.Confirm, StartupAction.Erase);
         if (!padUsed)
             return Format("help-keyboard", StartupAction.Options);
-        return !optionsOpen && TakesDirections
-            ? Format("help-pad-game", StartupAction.ShopHistoryOlder, StartupAction.Attack, StartupAction.Confirm,
+        return TakesDirections
+            ? Format(SteeringHelp, StartupAction.ShopHistoryOlder, StartupAction.Attack, StartupAction.Confirm,
                 StartupAction.Pause, StartupAction.Exit, StartupAction.Options)
             : Format("help-pad", StartupAction.Confirm, StartupAction.Erase, StartupAction.Pause, StartupAction.Options);
     }

@@ -12,8 +12,8 @@ public sealed partial class Ultima5Session
     private const int WayDirections = 4;
     /// <summary>
     /// The floor while a way is looked for: what a cell is, or in its high half the direction in which the search came to it.
-    /// The search goes one cell too far east and south: there the next row's first cell stands for the cell outside, and below the map is a
-    /// row that is never cleared. Both are the program's own.
+    /// The program's search goes one cell too far east and south: there the next row's first cell stands for the cell outside, and below the map
+    /// is a row that is never cleared.
     /// </summary>
     private readonly byte[] wayMap = new byte[(Ultima5State.MapSide + 1) * Ultima5State.MapSide + 1];
 
@@ -24,6 +24,7 @@ public sealed partial class Ultima5Session
     private bool FindRoute(int number, Goal goal, int goalY, int goalX, int startY, int startX)
     {
         const int waiting = 32, side = Ultima5State.MapSide;
+        var last = rules.PlaysAsProgram ? side : side - 1;
         DrawWayMap(number, goal, goalY, goalX, startY, startX);
         Span<(int X, int Y)> cells = stackalloc (int X, int Y)[waiting];
         cells[0] = (startX, startY);
@@ -35,7 +36,7 @@ public sealed partial class Ultima5Session
             for (var turn = 0; turn < WayDirections; turn++, direction = (direction & 3) + 1)
             {
                 var (x, y) = direction switch { 1 => (fromX - 1, fromY), 2 => (fromX, fromY + 1), 3 => (fromX + 1, fromY), _ => (fromX, fromY - 1) };
-                if (x is < 0 or > side || y is < 0 or > side || wayMap[y * side + x] >= 0x10)
+                if (x < 0 || x > last || y < 0 || y > last || wayMap[y * side + x] >= 0x10)
                     continue;
                 var isGoal = wayMap[y * side + x] == GoalCell;
                 wayMap[y * side + x] = (byte)(direction << 4);
@@ -80,7 +81,8 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// Keeps the way that was found, as legs of a number of steps and a direction (NPC_a73c). It is followed back from the goal and then turned round. There
-    /// is room for 16 legs. A longer way loses its beginning, so the person walks astray.
+    /// is room for 16 legs. Of a longer way the first 16 are kept, and the person looks for the rest from there. The program loses its beginning instead, so
+    /// the person walks astray.
     /// </summary>
     private void KeepRoute(int goalY, int goalX, int number)
     {
@@ -89,9 +91,19 @@ public sealed partial class Ultima5Session
         var route = person.Route;
         person.RoutePosition = 0;
         int x = goalX, y = goalY, length = 0, steps = 0;
+        if (!rules.PlaysAsProgram)
+            route.Clear();
         var before = wayMap[y * Ultima5State.MapSide + x] >> 4;
-        while (length < route.Length)
+        while (true)
         {
+            if (length == route.Length)
+            {
+                if (rules.PlaysAsProgram)
+                    break;
+                // The leg nearest to the goal makes room.
+                route[leg..].CopyTo(route);
+                length -= leg;
+            }
             var cell = wayMap[y * Ultima5State.MapSide + x];
             var direction = cell >> 4;
             if (cell == StartCell || direction != before)

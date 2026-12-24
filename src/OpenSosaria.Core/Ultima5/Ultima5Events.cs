@@ -75,7 +75,11 @@ public enum Ultima5Drawing
 }
 
 /// <summary>A drawing operation and its numbers, as listed in <see cref="Ultima5Drawing"/>.</summary>
-public sealed record Ultima5DrawEvent(Ultima5Drawing Operation, params int[] Numbers) : Ultima5Event;
+public sealed record Ultima5DrawEvent(Ultima5Drawing Operation, params int[] Numbers) : Ultima5Event
+{
+    /// <summary>The tiles of the show under the title lie half a tile lower than those of the view (52BE is 16 instead of 8).</summary>
+    public bool IsInShow { get; init; }
+}
 
 /// <summary>
 /// The view of 11 by 11 cells drawn whole, row by row: a tile from 0 to 511, <see cref="Hidden"/> for a cell left as it was,
@@ -98,6 +102,25 @@ public sealed record Ultima5SweepEvent(int Step, int Start, int Count, int Delay
 /// <summary>The speaker sounds at a frequency until it is silenced.</summary>
 public sealed record Ultima5ToneEvent(int Frequency) : Ultima5Event;
 public sealed record Ultima5SilenceEvent : Ultima5Event;
+
+/// <summary>Work of the program that shows nothing but takes long enough to be seen in its pace.</summary>
+public enum Ultima5Work
+{
+    /// <summary>What is in sight (routine 5d0a).</summary>
+    Sight,
+    /// <summary>What the lamps of the loaded map light (routine 5e4a).</summary>
+    Light,
+    /// <summary>The party, creatures and things are put into the view (routine 5394).</summary>
+    Objects,
+    /// <summary>What is heard near by is looked for (routine 4102).</summary>
+    Surroundings,
+    /// <summary>The party's numbers are turned into text (routine 2900).</summary>
+    Party
+}
+/// <param name="Steps">How many steps a search took from one cell to the next.</param>
+/// <param name="Cells">How many cells it looked at.</param>
+/// <param name="Lamps">How many lamps it went out from.</param>
+public sealed record Ultima5WorkEvent(Ultima5Work Work, int Steps = 0, int Cells = 0, int Lamps = 0) : Ultima5Event;
 
 /// <summary>What the drawing that follows shows, for a host that has pictures of its own. The original has no counterpart.</summary>
 public enum Ultima5Scene { View, Dungeon, GemMap, Entrance, Statistics, Title, Creation, Introduction, Ending }

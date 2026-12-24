@@ -94,7 +94,7 @@ public sealed partial class Ultima5Session
         for (var isDone = false; !isDone;)
         {
             SelectWindow(MessageWindow);
-            var key = await ReadCommandKey(Ultima5Input.List);
+            var key = await ReadCommandKey(Ultima5Input.List, "M");
             switch (key)
             {
                 case West or North when line > 0:

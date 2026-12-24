@@ -13,8 +13,8 @@ public sealed partial class Ultima5Session
     private static readonly TransferLine[] TransferLines = Enum.GetValues<TransferLine>();
 
     /// <summary>
-    /// Whether an Avatar was read (3304). As in the program, nothing takes it back, so whoever is transferred after one before
-    /// the program ends is an Avatar too.
+    /// Whether an Avatar was read (3304). The program never takes it back, so whoever is transferred after one before it ends is an
+    /// Avatar too.
     /// </summary>
     private bool transfersAvatar;
 
@@ -57,7 +57,7 @@ public sealed partial class Ultima5Session
             byte key;
             do
             {
-                key = UpperCased(await ReadKey(Ultima5Input.Choice, "ABCDE"));
+                key = UpperCased(await ReadKey(Ultima5Input.Choice, "ABCDE" + EscapeKey));
                 if (key == Ultima5Keys.Escape)
                     return null;
             }
@@ -115,7 +115,7 @@ public sealed partial class Ultima5Session
         var isAvatar = true;
         for (var i = 0; i < Ultima4Party.Virtues; i++)
             isAvatar &= party.Karma[i] == 0;
-        transfersAvatar |= isAvatar;
+        transfersAvatar = isAvatar || rules.PlaysAsProgram && transfersAvatar;
         return true;
     }
 

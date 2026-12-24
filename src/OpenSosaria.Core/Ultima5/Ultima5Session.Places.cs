@@ -205,13 +205,13 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>
-    /// Whether a person who keeps hours gives way to a Shadowlord (TOWN_92c2). The program means to spare guards and the like, but
-    /// looks at the fourth person's tile for everyone.
+    /// Whether a person who keeps hours gives way to a Shadowlord (TOWN_92c2). Rulers, creatures and things do not. The program looks at the fourth
+    /// person's tile for everyone.
     /// </summary>
     private bool CanSway(int number)
     {
         const int looksAt = 4;
-        var canSway = State.Person(number).Hour.ContainsAnyExcept((byte)0) && IsCommoner(State.Person(looksAt).Tile);
+        var canSway = State.Person(number).Hour.ContainsAnyExcept((byte)0) && IsCommoner(State.Person(rules.PlaysAsProgram ? looksAt : number).Tile);
         return Random.Next(1) == 0 && canSway;
     }
 

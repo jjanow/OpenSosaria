@@ -52,11 +52,11 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// How likely a creature appears, in thirtieths and one less (MAINOUT_8f5c): nothing on a road, more in swamps and hills. Night adds to it,
-    /// but only from midnight on: for the evening the program asks for an hour past 31.
+    /// from eight in the evening. The program has that hour as 32 (20 hexadecimal), so there it begins at midnight.
     /// </summary>
-    private int DangerHere()
+    internal int DangerHere()
     {
-        const int evening = 32, morning = 5, atNight = 3, below = 3;
+        const int programsEvening = 0x20, evening = 20, morning = 5, atNight = 3, below = 3;
         if (State.IsUnderground)
             return below;
         var danger = State.Cell(State.Y, State.X) switch
@@ -65,7 +65,7 @@ public sealed partial class Ultima5Session
             Swamp or >= Trees and <= LastHills => 2,
             _ => 1
         };
-        return State.Hour is >= evening or < morning ? danger + atNight : danger;
+        return State.Hour >= (rules.PlaysAsProgram ? programsEvening : evening) || State.Hour < morning ? danger + atNight : danger;
     }
 
     /// <summary>A creature that fits the ground appears out of sight, if one is found in 128 tries (MAINOUT_9194).</summary>
@@ -412,6 +412,9 @@ public sealed partial class Ultima5Session
         PrintText("trolls-toll");
         FindFirstAble();
         var toll = (short)(99 - State.Character(State.StepX).Strength * 3);
+        // From a strength of 34 on the program's trolls pay the party.
+        if (toll < 0 && !rules.PlaysAsProgram)
+            toll = 0;
         PrintNumber(toll, 2);
         PrintText("trolls-pay");
         int key;
@@ -431,5 +434,6 @@ public sealed partial class Ultima5Session
         var index = FindFreeObject();
         SetObject(index, Troll, 0, State.X, State.Y, 0, 0);
         await BeginFight(index);
+        ForgetFoe(index);
     }
 }

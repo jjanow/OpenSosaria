@@ -110,7 +110,7 @@ public sealed partial class Ultima5Session
     private async Task<bool> AskYesNo(string yes, string? no, bool allowsSpace = false)
     {
         while (true)
-            switch (await ReadCommandKey(Ultima5Input.YesNo))
+            switch (await ReadCommandKey(Ultima5Input.YesNo, allowsSpace ? "YN " : "YN"))
             {
                 case 'Y':
                     PrintText(yes);
@@ -144,7 +144,7 @@ public sealed partial class Ultima5Session
             PrintText("guild-choose");
             int key;
             do
-                key = await ReadCommandKey(Ultima5Input.Choice, "ABCD");
+                key = await ReadCommandKey(Ultima5Input.Choice, "ABCD" + EscapeKey);
             while (key is not (' ' or Ultima5Keys.Escape or >= 'A' and <= 'D'));
             if (key is ' ' or Ultima5Keys.Escape)
                 return result;
@@ -211,7 +211,7 @@ public sealed partial class Ultima5Session
             var answer = notSold;
             while (answer == notSold)
             {
-                var key = await ReadCommandKey(Ultima5Input.Choice, "ABCDE");
+                var key = await ReadCommandKey(Ultima5Input.Choice, "ABCDE"[..Math.Min(letter - 'A', 5)] + EscapeKey);
                 if (key is Ultima5Keys.Escape or Ultima5Keys.Enter or ' ')
                     return result;
                 if (key is >= 'A' and <= 'E')
@@ -323,7 +323,7 @@ public sealed partial class Ultima5Session
             PrintFilledText("healer-asks");
             int key;
             do
-                key = await ReadCommandKey(Ultima5Input.Choice, "CHR");
+                key = await ReadCommandKey(Ultima5Input.Choice, "CHR ");
             while (key is not ('C' or 'H' or 'R' or ' ' or Ultima5Keys.Enter));
             switch (key)
             {

@@ -430,23 +430,23 @@ public sealed partial class Ultima5Session
         }
     }
 
-    /// <summary>Attack in Britannia (MAINOUT_88bc). It takes no turn of its own.</summary>
+    /// <summary>Attack in Britannia (MAINOUT_88bc). In the program it takes no turn.</summary>
     internal async Task<int> AttackOutdoors()
     {
         PrintText("attack");
         if (State.Cell(State.Y, State.X) <= Shoals && (IsInSkiff || IsOnCarpet))
         {
             PrintText("on-foot");
-            return NoTurn;
+            return Refused;
         }
         if (!await ChooseDirection())
-            return NoTurn;
+            return Refused;
         var kind = Kind(FindObject(State.X + State.StepX, State.Y + State.StepY, State.Floor));
         // A whirlpool comes in groups of 0, for which the program divides by 0 and stops. Here there is nothing to attack.
         if (kind == PirateShip || kind >= FirstPerson && kind is not (Shard or Field or Whirlpool))
             await BeginFight(State.StepX);
         else
             PrintText("attack-nothing");
-        return NoTurn;
+        return Refused;
     }
 }

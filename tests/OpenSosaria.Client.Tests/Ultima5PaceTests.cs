@@ -1,0 +1,133 @@
+using OpenSosaria.Client;
+using OpenSosaria.Core;
+using OpenSosaria.Data;
+
+namespace OpenSosaria.Client.Tests;
+
+/// <summary>
+/// The host's counts against what the running original took on an AT of 10 MHz (docs/re/ultima5/sound.md, "Measured pace"). The turns of the
+/// waiting loop need a module imported from the player's files, named in OPENSOSARIA_U5_MODULE.
+/// </summary>
+public sealed class Ultima5PaceTests
+{
+    private const double Tick = 65536 / 1193181.67;
+    private const int Page = 1, Shown = 0;
+
+    private static Ultima5Pace PaceOf(Ultima5Adapter adapter, int width = 8, int height = 8, bool isMasked = false) =>
+        new(adapter, (_, _) => new(width, width, height, [], isMasked ? [] : null));
+
+    private static void IsNear(double measured, double seconds, double tolerance = 0.03) =>
+        Assert.InRange(seconds * 1000, measured * (1 - tolerance), measured * (1 + tolerance));
+
+    [Theory]
+    [InlineData(Ultima5Adapter.Ega, 66.9)]
+    [InlineData(Ultima5Adapter.Cga, 76.8)]
+    [InlineData(Ultima5Adapter.Tandy, 82.6)]
+    public void A_redraw_outdoors_takes_as_long_as_the_programs(Ultima5Adapter adapter, double measured)
+    {
+        var pace = PaceOf(adapter);
+        Ultima5Event[] redraw =
+        [
+            new Ultima5DrawEvent(Ultima5Drawing.Flow), new Ultima5WorkEvent(Ultima5Work.Objects), new Ultima5ViewEvent(new ushort[121]),
+            new Ultima5WorkEvent(Ultima5Work.Surroundings)
+        ];
+        IsNear(measured, redraw.Sum(pace.SecondsOf));
+    }
+
+    [Theory]
+    [InlineData(968, 120, 37.5)]
+    [InlineData(968, 232, 44.9)]
+    [InlineData(296, 68, 14.3)]
+    [InlineData(616, 106, 26.2)]
+    public void Finding_what_is_in_sight_takes_as_long_as_it_goes_far(int steps, int cells, double measured) =>
+        IsNear(measured, PaceOf(Ultima5Adapter.Ega).SecondsOf(new Ultima5WorkEvent(Ultima5Work.Sight, steps, cells)));
+
+    [Theory]
+    [InlineData(0, 0, 0, 51.3)]
+    [InlineData(744, 212, 1, 88.8)]
+    public void Finding_what_lamps_light_reads_the_whole_map(int steps, int cells, int lamps, double measured) =>
+        IsNear(measured, PaceOf(Ultima5Adapter.Ega).SecondsOf(new Ultima5WorkEvent(Ultima5Work.Light, steps, cells, lamps)));
+
+    [Theory]
+    [InlineData(Ultima5Adapter.Ega, Page, 96, 25.9)]
+    [InlineData(Ultima5Adapter.Ega, Page, 8, 38.5)]
+    [InlineData(Ultima5Adapter.Cga, Shown, 96, 6.4)]
+    public void Filling_takes_longer_on_the_hidden_page(Ultima5Adapter adapter, int page, int left, double measured)
+    {
+        var pace = PaceOf(adapter);
+        Assert.Equal(0, pace.SecondsOf(new Ultima5DrawEvent(Ultima5Drawing.Page, page)), 0.0001);
+        IsNear(measured, pace.SecondsOf(new Ultima5DrawEvent(Ultima5Drawing.Area, left, left == 8 ? 8 : 14, left == 8 ? 183 : 175, left == 8 ? 183 : 178, 0)), 0.06);
+    }
+
+    [Theory]
+    [InlineData(Ultima5Drawing.Sprite, 24, 56, 7.76)]
+    [InlineData(Ultima5Drawing.Sprite, 24, 32, 4.46)]
+    [InlineData(Ultima5Drawing.Sprite, 16, 16, 1.68)]
+    public void A_picture_with_holes_takes_as_long_as_it_is_large(Ultima5Drawing operation, int width, int height, double measured) =>
+        IsNear(measured, PaceOf(Ultima5Adapter.Ega, width, height, true).SecondsOf(new Ultima5DrawEvent(operation, 0, 0, 0, 40, 40)));
+
+    /// <summary>The program waits for whole ticks after its drawing. The loop's turns were as long as this in the running original.</summary>
+    [Theory]
+    [InlineData(Ultima5PresentationChoice.Dos, 0, 12, 2)]
+    [InlineData(Ultima5PresentationChoice.Dos, 0, 0, 3)]
+    [InlineData(Ultima5PresentationChoice.Dos, 0x21, 12, 3)]
+    [InlineData(Ultima5PresentationChoice.Cga, 0, 12, 2)]
+    [InlineData(Ultima5PresentationChoice.Tandy, 0, 12, 2)]
+    public void A_turn_of_the_waiting_loop_lasts_as_many_ticks_as_the_programs(object look, int place, int hour, int ticks)
+    {
+        const double step = 0.001;
+        const int turns = 6;
+        if (Ultima5HostTests.Start((Ultima5PresentationChoice)look) is not var (host, files, _, module))
+            return;
+        files.Written["SAVED.GAM"] = Party(module, place, hour);
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        host.LoadGame();
+        Ultima5HostTests.Settle(host);
+        Ultima5HostTests.Pass(host, 2);
+        double time = 0, first = 0, last = 0;
+        var shown = host.Session.CursorStep;
+        for (var turn = -1; turn < turns && time < 10; time += step)
+        {
+            host.Advance(step);
+            if (host.Session.CursorStep == shown)
+                continue;
+            shown = host.Session.CursorStep;
+            last = time;
+            if (++turn == 0)
+                first = time;
+        }
+        Assert.Null(host.Failure);
+        Assert.Equal(ticks, (last - first) / turns / Tick, 0.1);
+    }
+
+    /// <summary>A party of one outdoors by its start, or in a passage of a dungeon with walls on both sides.</summary>
+    private static byte[] Party(Ultima5DosModule module, int place, int hour)
+    {
+        const int start = 0x55A6, torch = 0x58A7, cells = 0x595A, cellCount = 0x200, rowLength = 8;
+        const byte wall = 0xB0, column = 1;
+        var save = module.OriginalFile("INIT.GAM")!;
+        void Put(int address, int value) => save[address - start] = (byte)value;
+        "Ann\0"u8.CopyTo(save.AsSpan(2));
+        Put(0x587C, 0x1C);
+        Put(0x587F, hour);
+        Put(0x5893, place);
+        Put(0x5895, 0);
+        if (place == 0)
+        {
+            // Near a moonstone the program looks for what is in sight in every turn. By day the turns were measured where it does not.
+            const int stoneLocations = 0x5840, stones = 8, noon = 12;
+            if (hour == noon)
+                save.AsSpan(stoneLocations - start, stones).Fill(0xFF);
+            var rules = module.Rules();
+            Put(0x5896, rules.PlaceColumns[0]);
+            Put(0x5897, rules.PlaceRows[0]);
+            return save;
+        }
+        Put(0x5896, column);
+        Put(0x5897, 3);
+        Put(torch, 240);
+        for (var cell = 0; cell < cellCount; cell++)
+            Put(cells + cell, cell % rowLength == column ? 0 : wall);
+        return save;
+    }
+}

@@ -278,6 +278,8 @@ public sealed partial class Ultima5Session
             ClearLowerMark();
     }
 
+    /// <summary>The arrows that turn to another page of the statistics.</summary>
+    private static readonly string PageKeys = $"{(char)Ultima5Keys.Left}{(char)Ultima5Keys.Right}";
     private const int HomeKey = 0xD3, EndKey = 0xD4, PageUpKey = 0xD5, PageDownKey = 0xD6, PageStep = 7;
 
     /// <summary>A list to look through (routine e8c8).</summary>
@@ -294,7 +296,7 @@ public sealed partial class Ultima5Session
             PrintText("list-empty");
             ClearLowerMark();
             SelectWindow(MessageWindow);
-            return await ReadCommandKey(Ultima5Input.List);
+            return await ReadCommandKey(Ultima5Input.List, PageKeys);
         }
         while (true)
         {
@@ -310,7 +312,7 @@ public sealed partial class Ultima5Session
             }
             ShowMore(Previous(first) != -1, last != -1 && Next(last) != -1);
             SelectWindow(MessageWindow);
-            var key = await ReadCommandKey(Ultima5Input.List);
+            var key = await ReadCommandKey(Ultima5Input.List, PageKeys);
             switch (key)
             {
                 case ' ' or Ultima5Keys.Escape or West or East or >= '0' and <= '6':
@@ -387,7 +389,7 @@ public sealed partial class Ultima5Session
                     continue;
             }
             SelectWindow(MessageWindow);
-            key = await ReadCommandKey(Ultima5Input.List);
+            key = await ReadCommandKey(Ultima5Input.List, PageKeys);
         }
         LeaveList();
         PrintText("stats-done");

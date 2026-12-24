@@ -35,7 +35,10 @@ public sealed partial class Ultima5Session
     public Func<TimeOnly> Clock { get; init; } = () => TimeOnly.FromDateTime(DateTime.Now);
     public Ultima5Wait Waiting { get; private set; }
     public Ultima5Input Expects { get; private set; }
-    /// <summary>The letters and digits a choice takes.</summary>
+    /// <summary>
+    /// The keys a choice takes: letters, digits, and those that leave it. For a question with yes and no it is empty if it takes no others,
+    /// and for a list it holds the keys that are not the same in all lists.
+    /// </summary>
     public string ChoiceKeys { get; private set; } = "";
     /// <summary>Whether a key typed ahead is kept for the next wait (538c).</summary>
     public bool KeepsKeys { get; internal set; }
@@ -162,6 +165,8 @@ public sealed partial class Ultima5Session
         };
     }
 
+    /// <summary>Escape, for <see cref="ChoiceKeys"/>.</summary>
+    private const string EscapeKey = "\u001b";
     internal const int West = 1, East = 2, North = 3, South = 4;
     internal const byte FirstDungeon = 0x21, FirstFight = 0x80;
 

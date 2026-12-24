@@ -94,7 +94,7 @@ public sealed partial class Ultima5Session
             await RunFight(hours, guard, FightKind);
             BeginDungeonView(false); // The program gives no argument here. What that may clear is put back at once.
             State.Aside.Slice(Ultima5Object.Length, Ultima5Object.Length).CopyTo(State.Object(1).Record);
-            hasCampedInDungeon = true;
+            hasCampedInDungeon = rules.PlaysAsProgram;
         }
         return true;
     }
@@ -243,8 +243,8 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>
-    /// Foes come in the night. The generator starts anew from the time of day. A guard wakes all others; without one they sleep on. Records without a member
-    /// count for the first, whom this can bring back from the dead.
+    /// Foes come in the night. The generator starts anew from the time of day. A guard wakes all others; without one they sleep on. For the program records without
+    /// a member count for the first, whom this can bring back from the dead.
     /// </summary>
     private void BeginAmbush(int guard, bool[] isPoisoned, bool isInDungeon)
     {
@@ -255,7 +255,7 @@ public sealed partial class Ultima5Session
             for (var index = 0; index < Ultima5State.PartySize; index++)
             {
                 int member = Actor(index).Number;
-                if (member >= State.PartyCount)
+                if (member >= State.PartyCount || !rules.PlaysAsProgram && (Actor(index).IsFree || State.Character(member).Status == Ultima5Character.Dead))
                     continue;
                 Wake(index);
                 State.Character(member).Status = isPoisoned[member] ? Ultima5Character.Poisoned : Ultima5Character.Good;

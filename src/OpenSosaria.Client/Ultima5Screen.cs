@@ -75,13 +75,17 @@ internal class Ultima5Screen
         }
     }
 
+    /// <summary>The show under the title begins its rows of tiles half a tile lower.</summary>
+    internal bool IsInShow { get; set; }
+    private int TilesTop => IsInShow ? ViewTop + CellSize : ViewTop;
+
     internal void DrawTile(int row, int column, int tile) => DrawTile(row, column, tiles.AsSpan(tile * TilePixels, TilePixels));
 
     private void DrawTile(int row, int column, ReadOnlySpan<byte> pixels)
     {
         for (var y = 0; y < TileSize; y++)
             pixels.Slice(y * TileSize, TileSize).CopyTo(pages[page].AsSpan(
-                (ViewTop + row * TileSize + y) * Width + ViewLeft + column * TileSize));
+                (TilesTop + row * TileSize + y) * Width + ViewLeft + column * TileSize));
     }
 
     /// <summary>A moongate that has come out of the ground by a number of rows (operation 60 with a carry).</summary>
@@ -115,6 +119,7 @@ internal class Ultima5Screen
             case Ultima5Drawing.Area when numbers[4] != 0: Invert(numbers[0], numbers[1], numbers[2], numbers[3]); break;
             case Ultima5Drawing.Area: Fill(numbers[0], numbers[1], numbers[2], numbers[3], colour); break;
             case Ultima5Drawing.Tile: DrawTile(numbers[0] >> 8, numbers[0] & 0xFF, numbers[1]); break;
+            case Ultima5Drawing.Flow when numbers is [var height, var column, var row, not 0]: DrawGate(row, column, height, isInFight: false); break;
             case Ultima5Drawing.Flow: Flow(); break;
             case Ultima5Drawing.Flames when numbers[0] == 0: MoveFlames(); break;
             case Ultima5Drawing.Effect when numbers[0] == 2: SetClock(numbers[1], numbers[2]); break;
@@ -309,7 +314,7 @@ internal class Ultima5Screen
             tileStep = tileStep >> 1 ^ ((tileStep & 1) != 0 ? taps : 0);
         var (across, down) = Math.DivRem(pixel, TileSize);
         across = PixelOfStep(across);
-        pages[Shown][(ViewTop + row * TileSize + down) * Width + ViewLeft + column * TileSize + across] = tiles[tile * TilePixels + down * TileSize + across];
+        pages[Shown][(TilesTop + row * TileSize + down) * Width + ViewLeft + column * TileSize + across] = tiles[tile * TilePixels + down * TileSize + across];
     }
 
     private int tileStep = 1;
@@ -335,7 +340,7 @@ internal class Ultima5Screen
     /// </summary>
     internal IEnumerable<int> BurnIn(Ultima5Picture words)
     {
-        const int width = 288, dotsPerPicture = 256, loudest = 400, fall = 3;
+        const int width = 288, dotsPerPicture = 128, loudest = 400, fall = 3;
         var flames = pages[HiddenPage].ToArray();
         pages[HiddenPage].AsSpan().Clear();
         try
@@ -367,6 +372,31 @@ internal class Ultima5Screen
     protected virtual int FlamesLeft => 16;
 
     /// <summary>
+    /// The driver's list for <see cref="SpinLine"/> without its mistake: in one line it names a row twice, first where another row belongs that it leaves out.
+    /// </summary>
+    internal static byte[] MendTurns(byte[] turns)
+    {
+        const int heading = 4;
+        const byte endOfGroup = 0xFF;
+        for (var place = 1; place + heading <= turns.Length; place += heading + turns[place + 3])
+        {
+            var order = turns.AsSpan(place + heading, Math.Min(turns[place + 3], turns.Length - place - heading));
+            for (byte row = 0; row < turns[place + 2]; row++)
+            {
+                if (order.Contains(row))
+                    continue;
+                for (var i = 0; i < order.Length; i++)
+                    if (order[i] != endOfGroup && order[(i + 1)..].Contains(order[i]))
+                    {
+                        order[i] = row;
+                        break;
+                    }
+            }
+        }
+        return turns;
+    }
+
+    /// <summary>
     /// A line of the logo while it turns (operation 6f). The driver lists for each line where it comes from and goes to, its height, and in
     /// which order its rows leave as it closes: groups that end with FF.
     /// </summary>
@@ -382,7 +412,7 @@ internal class Ultima5Screen
         int source = turns[place], top = turns[place + 1], height = turns[place + 2];
         var order = turns.Slice(place + heading, turns[place + 3]);
         // The groups after the first few are the rows that show: one group fewer for each picture between this one and the open line.
-        // The list names one row twice and leaves another out. The first is gone early when the line closes, the other never shows.
+        // The driver's own list, before MendTurns, names one row twice and leaves another out: the first is gone early when the line closes, the other never shows.
         Span<bool> isShown = stackalloc bool[height], isGone = stackalloc bool[height];
         var groups = Math.Abs(opened - frame);
         foreach (var row in order)

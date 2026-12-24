@@ -28,7 +28,7 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v4.1.0](https://github.com/jjanow/OpenSosaria/releases/tag/v4.1.0) plays Akalabeth and Ultima I, II, III and IV.** Ultima V can be played from this source and is released next.
+**[OpenSosaria v5.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v5.0.0) plays Akalabeth and Ultima I, II, III, IV and V.**
 
 ### Start here: the launcher
 
@@ -52,6 +52,7 @@ These copies are recognized:
 | Ultima II | the files of the three disks of the 1983 Sierra DOS edition, each disk in a folder of its own | folder with the files of the PC-9801 Program disk (Pony Canyon, 1989) |
 | Ultima III | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1986 Amiga disk |
 | Ultima IV | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1988 Amiga disk |
+| Ultima V | one folder with the files of both 720 KB disks (Program and Player) of version 1.16 of Origin's 1988 DOS edition | |
 
 An edition can be added later: import again from the folder that holds it. The launcher remembers the other files, and your saved games stay.
 
@@ -181,6 +182,21 @@ and all sound off and on.
 ```sh
 dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima4 ultima4-dos ultima4-module --amiga-disk ultima4-amiga.ipf
 ```
+
+**Ultima V plays from the title through the ending**, with the rules, graphics and speaker sound of version 1.16 of Origin's 1988 DOS edition.
+Copy the files of your Program and Player disks into one directory. Other versions, such as 1.14 on 360 KB disks, are refused.
+
+```sh
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima5 ultima5-dos ultima5-module
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll verify-ultima5 ultima5-dos ultima5-module
+dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-ultima5 ultima5-module ultima5-player
+```
+
+Use an empty player directory. The game keeps its saves there and never changes your own files. To bring your character from Ultima IV, add
+`--ultima4 ultima4-player`, with the player directory of that game, right after `ultima5-player`, then choose **Transfer** in the title's menu; the launcher looks in that game's saves by itself.
+Add `--cga-presentation` or `--tandy-presentation` for the graphics of those adapters instead of the EGA's. Where the DOS program
+breaks a promise of its manuals OpenSosaria mostly follows the manuals, and it fixes the program's known faults; see the
+[differences log](docs/original-game-differences.md) and the [bug-fix log](docs/bug-fixes.md).
 
 ### Run Ultima I
 

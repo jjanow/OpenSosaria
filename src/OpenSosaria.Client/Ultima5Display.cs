@@ -21,14 +21,24 @@ internal sealed class Ultima5Display
             throw new InvalidDataException("The module has no CGA graphics. Import the game again, from a folder with its .4 files.");
         this.module = module;
         Adapter = isCga ? Ultima5Adapter.Cga : presentation == Ultima5PresentationChoice.Tandy ? Ultima5Adapter.Tandy : Ultima5Adapter.Ega;
+        Screen = NewScreen();
+        (letters, runes, turns) = (module.Font(isRunes: false), module.Font(isRunes: true), Ultima5Screen.MendTurns(module.LogoTurns()));
+    }
+
+    /// <summary>
+    /// The screen as it is when the program starts: black, and with its own tiles, some of which the ending gives other colours.
+    /// </summary>
+    internal void Reset() => Screen = NewScreen();
+
+    private Ultima5Screen NewScreen()
+    {
         var tiles = module.Tiles(isCga);
-        Screen = presentation switch
+        return Adapter switch
         {
-            Ultima5PresentationChoice.Cga => new Ultima5CgaScreen(tiles),
-            Ultima5PresentationChoice.Tandy => new Ultima5TandyScreen(tiles),
+            Ultima5Adapter.Cga => new Ultima5CgaScreen(tiles),
+            Ultima5Adapter.Tandy => new Ultima5TandyScreen(tiles),
             _ => new(tiles)
         };
-        (letters, runes, turns) = (module.Font(isRunes: false), module.Font(isRunes: true), module.LogoTurns());
     }
 
     internal static bool TryRead(ReadOnlySpan<string> options, out Ultima5PresentationChoice presentation)
@@ -44,11 +54,13 @@ internal sealed class Ultima5Display
     }
 
     internal Ultima5Adapter Adapter { get; }
+    /// <summary>A new one after each <see cref="Reset"/>.</summary>
     internal Ultima5Screen Screen { get; private set; }
 
     /// <summary>Shows an event at once. What appears dot by dot or burns in is shown step by step by the caller.</summary>
     internal void Show(Ultima5Event value)
     {
+        Screen.IsInShow = value is Ultima5DrawEvent { IsInShow: true };
         switch (value)
         {
             case Ultima5CharacterEvent character: Screen.Draw(character, character.Font == 0 ? letters : runes); break;
@@ -70,9 +82,10 @@ internal sealed class Ultima5Display
 
     internal IEnumerable<int> BurnIn(int file) => Screen.BurnIn(Picture(file, 0));
 
-    private Ultima5Picture Picture(int file, int part)
+    private Ultima5Picture Picture(int file, int part) => Picture((Ultima5PictureFile)file, part);
+
+    internal Ultima5Picture Picture(Ultima5PictureFile name, int part)
     {
-        var name = (Ultima5PictureFile)file;
         if (!pictures.TryGetValue(name, out var parts))
             pictures[name] = parts = module.Pictures(FileName(name), isCga && FileName(name).EndsWith(".16", StringComparison.Ordinal));
         return part < parts.Length && parts[part] is { } picture ? picture :

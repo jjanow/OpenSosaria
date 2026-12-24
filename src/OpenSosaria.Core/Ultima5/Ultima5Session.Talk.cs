@@ -125,8 +125,9 @@ public sealed partial class Ultima5Session
             PrintText("guard-respond");
             var answer = await ReadLine(14);
             Put(NewLine);
-            // Only the first four letters are looked at.
-            if (!IsSameText(answer.Length > 4 ? answer[..4] : answer, text["password"]))
+            // The program looks at the first four letters only. The whole word is one that the people of the keeps answer to.
+            if (!(rules.PlaysAsProgram ? IsSameText(answer.Length > 4 ? answer[..4] : answer, text["password"]) :
+                IsSameText(answer, TextAt(files.Read("KEEP.TLK"), rules.FilePlace("password")))))
                 return 1;
             Put(NewLine);
             Say("guard-friend");
@@ -158,7 +159,7 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>Whether two words are the same but for capitals (routine bf80). The files set the highest bit of letters.</summary>
-    private static bool IsSameText(string one, string other) => one.Length == other.Length && FindText(one, other) == 0;
+    private bool IsSameText(string one, string other) => one.Length == other.Length && FindText(one, other) == 0;
 
     /// <summary>The kind of shop the party is in (b116), the shop's number of its kind (b114), and the names of both (aafc, aafe).</summary>
     private int shopKind, shopNumber;

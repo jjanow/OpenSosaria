@@ -130,6 +130,69 @@ public sealed class Ultima5HostTests(ITestOutputHelper output)
         Assert.True(failures.IsEmpty, string.Join("\n\n", failures));
     }
 
+    /// <summary>Whoever goes back to the title from the game sees it on a black screen, as when the program starts.</summary>
+    [Fact]
+    public void The_title_starts_on_an_empty_screen()
+    {
+        if (Start() is not var (host, files, display, module))
+            return;
+        files.Written["SAVED.GAM"] = RichParty(module, new Random(1), 1);
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        host.LoadGame();
+        Settle(host);
+        Pass(host, 2);
+        Assert.True(display.Screen.Pixels.ContainsAnyExcept((byte)0));
+        host.Restart();
+        Assert.False(display.Screen.Pixels.ContainsAnyExcept((byte)0));
+        Assert.False(display.Screen.Hidden.ContainsAnyExcept((byte)0));
+    }
+
+    /// <summary>Whoever comes to the king without his box stays there. No key is offered then, as none does anything.</summary>
+    [Fact]
+    public void Without_the_box_no_key_is_offered_at_the_end()
+    {
+        const int dungeonFloors = 0x595A, facing = 0x6603, floorsLength = 0x200, doom = 7, stepsToMirror = 4;
+        const byte lastFloor = 7, east = 1, onFoot = 0x1C;
+        if (Start() is not var (host, files, _, module))
+            return;
+        var party = new Ultima5State();
+        RichParty(module, new Random(1), 1).CopyTo(party.Save, 0);
+        (party.PartyCount, party.Location, party.X, party.Y, party.Floor, party.Vehicle) = (1, FirstDungeon + doom, 4, 7, lastFloor, onFoot);
+        party.SandalwoodBox = 0;
+        party.At(facing) = east;
+        module.OriginalFile("DUNGEON.DAT")!.AsSpan(doom * floorsLength, floorsLength).CopyTo(party.Save.AsSpan(dungeonFloors - SaveStart));
+        files.Written["SAVED.GAM"] = party.Save[..Ultima5State.SaveLength];
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        host.LoadGame();
+        Settle(host);
+        for (var step = 0; step <= stepsToMirror; step++)
+        {
+            host.Type(Ultima5Keys.Up);
+            Settle(host);
+        }
+        Assert.Equal(Ultima5Input.AnyKey, host.Session.Expects);
+        const double untilAllHaveTheirSeats = 60;
+        foreach (var key in " nn")
+        {
+            Assert.NotEmpty(Ultima5Choices.For(host.Session, capitals: false));
+            host.Type(key);
+            Pass(host, untilAllHaveTheirSeats);
+        }
+        Assert.True(host.Session.IsHeldForEver);
+        Assert.Empty(Ultima5Choices.For(host.Session, capitals: false));
+    }
+
+    /// <summary>The guards' whole password is read from the conversations. It begins with the four letters that the program has.</summary>
+    [Fact]
+    public void The_whole_password_begins_with_the_programs_letters()
+    {
+        if (Start() is not var (_, files, _, module))
+            return;
+        var word = files.Read("KEEP.TLK").AsSpan(module.Rules().FilePlace("password"));
+        var whole = string.Concat(word[..word.IndexOf((byte)0)].ToArray().Select(letter => (char)(letter & 0x7F)));
+        Assert.True(whole.Length > 4 && whole.StartsWith(module.Text()["password"], StringComparison.OrdinalIgnoreCase), whole);
+    }
+
     private static byte[] RichParty(Ultima5DosModule module, Random random, int seed)
     {
         const int members = 0x55A8, dungeons = 8;

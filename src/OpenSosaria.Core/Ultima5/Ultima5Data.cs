@@ -17,8 +17,8 @@ public sealed class Ultima5Text(IReadOnlyDictionary<string, string> strings)
 public sealed partial class Ultima5Rules(IReadOnlyDictionary<string, byte[]> tables)
 {
     /// <summary>
-    /// Leaves out the rules that were decided for the manual and against the program, and the repair of armour, so that a replay of the program
-    /// can be compared. See docs/differences/ultima5.md.
+    /// Leaves out the rules that were decided for the manual and against the program, and the corrections of the program's mistakes, so that a
+    /// replay of the program can be compared. See docs/differences/ultima5.md and docs/re/ultima5/original-bugs.md.
     /// </summary>
     internal bool PlaysAsProgram { get; init; }
 

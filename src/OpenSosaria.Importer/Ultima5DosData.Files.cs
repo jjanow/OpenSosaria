@@ -36,6 +36,7 @@ internal static partial class Ultima5DosData
         ("arrest-blade-punishes", "MISCMSG.DAT", 0xF1),
         ("arrest-blade", "MISCMSG.DAT", 0x12D),
         ("karma-best", "KARMA.DAT", 0x29F),
+        ("password", "KEEP.TLK", 0x13BE),
         ("creation-end", "QUESTION.DAT", 0x322),
         ("title-show", "MISCMAPS.DAT", 0x2C0),
     ];

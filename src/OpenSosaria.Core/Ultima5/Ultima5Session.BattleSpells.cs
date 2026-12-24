@@ -223,9 +223,9 @@ public sealed partial class Ultima5Session
         var other = 0;
         while (other < Ultima5Actor.Count && !Actor(other).IsFree)
             other++;
-        // With 32 of either the program says nothing more. It answers with what earlier routines left on its stack.
+        // With 32 of either the spell fails. The program says nothing more; it answers with what earlier routines left on its stack.
         if (thing == Ultima5Object.Count || other == Ultima5Actor.Count)
-            return MagicResult.Told;
+            return rules.PlaysAsProgram ? MagicResult.Told : MagicResult.Failed;
         var actor = Actor(other);
         Actor(index).Record.CopyTo(actor.Record);
         State.Object(actor.Thing).Record.CopyTo(State.Object(thing).Record);

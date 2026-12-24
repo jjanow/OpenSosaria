@@ -120,7 +120,7 @@ public sealed partial class Ultima5Session
             case sleep:
                 // The program takes the member's number for its place among those who fight.
                 if (State.IsInFight)
-                    PutToSleep(member);
+                    PutToSleep(rules.PlaysAsProgram ? member : State.Acting);
                 else
                     character.Status = Ultima5Character.Asleep;
                 PrintText("potion-slept");

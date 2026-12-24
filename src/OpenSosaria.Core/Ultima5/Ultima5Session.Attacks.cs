@@ -23,12 +23,12 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// What an attacker hits with: strength for blunt weapons and for some foes, else dexterity. The program has no rule for a charmed foe that the
-    /// player commands; it takes the number it worked out last, which is how well the target evades.
+    /// player commands; it takes the number it worked out last, which is how well the target evades. Ours uses the foe's own.
     /// </summary>
     private int SkillWith(byte attack, int attacker, int evasion)
     {
         var actor = Actor(attacker);
-        if (actor.IsFoe && attack != 0)
+        if (actor.IsFoe && attack != 0 && rules.PlaysAsProgram)
             return evasion;
         var isBlunt = actor.IsFoe ? rules.Foe(actor.Number).Is(Ultima5FoeTraits.Bludgeons) :
             attack != Ultima5Attack.BareHands && rules.IsBlunt(attack);
@@ -85,7 +85,7 @@ public sealed partial class Ultima5Session
             {
                 case Ultima5Attack.GlassSword:
                     PrintText("sword-shattered");
-                    TakeOff(Ultima5Attack.GlassSword, attacker);
+                    TakeOff(Ultima5Attack.GlassSword, rules.PlaysAsProgram ? attacker : Actor(attacker).Number);
                     damage = Ultima5Attack.Kills;
                     break;
                 case Ultima5Attack.JewelledSword:

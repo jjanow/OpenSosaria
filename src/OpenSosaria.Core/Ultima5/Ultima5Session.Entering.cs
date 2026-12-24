@@ -46,7 +46,7 @@ public sealed partial class Ultima5Session
         if (name is null)
         {
             PrintText("what");
-            return NoTurn;
+            return Refused;
         }
         return EnterTown(name);
     }
@@ -112,6 +112,7 @@ public sealed partial class Ultima5Session
             var guard = FindFreeObject();
             State.Object(guard).Tile = Ultima5Things.Shadowlord;
             await BeginFight(guard);
+            ForgetFoe(guard);
             return TurnTaken;
         }
         Put((byte)'\n');

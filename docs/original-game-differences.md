@@ -6,12 +6,15 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-23, Ultima V bugs of the original.** All known mistakes of Origin's 1988 DOS edition (1.16) are corrected, always. What a player may notice: every command takes a turn; creatures and people stay when the party flees from
+  them; the night's creatures come from eight in the evening; the guard wants the whole password; shots at nobody cost an arrow; Doom leads up to the Underworld; the Codex can be read for several tasks in one visit after another; southern
+  shrines show their ruin. See [bug fixes](bug-fixes.md). [Full list](re/ultima5/original-bugs.md)
 - **2026-12-23, Ultima V by the manual.** Origin's 1988 DOS edition (1.16) departs from its manuals in these points; OpenSosaria follows them, always. In Quas Xen takes nightshade as a sixth reagent. The morning star hits by strength.
   Giant spiders also spit venom, up to three cells far like snakes. In Vas Por Ylem reaches every enemy. A gem and In Quas Wis show a dungeon's whole level. [Details](differences/ultima5.md)
 - **2026-12-23, Ultima V where spells work.** In the DOS edition (1.16) some spells work in fewer places than the manual's chart says. In OpenSosaria a spell works where either allows it: An Grav, An Ex Por and In Ex Por everywhere,
   Rel Hur, In Wis and Wis An Ylem everywhere but in fights. Always active. [Details](differences/ultima5.md#where-spells-work)
 - **2026-12-23, Ultima V armour.** In the DOS edition (1.16) armour and the spell of protection have no effect in fights. In OpenSosaria they do. See [bug fixes](bug-fixes.md).
-- **2026-12-23, Ultima V computer and disks.** Origin's 1988 DOS edition (1.16) runs at the speed of its machine, asks for its disks and has a Hercules driver. OpenSosaria keeps the pace of an AT, and shows the EGA
+- **2026-12-23, Ultima V computer and disks.** Origin's 1988 DOS edition (1.16) runs at the speed of its machine, asks for its disks and has a Hercules driver. OpenSosaria keeps the pace of a 10 MHz AT with the chosen graphics ([measured](re/ultima5/sound.md#measured-pace)), and shows the EGA
   (default), CGA (`--cga-presentation`) or Tandy graphics (`--tandy-presentation`); Hercules is not offered. A Tandy always keeps its 16 colours, while the original shows a slow one in four. The Avatar of Ultima IV is
   looked for in Ultima IV's folder of saved games, whichever drive letter you press, and Escape ends the question for the disk, which the original repeats for ever.
 - **2026-12-23, Ultima V attack on a whirlpool.** In Origin's 1988 DOS edition (1.16) it stops the program. In OpenSosaria there is nothing to attack. [Details](re/ultima5/original-bugs.md)

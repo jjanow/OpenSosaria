@@ -7,8 +7,8 @@ public sealed partial class Ultima5Session
     internal const int ArrowMissile = 0, BallMissile = 1, AxeMissile = 2, FireMissile = 3, BlueMissile = 4, GreenMissile = 5, VioletMissile = 6, StoneMissile = 7;
 
     /// <summary>
-    /// The points of the last flight, with FF after them (a728 and a872). Only the first 256 are wiped before a shot, and the steps along it may
-    /// jump over the end, so that a very long shot can meet the rest of an earlier one.
+    /// The points of the last flight, with FF after them (a728 and a872). The program wipes only the first 256 before a shot, and the steps along it
+    /// may jump over the end, so that a very long shot can meet the rest of an earlier one.
     /// </summary>
     private readonly byte[] flightX = new byte[FlightLength], flightY = new byte[FlightLength];
     private const int FlightLength = 0x14A;
@@ -57,8 +57,9 @@ public sealed partial class Ultima5Session
     private void TraceFlight(int x, int y, int toX, int toY)
     {
         const int wiped = 0x100, unit = 100, upright = 192 * unit;
-        flightX.AsSpan(0, wiped).Fill(None);
-        flightY.AsSpan(0, wiped).Fill(None);
+        var length = rules.PlaysAsProgram ? wiped : FlightLength;
+        flightX.AsSpan(0, length).Fill(None);
+        flightY.AsSpan(0, length).Fill(None);
         var slope = x == toX ? upright : Math.Abs((toY - y) * unit / (toX - x));
         var (stepX, stepY) = (toX < x ? -1 : 1, toY < y ? -1 : 1);
         var (leftX, leftY) = (Math.Abs(toX - x), Math.Abs(toY - y));

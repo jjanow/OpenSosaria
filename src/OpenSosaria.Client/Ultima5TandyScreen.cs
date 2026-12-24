@@ -5,6 +5,9 @@ namespace OpenSosaria.Client;
 /// <summary>The Tandy 1000 in its mode of sixteen colours, with the operations of T1K.DRV. See docs/re/ultima5/screen.md.</summary>
 internal sealed class Ultima5TandyScreen(byte[] tiles) : Ultima5Screen(tiles)
 {
+    /// <summary>Keeps the driver's mistake with fire, for comparisons with it.</summary>
+    internal bool DrawsAsDriver { get; init; }
+
     protected override int PictureAlignment => 2;
     protected override int WidthOf(Ultima5Picture picture, bool isShown) => picture.Drawn;
     protected override void PutMirrored(ref byte target, byte value, bool isPlain) => target = value;
@@ -61,6 +64,8 @@ internal sealed class Ultima5TandyScreen(byte[] tiles) : Ultima5Screen(tiles)
     {
         const int tiles = 4;
         base.PourFire(tile, mask, field);
+        if (!DrawsAsDriver)
+            return;
         for (var next = 1; next < tiles; next++)
         {
             Span<byte> target = Tile(tile + next), masks = Tile(mask + next), source = Tile(field + next);

@@ -26,9 +26,19 @@ internal static class Ultima5Choices
     internal static bool TakesArrows(Ultima5Session session) => TakesDirections(session) ||
         session is { Waiting: not Ultima5Wait.None, Expects: Ultima5Input.List or Ultima5Input.Member };
 
+    /// <summary>What a gamepad's button gives while the cross moves a mark. In the statistics nothing is marked, and it closes them.</summary>
+    internal static ushort? FirstKey(Ultima5Input input, string keys) => input switch
+    {
+        Ultima5Input.List when HasPages(keys) => Ultima5Keys.Space,
+        Ultima5Input.List or Ultima5Input.Member or Ultima5Input.Aim => Ultima5Keys.Enter,
+        _ => null
+    };
+
+    private static bool HasPages(string keys) => keys.Contains((char)Ultima5Keys.Right, StringComparison.Ordinal);
+
     internal static bool TakesText(Ultima5Session session) => session is { Waiting: not Ultima5Wait.None, Expects: Ultima5Input.Text };
 
-    internal static Ultima3Choice[] For(Ultima5Session session, bool capitals) =>
+    internal static Ultima3Choice[] For(Ultima5Session session, bool capitals) => session.IsHeldForEver ? [] :
         For(session.Waiting, session.Expects, session.ChoiceKeys, session.State.PartyCount, capitals,
             session.State is { IsInDungeon: true, IsInFight: false });
 
@@ -40,18 +50,29 @@ internal static class Ultima5Choices
         {
             Ultima5Input.Command => [.. Characters(keys.Length > 0 ? keys.ToLowerInvariant() : Commands), .. inCorridor ? steps : arrows, space, escape,
                 .. Characters(Digits[..(members + 1)])],
-            Ultima5Input.Direction => [.. inCorridor ? sides : arrows, escape],
+            Ultima5Input.Direction => [.. inCorridor ? sides : arrows, space],
             Ultima5Input.Aim => [.. arrows, enter, escape],
-            Ultima5Input.Choice => [.. Characters(keys.ToLowerInvariant()), enter, escape],
-            Ultima5Input.YesNo => [.. Characters("yn"), enter, escape],
+            Ultima5Input.Choice => [.. Asked(keys)],
+            Ultima5Input.YesNo => [.. Asked(keys.Length > 0 ? keys : "yn")],
             Ultima5Input.Text => [.. Characters(capitals ? Letters.ToUpperInvariant() : Letters), .. Characters(Digits), space, erase, enter, escape],
             Ultima5Input.Number => [.. Characters(Digits), erase, enter, escape],
             Ultima5Input.Member => [.. Characters(Digits[1..(members + 1)]), .. lines[..2], enter, escape],
-            Ultima5Input.List => [.. Characters(keys.ToLowerInvariant()), .. lines, enter, space, escape],
+            Ultima5Input.List when HasPages(keys) => [.. Asked(keys), .. lines, space, escape],
+            Ultima5Input.List => [.. Asked(keys), .. lines, enter, space, escape],
             _ => [space]
         }
     };
 
     private static IEnumerable<Ultima3Choice> Characters(string characters) =>
         characters.Select(character => new Ultima3Choice(character.ToString(), character));
+
+    /// <summary>The keys that the session asks for, which are letters, digits, Space, Escape and arrows.</summary>
+    private static IEnumerable<Ultima3Choice> Asked(string keys) => keys.Select(key => key switch
+    {
+        ' ' => space,
+        (char)Ultima5Keys.Escape => escape,
+        (char)Ultima5Keys.Left => sides[2],
+        (char)Ultima5Keys.Right => sides[3],
+        _ => new Ultima3Choice(char.ToLowerInvariant(key).ToString(), char.ToLowerInvariant(key))
+    });
 }

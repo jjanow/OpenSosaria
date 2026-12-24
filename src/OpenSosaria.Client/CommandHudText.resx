@@ -87,6 +87,8 @@ APPLIES TO NEW CHARACTERS</value></data>
   <data name="pc98-allocation-help" xml:space="preserve"><value>TYPE TWO DIGITS FOR EACH
 ATTRIBUTE, TEN OR MORE.
 ESC RETURNS TO THE MENU.</value></data>
+  <data name="help-options" xml:space="preserve"><value>Click a choice, or take one with the arrows and {0}. {1}: back to the game.</value></data>
+  <data name="help-options-pad" xml:space="preserve"><value>D-pad: choose. {0}: press. {1}: back to the game.</value></data>
   <data name="ultima3-enter" xml:space="preserve"><value>Enter</value></data>
   <data name="ultima3-erase" xml:space="preserve"><value>Erase</value></data>
   <data name="ultima3-space" xml:space="preserve"><value>Space</value></data>
@@ -112,6 +114,7 @@ ESC RETURNS TO THE MENU.</value></data>
   <data name="ultima5-load" xml:space="preserve"><value>Load the saved game</value></data>
   <data name="ultima5-restart" xml:space="preserve"><value>Back to the title</value></data>
   <data name="ultima5-help-pad" xml:space="preserve"><value>D-pad: choose. {0}: press. {1}: erase. {2}: space. {3}: options.</value></data>
+  <data name="ultima5-help-pad-list" xml:space="preserve"><value>D-pad: move. {0} and {1}: choose a key. {2}: press it. {3}: space. {4}: Esc. {5}: options.</value></data>
   <data name="ultima5-failed" xml:space="preserve"><value>The game cannot go on from here. {0}</value></data>
   <data name="ultima5-up" xml:space="preserve"><value>Up</value></data>
   <data name="ultima5-down" xml:space="preserve"><value>Down</value></data>

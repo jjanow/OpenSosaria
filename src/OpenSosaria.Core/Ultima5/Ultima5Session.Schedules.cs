@@ -123,9 +123,11 @@ public sealed partial class Ultima5Session
                     FollowRoute(entry, number);
                     break;
                 case Ultima5Person.WalksToLadder when person.RoutePosition == -1:
-                    // The ladder is reached. The program leaves those after this person out of the turn.
+                    // The ladder is reached, or a way with too many legs has brought the person nearer to it.
                     person.Doing = (sbyte)State.Floor < (sbyte)person.HomeFloor[entry] ? Ultima5Person.GoesUp : Ultima5Person.GoesDown;
-                    return;
+                    if (rules.PlaysAsProgram) // It leaves those after this person out of the turn.
+                        return;
+                    break;
                 case <= Ultima5Person.WalksToLadder when hasSearched:
                     if (person.Floor == State.Floor)
                         Behave(person.Entry, number);

@@ -83,8 +83,18 @@ public sealed partial class Ultima5Session
             SkipPast(EndOfAnswers, LastLabel);
     }
 
-    /// <summary>Whether the typed text has a word that begins with a keyword. Only the first place where the keyword stands counts.</summary>
-    private bool IsTyped(string keyword) => FindText(typed, keyword) is var place and >= 0 && (place == 0 || typed[place - 1] == ' ');
+    /// <summary>Whether the typed text has a word that begins with a keyword. For the program only the first place where the keyword stands counts.</summary>
+    private bool IsTyped(string keyword)
+    {
+        for (var start = 0; FindText(typed[start..], keyword) is >= 0 and var found; start += found + 1)
+        {
+            if (start + found == 0 || typed[start + found - 1] == ' ')
+                return true;
+            if (rules.PlaysAsProgram)
+                return false;
+        }
+        return false;
+    }
 
     /// <summary>The keyword that the reader is at.</summary>
     private bool IsScriptWordTyped()
@@ -580,11 +590,14 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>
-    /// Adds a letter to the word at hand, which is written when it is whole (routine c4f4). The 17th letter of a word is lost.
+    /// Adds a letter to the word at hand, which is written when it is whole (routine c4f4). A longer one is written in parts, of which the program loses
+    /// the 17th letter.
     /// </summary>
-    private void WriteLetter(int code)
+    internal void WriteLetter(int code)
     {
         const int lineWidth = 17;
+        if (WordFilled == WordLength && !rules.PlaysAsProgram)
+            WriteWord();
         if (WordFilled != WordLength)
         {
             talkWord[WordFilled++] = (byte)code;
@@ -597,7 +610,7 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>Writes the word at hand (routine c462). A letter without the highest bit is a rune.</summary>
-    private void WriteWord()
+    internal void WriteWord()
     {
         const int fullLine = 15;
         if (WordFilled == 0)

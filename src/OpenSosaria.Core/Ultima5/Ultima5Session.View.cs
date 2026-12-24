@@ -278,11 +278,12 @@ public sealed partial class Ultima5Session
     /// <param name="light">The square of the sight's length. Less than 0 shows all.</param>
     internal void FindSight(int x, int y, int light)
     {
+        var (steps, cells) = (0, 0);
         for (var row = 0; row < ViewSide; row++)
             State.View.Slice(row * ViewStride, ViewSide).Fill(Unseen);
         if (light > 0)
         {
-            SpreadSight(x - ViewMiddle, y - ViewMiddle, light);
+            (steps, cells) = SpreadSight(x - ViewMiddle, y - ViewMiddle, light);
             for (var row = 0; row < ViewSide; row++)
                 State.View.Slice(row * ViewStride, ViewSide).Replace((byte)0, Unseen);
         }
@@ -291,6 +292,7 @@ public sealed partial class Ultima5Session
                 for (var column = 0; column < ViewSide; column++)
                     State.View[row * ViewStride + column] =
                         State.Cell(State.CornerY + y - ViewMiddle + row, x - ViewMiddle + column + State.CornerX);
+        Report(new Ultima5WorkEvent(Ultima5Work.Sight, steps, cells));
     }
 
     /// <summary>The cells next to one, as steps from one to the next: from the left one down and round.</summary>
@@ -300,10 +302,11 @@ public sealed partial class Ultima5Session
     /// Sight goes from the middle to every cell it can reach past see-through tiles, as far as the light goes. Beyond, a
     /// cell is seen if lamps light it, and one that cannot be seen past only from a lit cell (routine 5a28).
     /// </summary>
-    private void SpreadSight(int x, int y, int light)
+    private (int Steps, int Cells) SpreadSight(int x, int y, int light)
     {
         var sight = State.Sight;
-        Spread(x, y, (row, column, fromRow, fromColumn) =>
+        var beyond = 0;
+        var (steps, cells) = Spread(x, y, (row, column, fromRow, fromColumn) =>
         {
             var place = Ultima5State.ViewInSight + row * ViewStride + column;
             if (row is < 0 or >= ViewSide || column is < 0 or >= ViewSide || sight[place] != Unseen)
@@ -312,13 +315,14 @@ public sealed partial class Ultima5Session
             var distance = Distance(row, column);
             if (distance > light)
             {
+                beyond++;
                 if (!IsClear(distance, tile))
                 {
                     if (sight[Ultima5State.ViewInSight + fromRow * ViewStride + fromColumn] == 0 ||
                         !IsLit(y + fromRow, x + fromColumn) || !IsLit(y + row, x + column))
                         tile = Unseen;
                 }
-                else if (y + row is < 0 or >= Ultima5State.MapSide || x + column is < 0 or >= Ultima5State.MapSide || !IsLit(y + row, x + column))
+                else if (rules.PlaysAsProgram && (y + row is < 0 or >= Ultima5State.MapSide || x + column is < 0 or >= Ultima5State.MapSide) || !IsLit(y + row, x + column))
                 {
                     sight[place] = 0;
                     return tile;
@@ -327,28 +331,37 @@ public sealed partial class Ultima5Session
             sight[place] = tile;
             return tile;
         }, middle => sight[Ultima5State.ViewInSight + ViewMiddle * ViewStride + ViewMiddle] = middle);
+        // Beyond the light the program looks at a cell twice.
+        return (steps, cells + beyond);
     }
 
     /// <summary>
-    /// Whether a lamp lights a cell. Where the world's edge runs through the loaded map the program looks far outside its table; what
-    /// lies in none of the view's tables counts as dark here. See docs/re/ultima5/original-bugs.md, "Light at the edge of the world".
+    /// Whether a lamp lights a cell. Where the world's edge runs through the loaded map the party's place in it can be below 0. The program then looks
+    /// far outside its table; ours goes round the world. See docs/re/ultima5/original-bugs.md, "Light at the edge of the world".
     /// </summary>
     private bool IsLit(int row, int column)
     {
+        const int world = 0xFF;
+        if (!rules.PlaysAsProgram)
+            return IsInLoadedMap(row & world, column & world) && State.Field[(row & world) * Ultima5State.MapSide + (column & world)] != 0;
         var place = Ultima5State.FieldInSight + row * ViewStride + column;
         return place >= 0 && place < State.Sight.Length && State.Sight[place] != 0;
     }
 
+    private static bool IsInLoadedMap(int row, int column) => row is >= 0 and < Ultima5State.MapSide && column is >= 0 and < Ultima5State.MapSide;
+
     /// <summary>
-    /// The cells a lamp lights. The search keeps its marks in the view, and just outside it, and lights cells beyond the map's left and
-    /// right edges on the row before or after, as the program does.
+    /// The cells a lamp lights. The search keeps its marks in the view. The program's also goes just outside it, and lights cells beyond the map's left
+    /// and right edges on the row before or after.
     /// </summary>
-    private void SpreadLight(int x, int y)
+    private (int Steps, int Cells) SpreadLight(int x, int y)
     {
         const int reach = 10;
         var sight = State.Sight;
-        Spread(x, y, (row, column, _, _) =>
+        return Spread(x, y, (row, column, _, _) =>
         {
+            if (!rules.PlaysAsProgram && (row is < 0 or >= ViewSide || column is < 0 or >= ViewSide || !IsInLoadedMap(y + row, x + column)))
+                return null;
             var mark = Ultima5State.ViewInSight + row * ViewStride + column;
             if (sight[mark] == 0 || y + row >= Ultima5State.MapSide)
                 return null;
@@ -368,20 +381,27 @@ public sealed partial class Ultima5Session
     /// <summary>
     /// A search from the middle of 11 by 11 cells. `visit` gives the tile of a cell, or null for one that is done with.
     /// </summary>
-    private void Spread(int x, int y, Func<int, int, int, int, byte?> visit, Action<byte> start)
+    /// <returns>The steps taken and the cells whose tile was looked at.</returns>
+    private (int Steps, int Cells) Spread(int x, int y, Func<int, int, int, int, byte?> visit, Action<byte> start)
     {
         start(CellFrom(x + ViewMiddle, y + ViewMiddle));
         var open = new Queue<(int Row, int Column)>([(ViewMiddle, ViewMiddle)]);
+        var (steps, cells) = (0, 0);
         while (open.TryDequeue(out var from))
         {
             var (row, column) = from;
             for (var i = 0; i < SearchSteps.Length; i += 2)
             {
                 (column, row) = (column + SearchSteps[i], row + SearchSteps[i + 1]);
-                if (visit(row, column, from.Row, from.Column) is { } tile && IsClear(Distance(row, column), tile))
+                steps++;
+                if (visit(row, column, from.Row, from.Column) is not { } tile)
+                    continue;
+                cells++;
+                if (IsClear(Distance(row, column), tile))
                     open.Enqueue((row, column));
             }
         }
+        return (steps, cells);
     }
 
     /// <summary>Whether one sees past a tile (routine 5dfe). Windows and the like are for those who stand next to them.</summary>
@@ -394,6 +414,7 @@ public sealed partial class Ultima5Session
         const int side = Ultima5State.MapSide;
         State.Field.Fill(Unseen);
         var lamps = new List<(int X, int Y)>();
+        var (steps, cells) = (0, 0);
         for (var row = 0; row < side; row++)
             for (var column = 0; column < side; column++)
             {
@@ -407,9 +428,11 @@ public sealed partial class Ultima5Session
         {
             for (var row = 0; row < ViewSide; row++)
                 State.View.Slice(row * ViewStride, ViewSide).Fill(Unseen);
-            SpreadLight(x - ViewMiddle, y - ViewMiddle);
+            var (taken, seen) = SpreadLight(x - ViewMiddle, y - ViewMiddle);
+            (steps, cells) = (steps + taken, cells + seen);
         }
         State.Field.Replace(Unseen, (byte)0);
+        Report(new Ultima5WorkEvent(Ultima5Work.Light, steps, cells, lamps.Count));
     }
 
     /// <summary>Puts the party, creatures and things into the view (routine 5394).</summary>
@@ -461,6 +484,7 @@ public sealed partial class Ultima5Session
             State.Shown[row * ShownStride + column] = thing.Shown;
             cell = 0;
         }
+        Report(new Ultima5WorkEvent(Ultima5Work.Objects));
     }
 
     /// <summary>
@@ -625,6 +649,7 @@ public sealed partial class Ultima5Session
                 if (found != 0)
                     (nearest, sound) = (distance, found);
             }
+        Report(new Ultima5WorkEvent(Ultima5Work.Surroundings));
         switch (sound)
         {
             case clock when State.Strokes != 0 && AmbientStep is 0 or back:

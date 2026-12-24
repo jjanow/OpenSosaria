@@ -241,8 +241,8 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>
-    /// Reads the sign in a cell (routine aa74), by the list that begins with the location's own signs. The
-    /// location is not looked at, so a sign of a later one in the same 2000 bytes counts as well.
+    /// Reads the sign in a cell (routine aa74), by the list that begins with the location's own signs. The program
+    /// does not look at the location, so there a sign of a later one in the same 2000 bytes counts as well.
     /// </summary>
     private async Task ReadSign(int x, int y)
     {
@@ -266,8 +266,8 @@ public sealed partial class Ultima5Session
             at += recordHeader;
             while (at < end && file[at] != 0)
                 at++;
-            // [?] Past what was read the program goes on through other memory. It is taken as the end here.
-            if (++at + recordHeader >= end)
+            // Past what was read the program goes on through other memory. It is taken as the end here.
+            if (++at + recordHeader >= end || !rules.PlaysAsProgram && file[at] != State.Location)
             {
                 ShowPlainSign();
                 return;

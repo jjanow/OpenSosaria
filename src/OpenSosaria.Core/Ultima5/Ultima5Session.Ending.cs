@@ -57,6 +57,9 @@ public sealed partial class Ultima5Session
     /// <summary>Whether the game was won and its last page is shown.</summary>
     public bool HasEnded { get; private set; }
 
+    /// <summary>Whether the party stays with the king for ever. The view goes on, but no key does anything any more.</summary>
+    public bool IsHeldForEver { get; private set; }
+
     /// <summary>Nothing goes on after this. The program loops until the computer is turned off.</summary>
     private static Task Never() => new TaskCompletionSource().Task;
 
@@ -139,6 +142,7 @@ public sealed partial class Ultima5Session
             moves |= StepTo(4, 8, 0);
         }
         while (moves);
+        IsHeldForEver = true;
         while (true)
         {
             await LookForKey();

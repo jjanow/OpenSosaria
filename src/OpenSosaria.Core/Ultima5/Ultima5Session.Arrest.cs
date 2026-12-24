@@ -55,11 +55,14 @@ public sealed partial class Ultima5Session
         State.Location = State.Acting = Nowhere;
         LoadScene(PrisonScene);
         var places = living > 0 ? rules.PrisonPlaces(living) : [];
+        // The program takes the pictures of the first members, also of dead ones.
+        var member = -1;
         for (var i = 0; i < places.Length; i++)
         {
+            member = rules.PlaysAsProgram ? i : NextLiving(member);
             var prisoner = State.Object(i);
             (prisoner.X, prisoner.Y) = (rules.PrisonX[places[i]], rules.PrisonY[places[i]]);
-            prisoner.Tile = prisoner.Shown = rules.ProfessionTiles[IndexOf("profession-letters", State.Character(i).Profession)];
+            prisoner.Tile = prisoner.Shown = rules.ProfessionTiles[IndexOf("profession-letters", State.Character(member).Profession)];
         }
         Watch(16);
         PrintText("arrest-chained");
@@ -90,6 +93,14 @@ public sealed partial class Ultima5Session
         await Interrogate(living, shrine);
         if (State.Object(BlackthornObject).Tile != 0)
             PlayScene("exit");
+    }
+
+    private int NextLiving(int member)
+    {
+        do
+            member++;
+        while (State.Character(member).Status == Ultima5Character.Dead);
+        return member;
     }
 
     private void WalkBlindfolded(int steps)
@@ -236,7 +247,7 @@ public sealed partial class Ultima5Session
                 PrintBlackthorn("arrest-threat");
                 PlayScene("threat");
                 PrintBlackthorn("arrest-threat-end");
-                Print(State.Character(1).Name);
+                Print(State.Character(rules.PlaysAsProgram ? 1 : NextLiving(NextLiving(-1))).Name);
                 PrintText("arrest-dies");
                 await ReadCommandKey(Ultima5Input.AnyKey);
                 PrintText("arrest-dies-end");

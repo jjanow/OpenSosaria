@@ -137,7 +137,8 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// Push (CMDS_d59a). A thing moves on if there is floor behind it, else it changes places with the party. Chairs and cannons turn with it. In a fight
-    /// the one whose turn it is pushes. When nothing moves then, the program leaves that fighter's place where it keeps the party's.
+    /// the one whose turn it is pushes. When nothing moves then, the
+    /// program leaves that fighter's place where it keeps the party's.
     /// </summary>
     internal async Task Push()
     {
@@ -151,11 +152,15 @@ public sealed partial class Ultima5Session
             (State.X, State.Y) = (Actor(State.Acting).X, Actor(State.Acting).Y);
         int x = State.X + columns, y = State.Y + rows;
         if (isInFight && PressPlate(y, x))
+        {
+            LeavePlace();
             return;
+        }
         var tile = State.Cell(y, x);
         if (FindObject(x, y, State.Floor) != 0 || !IsMovable(tile))
         {
             PrintText("push-fixed");
+            LeavePlace();
             return;
         }
         var floor = Kind(tile) == Cannon ? CannonFloor : Cobble;
@@ -176,6 +181,7 @@ public sealed partial class Ultima5Session
         else
         {
             PrintText("push-stuck");
+            LeavePlace();
             return;
         }
         State.X += (byte)columns;
@@ -191,5 +197,11 @@ public sealed partial class Ultima5Session
         thing.Y += (byte)rows;
         (State.X, State.Y) = (partyX, partyY);
         Redraw();
+
+        void LeavePlace()
+        {
+            if (!rules.PlaysAsProgram)
+                (State.X, State.Y) = (partyX, partyY);
+        }
     }
 }

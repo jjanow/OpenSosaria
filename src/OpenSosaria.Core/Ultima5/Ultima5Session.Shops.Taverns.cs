@@ -5,7 +5,7 @@ public sealed partial class Ultima5Session
 {
     /// <summary>Which letters and words a tavern uses (bd16).</summary>
     private int tavernStyle;
-    /// <summary>Drinks since the game was started (bd20). The program never sets it back.</summary>
+    /// <summary>Drinks in this visit (bd20). The program never sets it back, and so counts all since it was started.</summary>
     internal short Drinks { get; set; }
     private int meals, living;
     private const int NextRound = 0, ThrownOut = 1, NoSale = 2;
@@ -116,7 +116,7 @@ public sealed partial class Ultima5Session
         PrintText("wine-choose");
         int key;
         do
-            key = await ReadCommandKey(Ultima5Input.Choice, "ABCDEF");
+            key = await ReadCommandKey(Ultima5Input.Choice, "ABCDEF ");
         while (key is not (' ' or >= 'A' and <= 'F'));
         if (key != ' ')
         {
@@ -246,6 +246,8 @@ public sealed partial class Ultima5Session
         const int wide = 15;
         tavernStyle = rules.TavernStyles[shopNumber];
         var hasBought = false;
+        if (!rules.PlaysAsProgram)
+            Drinks = 0;
         GreetCustomer();
         if (!await WantsToTrade("tavern-yes", "tavern-no"))
         {
@@ -262,7 +264,7 @@ public sealed partial class Ultima5Session
             var result = -1;
             while (result < 0)
             {
-                var key = await ReadCommandKey(Ultima5Input.Choice, rules.TavernLetters(tavernStyle, hasBought));
+                var key = await ReadCommandKey(Ultima5Input.Choice, rules.TavernLetters(tavernStyle, hasBought) + EscapeKey);
                 if (key is ' ' or Ultima5Keys.Escape or Ultima5Keys.Enter)
                 {
                     PartFromCustomer(hasBought ? Bought : NothingBought);

@@ -63,7 +63,7 @@ public sealed partial class Ultima5Session
         else
         {
             PrintText("what");
-            return NoTurn;
+            return Refused;
         }
         SetObject(index, 0, 0, 0, 0, 0, 0);
         SightChanged |= 2;
@@ -88,11 +88,16 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// X-it (CMDS_ce34): the party leaves what it is in, and that stays where it is. Away from land, it leaves a ship in one of its
-    /// skiffs or on a carpet. The program means to forbid it in dungeons, but tests for a place below 32 and above 41 at once.
+    /// skiffs or on a carpet. It is refused in dungeons, for which the program tests for a place below 32 and above 41 at once.
     /// </summary>
     internal async Task ExitVehicle()
     {
         await Task.CompletedTask;
+        if (State.IsInDungeon && !rules.PlaysAsProgram)
+        {
+            PrintText("board-not-here");
+            return;
+        }
         var ground = State.Cell(State.Y, State.X);
         var left = State.Vehicle;
         byte takes = OnFoot, skiffs = 0;
@@ -258,7 +263,7 @@ public sealed partial class Ultima5Session
         Put((byte)'\n');
         var until = State.Hour + key - '0';
         if (until >= midnight)
-            until -= hoursOfNight;
+            until -= rules.PlaysAsProgram ? hoursOfNight : midnight;
         for (var turn = 0; turn < turnsAwake; turn++)
         {
             MovePeople(State.Hour);

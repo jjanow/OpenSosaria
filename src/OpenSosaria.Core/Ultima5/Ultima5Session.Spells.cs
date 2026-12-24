@@ -204,7 +204,7 @@ public sealed partial class Ultima5Session
 
     /// <summary>
     /// The party goes to the farthest meadow in a direction, as far as the map around it is loaded (CAST_c55c). Where that begins at the western or
-    /// northern edge of the world the program does not stop there but goes round and round the loaded part, so that a meadow on the other side counts too.
+    /// northern edge of the world the program does not stop there but goes round and round the loaded part, so that a meadow behind the party counts too.
     /// </summary>
     private async Task<MagicResult> Blink()
     {
@@ -215,9 +215,9 @@ public sealed partial class Ultima5Session
         SoundSpell(3);
         int x = (byte)State.StepX, y = (byte)State.StepY;
         var (stepX, stepY) = direction switch { West => (-1, 0), East => (1, 0), North => (0, -1), _ => (0, 1) };
-        if (direction == West && State.CornerX == 0 && IsLoaded(x, y))
+        if (rules.PlaysAsProgram && direction == West && State.CornerX == 0 && IsLoaded(x, y))
             x = last;
-        else if (direction == North && State.CornerY == 0 && IsLoaded(x, y))
+        else if (rules.PlaysAsProgram && direction == North && State.CornerY == 0 && IsLoaded(x, y))
             y = last;
         var hasMoved = false;
         for (; IsLoaded(x, y); (x, y) = (x + stepX, y + stepY))
@@ -326,7 +326,7 @@ public sealed partial class Ultima5Session
         if ((State.Vehicle & 0xF0) == boats)
             return MagicResult.Failed;
         PrintText("spell-phase");
-        var key = (byte)await ReadCommandKey(Ultima5Input.Choice, "12345678");
+        var key = (byte)await ReadCommandKey(Ultima5Input.Choice, "12345678" + EscapeKey);
         if (key >= ' ')
             Put(key);
         Put((byte)'\n');

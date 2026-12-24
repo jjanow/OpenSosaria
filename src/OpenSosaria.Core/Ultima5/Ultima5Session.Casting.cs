@@ -26,7 +26,7 @@ public sealed partial class Ultima5Session
         if (spell < 0)
         {
             PrintText(spell == NoSpell ? "cast-none" : "cast-unknown");
-            return NoTurn;
+            return Refused;
         }
         var circle = spell / SpellsInCircle + 1;
         SpellPower = (byte)circle;
@@ -48,7 +48,7 @@ public sealed partial class Ultima5Session
         if (State.Spells(spell) == 0)
         {
             PrintText("cast-none-mixed");
-            return NoTurn;
+            return Refused;
         }
         State.Spells(spell)--;
         var character = State.Character(caster);

@@ -65,11 +65,13 @@ internal sealed class Ultima5Game : PromptedGame
     private protected override ushort SpaceKey => Ultima5Keys.Space;
     private protected override bool HasKeys => host.HasKeys;
     private protected override string? Failure => host.Failure;
-    private protected override bool HasEnded => host.HasEnded;
+    private protected override bool HasEnded => host.HasEnded || host.Session.IsHeldForEver;
     private protected override bool IsInTitle => false;
     private protected override bool TakesDirections => Ultima5Choices.TakesArrows(host.Session);
+    private protected override string SteeringHelp => host.Session.Expects is Ultima5Input.Command or Ultima5Input.Direction ? base.SteeringHelp : "help-pad-list";
     private protected override bool TakesText => Ultima5Choices.TakesText(host.Session);
     private protected override IEnumerable<Ultima3Choice> Choices(bool capitals) => Ultima5Choices.For(host.Session, capitals);
+    private protected override ushort? FirstKey => Ultima5Choices.FirstKey(host.Session.Expects, host.Session.ChoiceKeys);
     private protected override IEnumerable<(string Name, Action Start)> Starts() => [("load", host.LoadGame), ("restart", () => host.Restart())];
     private protected override IEnumerable<(string Label, Action Activate)> SoundOptions() =>
         [(SwitchLabel("sound", !speaker.Muted), () => speaker.Muted = !speaker.Muted)];

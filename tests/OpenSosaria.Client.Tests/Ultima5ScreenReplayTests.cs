@@ -31,7 +31,7 @@ public sealed class Ultima5ScreenReplayTests(ITestOutputHelper output)
         Ultima5Screen screen = adapter switch
         {
             "cga" => new Ultima5CgaScreen(tiles),
-            "tandy" => new Ultima5TandyScreen(tiles),
+            "tandy" => new Ultima5TandyScreen(tiles) { DrawsAsDriver = true },
             _ => new(tiles)
         };
         var font = PlayerFile("IBM.CH");

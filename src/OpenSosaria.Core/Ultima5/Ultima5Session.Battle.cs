@@ -120,7 +120,8 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>
-    /// What a fight outdoors leaves behind (routine dfbe). The foe is gone, also when the party fled. A ship whose pirates were beaten stays.
+    /// What a fight outdoors leaves behind (routine dfbe). A foe that was beaten is gone. The program takes it away also when the
+    /// party fled. A ship whose pirates were beaten stays.
     /// </summary>
     internal async Task EndFight(int foe)
     {
@@ -139,11 +140,18 @@ public sealed partial class Ultima5Session
                 thing.Shown -= toOwnShip;
                 (thing.Quality, thing.Extra) = (soundHull, boats);
             }
-            else
+            else if (IsWon != 0 || rules.PlaysAsProgram)
                 thing.Record[..5].Clear();
         }
         Put((byte)'\n');
         State.Location = State.LocationBefore;
+    }
+
+    /// <summary>Takes away an object that was only made for a fight, if the party fled from it.</summary>
+    private void ForgetFoe(int foe)
+    {
+        if (!rules.PlaysAsProgram)
+            State.Object(foe).Record[..5].Clear();
     }
 
     /// <summary>A member comes on the field (routine 6506).</summary>
@@ -298,7 +306,8 @@ public sealed partial class Ultima5Session
         for (var i = 0; i < entries.Length; i++)
             entries[i] = i;
         if (isNight)
-            for (var i = 0; i < entries.Length - 1; i++)
+            // The program leaves out the last one.
+            for (var i = 0; i < (rules.PlaysAsProgram ? entries.Length - 1 : entries.Length); i++)
             {
                 var other = Random.Next(entries.Length - 1);
                 (entries[i], entries[other]) = (entries[other], entries[i]);
