@@ -93,6 +93,7 @@ public sealed partial class Ultima5Session
         var self = State.Object(member);
         Show(self, rules.ProfessionTiles[IndexOf("profession-letters", character.Profession)]);
         (self.X, self.Y, self.Animation) = (middle, entrance, 0);
+        Cue(Ultima5Cue.Apparition);
         Watch(1);
         WalkTo(rules.EndingRows[member], rules.EndingColumns[member], member);
     }
@@ -180,6 +181,7 @@ public sealed partial class Ultima5Session
     private async Task GoHome()
     {
         const byte box = 0x0E, orb = 8, gate = 0xDC, floor = 0x44, highest = 16, column = 5, row = 4;
+        PlayMusic(Ultima5Music.Box);
         Watch(8);
         WalkTo(row, column, 0);
         WalkTo(row + 1, column, 0);
@@ -188,6 +190,7 @@ public sealed partial class Ultima5Session
         Show(thing, box);
         (thing.X, thing.Y, thing.Animation) = (column, row, 0);
         PrintEnding(EndingText.BoxOpens);
+        PlayMusic(Ultima5Music.Rescue);
         Watch(40);
         PrintText("ending-he-says");
         for (var part = EndingText.Orb1; part <= EndingText.OrbGoes; part++)
@@ -213,6 +216,7 @@ public sealed partial class Ultima5Session
         void EnterHomeGate(int index)
         {
             WalkTo(row, column, index);
+            Cue(Ultima5Cue.Apparition);
             Show(State.Object(index), 0);
             Watch(1);
         }
@@ -223,6 +227,7 @@ public sealed partial class Ultima5Session
     {
         const Ultima5PictureFile titles = Ultima5PictureFile.StoryTitles;
         const int pages = 6, right = 319, bottom = 199;
+        PlayMusic(Ultima5Music.Epilogue);
         SelectPage(1);
         SetColour(Black);
         Fill(0, 0, right, bottom);
@@ -252,6 +257,7 @@ public sealed partial class Ultima5Session
             CopyPage(1, 0);
         }
         await ReadAnyKey();
+        Report(new Ultima5SceneEvent(Ultima5Scene.Ending, pages));
         ClearPage(1);
         DrawSprite(Ultima5PictureFile.EndingScreen, 0, 0x28, 0);
         CopyPage(1, 0);

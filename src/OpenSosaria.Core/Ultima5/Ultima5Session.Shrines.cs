@@ -42,6 +42,7 @@ public sealed partial class Ultima5Session
         const byte middle = 5, entrance = 10;
         const int stepsToShrine = 4, stepsToCodex = 7, minutes = 16;
         var isCodex = State.Cell(State.Y, State.X) == CodexGround;
+        PlayMusic(Ultima5Music.Rest);
         SightChanged = 1;
         var location = State.Location;
         State.Location = State.Acting = Nowhere;
@@ -86,6 +87,7 @@ public sealed partial class Ultima5Session
         State.Location = location;
         PassTime(minutes);
         FindLight();
+        PlayMusic(Ultima5Music.Britannia);
     }
 
     private static void Show(Ultima5Object thing, byte tile) => (thing.Tile, thing.Shown) = (tile, tile);

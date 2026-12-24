@@ -454,6 +454,26 @@ public class Ultima5BugFixTests
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
+    public void TextsAreNoLightAtTheEdgeOfTheWorld(bool asProgram, bool isSeen)
+    {
+        // By night at 2, 2 with the loaded map going round the world's edge. The wall two cells away is beyond the party's light, and no lamp is near.
+        const byte grass = 5, wall = 0x4F, corner = 0xF0, place = 2;
+        const int half = 6, row = 5, column = 7;
+        var distances = Table([.. Enumerable.Range(0, half * half).Select(i => (i, (byte)((5 - i / half) * (5 - i / half) + (5 - i % half) * (5 - i % half))))]);
+        var session = Begin(asProgram, 0, new()
+        {
+            ["opaque-tiles"] = [wall], ["light-tiles"] = [], ["distances"] = distances, ["texts-taken-for-light"] = [.. Enumerable.Repeat((byte)'e', 0x500)]
+        });
+        session.State.Cells.AsSpan().Fill(grass);
+        (session.State.CornerX, session.State.CornerY) = (corner, corner);
+        session.State.Cell(place, place + column - row) = wall;
+        session.FindSight(place - corner, place - corner, 1);
+        Assert.Equal(isSeen ? wall : (byte)0xFF, session.State.View[row * Side + column]);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
     public void LampsLightNothingOnTheOtherSide(bool asProgram, bool lights)
     {
         // The last column of the map's row has a lamp. What it lights must not come up at the row's other end.

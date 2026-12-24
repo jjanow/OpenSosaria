@@ -115,7 +115,9 @@ public sealed partial class Ultima5Session
                     goesOn = false;
                     break;
                 case 'R':
+                    PlayMusic(Ultima5Music.Show);
                     await RunShow();
+                    PlayMusic(Ultima5Music.Silence);
                     break;
                 case 'T':
                     Put(ClearWindow);
@@ -183,8 +185,11 @@ public sealed partial class Ultima5Session
         Put(ClearWindow);
         SelectPage(0);
         await ShowTitlePicture(isWatched);
-        if (isWatched)
-            await RunShow();
+        if (!isWatched)
+            return;
+        PlayMusic(Ultima5Music.Show);
+        await RunShow();
+        PlayMusic(Ultima5Music.Silence);
     }
 
     /// <summary>
@@ -259,6 +264,7 @@ public sealed partial class Ultima5Session
     internal async Task ShowTitlePicture(bool burns)
     {
         const int bottom = 100;
+        Report(new Ultima5SceneEvent(Ultima5Scene.Title, 2));
         State.Location = HoldsPictures;
         ClearPage(0);
         SelectPage(1);
@@ -388,6 +394,7 @@ public sealed partial class Ultima5Session
     private async Task<char> ChooseFromMenu()
     {
         const int patience = 200;
+        PlayMusic(Ultima5Music.Title);
         ShowBottomTitle(text["copyright"]);
         ShowMenu(0);
         var marked = 0;
@@ -404,6 +411,7 @@ public sealed partial class Ultima5Session
                 case 0:
                     return 'R';
                 case (byte)Ultima5Keys.Enter or (byte)Ultima5Keys.Space:
+                    PlayMusic(Ultima5Music.Silence);
                     return MenuKeys[marked];
                 case West or North:
                     marked = (marked + MenuKeys.Length - 1) % MenuKeys.Length;
@@ -418,6 +426,8 @@ public sealed partial class Ultima5Session
                     if (line < 0)
                         break;
                     ShowMenu(line);
+                    if (MenuKeys[line] != 'A')
+                        PlayMusic(Ultima5Music.Silence);
                     return MenuKeys[line];
             }
         }
@@ -431,6 +441,7 @@ public sealed partial class Ultima5Session
         const Ultima5PictureFile scroll = Ultima5PictureFile.Acknowledgements;
         const int top = 0x3F, middle = 0x90, rightRoll = 0xA0, step = 8, width = 0x90, writing = 1, left = 0, right = 2;
         Report(new Ultima5SceneEvent(Ultima5Scene.Title, 1));
+        PlayMusic(Ultima5Music.Title);
         SelectPage(1);
         DrawSprite(scroll, writing, 16, top);
         SelectPage(0);
@@ -469,6 +480,7 @@ public sealed partial class Ultima5Session
             CopyArea(1, middle, y, rightRoll + 15, y);
         }
         CopyArea(1, middle, ScreenBottom, rightRoll + 15, ScreenBottom);
+        Report(new Ultima5SceneEvent(Ultima5Scene.Title, 2));
         PrepareFlames();
         SelectPage(0);
     }
@@ -495,6 +507,7 @@ public sealed partial class Ultima5Session
         if (State.IsOutdoors && State.Floor != 0)
             files.Write(UnderworldObjectsFile, State.Away.AsSpan(half, half));
         SetWind(-1);
+        PlayMusicOfPlace();
         return true;
     }
 }

@@ -102,6 +102,7 @@ public sealed partial class Ultima5Session
                 State.Character(member).Status = Ultima5Character.Asleep;
         ShowParty();
         Redraw();
+        var songBefore = PlayMusic(Ultima5Music.Rest);
         PrintText("inn-sleep");
         for (var i = 0; i < 12; i++)
             PassTime(5);
@@ -137,6 +138,7 @@ public sealed partial class Ultima5Session
         State.X++;
         SightChanged = 1;
         ShowParty();
+        PlayMusic(songBefore);
         return Angry;
     }
 

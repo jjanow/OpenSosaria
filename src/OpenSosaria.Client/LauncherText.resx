@@ -27,7 +27,7 @@
   <data name="needs-ultima2" xml:space="preserve"><value>Not imported yet. It needs the files of the Sierra DOS edition's three disks, each in a folder of its own, and can add the graphics and music of the PC-9801 edition.</value></data>
   <data name="needs-ultima3" xml:space="preserve"><value>Not imported yet. It needs the files of Origin's DOS edition of 1987 in one folder, and can add the graphics and music of the Amiga edition.</value></data>
   <data name="needs-ultima4" xml:space="preserve"><value>Not imported yet. It needs the files of Origin's DOS edition of 1987, and can add the graphics and music of the Amiga edition.</value></data>
-  <data name="needs-ultima5" xml:space="preserve"><value>Not imported yet. It needs the files of Origin's DOS edition of 1988, version 1.16.</value></data>
+  <data name="needs-ultima5" xml:space="preserve"><value>Not imported yet. It needs the files of Origin's DOS edition of 1988, version 1.16, and can add the graphics and music of the FM Towns edition.</value></data>
   <data name="module-unusable" xml:space="preserve"><value>The imported files cannot be used: {0} Import the game again.</value></data>
   <data name="option-save-folder" xml:space="preserve"><value>Saved games</value></data>
   <data name="option-save-folder-help" xml:space="preserve"><value>Each number is a folder of its own for characters and saved games.</value></data>
@@ -36,11 +36,12 @@
   <data name="art-automatic" xml:space="preserve"><value>Usual for this game</value></data>
   <data name="art-dos" xml:space="preserve"><value>DOS</value></data>
   <data name="art-pc98" xml:space="preserve"><value>PC-9801</value></data>
+  <data name="art-fmtowns" xml:space="preserve"><value>FM Towns</value></data>
   <data name="art-amiga" xml:space="preserve"><value>Amiga</value></data>
   <data name="art-cga" xml:space="preserve"><value>DOS, CGA</value></data>
   <data name="art-tandy" xml:space="preserve"><value>DOS, Tandy</value></data>
   <data name="option-music-off" xml:space="preserve"><value>Start without music</value></data>
-  <data name="option-music-off-help" xml:space="preserve"><value>The Amiga edition's music. The options in the game (F1) turn it on again.</value></data>
+  <data name="option-music-off-help" xml:space="preserve"><value>The music of the Amiga or FM Towns edition. The options in the game (F1) turn it on again.</value></data>
   <data name="option-manual-strength" xml:space="preserve"><value>Manual's Strength bonuses</value></data>
   <data name="option-manual-strength-help" xml:space="preserve"><value>New Fighters get the +10 Strength of the Sierra manual instead of the +15 of the DOS program.</value></data>
   <data name="option-difficulty-scaling" xml:space="preserve"><value>Playbook difficulty scaling</value></data>
@@ -55,6 +56,8 @@
   <data name="option-adapter-font-help" xml:space="preserve"><value>A file of 2,048 bytes with the 8 by 8 font of your own display adapter, for the original letters.</value></data>
   <data name="option-pc98-font" xml:space="preserve"><value>PC-9801 font ROM</value></data>
   <data name="option-pc98-font-help" xml:space="preserve"><value>A file of 288,768 bytes from your own PC-9801, for the original Japanese text.</value></data>
+  <data name="option-fmtowns-font" xml:space="preserve"><value>FM Towns font ROM</value></data>
+  <data name="option-fmtowns-font-help" xml:space="preserve"><value>A file of 262,144 bytes from your own FM Towns, for the letters of the introduction.</value></data>
   <data name="window-size" xml:space="preserve"><value>Window size</value></data>
   <data name="window-size-help" xml:space="preserve"><value>How many times the size of the picture. A window too large for the screen gets the largest size that fits.</value></data>
   <data name="full-screen" xml:space="preserve"><value>Full screen</value></data>
@@ -104,7 +107,7 @@
   <data name="wait" xml:space="preserve"><value>One moment</value></data>
   <data name="importing" xml:space="preserve"><value>Importing {0}</value></data>
   <data name="found" xml:space="preserve"><value>Found</value></data>
-  <data name="nothing-found" xml:space="preserve"><value>No copy of a game that OpenSosaria can use was found here. Extract the files of a disk image or an archive into a folder first; only Akalabeth's D13 and the Amiga's IPF and ADF images are read as they are.</value></data>
+  <data name="nothing-found" xml:space="preserve"><value>No copy of a game that OpenSosaria can use was found here. Extract the files of a disk image or an archive into a folder first; only Akalabeth's D13, the Amiga's IPF and ADF images and the image of the FM Towns disc are read as they are.</value></data>
   <data name="search-cut" xml:space="preserve"><value>There are more folders here than were looked at. Choose a folder nearer to the games if one is missing.</value></data>
   <data name="import-all" xml:space="preserve"><value>Import everything found</value></data>
   <data name="import-game" xml:space="preserve"><value>Import {0}</value></data>
@@ -120,6 +123,7 @@
   <data name="part-galactic" xml:space="preserve"><value>Galactic disk</value></data>
   <data name="part-player-files" xml:space="preserve"><value>Player files</value></data>
   <data name="part-pc98" xml:space="preserve"><value>PC-9801 graphics and sound</value></data>
+  <data name="part-fmtowns" xml:space="preserve"><value>FM Towns graphics and sound</value></data>
   <data name="part-amiga" xml:space="preserve"><value>Amiga graphics and sound</value></data>
   <data name="part-iigs-resources" xml:space="preserve"><value>Apple IIGS graphics and sound</value></data>
   <data name="part-iigs-program" xml:space="preserve"><value>Apple IIGS program</value></data>

@@ -26,9 +26,9 @@ internal sealed class Ultima5Host
     private const int CracklePitch = 1500, CrackleTones = 25, CrackleWait = 45, FlameWait = 50;
     private const double CrackleTone = 90e-6;
     /// <summary>
-    /// Drawing in the title: a dot pair of what appears, what the flames take besides their wait, and a picture of the turning logo.
+    /// Drawing in the title: a dot pair of what appears with its tone and without, what the flames take besides their wait, and a picture of the turning logo.
     /// </summary>
-    private const double DotPair = 0.000276, FlameDrawing = 0.0555, SpinDrawing = 0.0269;
+    private const double DotPair = 0.000276, SilentDotPair = 0.0001428, FlameDrawing = 0.0555, SpinDrawing = 0.0269;
     /// <summary>What the program does with a key before anything is seen.</summary>
     private const double TakingKey = 0.0014;
     /// <summary>DOS keeps fifteen keys typed ahead.</summary>
@@ -36,20 +36,25 @@ internal sealed class Ultima5Host
 
     private readonly Ultima5DosModule module;
     private readonly IUltima5Files files;
-    private readonly Ultima5Display display;
+    private readonly IUltima5Display display;
     private readonly Ultima5Pace pace;
     private readonly Action<IReadOnlyList<Ultima5Sound>> play;
+    private readonly Action<Ultima5Event>? hear;
     private readonly Queue<Action> work = new();
     private readonly Queue<ushort> keys = new();
     private readonly List<Ultima5Sound> passage = [];
     private double now, freeAt;
     private int tone;
     private ushort noise = 0x7664;
+    /// <summary>The first letter that the driver draws switches the noise of what appears dot by dot off for good, so only the title has it.</summary>
+    private bool dotsAreHeard;
 
     /// <param name="play">Sounds what the speaker does.</param>
-    internal Ultima5Host(Ultima5DosModule module, IUltima5Files files, Ultima5Display display, Action<IReadOnlyList<Ultima5Sound>> play)
+    /// <param name="hear">Takes what is heard, music included, as it comes, for an edition with sounds of its own.</param>
+    internal Ultima5Host(Ultima5DosModule module, IUltima5Files files, IUltima5Display display, Action<IReadOnlyList<Ultima5Sound>> play,
+        Action<Ultima5Event>? hear = null)
     {
-        (this.module, this.files, this.display, this.play) = (module, files, display, play);
+        (this.module, this.files, this.display, this.play, this.hear) = (module, files, display, play, hear);
         pace = new(display.Adapter, display.Picture);
         Restart();
     }
@@ -68,10 +73,11 @@ internal sealed class Ultima5Host
     /// <summary>Starts the program. What is saved stays. A key given to it at once goes on with the saved game.</summary>
     internal void Restart(ushort? key = null)
     {
-        (Failure, freeAt, tone) = (null, now, Ultima5Sound.Off);
+        (Failure, freeAt, tone, dotsAreHeard) = (null, now, Ultima5Sound.Off, true);
         work.Clear();
         keys.Clear();
         display.Reset();
+        hear?.Invoke(new Ultima5MusicEvent(Ultima5Music.Silence));
         if (key is { } typed)
             keys.Enqueue(typed);
         Session = module.CreateSession(files, (ushort)Random.Shared.Next(0x10000), display.Adapter);
@@ -90,6 +96,7 @@ internal sealed class Ultima5Host
     internal void Advance(double seconds)
     {
         now += seconds;
+        display.Advance(seconds);
         while (now >= freeAt && Step()) { }
         Sound();
     }
@@ -106,6 +113,9 @@ internal sealed class Ultima5Host
             return false;
         switch (Session.Waiting)
         {
+            case not (Ultima5Wait.None or Ultima5Wait.Look) when keys.Count > 0 && display.TakesKey():
+                keys.Clear();
+                return true;
             case not Ultima5Wait.None when keys.TryDequeue(out var key):
                 // The program throws away what was typed ahead, unless the player wants it kept.
                 if (!Session.KeepsKeys)
@@ -142,7 +152,7 @@ internal sealed class Ultima5Host
         List<Ultima5Event> sounds = [];
         foreach (var value in Session.TakeEvents())
         {
-            if (value is Ultima5CountEvent or Ultima5ToneEvent or Ultima5SilenceEvent or Ultima5NoiseEvent or Ultima5SweepEvent)
+            if (value is Ultima5CueEvent or Ultima5CountEvent or Ultima5ToneEvent or Ultima5SilenceEvent or Ultima5NoiseEvent or Ultima5SweepEvent)
             {
                 sounds.Add(value);
                 continue;
@@ -167,8 +177,16 @@ internal sealed class Ultima5Host
 
     private void Show(Ultima5Event value)
     {
+        if (display.LeavesOut(value))
+        {
+            display.Show(value);
+            return;
+        }
+        if (value is Ultima5MusicEvent or Ultima5CueEvent or Ultima5NoiseEvent or Ultima5SweepEvent)
+            hear?.Invoke(value);
         switch (value)
         {
+            case Ultima5MusicEvent or Ultima5CueEvent: break;
             case Ultima5PauseEvent pause: WaitTicks(pause.Ticks); break;
             case Ultima5CountEvent count: Spend(count.Count * Count, tone); break;
             case Ultima5ToneEvent sound:
@@ -190,6 +208,8 @@ internal sealed class Ultima5Host
                 Spend(SpinDrawing, tone);
                 break;
             default:
+                if (value is Ultima5CharacterEvent)
+                    dotsAreHeard = false;
                 display.Show(value);
                 Spend(pace.SecondsOf(value), tone);
                 break;
@@ -269,23 +289,27 @@ internal sealed class Ultima5Host
         }
     }
 
-    /// <summary>What appears dot by dot stops at a key, which stays typed.</summary>
+    /// <summary>What appears dot by dot with its noise stops at a key, which stays typed. Without the noise the driver does not look for one.</summary>
     private IEnumerable<Action> Dissolve(int left, int top, int right, int bottom)
     {
         int width = right - left + 1, pitch = FirstDotPitch;
         var dots = Ultima5Screen.DissolveOrder(width * (bottom - top + 1)).Chunk(DotsPerStep).GetEnumerator();
-        while (keys.Count == 0 && dots.MoveNext())
+        while ((!dotsAreHeard || keys.Count == 0) && dots.MoveNext())
         {
             var some = dots.Current;
             yield return () =>
             {
                 foreach (var dot in some)
-                    display.Screen.Reveal(left, top, width, dot);
+                    display.Reveal(left, top, width, dot);
                 for (var i = 0; i < some.Length / DotsPerTone; i++)
-                    Spend(DotPair, Session.SoundOn ? NextPitch(ref noise, pitch++ / 2) : Ultima5Sound.Off);
+                    if (dotsAreHeard)
+                        Spend(DotPair, Session.SoundOn ? NextPitch(ref noise, pitch++ / 2) : Ultima5Sound.Off);
+                    else
+                        Spend(SilentDotPair, tone);
             };
         }
-        yield return () => tone = Ultima5Sound.Off;
+        if (dotsAreHeard)
+            yield return () => tone = Ultima5Sound.Off;
     }
 
     private IEnumerable<Action> BurnIn(int picture)

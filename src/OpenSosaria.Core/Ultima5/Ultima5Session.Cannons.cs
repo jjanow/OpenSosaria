@@ -40,6 +40,7 @@ public sealed partial class Ultima5Session
         int x = State.X + columns, y = State.Y + rows, fromColumn = ViewMiddle + columns, fromRow = ViewMiddle + rows;
         (rows, columns) = StepOf(sides[CellBeside(sides[side]) & 3]);
         PrintText("fire-boom");
+        Cue(Ultima5Cue.Cannon);
         Slide(1000, 200, 5, 300);
         CallGuards();
         bool hitsDoor = false, hitsThing = false;
@@ -109,6 +110,7 @@ public sealed partial class Ultima5Session
             PrintText("fire-broadside");
             return;
         }
+        Cue(Ultima5Cue.Cannon);
         Slide(1000, 200, 5, 300);
         for (var distance = 1; distance <= range; distance++)
         {

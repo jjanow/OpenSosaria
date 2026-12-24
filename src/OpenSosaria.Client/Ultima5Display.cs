@@ -3,11 +3,11 @@ using OpenSosaria.Data;
 
 namespace OpenSosaria.Client;
 
-/// <summary>The graphics that Ultima V is shown with: the DOS edition's with an EGA, a CGA or a Tandy.</summary>
-internal enum Ultima5PresentationChoice { Automatic, Dos, Cga, Tandy }
+/// <summary>The graphics that Ultima V is shown with: the DOS edition's with an EGA, a CGA or a Tandy, or those of the FM Towns.</summary>
+internal enum Ultima5PresentationChoice { Automatic, Dos, Cga, Tandy, Towns }
 
 /// <summary>Shows what the session reports with one of the original's display drivers and the player's pictures.</summary>
-internal sealed class Ultima5Display
+internal sealed class Ultima5Display : IUltima5Display
 {
     private readonly Ultima5DosModule module;
     private readonly bool isCga;
@@ -28,7 +28,7 @@ internal sealed class Ultima5Display
     /// <summary>
     /// The screen as it is when the program starts: black, and with its own tiles, some of which the ending gives other colours.
     /// </summary>
-    internal void Reset() => Screen = NewScreen();
+    public void Reset() => Screen = NewScreen();
 
     private Ultima5Screen NewScreen()
     {
@@ -48,17 +48,18 @@ internal sealed class Ultima5Display
             ["--dos-presentation"] => Ultima5PresentationChoice.Dos,
             ["--cga-presentation"] => Ultima5PresentationChoice.Cga,
             ["--tandy-presentation"] => Ultima5PresentationChoice.Tandy,
+            ["--fmtowns-presentation"] => Ultima5PresentationChoice.Towns,
             _ => Ultima5PresentationChoice.Automatic
         };
         return options.IsEmpty || presentation != Ultima5PresentationChoice.Automatic;
     }
 
-    internal Ultima5Adapter Adapter { get; }
+    public Ultima5Adapter Adapter { get; }
     /// <summary>A new one after each <see cref="Reset"/>.</summary>
     internal Ultima5Screen Screen { get; private set; }
 
     /// <summary>Shows an event at once. What appears dot by dot or burns in is shown step by step by the caller.</summary>
-    internal void Show(Ultima5Event value)
+    public void Show(Ultima5Event value)
     {
         Screen.IsInShow = value is Ultima5DrawEvent { IsInShow: true };
         switch (value)
@@ -80,11 +81,16 @@ internal sealed class Ultima5Display
         }
     }
 
-    internal IEnumerable<int> BurnIn(int file) => Screen.BurnIn(Picture(file, 0));
+    public int Width => Ultima5Screen.Width;
+    public int Height => Ultima5Screen.Height;
+    public void Paint(Span<uint> pixels) => Ultima3Canvas.Paint(Screen.Pixels, Screen.Colours, pixels);
+    public void Reveal(int left, int top, int width, int dot) => Screen.Reveal(left, top, width, dot);
+    public IEnumerable<int> BurnIn(int file) => Screen.BurnIn(Picture(file, 0));
+    public void Advance(double seconds) { }
 
     private Ultima5Picture Picture(int file, int part) => Picture((Ultima5PictureFile)file, part);
 
-    internal Ultima5Picture Picture(Ultima5PictureFile name, int part)
+    public Ultima5Picture Picture(Ultima5PictureFile name, int part)
     {
         if (!pictures.TryGetValue(name, out var parts))
             pictures[name] = parts = module.Pictures(FileName(name), isCga && FileName(name).EndsWith(".16", StringComparison.Ordinal));

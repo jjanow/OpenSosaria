@@ -38,6 +38,8 @@ public sealed partial class Ultima5Session
             }
             PrintText(isHorse ? "board-horse" : tile == RolledCarpet ? "board-carpet" : "board-skiff");
             State.Vehicle = isHorse ? (byte)(tile + RiddenHorse - Horse) : tile == RolledCarpet ? Carpet : tile;
+            if (Kind(tile) == Skiff)
+                PlayMusic(Ultima5Music.Water);
         }
         else if (Kind(tile) == Ship)
         {
@@ -55,6 +57,8 @@ public sealed partial class Ultima5Session
                 State.Carpets++;
             if (IsInSkiff)
                 skiffs++;
+            else
+                PlayMusic(Ultima5Music.Water);
             if (skiffs == 0)
                 PrintText("board-no-skiffs");
             (State.Object(0).Quality, State.Object(0).Extra, State.Vehicle) = (ship.Quality, skiffs, tile);
@@ -124,7 +128,10 @@ public sealed partial class Ultima5Session
                 PrintText("exit-ship");
                 skiffs = State.Object(0).Extra;
                 if (IsLandNear())
+                {
+                    PlayMusic(Ultima5Music.Britannia);
                     break;
+                }
                 if (skiffs != 0)
                 {
                     skiffs--;
@@ -149,6 +156,7 @@ public sealed partial class Ultima5Session
                 return;
             case Skiff:
                 PrintText("exit-skiff");
+                PlayMusic(Ultima5Music.Britannia);
                 break;
         }
         State.Vehicle = takes;
@@ -275,6 +283,7 @@ public sealed partial class Ultima5Session
         ChangeStatus(Ultima5Character.Good, Ultima5Character.Asleep);
         ShowParty();
         PrintText("bed-sleep");
+        var songBefore = PlayMusic(Ultima5Music.Rest);
         SetColour(Black);
         Fill(CellSize, CellSize, 0xB7, 0xB7);
         var hour = State.Hour;
@@ -304,6 +313,7 @@ public sealed partial class Ultima5Session
         State.Object(0).X++;
         ShowParty();
         Redraw();
+        PlayMusic(songBefore);
 
         void ChangeStatus(byte from, byte to)
         {

@@ -39,7 +39,8 @@ the fix. See also [differences from the original games](original-game-difference
 - **2026-12-23, Ultima V chest on a dungeon's first floor.** The DOS edition (1.16) stops with a division by zero when it puts gold into a chest there. OpenSosaria leaves the gold out. Always active.
 - **2026-12-23, Ultima V values from nowhere.** In five places the DOS edition (1.16) uses whatever happens to lie in memory: a number that is asked for and answered with Enter alone, the person whose hatred
   hurts the party, who loses a hit point by looking at the sun when nobody is able to, the text of a sign that has none, and the record of a Shadowlord without a person. OpenSosaria takes 0, the person who is talked to, nobody,
-  a plain sign, and no record. At night within some steps of the edge of the world it takes cells that the original looks up far outside its table as dark. Always active. [Details](re/ultima5/original-bugs.md)
+  a plain sign, and no record. At night within some steps of the edge of the world the original takes its own messages for the light of lamps, so that walls show up in the dark and lamps light nothing; OpenSosaria finds each
+  cell's own light. Always active. [Details](re/ultima5/original-bugs.md)
 - **2026-12-23, Ultima V endless fight.** Origin's 1988 DOS edition (1.16) counts who is left only after somebody's turn. When a lone member dies in
   a won fight by other than a blow, as by a chest's trap, nobody has a turn again and the program hangs. OpenSosaria ends the fight as lost.
   This rule is always active.
@@ -157,6 +158,8 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-24, Ultima V noise of what appears dot by dot.** OpenSosaria played the title's noise also in play: when a dungeon's corridor changes, at death, in the story and at the ending. It took twice as long as in the DOS
+  edition (1.16), and a key cut it. The original is silent there, and so is OpenSosaria now. Always active. [Details](re/ultima5/sound.md)
 - **2026-12-23, Ultima V prompts.** The prompts under the picture offered Enter and Esc at questions that take neither, and left out keys that they do
   take. By mouse or pad a shop's first question could not be left, the mix key was missing and the pages of the statistics could not be turned. Each
   question now offers exactly the keys it takes.

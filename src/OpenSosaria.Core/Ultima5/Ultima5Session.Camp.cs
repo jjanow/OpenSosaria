@@ -148,6 +148,7 @@ public sealed partial class Ultima5Session
         else
             PlaceParty();
         State.Acting = None;
+        var songBefore = PlayMusic(Ultima5Music.Rest);
         var end = (hours + State.Hour) % hoursInDay;
         if (guard is >= Ultima5State.PartySize or < NoMember)
             guard = NoMember;
@@ -163,6 +164,7 @@ public sealed partial class Ultima5Session
             if (hour != State.Hour && Random.Next(danger) == 0)
             {
                 BeginAmbush(guard, isPoisoned, isInDungeon);
+                PlayMusic(songBefore);
                 return true;
             }
             hour = State.Hour;
@@ -180,6 +182,7 @@ public sealed partial class Ultima5Session
         await WakeUp(hours, guard, isPoisoned, kind);
         State.ActivePlayer = active;
         ShowParty();
+        PlayMusic(songBefore);
         return false;
     }
 
@@ -312,6 +315,7 @@ public sealed partial class Ultima5Session
         const int apparitionThing = 10, none = -1, textLength = 2000, fifths = 4, fifth = 20;
         const byte oldMan = 0x74;
         PrintText("apparition");
+        Cue(Ultima5Cue.Apparition);
         Sweep(6, 2500, 10000, 1, 0xA3C);
         for (var note = 0; note < Ultima5Rules.ApparitionNotes; note++)
             Sweep(13, 200, 5000, 1, rules.ApparitionPitch(note));
@@ -362,6 +366,7 @@ public sealed partial class Ultima5Session
         var letter = text["profession-letters"].IndexOf((char)character.Profession);
         sleeper.Tile = sleeper.Shown = rules.ProfessionTiles[letter < 0 ? text["profession-letters"].Length : letter];
         visitor.Animation = 0;
+        Cue(Ultima5Cue.Blessing);
         Watch(1);
         Sweep(13, 200, 5000, 1, chord);
         SetColour(White);

@@ -79,6 +79,7 @@ public sealed partial class Ultima5Session
     /// <summary>Clears the screen and draws the frame of the game (routine 637e).</summary>
     internal void DrawFrame()
     {
+        Report(new Ultima5SceneEvent(Ultima5Scene.Frame, 0));
         SetColour(Black);
         Fill(0, 0, ScreenRight, ScreenBottom);
         SetColour(Blue);
@@ -112,6 +113,7 @@ public sealed partial class Ultima5Session
         LineTo(191, 80);
         LineTo(191, 63);
         Current.Colour = White;
+        Report(new Ultima5SceneEvent(Ultima5Scene.Frame, 1));
     }
 
     /// <summary>The ends of a title in the frame (routines 4c2a, 4cce). They keep the writing colours.</summary>
@@ -417,10 +419,12 @@ public sealed partial class Ultima5Session
         SelectPage(1);
         for (var i = 0; i < times; i++)
         {
+            Cue(Ultima5Cue.Thunder);
             for (var y = first; y < end; y += between)
                 Step(() => Draw(Ultima5Drawing.Scroll, left, y, right, y + stripe, -rows));
             for (var y = first; y < end; y += between)
                 Step(() => CopyArea(1, left, y, right, y + stripe));
+            Cue(Ultima5Cue.Thunder);
             for (var y = end - 1; y >= first; y -= between)
                 Step(() => Draw(Ultima5Drawing.Scroll, left, y, right, y + stripe, rows));
             for (var y = end - 1; y >= first; y -= between)

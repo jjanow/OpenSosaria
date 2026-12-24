@@ -9,7 +9,7 @@ public static class SourcePart
     public const string Rules = "rules";
     public const string PlayerMaster = "player-master", Galactic = "galactic", PlayerFiles = "player-files";
     /// <summary>The art and sound of other editions.</summary>
-    public const string Pc98 = "pc98", Amiga = "amiga", IigsResources = "iigs-resources", IigsProgram = "iigs-program";
+    public const string Pc98 = "pc98", FmTowns = "fmtowns", Amiga = "amiga", IigsResources = "iigs-resources", IigsProgram = "iigs-program";
 }
 
 /// <summary>A part found for a game, or what is wrong with something that looked like one.</summary>
@@ -30,6 +30,7 @@ public static class GameImports
     public const string Akalabeth = "akalabeth", Ultima1 = "ultima1", Ultima2 = "ultima2", Ultima3 = "ultima3", Ultima4 = "ultima4",
         Ultima5 = "ultima5";
     private const int DeepestFolder = 8, MostFolders = 20_000;
+    private static readonly string[] discImages = [".ccd", ".cue", ".img", ".bin", ".iso"];
     private const string ResourceForkEnd = "#b3db02r";
 
     /// <summary>Whether an importer throws this for files that it cannot use, or that cannot be read.</summary>
@@ -76,8 +77,9 @@ public static class GameImports
                 break;
             case Ultima5:
                 var playerDisk = sources.GetValueOrDefault(SourcePart.PlayerFiles);
-                Ultima5DosImporter.Import(rules, moduleDirectory, playerDisk);
-                Ultima5DosImporter.Verify(rules, moduleDirectory, playerDisk);
+                var disc = sources.GetValueOrDefault(SourcePart.FmTowns);
+                Ultima5DosImporter.Import(rules, moduleDirectory, playerDisk, disc);
+                Ultima5DosImporter.Verify(rules, moduleDirectory, playerDisk, disc);
                 break;
             default:
                 throw new ArgumentException($"No importer for '{game}'.", nameof(game));
@@ -163,6 +165,12 @@ public static class GameImports
                     found.Add(new(Ultima1, SourcePart.IigsResources, path));
                     found.Add(new(Ultima1, SourcePart.IigsProgram, program));
                 }
+            }
+            else if (discImages.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+            {
+                // An image with a sheet beside it is found by the sheet. Other discs are nothing to tell the player about.
+                if ((CompactDisc.SheetOf(path) ?? path) == path && Problem(() => Ultima5TownsPack.Check(path)) is null)
+                    found.Add(new(Ultima5, SourcePart.FmTowns, path));
             }
             // Other Apple II disks have the same length. Only one that calls itself a D13 is worth a word.
             else if (LengthOf(path) == AkalabethRetailDisk.ImageLength && Problem(() => AkalabethRetailDisk.Read(path)) is var problem &&

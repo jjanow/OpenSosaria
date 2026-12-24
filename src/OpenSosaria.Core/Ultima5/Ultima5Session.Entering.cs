@@ -27,6 +27,7 @@ public sealed partial class Ultima5Session
                 return TurnTaken;
             case RuinedShrine:
                 PrintText("enter-ruins");
+                PlayMusic(Ultima5Music.Towne);
                 return TurnTaken;
             case Cave or Mine or Ultima5Ground.Dungeon:
                 return await EnterDungeon(ground switch { Cave => "enter-cave", Mine => "enter-mine", _ => "enter-dungeon" });
@@ -48,6 +49,7 @@ public sealed partial class Ultima5Session
             PrintText("what");
             return Refused;
         }
+        PlayMusic(MusicOf(ground));
         return EnterTown(name);
     }
 
@@ -115,6 +117,7 @@ public sealed partial class Ultima5Session
             ForgetFoe(guard);
             return TurnTaken;
         }
+        PlayMusic(Ultima5Music.Dungeon);
         Put((byte)'\n');
         StoreObjects();
         files.Read("DUNGEON.DAT").AsSpan((place - FirstDungeonPlace) * floorLength, floorLength).CopyTo(State.Dungeon);

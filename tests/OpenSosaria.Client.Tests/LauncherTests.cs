@@ -60,7 +60,7 @@ public sealed class LauncherTests : IDisposable
             foreach (var part in GameImports.Needed(game.Id))
                 Launcher.Own("part-" + part);
         }
-        foreach (var part in new[] { SourcePart.PlayerFiles, SourcePart.Pc98, SourcePart.Amiga, SourcePart.IigsResources, SourcePart.IigsProgram })
+        foreach (var part in new[] { SourcePart.PlayerFiles, SourcePart.Pc98, SourcePart.FmTowns, SourcePart.Amiga, SourcePart.IigsResources, SourcePart.IigsProgram })
             Launcher.Own("part-" + part);
         foreach (var action in StartupControls.KeyActions)
             Launcher.Own("key-" + action);
@@ -400,7 +400,7 @@ public sealed class LauncherTests : IDisposable
             Library.Import(game.Id, found.Of(game.Id));
             Library.Import(game.Id, found.Of(game.Id));
             var art = GameCatalog.ArtFor(game, GameCatalog.Packs(Library.ModuleOf(game.Id)!));
-            foreach (var (part, name) in new[] { (SourcePart.Amiga, "amiga"), (SourcePart.Pc98, "pc98"), (SourcePart.IigsResources, "dos") })
+            foreach (var (part, name) in new[] { (SourcePart.Amiga, "amiga"), (SourcePart.Pc98, "pc98"), (SourcePart.FmTowns, "fmtowns"), (SourcePart.IigsResources, "dos") })
                 if (found.Of(game.Id).ContainsKey(part))
                     Assert.Contains(art, choice => choice.Name == name);
             foreach (var choice in art)

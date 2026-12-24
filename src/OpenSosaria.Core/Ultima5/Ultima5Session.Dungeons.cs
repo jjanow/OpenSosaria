@@ -321,6 +321,7 @@ public sealed partial class Ultima5Session
         var toUnderworld = State.Floor != 0 || State.Location == Doom && !rules.PlaysAsProgram;
         State.Floor = toUnderworld ? underworld : (byte)0;
         PrintText(toUnderworld ? "exit-underworld" : "exit-britannia");
+        PlayWorldMusic();
         State.Location = 0;
     }
 

@@ -139,7 +139,7 @@ public sealed partial class Ultima5Session
             case SoundKey:
                 PrintText("sound");
                 PrintText(SoundOn ? "sound-off" : "sound-on");
-                SoundOn = !SoundOn;
+                SwitchSound();
                 break;
             case VersionKey:
                 PrintText("version");
@@ -301,7 +301,10 @@ public sealed partial class Ultima5Session
                 HurtAll();
             }
             else
+            {
+                Cue(Ultima5Cue.Blocked);
                 Tone(200, 165);
+            }
             return false;
         }
         if (ground == Pier)

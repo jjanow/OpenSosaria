@@ -79,7 +79,8 @@ public readonly struct Ultima5Object
 public sealed partial class Ultima5State
 {
     public const int SaveLength = 0x1060, Members = 16, PartySize = 6, MapSide = 32, ViewSide = 11;
-    private const int SaveStart = 0x55A6, SightStart = 0xA9FC, ViewStart = 0xAB02;
+    internal const int SightStart = 0xA9FC;
+    private const int SaveStart = 0x55A6, ViewStart = 0xAB02;
 
     /// <summary>SAVED.GAM as it is in memory (55a6). It includes the objects.</summary>
     public byte[] Save { get; } = new byte[SaveLength];

@@ -1,6 +1,6 @@
-# Runs the tests on macOS. Everything else is tested, built and published
+# Tests on macOS and builds the macOS downloads (signing needs a Mac). Everything else is tested, built and published
 # from the maintainer's PC, which starts this workflow. Tags, pushes and pull requests run nothing.
-name: macOS tests
+name: macOS
 
 on:
   workflow_dispatch:
@@ -29,3 +29,25 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet build OpenSosaria.sln --configuration Release
       - run: dotnet test OpenSosaria.sln --configuration Release --no-build
+      - name: Package
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          for rid in osx-arm64 osx-x64; do
+            python3 tools/scripts/package_release.py --rid "$rid" --version "$VERSION" --out dist
+          done
+      - name: Unpack, check the signature and start
+        run: |
+          for rid in osx-arm64 osx-x64; do
+            mkdir "$RUNNER_TEMP/$rid"
+            tar -xzf dist/*-"$rid".tar.gz -C "$RUNNER_TEMP/$rid"
+            codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/$rid/OpenSosaria.app"
+          done
+          "$RUNNER_TEMP/osx-arm64/OpenSosaria.app/Contents/MacOS/OpenSosaria" --check-module none 2>&1 | tee start.txt || true
+          grep -q 'Module check failed' start.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7

@@ -270,6 +270,7 @@ public sealed partial class Ultima5Session
                         }
                     }
                     while (turn == NotePlayed);
+                    ListenAtHarpsichord();
                     break;
             }
             if (State.IsOutdoors)
@@ -334,8 +335,12 @@ public sealed partial class Ultima5Session
         if (ViewCell(1, 0) != Harpsichord)
             return SetActivePlayer(key) ? TurnTaken : NoTurn;
         var note = key - '0';
+        ListenAtHarpsichord();
         if (SoundOn)
+        {
+            Cue(Ultima5Cue.HarpsichordKey, note);
             Sweep(-4, 20000, 4000, 1, rules.HarpsichordPitch(note));
+        }
         var tune = rules.SecretTune;
         if (tune[NotesRight] == note)
         {

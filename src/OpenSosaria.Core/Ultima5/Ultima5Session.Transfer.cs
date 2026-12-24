@@ -20,6 +20,7 @@ public sealed partial class Ultima5Session
 
     internal async Task TransferCharacter()
     {
+        Report(new Ultima5SceneEvent(Ultima5Scene.Title, 3));
         if (State.Location == HoldsShow)
             State.Location = HoldsTiles;
         var held = State.Location;

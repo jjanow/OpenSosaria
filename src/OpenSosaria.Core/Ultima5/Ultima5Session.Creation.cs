@@ -43,6 +43,7 @@ public sealed partial class Ultima5Session
         character.Sex = sex == 'M' ? Male : Female;
 
         book = new() { Right = 320, InnerLeft = 175, InnerRight = 320, InnerTop = 89, InnerBottom = 200, X = 0, Y = 9, Space = book.Space };
+        Report(new Ultima5SceneEvent(Ultima5Scene.Creation, 1));
         ClearPage(1);
         DrawSprite(cards, 0, 0, 0x60);
         WriteInBook(ReadBookText("QUESTION.DAT", 0));
@@ -64,6 +65,7 @@ public sealed partial class Ultima5Session
 
         (book.X, book.Y, book.InnerTop, book.InnerLeft, book.InnerRight, book.Space) = (0, 0, 90, 0, 166, 4);
         var end = ReadBookText("QUESTION.DAT", rules.FilePlace("creation-end"));
+        Report(new Ultima5SceneEvent(Ultima5Scene.Creation, 3));
         ClearPage(1);
         DrawSprite(cards, 10, 0xA8, 100);
         WriteInBook(end);
@@ -115,6 +117,7 @@ public sealed partial class Ultima5Session
         (book.X, book.Y) = (0, 0x98);
         int first = DrawVirtue(questions), second = DrawVirtue(questions);
         int left = Math.Min(first, second), right = Math.Max(first, second);
+        Report(new Ultima5SceneEvent(Ultima5Scene.Creation, 2, left, right));
         DrawSprite(cards, left + firstVirtue, rules.CardX[left], rules.CardY[left]);
         DrawSprite(cards, right + firstVirtue, rules.CardX[right] + rightCard, rules.CardY[right]);
         WriteInBook(ReadBookText("QUESTION.DAT", rules.QuestionOffset(first, second)));

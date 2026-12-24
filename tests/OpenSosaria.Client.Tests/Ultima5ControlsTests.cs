@@ -116,9 +116,12 @@ public sealed class Ultima5ControlsTests
     [InlineData(new[] { "--cga-presentation" }, 2, null)]
     [InlineData(new[] { "--ultima4", "saves" }, 0, "saves")]
     [InlineData(new[] { "--ultima4", "saves", "--tandy-presentation" }, 3, "saves")]
-    public void Options_are_read(string[] options, int presentation, string? folder)
+    [InlineData(new[] { "--fmtowns-presentation" }, 4, null)]
+    [InlineData(new[] { "--fmtowns-font", "font" }, 0, null, "font")]
+    [InlineData(new[] { "--ultima4", "saves", "--fmtowns-presentation", "--fmtowns-font", "font" }, 4, "saves", "font")]
+    public void Options_are_read(string[] options, int presentation, string? folder, string? font = null)
     {
-        Assert.True(Program.TryReadUltima5Options(options, out var read, out var ultima4Folder));
-        Assert.Equal(((Ultima5PresentationChoice)presentation, folder), (read, ultima4Folder));
+        Assert.True(Program.TryReadUltima5Options(options, out var read, out var ultima4Folder, out var townsFont));
+        Assert.Equal(((Ultima5PresentationChoice)presentation, folder, font), (read, ultima4Folder, townsFont));
     }
 }

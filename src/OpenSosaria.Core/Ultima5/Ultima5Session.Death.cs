@@ -10,6 +10,7 @@ public sealed partial class Ultima5Session
     {
         const byte dead = 0x1E, avatar = 0x1C, spirit = 0x74;
         const int middle = 5, middleCell = middle * 32 + middle;
+        PlayMusic(Ultima5Music.Silence);
         LightView(State.SpellLight);
         State.Vehicle = dead;
         if (State.Location < FirstDungeon)
@@ -65,6 +66,7 @@ public sealed partial class Ultima5Session
         Pause(4);
         DissolveInto(() => DrawTile(middle, middle, 0x100 + avatar));
         WakeInCastle(location);
+        PlayMusic(Ultima5Music.BritishsCastle);
     }
 
     /// <summary>Early in the morning the party is in Lord British's castle, with some karma and something to eat.</summary>

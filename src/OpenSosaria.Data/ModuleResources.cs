@@ -27,6 +27,10 @@ internal sealed class ModuleResources
 
     internal bool Contains(string key) => paths.ContainsKey(key);
 
+    /// <summary>Opens a resource that is not JSON, such as sound. The caller closes it.</summary>
+    internal FileStream Open(string key) => paths.TryGetValue(key, out var path) ? ModulePaths.Open(root, path) :
+        throw new InvalidDataException($"Missing module resource '{key}'.");
+
     internal T Read<T>(string key, Func<JsonElement, T> read)
     {
         if (!paths.TryGetValue(key, out var path))

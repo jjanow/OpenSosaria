@@ -27,15 +27,25 @@ public static class Ultima5DosImporter
     private const int SegmentStart = 16;
 
     /// <param name="playerDirectory">The folder with the files of the player's disk, when they are not with the program.</param>
-    public static void Import(string programDirectory, string moduleDirectory, string? playerDirectory = null) =>
-        new RetailModuleFiles(moduleDirectory).Write(Build(ReadInputs(programDirectory, playerDirectory)));
+    /// <param name="townsDisc">An image of the FM Towns disc, for its graphics and sound.</param>
+    public static void Import(string programDirectory, string moduleDirectory, string? playerDirectory = null, string? townsDisc = null)
+    {
+        var output = Build(ReadInputs(programDirectory, playerDirectory), townsDisc is not null);
+        if (townsDisc is not null)
+            Ultima5TownsPack.Export(townsDisc, output);
+        new RetailModuleFiles(moduleDirectory).Write(output);
+    }
 
     /// <summary>Makes everything again from the player's files and compares it with the module.</summary>
-    public static IReadOnlyList<(string Name, int Length)> Verify(string programDirectory, string moduleDirectory, string? playerDirectory = null)
+    public static IReadOnlyList<(string Name, int Length)> Verify(string programDirectory, string moduleDirectory, string? playerDirectory = null,
+        string? townsDisc = null)
     {
         var inputs = ReadInputs(programDirectory, playerDirectory);
         var files = new RetailModuleFiles(moduleDirectory);
-        foreach (var (path, expected) in Build(inputs))
+        var hasTowns = Ultima5TownsPresentation.OpenPack(moduleDirectory) is not null;
+        if (hasTowns != townsDisc is not null)
+            throw new InvalidDataException(hasTowns ? "The module has an FM Towns pack. Give the disc image as well." : "The module has no FM Towns pack.");
+        foreach (var (path, expected) in Build(inputs, hasTowns))
         {
             using var actual = files.Open(path);
             var bytes = new byte[actual.Length];
@@ -50,13 +60,14 @@ public static class Ultima5DosImporter
                 module.Pictures(file);
             else if (!inputs[file.Name].AsSpan().SequenceEqual(module.OriginalFile(file.Name)))
                 throw new InvalidDataException($"{file.Name}: the module differs.");
-        return [.. Files(inputs).Select(file => (file.Name, inputs[file.Name].Length))];
+        return [.. Files(inputs).Select(file => (file.Name, inputs[file.Name].Length)),
+            .. townsDisc is null ? [] : Ultima5TownsPack.Verify(townsDisc, moduleDirectory)];
     }
 
     /// <summary>Refuses a folder that does not hold this version with its player's files.</summary>
     internal static void Check(string directory) => ReadInputs(directory, null);
 
-    private static Dictionary<string, byte[]> Build(Dictionary<string, byte[]> inputs)
+    private static Dictionary<string, byte[]> Build(Dictionary<string, byte[]> inputs, bool hasTowns)
     {
         var output = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var file in Files(inputs))
@@ -73,7 +84,7 @@ public static class Ultima5DosImporter
             output.Add(CgaSourcePath, Json(Sources(inputs, Ultima5DosFiles.Cga)));
             output.Add(CgaPackPath, Json(Pack(Ultima5DosFile.CgaPackId, Ultima5DosFiles.Cga)));
         }
-        output.Add(ManifestPath, Json(Manifest(HasCga(inputs))));
+        output.Add(ManifestPath, Json(Manifest(HasCga(inputs), hasTowns)));
         return output;
     }
 
@@ -156,10 +167,12 @@ public static class Ultima5DosImporter
 
     private static PackManifest Pack(string sources, Ultima5DosFile[] files) => new(sources, [.. Resources(files, art: true)], []);
 
-    private static ModuleManifest Manifest(bool hasCga) => new(1, Profile, "ultima5", Profile, "en",
+    private static ModuleManifest Manifest(bool hasCga, bool hasTowns) => new(1, Profile, "ultima5", Profile, "en",
         [.. Resources(Ultima5DosFiles.All, art: false), .. new[] { TextKey, TablesKey }.Select(key => new ResourceIndex(key, DataPath(key)))],
-        [new Index(Ultima5DosFile.PackId, PackPath), .. hasCga ? [new Index(Ultima5DosFile.CgaPackId, CgaPackPath)] : (Index[])[]],
-        [new Index("rules", SourcePath), .. hasCga ? [new Index(Ultima5DosFile.CgaPackId, CgaSourcePath)] : (Index[])[]],
+        [new Index(Ultima5DosFile.PackId, PackPath), .. hasCga ? [new Index(Ultima5DosFile.CgaPackId, CgaPackPath)] : (Index[])[],
+            .. hasTowns ? [Ultima5TownsPack.PackIndex] : (Index[])[]],
+        [new Index("rules", SourcePath), .. hasCga ? [new Index(Ultima5DosFile.CgaPackId, CgaSourcePath)] : (Index[])[],
+            .. hasTowns ? [Ultima5TownsPack.SourceIndex] : (Index[])[]],
         Ultima5DosFile.PackId);
 
     private static SourceManifest Sources(Dictionary<string, byte[]> inputs, Ultima5DosFile[] files) => new("dos", Release, Adapter, Version,

@@ -202,6 +202,7 @@ public sealed partial class Ultima5Session
         var step = cell & 7;
         if (step == splashes)
         {
+            Cue(Ultima5Cue.Drop);
             Slide(3200, 3500, 1, 20 - distance * 8);
             step = 0;
         }

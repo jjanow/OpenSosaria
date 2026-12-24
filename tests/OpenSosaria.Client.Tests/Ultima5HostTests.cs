@@ -193,7 +193,7 @@ public sealed class Ultima5HostTests(ITestOutputHelper output)
         Assert.True(whole.Length > 4 && whole.StartsWith(module.Text()["password"], StringComparison.OrdinalIgnoreCase), whole);
     }
 
-    private static byte[] RichParty(Ultima5DosModule module, Random random, int seed)
+    internal static byte[] RichParty(Ultima5DosModule module, Random random, int seed)
     {
         const int members = 0x55A8, dungeons = 8;
         const byte plenty = 90;

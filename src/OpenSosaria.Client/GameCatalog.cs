@@ -32,7 +32,7 @@ internal static class GameCatalog
     internal const string Art = "art", SaveFolder = "save-folder";
     internal const string MusicOff = "music-off", ManualStrength = "manual-strength", DifficultyScaling = "difficulty-scaling",
         KillOnlyHitPoints = "kill-only-hit-points", RepeatableZero = "repeatable-zero";
-    internal const string CharacterRom = "character-rom", AdapterFont = "adapter-font", Pc98Font = "pc98-font";
+    internal const string CharacterRom = "character-rom", AdapterFont = "adapter-font", Pc98Font = "pc98-font", FmTownsFont = "fmtowns-font";
     private const int Folders = 9;
     private static readonly string[] Switch = [Off, On];
     private static readonly GameArt Usual = new(Automatic, null, null), Dos = new("dos", null, "--dos-presentation");
@@ -50,7 +50,9 @@ internal static class GameCatalog
             [Usual, Dos, new("cga", "dos-cga", "--cga-presentation"), new("tandy", null, "--tandy-presentation"),
                 new("amiga", Ultima4AmigaPresentation.PackId, "--amiga-presentation")],
             [new(MusicOff, Switch, Ultima4AmigaPresentation.PackId)]),
-        new(Ultima5, "--preview-ultima5", Folders, [Usual, Dos, new("cga", "dos-cga", "--cga-presentation"), new("tandy", null, "--tandy-presentation")], [])
+        new(Ultima5, "--preview-ultima5", Folders, [Usual, Dos, new("cga", "dos-cga", "--cga-presentation"), new("tandy", null, "--tandy-presentation"),
+                new("fmtowns", Ultima5TownsPresentation.PackId, "--fmtowns-presentation")],
+            [new(MusicOff, Switch, Ultima5TownsPresentation.PackId), new(FmTownsFont, [], Ultima5TownsPresentation.PackId)])
     ];
 
     internal static GameEntry Find(string id) => All.First(game => game.Id == id);
@@ -105,6 +107,7 @@ internal static class GameCatalog
             case CharacterRom: Apple2TextRom.Load(path); break;
             case AdapterFont: DosAdapterFont.Load(path); break;
             case Pc98Font: Pc98FontRom.Load(path); break;
+            case FmTownsFont: Ultima5Graphics.ReadMachineLetters(path); break;
             default: throw new ArgumentException($"'{option}' takes no file.", nameof(option));
         }
     }

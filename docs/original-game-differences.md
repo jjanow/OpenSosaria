@@ -6,6 +6,14 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-24, Ultima V FM Towns graphics.** They go with the rules, the texts and the pace of Origin's 1988 DOS edition (1.16). Statistics, the transfer from Ultima IV and the trembling of the view keep the DOS edition's
+  layout. Any key turns a page of the introduction, where Fujitsu's edition wants Return. Its message that the disc is read never comes, as nothing is read. The introduction's small letters come from the
+  computer's own memory: without a dump of it (`--fmtowns-font`) the disc's letters of 8 by 8 stand in at twice their height. `--dos-presentation`, `--cga-presentation` and `--tandy-presentation` give the DOS edition's graphics and speaker.
+  [Details](re/ultima5/fmtowns-screen.md)
+- **2026-12-24, Ultima V FM Towns music and effects.** They go with the rules and the pace of Origin's 1988 DOS edition (1.16). Where that edition has a sound and Fujitsu's has none, as for
+  missiles and sweeping spells, there is silence. A song goes on while the original would stand still for a fade, a fall or its disc, and the next begins without a pause for the disc. A saved game goes on with the song of the party's
+  place, since DOS's saved games do not name one. Leaving a place while somebody plays the harpsichord does not bring the place's song along. ^S turns the effects off as in the DOS edition; the music has a switch in the options.
+  Without the player's FM Towns disc the PC speaker is heard. [Details](re/ultima5/fmtowns-audio.md)
 - **2026-12-23, Ultima V bugs of the original.** All known mistakes of Origin's 1988 DOS edition (1.16) are corrected, always. What a player may notice: every command takes a turn; creatures and people stay when the party flees from
   them; the night's creatures come from eight in the evening; the guard wants the whole password; shots at nobody cost an arrow; Doom leads up to the Underworld; the Codex can be read for several tasks in one visit after another; southern
   shrines show their ruin. See [bug fixes](bug-fixes.md). [Full list](re/ultima5/original-bugs.md)
@@ -17,6 +25,8 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 - **2026-12-23, Ultima V computer and disks.** Origin's 1988 DOS edition (1.16) runs at the speed of its machine, asks for its disks and has a Hercules driver. OpenSosaria keeps the pace of a 10 MHz AT with the chosen graphics ([measured](re/ultima5/sound.md#measured-pace)), and shows the EGA
   (default), CGA (`--cga-presentation`) or Tandy graphics (`--tandy-presentation`); Hercules is not offered. A Tandy always keeps its 16 colours, while the original shows a slow one in four. The Avatar of Ultima IV is
   looked for in Ultima IV's folder of saved games, whichever drive letter you press, and Escape ends the question for the disk, which the original repeats for ever.
+- **2026-12-24, Ultima V controls.** Below the original's screen the Client shows a strip with the keys the prompt of the moment can use, for mouse and gamepad. The original only takes the keyboard. Every key can still be typed.
+  With a gamepad the marker is back on the last command when the next one is asked for.
 - **2026-12-23, Ultima V attack on a whirlpool.** In Origin's 1988 DOS edition (1.16) it stops the program. In OpenSosaria there is nothing to attack. [Details](re/ultima5/original-bugs.md)
 - **2026-12-23, Ultima V magic.** Origin's 1988 DOS edition (1.16) hangs when the direction of a cloud spell is passed, and can hang when the charm spell turns the active player. Its Sceptre can damage the saved game away
   from dungeons. OpenSosaria ends the spell, ends the active player, and lets the Sceptre have no effect. See [bug fixes](bug-fixes.md).

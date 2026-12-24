@@ -15,7 +15,7 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     private static readonly System.Resources.ResourceManager CommandText =
         new("OpenSosaria.Client.CommandHudText", typeof(PromptedGame).Assembly);
 
-    private sealed record StripButton(string Label, Rectangle Bounds, Action Activate);
+    private sealed record StripButton(string Label, Rectangle Bounds, Action Activate, ushort? Key);
     /// <summary>A key that is held down, what it types, and the seconds until it is typed again.</summary>
     private sealed record HeldKey(Func<bool> IsDown, ushort Key, double Rest);
 
@@ -25,8 +25,7 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     private readonly List<StripButton> buttons = [];
     private HeldKey? held;
     private Keys pressed;
-    private int focus;
-    private string offered = "";
+    private readonly StripMarker marker = new();
     private bool capitals = true, optionsOpen, padUsed;
 
     /// <summary>Gives the running program a key, in the words it uses.</summary>
@@ -41,6 +40,8 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     private protected abstract bool IsInTitle { get; }
     /// <summary>Whether the arrows mean directions now, so that a gamepad's cross gives them and does not choose a prompt.</summary>
     private protected abstract bool TakesDirections { get; }
+    /// <summary>Whether the game asks for a command, where the strip's marker goes back to the last one.</summary>
+    private protected virtual bool TakesCommand => false;
     /// <summary>The line of help for a gamepad whose cross gives the arrows.</summary>
     private protected virtual string SteeringHelp => "help-pad-game";
     private protected abstract bool TakesText { get; }
@@ -118,10 +119,10 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
                 Navigate(action);
                 break;
             case StartupAction.ShopHistoryOlder:
-                MoveFocus(-1);
+                marker.Move(-1);
                 break;
             case StartupAction.Attack:
-                MoveFocus(1);
+                marker.Move(1);
                 break;
             case StartupAction.Pause:
                 Type(SpaceKey);
@@ -164,32 +165,26 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     {
         switch (action)
         {
-            case StartupAction.Confirm or StartupAction.Pass when focus < buttons.Count:
-                buttons[focus].Activate();
+            case StartupAction.Confirm or StartupAction.Pass when marker.Index < buttons.Count:
+                buttons[marker.Index].Activate();
                 break;
-            case StartupAction.Left: MoveFocus(-1); break;
-            case StartupAction.Right: MoveFocus(1); break;
+            case StartupAction.Left: marker.Move(-1); break;
+            case StartupAction.Right: marker.Move(1); break;
             case StartupAction.Previous: MoveFocusByRow(-1); break;
             case StartupAction.Next: MoveFocusByRow(1); break;
             case StartupAction.Exit or StartupAction.Erase: optionsOpen = false; break;
         }
     }
 
-    private void MoveFocus(int by)
-    {
-        if (buttons.Count > 0)
-            focus = (focus + by + buttons.Count) % buttons.Count;
-    }
-
     private void MoveFocusByRow(int by)
     {
-        if (focus >= buttons.Count)
+        if (marker.Index >= buttons.Count)
             return;
-        var from = buttons[focus].Bounds;
+        var from = buttons[marker.Index].Bounds;
         var nearest = buttons.Where(button => button.Bounds.Y == from.Y + by * Ultima3Canvas.RowHeight)
             .MinBy(button => Math.Abs(button.Bounds.Center.X - from.Center.X));
         if (nearest is not null)
-            focus = buttons.IndexOf(nearest);
+            marker.MoveTo(buttons.IndexOf(nearest));
     }
 
     private void Click(Point point)
@@ -229,18 +224,15 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
             {
                 if (choice.Key == FirstKey)
                     first = buttons.Count;
-                Add(choice.IsNamed ? Own(choice.Label) : choice.Label, () => Type(choice.Key));
+                Add(choice.IsNamed ? Own(choice.Label) : choice.Label, () => Type(choice.Key), choice.Key);
             }
             if (TakesText)
                 Add(Own("capitals"), () => capitals = !capitals);
             Add(Own("options"), () => optionsOpen = true);
         }
-        // The focus stays while the same keys are offered, so that a word can be spelled from letter to letter.
-        var labels = string.Join('\n', buttons.Select(button => button.Label)).ToUpperInvariant();
-        if (labels != offered)
-            (offered, focus) = (labels, first);
+        marker.Offer([.. buttons.Select(button => (button.Label, button.Key))], TakesCommand && !optionsOpen && Failure is null, first);
         for (var index = 0; index < buttons.Count; index++)
-            target.Button(buttons[index].Label, buttons[index].Bounds, index == focus);
+            target.Button(buttons[index].Label, buttons[index].Bounds, index == marker.Index);
         target.CommitStrip();
 
         void AddStarts()
@@ -249,12 +241,12 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
                 Add(Own(name), () => StartAgain(start));
         }
 
-        void Add(string label, Action activate)
+        void Add(string label, Action activate, ushort? key = null)
         {
             var width = target.ButtonWidth(label);
             if (x + width > Ultima3Canvas.Width)
                 (x, y) = (StripLeft, y + Ultima3Canvas.RowHeight);
-            buttons.Add(new(label, new(x, y, width, Ultima3Canvas.RowHeight - 2), activate));
+            buttons.Add(new(label, new(x, y, width, Ultima3Canvas.RowHeight - 2), activate, key));
             x += width + ButtonGap;
         }
     }
@@ -262,7 +254,8 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     private void StartAgain(Action start)
     {
         StopSound();
-        (optionsOpen, focus) = (false, 0);
+        optionsOpen = false;
+        marker.Forget();
         start();
     }
 

@@ -173,6 +173,7 @@ public sealed partial class Ultima5Session
         Put((byte)'\n');
         ShowActor(State.Acting);
         PrintText("is-absorbed");
+        Cue(Ultima5Cue.Apparition);
         SoundLeaving();
         State.ActivePlayer = None;
         ShowParty();

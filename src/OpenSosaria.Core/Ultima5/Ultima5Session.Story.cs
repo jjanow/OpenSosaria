@@ -111,6 +111,7 @@ public sealed partial class Ultima5Session
         ClearPage(1);
         ClearPage(0);
         MoveCursor(10, 0);
+        PlayMusic(Ultima5Music.Introduction);
         for (var number = 0; number < pages; number++)
         {
             var page = rules.StoryPage(number);
@@ -145,6 +146,7 @@ public sealed partial class Ultima5Session
         await ReadAnyKey();
         ClearPage(1);
         SelectPage(0);
+        PlayMusic(Ultima5Music.Silence);
     }
 
     private void OpenBook(Ultima5StoryPage page) => book = new()

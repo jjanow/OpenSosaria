@@ -128,6 +128,7 @@ public sealed partial class Ultima5Session
         MoveOutdoors(1, 0);
         Watch(1);
         MoveOutdoors(1, 0);
+        Cue(Ultima5Cue.WaterFalls);
         Slide(2500, 800, 1, 300);
         var vehicle = State.Vehicle;
         State.Vehicle = 0;
@@ -166,6 +167,8 @@ public sealed partial class Ultima5Session
             FetchObjects();
             LoadBritannia();
         }
+        // The song of Britannia, wherever the gate leads.
+        PlayMusic(Ultima5Music.Britannia);
         return 1;
     }
 

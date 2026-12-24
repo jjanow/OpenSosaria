@@ -123,7 +123,72 @@ public enum Ultima5Work
 public sealed record Ultima5WorkEvent(Ultima5Work Work, int Steps = 0, int Cells = 0, int Lamps = 0) : Ultima5Event;
 
 /// <summary>What the drawing that follows shows, for a host that has pictures of its own. The original has no counterpart.</summary>
-public enum Ultima5Scene { View, Dungeon, GemMap, Entrance, Statistics, Title, Creation, Introduction, Ending }
+public enum Ultima5Scene
+{
+    View, Dungeon, GemMap, Entrance, Statistics,
+    /// <summary>The opening, or with a detail 1 the acknowledgements, 2 the name of the game over the menu, 3 the transfer.</summary>
+    Title,
+    /// <summary>The name of a new character with a detail 0, 1 the visit to the gypsy, 2 a question with its two virtues, 3 the end.</summary>
+    Creation,
+    Introduction,
+    /// <summary>A page of the ending. The one after the last is the picture under the certificate.</summary>
+    Ending,
+    /// <summary>The frame of the game is drawn from a detail 0 to a detail 1.</summary>
+    Frame
+}
 /// <param name="Details">Which one, where a scene has several: a place, a page or a member.</param>
 public sealed record Ultima5SceneEvent(Ultima5Scene Scene, params int[] Details) : Ultima5Event;
+
+/// <summary>What an edition with music plays a song for. DOS has none.</summary>
+public enum Ultima5Music
+{
+    /// <summary>The song ends.</summary>
+    Silence,
+    /// <summary>The menu of the title is shown. What plays there goes on, or begins if nothing does.</summary>
+    Title,
+    /// <summary>The show under the title begins.</summary>
+    Show,
+    Introduction, Britannia, Underworld,
+    /// <summary>On board a ship or a skiff.</summary>
+    Water,
+    Towne,
+    /// <summary>Huts, keeps and villages.</summary>
+    Dwelling,
+    Castle, BritishsCastle, BlackthornsCastle, Lighthouse, Dungeon, Fight, Victory,
+    /// <summary>Sleep in a camp, a bed or an inn, and shrines.</summary>
+    Rest,
+    /// <summary>The ending: Lord British's box is there, he comes free, and the pages of the story.</summary>
+    Box, Rescue, Epilogue
+}
+
+/// <summary>A song begins, also one that plays already, or music ends. The original for DOS has no counterpart.</summary>
+public sealed record Ultima5MusicEvent(Ultima5Music Music) : Ultima5Event;
+
+/// <summary>
+/// Occasions of sound that the speaker's own numbers do not tell apart or that other editions sound differently. See
+/// docs/re/ultima5/fmtowns-audio.md.
+/// </summary>
+public enum Ultima5Cue
+{
+    Blocked,
+    /// <summary>A clock ticks (0) or tocks (1).</summary>
+    Clock,
+    ClockStrikes,
+    /// <summary>A note of the tune that somebody near by plays, from 1.</summary>
+    TuneNote,
+    /// <summary>A key of the harpsichord, from 0.</summary>
+    HarpsichordKey,
+    /// <summary>Nothing near the party sounds any more.</summary>
+    Quiet,
+    MirrorBreaks, Cannon, Drop, WaterFalls, Thunder,
+    /// <summary>Someone appears or is gone by magic, in a dream, a fight's mirror or the ending.</summary>
+    Apparition,
+    /// <summary>The apparition in the camp heals a member.</summary>
+    Blessing,
+    /// <summary>A fight is over, and all its sounds with it.</summary>
+    FightEnds
+}
+
+/// <summary>What the sounds that follow are for, for a host that has sounds of its own. The original has no counterpart.</summary>
+public sealed record Ultima5CueEvent(Ultima5Cue Cue, int Number = 0) : Ultima5Event;
 

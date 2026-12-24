@@ -22,6 +22,12 @@ public sealed partial class Ultima5Rules(IReadOnlyDictionary<string, byte[]> tab
     /// </summary>
     internal bool PlaysAsProgram { get; init; }
 
+    /// <summary>
+    /// Where the program's texts before the table of lit cells begin (8d00). At the edge of the world it takes them for light. Only a replay has them.
+    /// </summary>
+    internal const int TextsTakenForLightStart = 0x8D00;
+    internal ReadOnlySpan<byte> TextsTakenForLight => tables.TryGetValue("texts-taken-for-light", out var texts) ? texts : [];
+
     private ReadOnlySpan<byte> Table(string name) => tables.TryGetValue(name, out var value) ? value :
         throw new InvalidDataException($"The module has no Ultima V table '{name}'.");
 

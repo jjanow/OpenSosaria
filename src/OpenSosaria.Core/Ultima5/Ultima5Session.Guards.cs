@@ -119,6 +119,7 @@ public sealed partial class Ultima5Session
         {
             ground = BrokenMirror;
             PrintText("attack-broken");
+            Cue(Ultima5Cue.MirrorBreaks);
             for (var highest = 2000; highest < 20000; highest += 1000)
                 Noise(highest, 120, 40);
             SightChanged |= 2;
@@ -224,6 +225,7 @@ public sealed partial class Ultima5Session
             PrintText("arrest-yes");
             SetColour(Black);
             PrintText("arrest-awake");
+            PlayMusic(Ultima5Music.Towne);
             (State.Location, State.X, State.Y, SightChanged) = (Yew, cellX, cellY, 1);
             while (State.Hour != morning)
                 PassTime(20);

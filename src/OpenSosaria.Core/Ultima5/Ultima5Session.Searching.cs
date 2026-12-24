@@ -385,5 +385,5 @@ public sealed partial class Ultima5Session
     private const int ViewLeft = 8, ViewTop = 8, ViewRight = 0xB7, ViewBottom = 0xB7;
 
     /// <summary>The view of the hidden page appears bit by bit (routine 0f46).</summary>
-    private void DissolveView() => Draw(Ultima5Drawing.Dissolve, ViewLeft, ViewTop, ViewRight, ViewBottom, 0);
+    internal void DissolveView() => Draw(Ultima5Drawing.Dissolve, ViewLeft, ViewTop, ViewRight, ViewBottom, 0);
 }

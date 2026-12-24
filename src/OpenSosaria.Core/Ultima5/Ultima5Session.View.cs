@@ -336,8 +336,8 @@ public sealed partial class Ultima5Session
     }
 
     /// <summary>
-    /// Whether a lamp lights a cell. Where the world's edge runs through the loaded map the party's place in it can be below 0. The program then looks
-    /// far outside its table; ours goes round the world. See docs/re/ultima5/original-bugs.md, "Light at the edge of the world".
+    /// Whether a lamp lights a cell. Where the world's edge runs through the loaded map the party's place in it can be below 0. The program then takes
+    /// memory far before its table for light, texts among it; ours goes round the world. See docs/re/ultima5/original-bugs.md, "Light at the edge of the world".
     /// </summary>
     private bool IsLit(int row, int column)
     {
@@ -345,7 +345,11 @@ public sealed partial class Ultima5Session
         if (!rules.PlaysAsProgram)
             return IsInLoadedMap(row & world, column & world) && State.Field[(row & world) * Ultima5State.MapSide + (column & world)] != 0;
         var place = Ultima5State.FieldInSight + row * ViewStride + column;
-        return place >= 0 && place < State.Sight.Length && State.Sight[place] != 0;
+        if (place >= 0)
+            return place < State.Sight.Length && State.Sight[place] != 0;
+        var texts = rules.TextsTakenForLight;
+        var inTexts = place + Ultima5State.SightStart - Ultima5Rules.TextsTakenForLightStart;
+        return inTexts >= 0 && inTexts < texts.Length && texts[inTexts] != 0;
     }
 
     private static bool IsInLoadedMap(int row, int column) => row is >= 0 and < Ultima5State.MapSide && column is >= 0 and < Ultima5State.MapSide;
@@ -650,12 +654,23 @@ public sealed partial class Ultima5Session
                     (nearest, sound) = (distance, found);
             }
         Report(new Ultima5WorkEvent(Ultima5Work.Surroundings));
+        if (sound is 0 or harpsichord)
+            HearHarpsichord(sound == harpsichord);
+        if (sound is waterfall or fountain)
+            hearsWater = true;
+        else if (sound == 0 && hearsWater)
+        {
+            hearsWater = false;
+            Cue(Ultima5Cue.Quiet);
+        }
         switch (sound)
         {
             case clock when State.Strokes != 0 && AmbientStep is 0 or back:
+                Cue(Ultima5Cue.ClockStrikes);
                 Sweep(-10, 20000, 2000, 1, 0xC2C);
                 break;
             case clock when AmbientStep is 0 or back:
+                Cue(Ultima5Cue.Clock, AmbientStep == 0 ? 0 : 1);
                 Tone(3, AmbientStep == 0 ? 3000 : 2000);
                 break;
             case waterfall:
@@ -667,7 +682,10 @@ public sealed partial class Ultima5Session
             case harpsichord:
                 var note = rules.TuneNotes[TuneStep];
                 if (note != 0)
+                {
+                    Cue(Ultima5Cue.TuneNote, note);
                     Sweep(-10, 20000, 2000, 1, rules.TunePitch(note));
+                }
                 TuneStep = (byte)(TuneStep + 1 >= tuneLength ? 0 : TuneStep + 1);
                 break;
         }

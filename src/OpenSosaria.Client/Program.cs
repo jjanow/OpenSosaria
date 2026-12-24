@@ -121,11 +121,13 @@ internal static class Program
 
         if (args is ["--preview-ultima5", var ultima5Module, var ultima5Player, ..] &&
             !string.IsNullOrWhiteSpace(ultima5Module) && !string.IsNullOrWhiteSpace(ultima5Player) &&
-            TryReadUltima5Options(args.AsSpan(3), out var ultima5Presentation, out var ultima4Folder))
+            TryReadUltima5Options(args.AsSpan(3), out var ultima5Presentation, out var ultima4Folder, out var townsFont))
         {
             try
             {
-                using var game = new Ultima5Game(Ultima5DosModule.Load(ultima5Module), ultima5Player, ultima5Presentation, ultima4Folder);
+                var module = Ultima5DosModule.Load(ultima5Module);
+                using var game = new Ultima5Game(module, ultima5Player, Ultima5Graphics.Display(ultima5Presentation, module, ultima5Module, townsFont), ultima4Folder,
+                    Ultima5Graphics.UsesTowns(ultima5Presentation, ultima5Module) ? Ultima5TownsSound.Load(ultima5Module) : null);
                 game.Run();
                 return 0;
             }
@@ -233,7 +235,7 @@ internal static class Program
             "--preview-ultima4 <module-directory> <player-directory> " +
             "[--dos-presentation | --cga-presentation | --tandy-presentation | --amiga-presentation] | " +
             "--preview-ultima5 <module-directory> <player-directory> [--ultima4 <player-directory>] " +
-            "[--dos-presentation | --cga-presentation | --tandy-presentation]]");
+            "[--dos-presentation | --cga-presentation | --tandy-presentation | --fmtowns-presentation] [--fmtowns-font <file>]]");
         return 2;
     }
 
@@ -249,13 +251,20 @@ internal static class Program
     }
 
     /// <param name="ultima4Folder">Where the Avatar of Ultima IV is saved, for the transfer.</param>
-    internal static bool TryReadUltima5Options(ReadOnlySpan<string> options, out Ultima5PresentationChoice presentation, out string? ultima4Folder)
+    /// <param name="townsFont">A dump of the FM Towns' memory of letters.</param>
+    internal static bool TryReadUltima5Options(ReadOnlySpan<string> options, out Ultima5PresentationChoice presentation, out string? ultima4Folder,
+        out string? townsFont)
     {
-        ultima4Folder = null;
+        ultima4Folder = townsFont = null;
         if (options is ["--ultima4", var folder, ..] && !string.IsNullOrWhiteSpace(folder))
         {
             ultima4Folder = folder;
             options = options[2..];
+        }
+        if (options is [.., "--fmtowns-font", var font] && !string.IsNullOrWhiteSpace(font))
+        {
+            townsFont = font;
+            options = options[..^2];
         }
         return Ultima5Display.TryRead(options, out presentation);
     }

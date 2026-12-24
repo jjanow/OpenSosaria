@@ -23,6 +23,7 @@ public sealed partial class Ultima5Session
         if (!isFree || !CanEnter(ground, State.Vehicle))
         {
             PrintText("blocked");
+            Cue(Ultima5Cue.Blocked);
             Tone(200, 165);
             return false;
         }
@@ -51,6 +52,7 @@ public sealed partial class Ultima5Session
         State.Floor = isBelow ? Underworld : (byte)0;
         State.DoorTile = 0;
         (State.X, State.Y, State.Location) = (rules.PlaceColumns[State.Location - 1], rules.PlaceRows[State.Location - 1], 0);
+        PlayWorldMusic();
         return true;
     }
 

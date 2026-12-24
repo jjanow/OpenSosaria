@@ -188,7 +188,10 @@ public sealed partial class Ultima5Session
             {
                 showBeat = (showBeat + 1) % beats;
                 if (showBeat is 0 or beats / 2)
+                {
+                    Cue(Ultima5Cue.Clock, showBeat == 0 ? 0 : 1);
                     Tone(3, showBeat == 0 ? 3000 : 2000);
+                }
             }
         }
         while (--turns != 0);

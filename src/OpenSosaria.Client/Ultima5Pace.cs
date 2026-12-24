@@ -40,7 +40,7 @@ internal sealed class Ultima5Pace(Ultima5Adapter adapter, Func<Ultima5PictureFil
     /// <summary>What the program does for each drawing operation besides the driver's part.</summary>
     private const double Calling = 0.02;
     /// <summary>Searches: a step from one cell to the next, a look at a cell, the view, the loaded map, a lamp, the creatures and things, what is heard, the party's numbers.</summary>
-    private const double SearchStep = 0.0292, SearchCell = 0.0697, Sight = 0.92, Map = 50, Lamp = 0.5, Objects = 2, Surroundings = 5, Party = 4.5;
+    private const double SearchStep = 0.0292, SearchCell = 0.0697, Sight = 0.92, Map = 50, Lamp = 0.8, Objects = 2, Surroundings = 5, Party = 4.5;
 
     private readonly Costs costs = adapter switch { Ultima5Adapter.Cga => Cga, Ultima5Adapter.Tandy => Tandy, _ => Ega };
     private int page;

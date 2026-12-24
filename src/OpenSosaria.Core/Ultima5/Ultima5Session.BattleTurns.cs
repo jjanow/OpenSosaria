@@ -25,8 +25,22 @@ public sealed partial class Ultima5Session
     /// <returns>Whether it ended otherwise than by all leaving a won field.</returns>
     internal async Task<bool> Fight()
     {
-        const int turnsInMinute = 10;
         ExitUsed = 0;
+        var songBefore = PlayMusic(Ultima5Music.Fight);
+        try
+        {
+            return await FightOut();
+        }
+        finally
+        {
+            PlayMusic(songBefore);
+            Cue(Ultima5Cue.FightEnds);
+        }
+    }
+
+    private async Task<bool> FightOut()
+    {
+        const int turnsInMinute = 10;
         Redraw();
         ShowParty();
         CountSides();
@@ -85,6 +99,7 @@ public sealed partial class Ultima5Session
                     PrintText("victory");
                     IsWon = 1;
                     SoundFanfare();
+                    PlayMusic(Ultima5Music.Victory);
                 }
             }
         State.BeamStep = None;
@@ -221,7 +236,7 @@ public sealed partial class Ultima5Session
             case soundKey:
                 PrintText("fight-sound");
                 PrintText(SoundOn ? "fight-sound-off" : "fight-sound-on");
-                SoundOn = !SoundOn;
+                SwitchSound();
                 return TurnStep.NextKey;
             case ' ':
                 PrintText("fight-pass");

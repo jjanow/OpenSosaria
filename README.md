@@ -28,11 +28,24 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 
 ## Status
 
-**[OpenSosaria v5.0.0](https://github.com/jjanow/OpenSosaria/releases/tag/v5.0.0) plays Akalabeth and Ultima I, II, III, IV and V.**
+**[OpenSosaria v5.1.0](https://github.com/jjanow/OpenSosaria/releases/tag/v5.1.0) plays Akalabeth and Ultima I, II, III, IV and V.**
 
 ### Start here: the launcher
 
-[Build it](#build-and-test) and start the Client without arguments:
+Download the file for your computer from the [latest release](https://github.com/jjanow/OpenSosaria/releases/latest) and unpack it.
+Nothing else has to be installed.
+
+| Computer | File | Start |
+|---|---|---|
+| Windows | `OpenSosaria-<version>-win-x64.zip` | `OpenSosaria.exe` in the folder `OpenSosaria` |
+| Linux | `OpenSosaria-<version>-linux-x64.tar.gz` | `OpenSosaria` in the folder `OpenSosaria` |
+| Mac with Apple silicon | `OpenSosaria-<version>-osx-arm64.tar.gz` | `OpenSosaria.app` |
+| Mac with an Intel processor | `OpenSosaria-<version>-osx-x64.tar.gz` | `OpenSosaria.app` |
+
+The files are not signed by a registered publisher. If Windows says that it protected your PC, choose **More info**, then **Run anyway**.
+If macOS refuses to open the app, allow it under **System Settings > Privacy & Security** with **Open Anyway**.
+
+You can also [build it from the source](#build-and-test) and start the Client without arguments:
 
 ```sh
 dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll
@@ -52,7 +65,7 @@ These copies are recognized:
 | Ultima II | the files of the three disks of the 1983 Sierra DOS edition, each disk in a folder of its own | folder with the files of the PC-9801 Program disk (Pony Canyon, 1989) |
 | Ultima III | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1986 Amiga disk |
 | Ultima IV | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1988 Amiga disk |
-| Ultima V | one folder with the files of both 720 KB disks (Program and Player) of version 1.16 of Origin's 1988 DOS edition | |
+| Ultima V | one folder with the files of both 720 KB disks (Program and Player) of version 1.16 of Origin's 1988 DOS edition | image of the FM Towns disc: the `.cue` or `.ccd` with its image (an `.iso` has no title music) |
 
 An edition can be added later: import again from the folder that holds it. The launcher remembers the other files, and your saved games stay.
 
@@ -192,6 +205,15 @@ dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli
 dotnet src/OpenSosaria.Client/bin/Release/net10.0/OpenSosaria.Client.dll --preview-ultima5 ultima5-module ultima5-player
 ```
 
+With your own copy of Fujitsu's FM Towns edition, Ultima V also plays with that version's graphics, music and sound effects, using the DOS rules
+and its English text. Append `--fmtowns-disc <image>` to both import and verify. The Client then uses the FM Towns presentation by default; launch with
+`--dos-presentation` for the EGA's. The options turn the music and all sound off and on. To add the disc later from the command line, import into a new directory
+and keep your player directory.
+
+```sh
+dotnet src/OpenSosaria.Importer.Cli/bin/Release/net10.0/OpenSosaria.Importer.Cli.dll import-ultima5 ultima5-dos ultima5-module --fmtowns-disc ultima5-fmtowns.cue
+```
+
 Use an empty player directory. The game keeps its saves there and never changes your own files. To bring your character from Ultima IV, add
 `--ultima4 ultima4-player`, with the player directory of that game, right after `ultima5-player`, then choose **Transfer** in the title's menu; the launcher looks in that game's saves by itself.
 Add `--cga-presentation` or `--tandy-presentation` for the graphics of those adapters instead of the EGA's. Where the DOS program
@@ -239,7 +261,7 @@ command to use the DOS title and speaker cues with that module.
 
 ### Run Akalabeth
 
-Download the latest release's source archive and [build with the .NET 10 SDK](#build-and-test). Import your D13 into
+The launcher imports and starts it. For the command line, [build the source with the .NET 10 SDK](#build-and-test). Import your D13 into
 a new or empty directory. The verifier rebuilds the disk and its file payloads from the module and compares
 each block with your image.
 
@@ -318,5 +340,5 @@ dotnet test OpenSosaria.sln --configuration Release --no-build
 
 ## License
 
-MIT (see [LICENSE](LICENSE)). This covers OpenSosaria's own code and documentation only. The original games, their
+MIT (see [LICENSE](LICENSE); [other software in the downloads](THIRD-PARTY-NOTICES.md)). This covers OpenSosaria's own code and documentation only. The original games, their
 content and their trademarks belong to their respective owners; OpenSosaria is not affiliated with or endorsed by them.
