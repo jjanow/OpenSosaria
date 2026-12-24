@@ -171,7 +171,7 @@ public static partial class Ultima4DosImporter
             Resources: [file.Key], Blocks: [])];
 
     /// <summary>Refuses a folder that does not hold the retail edition with its player's files.</summary>
-    internal static void Check(string directory) => ReadInputs(directory, null, out _);
+    internal static void Check(string directory, string? playerDirectory = null) => ReadInputs(directory, playerDirectory, out _);
 
     private static Dictionary<string, byte[]> ReadInputs(string programDirectory, string? playerDirectory,
         out Dictionary<string, byte[]> programs)
@@ -193,7 +193,7 @@ public static partial class Ultima4DosImporter
         return Ultima4DosFiles.All.Concat(hasCga ? Ultima4DosFiles.Cga : []).ToDictionary(file => file.Name, file =>
         {
             var content = Find(file) ??
-                throw new InvalidDataException($"No {file.Name}. Give the folder with the player's files with --player-files.");
+                throw new InvalidDataException($"No {file.Name}. The files of the Player disk are needed too.");
             return file.Length is not { } length || content.Length == length ? content :
                 throw new InvalidDataException($"{file.Name} must contain {length} bytes; found {content.Length}.");
         });

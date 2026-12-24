@@ -64,8 +64,8 @@ These copies are recognized:
 | Ultima I | folder with the files of the 1987 DOS edition | Apple IIGS Vitesse edition: both forks of `UltimaI`, extracted with CiderPress II's NAPS preservation |
 | Ultima II | the files of the three disks of the 1983 Sierra DOS edition, each disk in a folder of its own | folder with the files of the PC-9801 Program disk (Pony Canyon, 1989) |
 | Ultima III | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1986 Amiga disk |
-| Ultima IV | folder with the files of Origin's 1987 DOS edition | IPF or ADF image of the 1988 Amiga disk |
-| Ultima V | one folder with the files of both 720 KB disks (Program and Player) of version 1.16 of Origin's 1988 DOS edition | image of the FM Towns disc: the `.cue` or `.ccd` with its image (an `.iso` has no title music) |
+| Ultima IV | the files of Origin's 1987 DOS edition, in one folder or with each disk in a folder of its own | IPF or ADF image of the 1988 Amiga disk |
+| Ultima V | the files of both 720 KB disks (Program and Player) of version 1.16 of Origin's 1988 DOS edition, in one folder or with each disk in a folder of its own | image of the FM Towns disc: the `.cue` or `.ccd` with its image (an `.iso` has no title music) |
 
 An edition can be added later: import again from the folder that holds it. The launcher remembers the other files, and your saved games stay.
 

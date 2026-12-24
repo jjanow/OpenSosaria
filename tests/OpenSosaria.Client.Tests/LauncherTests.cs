@@ -386,6 +386,16 @@ public sealed class LauncherTests : IDisposable
         Assert.False(StartupControls.CanChoose(ScaledGame.LeaveKey));
     }
 
+    [Fact]
+    public void ThePlayerDiskGoesWithTheFilesItWasFoundWith()
+    {
+        Dictionary<string, string> before = new() { [SourcePart.Rules] = root, [SourcePart.PlayerFiles] = root, [SourcePart.FmTowns] = root };
+        Dictionary<string, string> whole = new() { [SourcePart.Rules] = "new" };
+        Assert.Equal([SourcePart.FmTowns, SourcePart.Rules], GameLibrary.Combine(before, whole, out _).Keys.Order(StringComparer.Ordinal));
+        Dictionary<string, string> art = new() { [SourcePart.FmTowns] = "new" };
+        Assert.Equal(root, GameLibrary.Combine(before, art, out _)[SourcePart.PlayerFiles]);
+    }
+
     /// <summary>Finds and imports the player's own copies in the folder that OPENSOSARIA_GAMES names.</summary>
     [Fact]
     public void TheGamesInAFolderAreFoundImportedAndCanBeStarted()

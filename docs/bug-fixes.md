@@ -158,6 +158,8 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-24, launcher, Ultima IV and V in two folders.** With the files of the Program and the Player disk in a folder each, the launcher said that the game cannot be used and named an option of the command line. Now it finds
+  the two disks and imports them together. A copy with everything in one folder still goes first. Always active.
 - **2026-12-24, Ultima V FM Towns fades and harpsichord.** Before another song the last one faded in 0.42 s, and a key of the harpsichord was held for 50 ms, 40 ms in a tune played near by. In the original, run in an emulator, it is
   about 0.59, 0.067 and 0.053 s, and so it is now. Where a song only ends, the fade is 0.93 s instead of 0.68, by the same measure. Always active. [Details](re/ultima5/fmtowns-audio.md)
 - **2026-12-24, Ultima V views that change, with FM Towns graphics.** When a dungeon's corridor changed after digging or searching, and at death, the whole screen went black, with the frame and the party's window. Now only the view

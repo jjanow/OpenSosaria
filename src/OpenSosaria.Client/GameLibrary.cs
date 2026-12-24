@@ -70,7 +70,9 @@ internal sealed class GameLibrary(string root)
     {
         var sources = new Dictionary<string, string>(found);
         List<string> lost = [];
-        foreach (var (part, path) in before.Where(source => !found.ContainsKey(source.Key)))
+        // The Player disk belongs to the game's files. Other files of the game have one of their own, or need none.
+        foreach (var (part, path) in before.Where(source => !found.ContainsKey(source.Key) &&
+            !(source.Key == SourcePart.PlayerFiles && found.ContainsKey(SourcePart.Rules))))
             if (Path.Exists(path))
                 sources.Add(part, path);
             else

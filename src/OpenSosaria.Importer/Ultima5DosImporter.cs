@@ -65,7 +65,7 @@ public static class Ultima5DosImporter
     }
 
     /// <summary>Refuses a folder that does not hold this version with its player's files.</summary>
-    internal static void Check(string directory) => ReadInputs(directory, null);
+    internal static void Check(string directory, string? playerDirectory = null) => ReadInputs(directory, playerDirectory);
 
     private static Dictionary<string, byte[]> Build(Dictionary<string, byte[]> inputs, bool hasTowns)
     {
@@ -197,7 +197,7 @@ public static class Ultima5DosImporter
         foreach (var file in hasCga ? Ultima5DosFiles.All.Concat(Ultima5DosFiles.Cga) : Ultima5DosFiles.All)
         {
             var content = Find(file.Name) ??
-                throw new InvalidDataException($"No {file.Name}. Give the folder with the player's files with --player-files.");
+                throw new InvalidDataException($"No {file.Name}. The files of the Player disk are needed too.");
             if (file.Length is { } length && content.Length != length)
                 throw new InvalidDataException($"{file.Name} must contain {length} bytes; found {content.Length}.");
             inputs.Add(file.Name, content);

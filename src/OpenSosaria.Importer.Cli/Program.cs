@@ -131,6 +131,9 @@ internal static class Program
         catch (Exception exception) when (GameImports.IsRefusal(exception))
         {
             Console.Error.WriteLine(exception.Message);
+            if (args is ["import-ultima4" or "import-ultima5" or "verify-ultima4" or "verify-ultima5", ..] && !args.Contains("--player-files") &&
+                exception.Message.Contains("Player disk", StringComparison.Ordinal))
+                Console.Error.WriteLine("Give the folder with the player's files with --player-files.");
             return 1;
         }
     }

@@ -93,6 +93,7 @@ public static class GameImports
     public static FoundSources Find(string folder, CancellationToken cancel = default)
     {
         var found = new List<FoundSource>();
+        var playerDisks = new List<(string Game, string Path)>();
         var plain = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         var waiting = new Queue<(string Path, int Depth)>([(Path.GetFullPath(folder), 0)]);
         var (seen, isCut) = (0, false);
@@ -122,7 +123,38 @@ public static class GameImports
             else
                 isCut |= inner.Length > 0;
         }
+        Pair(Ultima4, Ultima4DosImporter.Check);
+        Pair(Ultima5, Ultima5DosImporter.Check);
         return new(found, isCut);
+
+        // The two disks of a game may be in folders of their own. A copy that has everything in one folder goes first.
+        void Pair(string game, Action<string, string?> check)
+        {
+            var programs = found.Where(source => source.Game == game && source.Part == SourcePart.Rules).ToArray();
+            if (programs.Any(source => source.Problem is null))
+                return;
+            foreach (var program in programs)
+            {
+                string? refusal = null;
+                foreach (var (_, player) in playerDisks.Where(disk => disk.Game == game)
+                    .OrderByDescending(disk => Path.GetDirectoryName(disk.Path) == Path.GetDirectoryName(program.Path)))
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    var place = found.IndexOf(program);
+                    if (Problem(() => check(program.Path, player)) is { } problem)
+                    {
+                        // The nearest Player disk is the likeliest to belong to the program.
+                        refusal ??= problem;
+                        continue;
+                    }
+                    found[place] = program with { Problem = null };
+                    found.Insert(place + 1, new(game, SourcePart.PlayerFiles, player));
+                    return;
+                }
+                if (refusal is not null)
+                    found[found.IndexOf(program)] = program with { Problem = refusal };
+            }
+        }
 
         void Look(string directory, string[] paths)
         {
@@ -143,6 +175,10 @@ public static class GameImports
                 Add(Ultima4, SourcePart.Rules, directory, () => Ultima4DosImporter.Check(directory));
             if (names.Contains("ULTIMA.EXE") && names.Contains("DATA.OVL"))
                 Add(Ultima5, SourcePart.Rules, directory, () => Ultima5DosImporter.Check(directory));
+            if (names.Contains("BRITAIN.ULT") && !names.Contains("AVATAR.EXE"))
+                playerDisks.Add((Ultima4, directory));
+            if (names.Contains("BRIT.DAT") && !names.Contains("ULTIMA.EXE"))
+                playerDisks.Add((Ultima5, directory));
             foreach (var path in paths)
                 LookAt(path);
         }
