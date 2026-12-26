@@ -37,6 +37,8 @@ internal interface IUltima5Display
     /// <see cref="Show"/> all the same.
     /// </summary>
     bool LeavesOut(Ultima5Event value) => false;
+    /// <summary>Whether the speaker's sweeps take their time. With sounds of its own an edition passes over them at once, except while the view is turned over.</summary>
+    bool SweepsTakeTime => true;
     /// <summary>Takes a key for itself, to show the next of several pages where the DOS edition has one.</summary>
     bool TakesKey() => false;
     /// <summary>The rows of its own above those of the DOS edition's screen.</summary>

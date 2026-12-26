@@ -158,6 +158,9 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-25, Ultima V silent waits with the FM Towns edition.** With its graphics and sound the game stood still in silence for as long as the PC speaker of the DOS edition would sweep: for over eleven seconds at death before
+  "Someone shouts", for another eight while a party of six is brought back, and for two after a victory. In the original, run in an emulator, it goes on at once, and so does OpenSosaria now, so the next song begins that much sooner. The
+  DOS edition's graphics and speaker are as before. No setting. [Details](re/ultima5/fmtowns-audio.md)
 - **2026-12-24, Ultima V small things with FM Towns graphics.** The certificate's lines, the texts of the transfer from Ultima IV and its refusal stand where Fujitsu's edition has them, no longer where the DOS edition centres them. The
   cursor turns behind the text of the ending's pages. In the show under the title the figures come and go while the scene goes on instead of stopping it, and the flash of the bolt is where the original has it. No setting; the DOS
   graphics are as they were. [Details](re/ultima5/fmtowns-screen.md)

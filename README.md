@@ -42,6 +42,8 @@ Nothing else has to be installed.
 | Mac with Apple silicon | `OpenSosaria-<version>-osx-arm64.tar.gz` | `OpenSosaria.app` |
 | Mac with an Intel processor | `OpenSosaria-<version>-osx-x64.tar.gz` | `OpenSosaria.app` |
 
+On Linux, `OpenSosaria.png` in the folder is the icon, for a menu entry of your own.
+
 The files are not signed by a registered publisher. If Windows says that it protected your PC, choose **More info**, then **Run anyway**.
 If macOS refuses to open the app, allow it under **System Settings > Privacy & Security** with **Open Anyway**.
 

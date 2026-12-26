@@ -52,6 +52,42 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
         Assert.All(beside, place => Assert.Equal(before[place], after[place]));
     }
 
+    /// <summary>
+    /// Between the words of the slumber and the shout the DOS edition sweeps for more than eleven seconds, and again for each member who is brought back. This
+    /// edition is silent there and goes on at once, as monitor points in the original showed, so Lord British's song begins that much sooner. A spell's flash
+    /// keeps its time, and so does all when the pack has no sounds and the speaker plays.
+    /// </summary>
+    [Fact]
+    public void Sweeps_that_are_silent_take_no_time()
+    {
+        const double longest = 1;
+        if (Start() is not var (_, files, display))
+        {
+            output.WriteLine("skipped: no module with an FM Towns pack");
+            return;
+        }
+        var module = Ultima5DosModule.Load(Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE")!);
+        files.Written["SAVED.GAM"] = Ultima5PaceTests.Party(module, 0, 12);
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        Assert.True(GoesOn(new(module, files, display, _ => { }, _ => { }), "sweep", 1, 3000, 50000, 1, 4400));
+        Assert.False(GoesOn(new(module, files, display, _ => { }, _ => { }), "spell", 8));
+        Assert.False(GoesOn(new(module, files, display, _ => { }), "sweep", 1, 3000, 50000, 1, 4400));
+        Assert.False(GoesOn(new(module, files, new Ultima5Display(module, Ultima5PresentationChoice.Dos), _ => { }), "sweep", 1, 3000, 50000, 1, 4400));
+
+        // Whether the waiting loop has turned within a second of a sweep that takes the speaker two.
+        static bool GoesOn(Ultima5Host host, string sound, params int[] numbers)
+        {
+            host.LoadGame();
+            Ultima5HostTests.Settle(host);
+            Ultima5HostTests.Pass(host, 2);
+            host.Perform(session => session.RunSound(sound, numbers));
+            var shown = host.Session.CursorStep;
+            Ultima5HostTests.Pass(host, longest);
+            Assert.Null(host.Failure);
+            return host.Session.CursorStep != shown;
+        }
+    }
+
     private static void Save(Ultima5TownsDisplay display, string name)
     {
         var pixels = new uint[display.Width * display.Height];

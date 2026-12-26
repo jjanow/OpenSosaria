@@ -33,6 +33,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 CLIENT = REPO / "src" / "OpenSosaria.Client" / "OpenSosaria.Client.csproj"
+ICONS = CLIENT.parent / "Icons"
 BUILT, PROGRAM = "OpenSosaria.Client", "OpenSosaria"
 RIDS = {"win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-x64", "osx-arm64"}
 DOCS = ["LICENSE", "THIRD-PARTY-NOTICES.md", "README.md"]
@@ -45,6 +46,7 @@ INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleDisplayName</key><string>OpenSosaria</string>
   <key>CFBundleIdentifier</key><string>io.github.jjanow.opensosaria</string>
   <key>CFBundleExecutable</key><string>{program}</string>
+  <key>CFBundleIconFile</key><string>OpenSosaria</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{version}</string>
   <key>CFBundleVersion</key><string>{version}</string>
@@ -68,6 +70,13 @@ def point_to_library(program: Path, library: str) -> None:
     if data.count(built) != 1 or any(data[at + len(built):at + len(new) + 1]) or len(new) >= room:
         raise SystemExit(f"{program}: the place of the library's path is not as expected")
     program.write_bytes(data[:at] + new + data[at + len(new):])
+
+
+def check_icon(program: Path) -> None:
+    """The compiler puts the icon into the Windows program; stops when its largest picture is not there."""
+    icon = (ICONS / "OpenSosaria.ico").read_bytes()
+    if icon[icon.rindex(b"\x89PNG"):] not in program.read_bytes():
+        raise SystemExit(f"{program}: has no icon")
 
 
 def sign(app: Path, program: Path) -> None:
@@ -133,6 +142,9 @@ def main() -> int:
     if mac:
         point_to_library(program, f"../Resources/app/{BUILT}.dll")
 
+    if win:
+        check_icon(program)
+
     docs_root = publish if not mac else contents / "Resources"
     docs_root.mkdir(parents=True, exist_ok=True)
     for name in DOCS:
@@ -141,6 +153,10 @@ def main() -> int:
             src = REPO / "tools" / "public" / name
         if src.exists():
             shutil.copy2(src, docs_root / name)
+
+    if not win:
+        icon = "OpenSosaria.icns" if mac else "OpenSosaria.png"  # on Linux for a menu entry that the player makes
+        shutil.copy2(ICONS / icon, docs_root / icon)
 
     copy_licences(publish, docs_root / "licences")
 

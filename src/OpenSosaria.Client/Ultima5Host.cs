@@ -36,6 +36,7 @@ internal sealed class Ultima5Host
     private readonly Ultima5Pace pace;
     private readonly Action<IReadOnlyList<Ultima5Sound>> play;
     private readonly Action<Ultima5Event>? hear;
+    private bool viewIsTurnedOver;
     private readonly Queue<Action> work = new();
     private readonly Queue<ushort> keys = new();
     private readonly List<Ultima5Sound> passage = [];
@@ -180,6 +181,7 @@ internal sealed class Ultima5Host
         }
         if (value is Ultima5MusicEvent or Ultima5CueEvent or Ultima5NoiseEvent or Ultima5SweepEvent)
             hear?.Invoke(value);
+        FollowView(value);
         switch (value)
         {
             case Ultima5MusicEvent or Ultima5CueEvent: break;
@@ -191,6 +193,7 @@ internal sealed class Ultima5Host
                 break;
             case Ultima5SilenceEvent: Silence(); break;
             case Ultima5NoiseEvent sound: Noise(sound); break;
+            case Ultima5SweepEvent when hear is not null && !display.SweepsTakeTime && !viewIsTurnedOver: break;
             case Ultima5SweepEvent sound: Sweep(sound); break;
             case Ultima5ViewEvent view: DoFirst(DrawRows(view)); break;
             case Ultima5DrawEvent { Operation: Ultima5Drawing.Dissolve, Numbers: [var left, var top, var right, var bottom, 0] }:
@@ -210,6 +213,16 @@ internal sealed class Ultima5Host
                 Spend(pace.SecondsOf(value), tone);
                 break;
         }
+    }
+
+    /// <summary>A flash of the view lasts as long as the sweeps between turning it over and back, so these keep their time in every edition.</summary>
+    private void FollowView(Ultima5Event value)
+    {
+        const int start = 8, end = 0xB7;
+        if (value is Ultima5DrawEvent { Operation: Ultima5Drawing.Area, Numbers: [start, start, end, end, 1] })
+            viewIsTurnedOver = !viewIsTurnedOver;
+        else if (value is Ultima5ViewEvent)
+            viewIsTurnedOver = false;
     }
 
     private void Spend(double seconds, int sound)

@@ -1,7 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Icons/OpenSosaria.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- MonoGame looks for this name and uses its own icon otherwise. tools/scripts/make_icons.py draws the icons. -->
+    <EmbeddedResource Include="Icons/Icon.bmp" LogicalName="OpenSosaria.Client.Icon.bmp" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />

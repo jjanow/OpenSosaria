@@ -101,6 +101,8 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
 
     // What this edition leaves out
 
+    public bool SweepsTakeTime => false;
+
     public bool LeavesOut(Ultima5Event value) => mode switch
     {
         Mode.Page or Mode.Acknowledgements => value is Ultima5DrawEvent or Ultima5CharacterEvent or Ultima5PauseEvent or Ultima5WorkEvent,

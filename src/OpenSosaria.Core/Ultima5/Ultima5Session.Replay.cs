@@ -68,6 +68,7 @@ public sealed partial class Ultima5Session
         {
             case "noise": Noise(numbers[0], numbers[1], numbers[2]); break;
             case "sweep": Sweep(numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]); break;
+            case "spell": SoundSpell(numbers[0]); break;
             case "tone": Tone(numbers[0], numbers[1]); break;
             case "slide": Slide(numbers[0], numbers[1], numbers[2], numbers[3]); break;
             case "count": Count(numbers[0]); break;
