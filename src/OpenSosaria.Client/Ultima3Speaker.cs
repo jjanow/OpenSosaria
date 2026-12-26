@@ -17,13 +17,15 @@ internal sealed class Ultima3Speaker(bool enabled = true) : IDisposable
     private const double RandomDraw = 1308, RandomSubtraction = 46;
     /// <summary>Values of FD's short pulse on the way up. It comes down through one more.</summary>
     private const int SweepSteps = 26;
+    private readonly SoundShortener shortener = new();
     private DynamicSoundEffectInstance? stream;
     private bool unavailable = !enabled;
 
     /// <summary>
     /// Plays alternating levels, low first, after whatever is still sounding, and returns how long they last.
     /// </summary>
-    internal TimeSpan Play(int[] periods)
+    /// <param name="pace">How many times as fast the game goes on meanwhile. The sound is as much shorter.</param>
+    internal TimeSpan Play(int[] periods, int pace = 1)
     {
         var length = Length(periods);
         if (unavailable || Muted || periods.Length == 0)
@@ -31,7 +33,10 @@ internal sealed class Ultima3Speaker(bool enabled = true) : IDisposable
         try
         {
             stream ??= new DynamicSoundEffectInstance(PcSpeaker.SampleRate, AudioChannels.Mono);
-            stream.SubmitBuffer(PcSpeaker.Synthesize(periods));
+            var samples = shortener.Shorten(PcSpeaker.Synthesize(periods), pace, stream.PendingBufferCount > 0);
+            if (samples.Length == 0)
+                return length;
+            stream.SubmitBuffer(samples);
             if (stream.State != SoundState.Playing)
                 stream.Play();
         }

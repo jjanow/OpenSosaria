@@ -348,7 +348,11 @@ public sealed partial class Ultima3Session
         (map.Trammel, map.Felucca) = (trammel, felucca);
     }
 
-    private void SaveParty() => files.Write(PartyFile, Party.ToFile());
+    private void SaveParty()
+    {
+        files.Write(PartyFile, Party.ToFile());
+        SaveAutomap();
+    }
 
     private void SaveSosaria()
     {

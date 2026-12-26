@@ -21,6 +21,7 @@ internal sealed class Ultima4Speaker(bool enabled = true) : IDisposable
     /// <summary>Clocks around a loop: writing the port, and working out the next count.</summary>
     private const int Write = 13, WriteAndCount = 44;
 
+    private readonly SoundShortener shortener = new();
     private DynamicSoundEffectInstance? stream;
     private bool unavailable = !enabled;
 
@@ -112,13 +113,16 @@ internal sealed class Ultima4Speaker(bool enabled = true) : IDisposable
     }
 
     /// <summary>Plays periods after whatever still sounds. Returns how long they last, sound or not.</summary>
-    internal TimeSpan Play(int[] periods, int speed)
+    /// <param name="pace">How many times as fast the game goes on meanwhile. The sound is as much shorter.</param>
+    internal TimeSpan Play(int[] periods, int speed, int pace = 1)
     {
         if (!unavailable && !Muted && periods.Length > 0)
             try
             {
                 stream ??= new DynamicSoundEffectInstance(PcSpeaker.SampleRate, AudioChannels.Mono);
-                stream.SubmitBuffer(PcSpeaker.Synthesize(ToPcClocks(periods, speed)));
+                var samples = shortener.Shorten(PcSpeaker.Synthesize(ToPcClocks(periods, speed)), pace, stream.PendingBufferCount > 0);
+                if (samples.Length > 0)
+                    stream.SubmitBuffer(samples);
                 if (stream.State != SoundState.Playing)
                     stream.Play();
             }

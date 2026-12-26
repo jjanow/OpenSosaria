@@ -16,8 +16,10 @@ internal sealed class StripMarker
     /// <param name="first">Where the marker begins at other prompts.</param>
     internal void Offer(IReadOnlyList<(string Label, ushort? Key)> buttons, bool isCommand, int first = 0)
     {
-        if (isCommand == forCommand && buttons.Select(Name).SequenceEqual(offered.Select(Name)))
+        if (isCommand == forCommand && (buttons.Select(Name).SequenceEqual(offered.Select(Name)) || AreOptions(buttons) && AreOptions(offered) &&
+            buttons.Count == offered.Length))
         {
+            // The label of an option holds its value, which changes when it is pressed.
             // Capitals and small letters are the same buttons with other keys.
             offered = [.. buttons];
             return;
@@ -39,6 +41,8 @@ internal sealed class StripMarker
 
     /// <summary>For a game that starts again.</summary>
     internal void Forget() => (offered, forCommand, command, Index) = ([], false, null, 0);
+
+    private static bool AreOptions(IReadOnlyList<(string Label, ushort? Key)> buttons) => buttons.All(button => button.Key is null);
 
     private static string Name((string Label, ushort? Key) button) => button.Label.ToUpperInvariant();
 }

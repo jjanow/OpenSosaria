@@ -37,6 +37,7 @@ public sealed partial class Ultima4Session
         DrawWallsIfChanged();
         if (withThings)
             DrawThings();
+        ObserveDungeon();
         if (parts.Count == 0)
             return;
         Report(new Ultima4DungeonViewEvent([.. parts]) { Sight = LookAhead() });

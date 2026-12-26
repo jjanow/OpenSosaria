@@ -238,6 +238,7 @@ public sealed partial class Ultima4TitleSession
         party.Members[0].Sex = sex == 'M' ? male : female;
         files.Write("PARTY.SAV", party.ToFile());
         files.Write("MONSTERS.SAV", new byte[Ultima4Objects.Length]);
+        Automap?.Begin("", [Ultima4Session.AutomapOwner(party)]);
     }
 
     /// <summary>Runs a routine by the name the replay script gives it.</summary>

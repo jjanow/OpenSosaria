@@ -56,6 +56,8 @@ public sealed partial class Ultima3Startup
     }
 
     public Ultima3StartupStage Stage { get; private set; }
+    /// <summary>The map of what was seen, or null when the player does without.</summary>
+    public Automap? Automap { get; set; }
     public Ultima3TextScreen Screen { get; } = new();
     /// <summary>What the host can offer the player to press.</summary>
     public Ultima3StartupInput Expects { get; private set; }

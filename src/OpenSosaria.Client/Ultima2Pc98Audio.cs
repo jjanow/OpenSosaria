@@ -29,6 +29,7 @@ internal sealed class Ultima2Pc98Audio : IDisposable
     private readonly ConcurrentQueue<(byte[] Data, int Request)> ready = new();
     private readonly ConcurrentBag<byte[]> free = [];
     private readonly AutoResetEvent work = new(false);
+    private readonly SoundShortener shortener = new();
     private readonly Ultima2Pc98MusicPlayer? player;
     private readonly Thread? worker;
     private readonly Queue<int> songs = new();
@@ -157,19 +158,20 @@ internal sealed class Ultima2Pc98Audio : IDisposable
     private static void EndAtRest(byte[] pcm) => pcm.AsSpan(Math.Max(0, pcm.Length - sizeof(short))).Clear();
 
     /// <summary>Plays a turn's effects, each step padded to its full length.</summary>
-    internal void Play(IReadOnlyList<Ultima2Pc98TurnStep> steps)
+    internal void Play(IReadOnlyList<Ultima2Pc98TurnStep> steps, int pace = 1)
     {
         if (steps.Any(step => step.Sounds.Count != 0))
-            Submit(Mix(steps), stream: false);
+            Submit(Mix(steps), stream: false, pace);
     }
 
-    internal void Play(Ultima2Pc98Effect effect) => Submit(Pcm(effect), stream: false);
+    internal void Play(Ultima2Pc98Effect effect, int pace = 1) => Submit(Pcm(effect), stream: false, pace);
 
     /// <summary>The engine sounds of one move of the stars: one for each star that left, then the poll's own.</summary>
-    internal void PlayStars(IReadOnlyList<double> departures, TimeSpan length, bool stream) =>
-        Submit(MixStars(departures, length), stream);
+    internal void PlayStars(IReadOnlyList<double> departures, TimeSpan length, bool stream, int pace = 1) =>
+        Submit(MixStars(departures, length), stream, pace);
 
-    private void Submit(byte[] pcm, bool stream)
+    /// <param name="pace">How many times as fast the game goes on meanwhile. What it stands still for is as much shorter.</param>
+    private void Submit(byte[] pcm, bool stream, int pace)
     {
         if (unavailable || pcm.Length == 0)
             return;
@@ -180,6 +182,9 @@ internal sealed class Ultima2Pc98Audio : IDisposable
                 return;
             if (stream && effects.PendingBufferCount == 0)
                 effects.SubmitBuffer(new byte[Samples(StreamLead) * sizeof(short)]);
+            pcm = shortener.Shorten(pcm, pace, effects.PendingBufferCount > 0);
+            if (pcm.Length == 0)
+                return;
             effects.SubmitBuffer(pcm);
             if (effects.State != SoundState.Playing)
                 effects.Play();

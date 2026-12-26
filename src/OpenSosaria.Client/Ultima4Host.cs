@@ -51,6 +51,18 @@ internal sealed class Ultima4Host
         ShowTitle();
     }
 
+    /// <summary>The map of what is seen, or null.</summary>
+    internal Automap? Automap
+    {
+        get;
+        set
+        {
+            field = value;
+            Title?.Automap = value;
+            Session?.UseAutomap(value);
+        }
+    }
+
     /// <summary>The title while it runs, and otherwise null.</summary>
     internal Ultima4TitleSession? Title { get; private set; }
     /// <summary>The game while it runs. It stays after a <see cref="Failure"/>.</summary>
@@ -59,6 +71,12 @@ internal sealed class Ultima4Host
     internal string? Failure { get; private set; }
     /// <summary>The game has come to its end and shows its last screen.</summary>
     internal bool HasEnded => Session is { Waiting: Ultima4Wait.None } && work.Count == 0;
+    /// <summary>
+    /// A key is waited for, while the view moves on, or nothing more comes. While something else is shown or sounded, or a delay runs, the player
+    /// waits for the program.
+    /// </summary>
+    internal bool KeepsTime => Failure is not null || (Title is { } title ? title.Waiting == Ultima4TitleWait.Key :
+        HasEnded || waiting && Session is { Waiting: not Ultima4Wait.Delay });
     /// <summary>The cell of the view that directions start from: the middle, or in a fight the character whose turn it is.</summary>
     internal (int Row, int Column) StandingCell =>
         Session is { Scene: Ultima4Scene.Combat or Ultima4Scene.Camp or Ultima4Scene.DungeonRoom } && display.Marked is { } marked ?
@@ -73,6 +91,7 @@ internal sealed class Ultima4Host
         display.BeginTitle();
         Title = module.CreateTitle(files, seed());
         Title.ReportsMoments = amiga is not null;
+        Title.Automap = Automap;
         Try(Title.Play);
         TakeTitleEvents();
     }
@@ -88,6 +107,7 @@ internal sealed class Ultima4Host
         session.ReportsMusic = amiga is not null;
         if (session.HasParty)
         {
+            session.UseAutomap(Automap);
             Try(session.Play);
             TakeEvents();
             return;
@@ -105,6 +125,7 @@ internal sealed class Ultima4Host
     private void Reset()
     {
         (Title, Session, Failure) = (null, null, null);
+        Automap?.Close();
         (waiting, cutDelay, freeAt) = (false, false, now);
         work.Clear();
         keys.Clear();

@@ -96,7 +96,7 @@ public sealed class Ultima3QuitTests
         }
     }
 
-    private sealed class Keys(params ushort[] keys) : IUltima3Keyboard
+    internal sealed class Keys(params ushort[] keys) : IUltima3Keyboard
     {
         public Queue<ushort> Left { get; } = new(keys);
         public bool HasKey() => Left.Count > 0;
@@ -104,7 +104,7 @@ public sealed class Ultima3QuitTests
         public void Forget() { }
     }
 
-    private sealed class Files : IUltima3Files
+    internal sealed class Files : IUltima3Files
     {
         private readonly Ultima3DosModule module;
         private readonly Dictionary<string, byte[]> saved = [];

@@ -51,6 +51,8 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
     /// <summary>A click on the original's screen, in its pixels.</summary>
     private protected abstract void ClickScreen(Point place);
     private protected abstract IEnumerable<(string Label, Action Activate)> SoundOptions();
+    /// <summary>Gives the running program the map, or takes it away.</summary>
+    private protected abstract void UseAutomap();
     private protected abstract void StopSound();
     private protected abstract IEnumerable<(string Name, Action Start)> Starts();
 
@@ -212,6 +214,13 @@ internal abstract class PromptedGame(string prefix) : ScaledGame(Ultima3Canvas.W
         {
             foreach (var (label, activate) in SoundOptions())
                 Add(label, activate);
+            Add(SwitchLabel("automap", Automap is not null), () =>
+            {
+                SwitchAutomap();
+                UseAutomap();
+            });
+            foreach (var option in SharedOption.All)
+                Add(option.Label, option.Next);
             Add(Own("back"), () => optionsOpen = false);
             AddStarts();
             Add(Own("quit"), Exit);

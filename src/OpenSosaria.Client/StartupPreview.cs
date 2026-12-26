@@ -20,7 +20,9 @@ internal sealed class StartupPreview
     internal const string ContinueEntry = "welcome-4-0";
     internal const string LoadingEntry = "welcome-8020-0";
     internal const int InputLength = 239;
-    internal const int OptionsMenuChoices = 4;
+    internal const int AutomapOption = 3, FirstSharedOption = AutomapOption + 1;
+    /// <summary>The rules, the map, what holds for every game, and the way back.</summary>
+    internal static int OptionsMenuChoices => FirstSharedOption + SharedOption.All.Count + 1;
     // Durations measured from the complete message to its erasure in the Apple II Plus ROM replay.
     private static readonly TimeSpan ShopFarewellDuration = TimeSpan.FromMilliseconds(934);
     private static readonly TimeSpan StarvationWarningDuration = TimeSpan.FromMilliseconds(43);
@@ -66,6 +68,8 @@ internal sealed class StartupPreview
         || (Restarting && DungeonScene is not null);
     internal AkalabethCharacterCreation Creation => session.Creation;
     internal bool ShowingOptions { get; private set; }
+    internal bool AutomapIsOn { get; set; }
+    internal Action SwitchAutomap { get; set; } = () => { };
     internal IReadOnlyList<IReadOnlyList<ModuleTextToken>> AttributeLabels => session.Startup.AttributeLabels;
     internal AkalabethOpeningShop? Shop { get; private set; }
     internal AkalabethSurface? Surface { get; private set; }
@@ -146,6 +150,9 @@ internal sealed class StartupPreview
     internal static string PlainText(IReadOnlyList<ModuleTextToken> tokens) =>
         string.Concat(tokens.OfType<ModuleTextToken.Text>().Select(token => token.Value));
 
+    /// <summary>Whether a key is waited for, and not the title, the merchant's farewell or the notice of hunger.</summary>
+    internal bool KeepsTime => Title.Stage is TitleStage.Welcome or TitleStage.Startup && !LeavingShop && !ShowingStarvationWarning;
+
     internal void Advance(TimeSpan elapsed)
     {
         Title.Advance(elapsed);
@@ -175,6 +182,18 @@ internal sealed class StartupPreview
         {
             FinishSurfaceInteraction(Surface!);
         }
+        Revision++;
+    }
+
+    /// <summary>Goes on with a saved game, without the title.</summary>
+    /// <exception cref="InvalidDataException">The saved game is damaged or belongs to another module.</exception>
+    internal void Resume(AkalabethSave save)
+    {
+        session = session.Startup.Resume(save);
+        Surface = session.StartSurface();
+        Title.Skip();
+        displayedMonsterEvents = 0;
+        FinishDungeonInput(Surface);
         Revision++;
     }
 
@@ -306,6 +325,19 @@ internal sealed class StartupPreview
         if (index == OptionsMenuChoices - 1)
         {
             ToggleOptions();
+            return;
+        }
+        if (index >= FirstSharedOption)
+        {
+            SharedOption.All[index - FirstSharedOption].Next();
+            Revision++;
+            return;
+        }
+
+        if (index == AutomapOption)
+        {
+            SwitchAutomap();
+            Revision++;
             return;
         }
 

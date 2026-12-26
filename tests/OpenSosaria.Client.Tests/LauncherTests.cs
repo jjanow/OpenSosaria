@@ -70,7 +70,7 @@ public sealed class LauncherTests : IDisposable
 
     [Fact]
     public void EveryButtonOfTheGamepadHasALine() =>
-        Assert.Equal(new StartupControls().PadBindings.Values.Order(), StartupControls.PadActions.Order());
+        Assert.Equal(new StartupControls { HasMap = true }.PadBindings.Values.Order(), StartupControls.PadActions.Order());
 
     [Fact]
     public void TheFocusPassesOverNotesAndGoesRound()
@@ -297,6 +297,108 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal("s.json", taken.SettingsPath);
         Assert.Null(ClientOptions.Take(["--library"]));
         Assert.Null(ClientOptions.Take(["--settings", "a", "--settings", "b"]));
+    }
+
+    [Fact]
+    public void TheLookIsChosenHereOrInAGameAndAnUnknownOneIsPassedOver()
+    {
+        var launcher = Start();
+        Choose(launcher, Launcher.Own("settings"));
+        Choose(launcher, Launcher.Own("look"));
+        Assert.Equal("greyscale", ClientSettings.Load(Library.SettingsPath).Look);
+        launcher.Change(-1);
+        Assert.Equal(ColorLook.Plain, settings.Look);
+        SharedOption.For(settings)[0].Next();
+        Assert.Equal("greyscale", settings.Look);
+        settings.Look = "gone";
+        settings.Save(Library.SettingsPath);
+        Assert.Equal(ColorLook.Plain, ClientSettings.Load(Library.SettingsPath).Look);
+    }
+
+    /// <summary>The list of a module imported from the player's files, which is all the launcher reads, or null without one.</summary>
+    private string? UseModule(string game, string name)
+    {
+        if (Environment.GetEnvironmentVariable($"OPENSOSARIA_{name}_MODULE") is not { } directory)
+            return null;
+        var module = MakeModule(game);
+        File.Copy(Path.Combine(directory, "module.json"), Path.Combine(module, "module.json"), overwrite: true);
+        return module;
+    }
+
+    private void MakeSave(string game, string folder, string name)
+    {
+        Directory.CreateDirectory(folder);
+        var party = new OpenSosaria.Core.Ultima4Party(new byte[OpenSosaria.Core.Ultima4Party.Length]) { Size = 1 }.ToFile();
+        System.Text.Encoding.ASCII.GetBytes(name).CopyTo(party, NameAt(party));
+        File.WriteAllBytes(Path.Combine(folder, "PARTY.SAV"), party);
+        Assert.Equal([name], SaveSlots.In(game, folder)!.Names);
+
+        static int NameAt(byte[] party)
+        {
+            for (var at = 0; at < party.Length; at++)
+            {
+                var changed = party.ToArray();
+                changed[at] = (byte)'A';
+                if (new OpenSosaria.Core.Ultima4Party(changed).Members[0].Name == "A")
+                    return at;
+            }
+            throw new InvalidOperationException();
+        }
+    }
+
+    [Fact]
+    public void AnAutosaveReplacesNothingUnasked()
+    {
+        if (UseModule("ultima4", "U4") is null)
+            return;
+        var (own, second) = (Library.PlayerFolder("ultima4", 1), Library.PlayerFolder("ultima4", 2));
+        MakeSave("ultima4", own, "Ann");
+        // A slot with a file of any kind is not free.
+        Directory.CreateDirectory(second);
+        File.WriteAllText(Path.Combine(second, "map"), "explored");
+        MakeSave("ultima4", AutosaveFolder.For(own), "Bob");
+        var launcher = Start();
+        Choose(launcher, Launcher.Own("game-ultima4"));
+        Assert.Contains("Ann", launcher.Page.Rows.Single(row => row.Label == Launcher.Own("option-save-folder")).Value);
+        Choose(launcher, Launcher.Own("autosave-continue"));
+        Assert.Contains(launcher.Page.Rows, row => row.Label.Contains("Ann") && !row.TakesFocus);
+        Choose(launcher, Launcher.Own("autosave-to-free", 3));
+        Assert.Equal((LauncherOutcome.Play, "ultima4", "3"), (launcher.Outcome, settings.LastGame, settings.Game("ultima4").Options[GameCatalog.SaveFolder]));
+        Assert.Equal(["Bob"], SaveSlots.In("ultima4", Library.PlayerFolder("ultima4", 3))!.Names);
+        Assert.Equal(["Ann"], SaveSlots.In("ultima4", own)!.Names);
+        settings.Game("ultima4").Options[GameCatalog.SaveFolder] = "1";
+        launcher = Start();
+        Choose(launcher, Launcher.Own("game-ultima4"));
+        Choose(launcher, Launcher.Own("option-save-folder"));
+        Assert.Contains(launcher.Page.Rows, row => row.Label == Launcher.Own("slot", 5, Launcher.Own("slot-empty")));
+        launcher.Back();
+        Choose(launcher, Launcher.Own("autosave-continue"));
+        Choose(launcher, Launcher.Own("autosave-replace", 1));
+        Assert.Equal(["Bob"], SaveSlots.In("ultima4", own)!.Names);
+    }
+
+    [Fact]
+    public void AkalabethKeepsGamesOnlyIfAsked()
+    {
+        if (UseModule("akalabeth", "AK") is not { } module)
+            return;
+        var game = GameCatalog.Find("akalabeth");
+        Assert.Equal(["--preview-title", module], GameCatalog.Arguments(game, Library, settings));
+        settings.Game("akalabeth").Options[GameCatalog.KeepGame] = GameCatalog.On;
+        settings.Resumes = true;
+        var folder = Library.PlayerFolder("akalabeth", 1);
+        Assert.Equal(["--preview-title", module, "--saves", folder], GameCatalog.Arguments(game, Library, settings));
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, SaveSlots.AkalabethFile), "{}");
+        Assert.Equal(["--preview-title", module, "--saves", folder, "--resume"], GameCatalog.Arguments(game, Library, settings));
+        var launcher = Start();
+        Choose(launcher, Launcher.Own("game-akalabeth"));
+        Choose(launcher, Launcher.Own("new-game"));
+        Assert.Equal(LauncherOutcome.Open, launcher.Outcome);
+        Choose(launcher, Launcher.Own("new-game-start"));
+        Assert.Equal((LauncherOutcome.Play, false), (launcher.Outcome, settings.Resumes));
+        Assert.True(Program.TryReadAkalabethOptions(["--saves", folder, "--resume"], out _, out var saves, out var resumes) && saves == folder && resumes);
+        Assert.False(Program.TryReadAkalabethOptions(["--resume"], out _, out _, out _));
     }
 
     [Fact]

@@ -91,6 +91,8 @@ public sealed partial class Ultima5Session
     private bool showsCursor;
     private int turnsLeft;
     private Action? idle;
+    /// <summary>Whether it waits a set time that a key only cuts short, and asks for nothing.</summary>
+    public bool OnlyPauses => turnsLeft > 0 && !showsCursor;
 
     private void TurnCursor()
     {

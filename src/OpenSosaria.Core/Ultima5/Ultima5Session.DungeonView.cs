@@ -124,6 +124,7 @@ public sealed partial class Ultima5Session
         }
         SelectPage(0);
         isInDoorway = false;
+        ObserveCorridor();
     }
 
     /// <summary>The step in a direction, 0 to 3 from the north round to the west (24d6, 24de).</summary>

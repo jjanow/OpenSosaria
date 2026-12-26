@@ -47,6 +47,19 @@ internal sealed class AkalabethPlayer
     internal IReadOnlyList<AkalabethShopOffer> Offers { get; }
     internal IReadOnlyDictionary<string, double> Inventory { get; }
 
+    internal double[] UnlistedInventory => [.. unlistedInventory];
+
+    internal void Restore(AkalabethSave save)
+    {
+        if (save.UnlistedInventory.Length != unlistedInventory.Length || save.Inventory.Count != inventory.Count ||
+            !save.Inventory.Keys.All(inventory.ContainsKey) || save.Name is null)
+            throw new InvalidDataException("The saved game's belongings are not those of this module.");
+        foreach (var (key, amount) in save.Inventory)
+            inventory[key] = amount;
+        save.UnlistedInventory.CopyTo(unlistedInventory, 0);
+        (Name, QuestTask) = (save.Name, save.QuestTask);
+    }
+
     internal void SetRetailInventorySlots(string foodItemKey)
     {
         inventorySlots[0] = foodItemKey;

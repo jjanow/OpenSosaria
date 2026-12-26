@@ -22,13 +22,12 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 - **Keyboard, mouse and gamepad**: each one plays every game on its own.
 - **Pick your art.** Each game can use the art and sound of any port it shipped on that you own (Apple II, DOS, C64,
   Amiga, Atari ST and others), with a sensible default per game.
-- **Your character across the series**, following the transfers the originals allowed, and options to carry later
-  games' features into earlier ones.
+- **Your character across the series**, as far as the originals allowed it: Ultima V takes yours from Ultima IV.
 - **Cross-platform**: Linux, Windows and macOS.
 
 ## Status
 
-**[OpenSosaria v5.1.0](https://github.com/jjanow/OpenSosaria/releases/tag/v5.1.0) plays Akalabeth and Ultima I, II, III, IV and V.**
+**[OpenSosaria v5.2.0](https://github.com/jjanow/OpenSosaria/releases/tag/v5.2.0) plays Akalabeth and Ultima I, II, III, IV and V.**
 
 ### Start here: the launcher
 
@@ -75,6 +74,14 @@ A game's page has its saved games (nine separate folders), the graphics and soun
 screen (F11 at any time), the volume, and the keys and gamepad buttons. To quit from any screen of a game, press F10, hold the gamepad's Back button, or in full
 screen click the mark in the upper right corner. Letters stay with the games' commands. Keyboard, mouse and gamepad
 each work on every page.
+
+Conveniences that the originals do not have, all off until you switch them on:
+
+- **Autosave**: every three minutes of play, where the game itself could save, a copy beside your saved games. The game's page offers to go on from it.
+- **Pace**: twice or four times as fast while you wait for a game. At its prompts time runs as always.
+- **Automap** (F2 or the gamepad's left trigger): what you have already seen, outdoors, in places and in dungeons. [Details](docs/automap.md)
+- **Colours**: greyscale, sepia, warm, cool or a green monitor.
+- **Keep the game when leaving**, for Akalabeth, which saves nothing itself.
 
 Imported games, saved games and settings are kept in your user folder for program data (`~/.local/share/OpenSosaria` on Linux,
 `%LOCALAPPDATA%\OpenSosaria` on Windows, `~/Library/Application Support/OpenSosaria` on macOS). `--library <folder>` uses another one.

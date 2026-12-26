@@ -269,6 +269,7 @@ public sealed partial class Ultima3Startup
             Entry(Slots[index]).CopyTo(Member(index));
         files.Write("PARTY.ULT", party);
         files.Write("ROSTER.ULT", roster);
+        BeginAutomap(new(party));
         party[PlaceOffset] = StartupPlace;
         Screen.Write(21, 16, text["formed"]);
 
@@ -277,6 +278,13 @@ public sealed partial class Ultima3Startup
             Screen.Write(21, column, text[reason]);
             ReleaseMembers();
         }
+    }
+
+    /// <summary>A party of nobody but new characters knows nothing of the land.</summary>
+    private void BeginAutomap(Ultima3Party formed)
+    {
+        if (formed.Members.Take(PartyCount).All(member => member is { Experience: 0, HitPoints: StartAmount, Food: StartAmount, Gold: StartAmount }))
+            Automap?.Begin("", Ultima3Session.AutomapOwners(formed));
     }
 
     private async Task DisperseParty()

@@ -20,7 +20,7 @@ internal sealed record GameArt(string Name, string? Pack, string? Argument);
 
 /// <summary>One game as the launcher knows it.</summary>
 /// <param name="Command">The command that starts it.</param>
-/// <param name="SaveFolders">How many folders for saved games can be chosen. None for a game that saves nothing.</param>
+/// <param name="SaveFolders">How many folders for saved games can be chosen.</param>
 internal sealed record GameEntry(string Id, string Command, int SaveFolders, IReadOnlyList<GameArt> Art, IReadOnlyList<GameOption> Options);
 
 /// <summary>The games, what can be chosen for each, and the command line that starts one with the player's choices.</summary>
@@ -31,7 +31,7 @@ internal static class GameCatalog
     internal const string On = "on", Off = "off", Automatic = "automatic";
     internal const string Art = "art", SaveFolder = "save-folder";
     internal const string MusicOff = "music-off", ManualStrength = "manual-strength", DifficultyScaling = "difficulty-scaling",
-        KillOnlyHitPoints = "kill-only-hit-points", RepeatableZero = "repeatable-zero";
+        KillOnlyHitPoints = "kill-only-hit-points", RepeatableZero = "repeatable-zero", KeepGame = "keep-game", Automap = "automap";
     internal const string CharacterRom = "character-rom", AdapterFont = "adapter-font", Pc98Font = "pc98-font", FmTownsFont = "fmtowns-font";
     private const int Folders = 9;
     private static readonly string[] Switch = [Off, On];
@@ -39,23 +39,27 @@ internal static class GameCatalog
 
     internal static IReadOnlyList<GameEntry> All { get; } =
     [
-        new(Akalabeth, "--preview-title", 0, [],
-            [new(DifficultyScaling, Switch), new(KillOnlyHitPoints, Switch), new(RepeatableZero, Switch), new(CharacterRom, [])]),
-        new(Ultima1, "--preview-ultima1", Folders, [Usual, Dos], [new(AdapterFont, [])]),
+        new(Akalabeth, "--preview-title", Folders, [],
+            [new(KeepGame, Switch), new(DifficultyScaling, Switch), new(KillOnlyHitPoints, Switch), new(RepeatableZero, Switch), new(Automap, Switch), new(CharacterRom, [])]),
+        new(Ultima1, "--preview-ultima1", Folders, [Usual, Dos], [new(Automap, Switch), new(AdapterFont, [])]),
         new(Ultima2, "--preview-ultima2", Folders, [Usual, Dos, new("pc98", Ultima2Pc98Presentation.PackId, "--pc98-presentation")],
-            [new(ManualStrength, Switch), new(AdapterFont, []), new(Pc98Font, [], Ultima2Pc98Presentation.PackId)]),
+            [new(ManualStrength, Switch), new(Automap, Switch), new(AdapterFont, []), new(Pc98Font, [], Ultima2Pc98Presentation.PackId)]),
         new(Ultima3, "--preview-ultima3", Folders, [Usual, Dos, new("amiga", Ultima3AmigaPresentation.PackId, "--amiga-presentation")],
-            [new(MusicOff, Switch, Ultima3AmigaPresentation.PackId)]),
+            [new(MusicOff, Switch, Ultima3AmigaPresentation.PackId), new(Automap, Switch)]),
         new(Ultima4, "--preview-ultima4", Folders,
             [Usual, Dos, new("cga", "dos-cga", "--cga-presentation"), new("tandy", null, "--tandy-presentation"),
                 new("amiga", Ultima4AmigaPresentation.PackId, "--amiga-presentation")],
-            [new(MusicOff, Switch, Ultima4AmigaPresentation.PackId)]),
+            [new(MusicOff, Switch, Ultima4AmigaPresentation.PackId), new(Automap, Switch)]),
         new(Ultima5, "--preview-ultima5", Folders, [Usual, Dos, new("cga", "dos-cga", "--cga-presentation"), new("tandy", null, "--tandy-presentation"),
                 new("fmtowns", Ultima5TownsPresentation.PackId, "--fmtowns-presentation")],
-            [new(MusicOff, Switch, Ultima5TownsPresentation.PackId), new(FmTownsFont, [], Ultima5TownsPresentation.PackId)])
+            [new(MusicOff, Switch, Ultima5TownsPresentation.PackId), new(Automap, Switch), new(FmTownsFont, [], Ultima5TownsPresentation.PackId)])
     ];
 
     internal static GameEntry Find(string id) => All.First(game => game.Id == id);
+
+    /// <summary>Whether folders for saved games can be chosen. Akalabeth's original saves nothing, so there only if the player wants it.</summary>
+    internal static bool KeepsGames(GameEntry game, ClientSettings settings) =>
+        game.SaveFolders > 0 && (game.Id != Akalabeth || settings.Autosave || settings.IsOn(Akalabeth, KeepGame));
 
     /// <summary>The art that a module with these packs can show. One kind alone is no choice.</summary>
     internal static IReadOnlyList<GameArt> ArtFor(GameEntry game, IReadOnlySet<string> packs)
@@ -80,11 +84,18 @@ internal static class GameCatalog
         var chosen = settings.Game(game.Id);
         var module = library.ModuleOf(game.Id) ?? throw new InvalidDataException($"No module for '{game.Id}'.");
         List<string> arguments = [game.Command, module];
-        if (game.SaveFolders > 0)
+        if (KeepsGames(game, settings) && game.Id != Akalabeth)
         {
             var player = library.PlayerFolder(game.Id, settings);
             Directory.CreateDirectory(player);
             arguments.Add(player);
+        }
+        if (game.Id == Akalabeth && KeepsGames(game, settings))
+        {
+            var folder = library.PlayerFolder(game.Id, settings);
+            arguments.AddRange(["--saves", folder]);
+            if (settings.Resumes && SaveSlots.In(game.Id, folder) is not null)
+                arguments.Add("--resume");
         }
         if (game.Id == Ultima5)
             arguments.AddRange(["--ultima4", library.PlayerFolder(Ultima4, settings)]);

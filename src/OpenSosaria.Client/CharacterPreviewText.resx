@@ -15,6 +15,8 @@
   <data name="PlaybookDifficultyDetail" xml:space="preserve"><value>Starting HP scales from difficulty 1.</value></data>
   <data name="KillOnlyExitHp" xml:space="preserve"><value>Dungeon-exit HP for kills only</value></data>
   <data name="KillOnlyExitHpDetail" xml:space="preserve"><value>Only killing blows add to the exit HP award.</value></data>
+  <data name="Automap" xml:space="preserve"><value>Automap</value></data>
+  <data name="AutomapDetail" xml:space="preserve"><value>A map of what you have seen, on F2 or the pad's LT.</value></data>
   <data name="RepeatableZero" xml:space="preserve"><value>Repeatable lucky number zero</value></data>
   <data name="RepeatableZeroDetail" xml:space="preserve"><value>Zero gives a repeatable first roll and overworld.</value></data>
   <data name="Back" xml:space="preserve"><value>Back</value></data>

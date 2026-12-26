@@ -108,7 +108,10 @@ internal static class Program
                 var module = Ultima4DosModule.Load(ultima4Module);
                 var amiga = Ultima4Graphics.LoadAmiga(ultima4Graphics, ultima4Module);
                 using var game = new Ultima4Game(module, ultima4Player, Ultima4Graphics.Display(ultima4Graphics, module, amiga?.Art),
-                    amiga?.Audio);
+                    amiga?.Audio)
+                {
+                    MapDisplay = () => Ultima4Graphics.Display(ultima4Graphics, module, amiga?.Art)
+                };
                 game.Run();
                 return 0;
             }
@@ -127,7 +130,10 @@ internal static class Program
             {
                 var module = Ultima5DosModule.Load(ultima5Module);
                 using var game = new Ultima5Game(module, ultima5Player, Ultima5Graphics.Display(ultima5Presentation, module, ultima5Module, townsFont), ultima4Folder,
-                    Ultima5Graphics.UsesTowns(ultima5Presentation, ultima5Module) ? Ultima5TownsSound.Load(ultima5Module) : null);
+                    Ultima5Graphics.UsesTowns(ultima5Presentation, ultima5Module) ? Ultima5TownsSound.Load(ultima5Module) : null)
+                {
+                    MapDisplay = () => Ultima5Graphics.Display(ultima5Presentation, module, ultima5Module)
+                };
                 game.Run();
                 return 0;
             }
@@ -138,17 +144,18 @@ internal static class Program
             }
         }
 
-        if (args is ["--preview-title", _, ..] &&
-            (args.Length == 2 || args is [_, _, "--character-rom", var romPath] && !string.IsNullOrWhiteSpace(romPath)) &&
-            !string.IsNullOrWhiteSpace(args[1]))
+        if (args is ["--preview-title", _, ..] && !string.IsNullOrWhiteSpace(args[1]) &&
+            TryReadAkalabethOptions(args.AsSpan(2), out var romPath, out var gameFolder, out var resumes))
         {
             var module = args[1];
             StartupPreview preview;
             try
             {
-                var characterRom = args.Length == 4 ? Apple2TextRom.Load(args[3]) : null;
+                var characterRom = romPath is null ? null : Apple2TextRom.Load(romPath);
                 preview = new(AkalabethStartup.Load(module), Apple2TitlePack.Load(module), characterRom,
                     GameCatalog.AkalabethOptions(ClientSettings.Current));
+                if (resumes)
+                    preview.Resume(AkalabethGameFile.Read(gameFolder!));
             }
             catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -156,7 +163,7 @@ internal static class Program
                 return 1;
             }
 
-            using var game = new SosariaGame(preview);
+            using var game = new SosariaGame(preview, gameFolder);
             game.Run();
             return 0;
         }
@@ -175,7 +182,7 @@ internal static class Program
                 if (iigs is not null)
                     art = art with { Iigs = iigs.ReadArt() };
                 Directory.CreateDirectory(rosterPath);
-                using var game = new Ultima1Game(startup, art, audio is null ? null : audio.GetSample)
+                using var game = new Ultima1Game(startup, art, audio is null ? null : audio.GetSample, rosterPath)
                 {
                     IigsMusic = iigs is null ? null : iigs.ReadMusic,
                     AdapterFont = adapterFont
@@ -227,7 +234,7 @@ internal static class Program
     private static int Usage()
     {
         Console.Error.WriteLine(
-            "Usage: OpenSosaria.Client [--library <directory>] | OpenSosaria.Client [--settings <file>] [--check-module <directory> | --preview-title <directory> [--character-rom <file>] | " +
+            "Usage: OpenSosaria.Client [--library <directory>] | OpenSosaria.Client [--settings <file>] [--check-module <directory> | --preview-title <directory> [--character-rom <file>] [--saves <directory> [--resume]] | " +
             "--preview-ultima1 <module-directory> <roster-directory> [--dos-presentation] [--clock HH:MM:SS.hh] " +
             "[--adapter-font <file>] | --preview-ultima2 <module-directory> <player-directory> [--adapter-font <file>] " +
             "[--dos-presentation | --pc98-presentation] [--pc98-font <file>] | " +
@@ -237,6 +244,28 @@ internal static class Program
             "--preview-ultima5 <module-directory> <player-directory> [--ultima4 <player-directory>] " +
             "[--dos-presentation | --cga-presentation | --tandy-presentation | --fmtowns-presentation] [--fmtowns-font <file>]]");
         return 2;
+    }
+
+    /// <param name="folder">Where the game is kept and its autosave stands beside, which only OpenSosaria has.</param>
+    internal static bool TryReadAkalabethOptions(ReadOnlySpan<string> options, out string? characterRom, out string? folder, out bool resumes)
+    {
+        (characterRom, folder, resumes) = (null, null, false);
+        for (; !options.IsEmpty; options = options[1..])
+            if (options is ["--character-rom", var rom, ..] && characterRom is null && !string.IsNullOrWhiteSpace(rom))
+            {
+                characterRom = rom;
+                options = options[1..];
+            }
+            else if (options is ["--saves", var saves, ..] && folder is null && !string.IsNullOrWhiteSpace(saves))
+            {
+                folder = saves;
+                options = options[1..];
+            }
+            else if (options[0] == "--resume" && !resumes)
+                resumes = true;
+            else
+                return false;
+        return !resumes || folder is not null;
     }
 
     internal static bool TryReadUltima3Options(ReadOnlySpan<string> options, out Ultima3PresentationChoice presentation)

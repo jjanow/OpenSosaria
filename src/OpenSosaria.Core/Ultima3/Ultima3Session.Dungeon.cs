@@ -45,6 +45,7 @@ public sealed partial class Ultima3Session
         Level = 0;
         ShowDungeonHeader();
         Report(new Ultima3ClearViewEvent());
+        ObserveDungeon();
         while (true)
         {
             await HaltWhenAllAreOut();
@@ -154,6 +155,7 @@ public sealed partial class Ultima3Session
     private void ShowDungeonView()
     {
         DungeonView = torchTurns == 0 ? null : dungeonArt!.View(Dungeon, Level, X, Y, Facing);
+        ObserveDungeon();
         Report(new Ultima3DungeonViewEvent(DungeonView));
     }
 
@@ -226,6 +228,7 @@ public sealed partial class Ultima3Session
     /// <summary>Every member may drink, as often as they like. The fountain's column tells what it does.</summary>
     private async Task VisitFountain()
     {
+        ObserveFountain();
         ShowPicture("FOUNTAIN.IMG");
         ForgetKeys();
         while (true)

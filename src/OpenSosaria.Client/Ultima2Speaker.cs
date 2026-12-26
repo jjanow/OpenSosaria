@@ -11,7 +11,7 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
 {
     private const int CpuClocksPerPitClock = 4;
     private const int PulseClocksPerStep = 18;
-    private readonly Dictionary<Ultima2SpeakerCue, SoundEffect> effects = [];
+    private readonly Dictionary<(Ultima2SpeakerCue Cue, int Pace), SoundEffect> effects = [];
     private SoundEffectInstance? current;
     private SoundEffect? sequenceEffect;
     private DynamicSoundEffectInstance? spacePlayback;
@@ -31,17 +31,18 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         }
     }
 
-    internal void Play(Ultima2SpeakerCue cue)
+    /// <param name="pace">How many times as fast the game goes on meanwhile. A sound that others wait for is as much shorter.</param>
+    internal void Play(Ultima2SpeakerCue cue, int pace = 1)
     {
         if (unavailable || Muted)
             return;
         try
         {
             Stop();
-            if (!effects.TryGetValue(cue, out var effect))
+            if (!effects.TryGetValue((cue, pace), out var effect))
             {
-                effect = new SoundEffect(PcSpeaker.Synthesize(Periods(cue)), PcSpeaker.SampleRate, AudioChannels.Mono);
-                effects.Add(cue, effect);
+                effect = new SoundEffect(Samples(Periods(cue), pace), PcSpeaker.SampleRate, AudioChannels.Mono);
+                effects.Add((cue, pace), effect);
             }
             current = effect.CreateInstance();
             current.Play();
@@ -51,6 +52,8 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
             unavailable = true;
         }
     }
+
+    private static byte[] Samples(int[] periods, int pace) => new SoundShortener().Shorten(PcSpeaker.Synthesize(periods), pace, follows: false);
 
     internal void Stop()
     {
@@ -69,14 +72,14 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         TimeSpan.FromSeconds(periods.Sum(period => (long)period) / (double)Ultima1DosAudio.ClockRate);
 
     /// <summary>Plays the effects and pauses of a turn as one signal.</summary>
-    internal void PlayEffects(IReadOnlyList<Ultima2DosTurnStep> steps)
+    internal void PlayEffects(IReadOnlyList<Ultima2DosTurnStep> steps, int pace = 1)
     {
         if (unavailable || Muted || steps.All(step => step.Cue is null))
             return;
         try
         {
             Stop();
-            sequenceEffect = new SoundEffect(PcSpeaker.Synthesize(Sequence(steps)), PcSpeaker.SampleRate, AudioChannels.Mono);
+            sequenceEffect = new SoundEffect(Samples(Sequence(steps), pace), PcSpeaker.SampleRate, AudioChannels.Mono);
             current = sequenceEffect.CreateInstance();
             current.Play();
         }
@@ -116,7 +119,7 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
     private static TimeSpan SpaceInterval(int delay, bool sweep, bool trails) =>
         TimeSpan.FromMilliseconds(sweep ? trails ? 12.64 : 16.01 : 15 + 0.0625 * delay);
 
-    internal void PlayWarp(IReadOnlyList<Ultima2WarpFrame> frames)
+    internal void PlayWarp(IReadOnlyList<Ultima2WarpFrame> frames, int pace = 1)
     {
         Stop();
         if (unavailable || Muted)
@@ -124,7 +127,7 @@ internal sealed class Ultima2Speaker(bool enabled = true) : IDisposable
         var periods = new List<int> { 0 };
         foreach (var frame in frames)
             AppendSpacePeriods(periods, frame.SpeakerDivisors, frame.DelayCount, frame.Sweep, frame.Trails);
-        SubmitSpace(PcSpeaker.Synthesize(periods.ToArray()), warp: true);
+        SubmitSpace(Samples([.. periods], pace), warp: true);
     }
 
     internal void PlaySpaceFrame(IReadOnlyList<int> divisors)

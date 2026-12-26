@@ -373,6 +373,7 @@ public sealed partial class Ultima4Session
         files.Write(ObjectsFile, Objects.ToFile());
         if (inDungeon)
             files.Write(SavedDungeonFile, Cells.AsSpan(0, 512));
+        SaveAutomap();
         Play(Ultima4Music.Resume);
     }
 

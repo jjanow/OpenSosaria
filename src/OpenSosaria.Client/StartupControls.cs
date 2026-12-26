@@ -6,7 +6,7 @@ namespace OpenSosaria.Client;
 internal enum StartupAction
 {
     Confirm, Erase, Previous, Next, Left, Right, South, EnterLocation, Pass, Statistics, Pause, Attack,
-    ShopHistoryOlder, ShopHistoryNewer, Options, Exit
+    ShopHistoryOlder, ShopHistoryNewer, Options, Exit, Map
 }
 
 internal sealed class StartupControls
@@ -58,7 +58,7 @@ internal sealed class StartupControls
     [
         StartupAction.Previous, StartupAction.Next, StartupAction.Left, StartupAction.Right, StartupAction.Confirm,
         StartupAction.Erase, StartupAction.Exit, StartupAction.Pass, StartupAction.ShopHistoryOlder,
-        StartupAction.ShopHistoryNewer, StartupAction.Options
+        StartupAction.ShopHistoryNewer, StartupAction.Options, StartupAction.Map
     ];
 
     /// <summary>The actions whose button the player can choose.</summary>
@@ -66,13 +66,34 @@ internal sealed class StartupControls
     [
         StartupAction.Previous, StartupAction.Next, StartupAction.Left, StartupAction.Right, StartupAction.Confirm,
         StartupAction.Erase, StartupAction.Exit, StartupAction.Pause, StartupAction.Statistics, StartupAction.ShopHistoryOlder,
-        StartupAction.Attack, StartupAction.Options
+        StartupAction.Attack, StartupAction.Options, StartupAction.Map
     ];
 
     /// <summary>The key the player presses for a key the games know, where they differ.</summary>
     private readonly Dictionary<Keys, Keys> chosenKeys = [];
     /// <summary>The key the games are told of for one that is pressed. Null for a key that has lost its work.</summary>
     private readonly Dictionary<Keys, Keys?> knownKeys = [];
+    private readonly ClientSettings settings;
+    private bool hasMap;
+    /// <summary>
+    /// Whether the map has its key and button. They never reach a game. Without a map they are as free as they always were, and
+    /// what the player chose for the map is passed over.
+    /// </summary>
+    internal bool HasMap
+    {
+        get => hasMap;
+        set
+        {
+            if (hasMap == value)
+                return;
+            hasMap = value;
+            Reset(settings);
+        }
+    }
+    private const Keys UsualMapKey = Keys.F2;
+    private const Buttons UsualMapButton = Buttons.LeftTrigger;
+    private IEnumerable<StartupAction> ChosenByKey => KeyActions.Where(action => hasMap || action != StartupAction.Map);
+
     private KeyboardState keyboard;
     private GamePadState pad;
     private MouseState mouse;
@@ -80,7 +101,11 @@ internal sealed class StartupControls
     internal StartupControls() : this(new()) { }
 
     /// <summary>The usual keys and buttons, changed as the player's settings say. What cannot be used in them is passed over.</summary>
-    internal StartupControls(ClientSettings settings) => Reset(settings);
+    internal StartupControls(ClientSettings settings)
+    {
+        this.settings = settings;
+        Reset(settings);
+    }
 
     /// <summary>Goes back to the usual keys and buttons, changed as the settings say.</summary>
     internal void Reset(ClientSettings settings)
@@ -90,7 +115,9 @@ internal sealed class StartupControls
         PadBindings.Clear();
         foreach (var (button, action) in UsualPad)
             PadBindings.Add(button, action);
-        foreach (var action in KeyActions)
+        if (hasMap)
+            PadBindings.Add(UsualMapButton, StartupAction.Map);
+        foreach (var action in ChosenByKey)
             if (settings.Keyboard.TryGetValue(action.ToString(), out var name) && Enum.TryParse<Keys>(name, out var key))
                 ChooseKey(action, key);
         foreach (var (name, buttonName) in settings.Gamepad)
@@ -102,10 +129,10 @@ internal sealed class StartupControls
     internal void Keep(ClientSettings settings)
     {
         settings.Keyboard.Clear();
-        foreach (var action in KeyActions.Where(action => KeyFor(action) != UsualKey(action)))
+        foreach (var action in ChosenByKey.Where(action => KeyFor(action) != UsualKey(action)))
             settings.Keyboard.Add(action.ToString(), KeyFor(action).ToString());
         settings.Gamepad.Clear();
-        foreach (var (button, action) in PadBindings.Where(binding => !UsualPad.Contains(binding)))
+        foreach (var (button, action) in PadBindings.Where(binding => !UsualPad.Contains(binding) && binding is not { Key: UsualMapButton, Value: StartupAction.Map }))
             settings.Gamepad.Add(action.ToString(), button.ToString());
     }
 
@@ -130,10 +157,10 @@ internal sealed class StartupControls
     /// <summary>Gives an action a key. An action that had it gets the one that is free now.</summary>
     internal bool ChooseKey(StartupAction action, Keys key)
     {
-        if (!CanChoose(key) || !KeyActions.Contains(action))
+        if (!CanChoose(key) || !ChosenByKey.Contains(action))
             return false;
         var mine = KeyFor(action);
-        foreach (var other in KeyActions)
+        foreach (var other in ChosenByKey)
             if (other != action && KeyFor(other) == key)
                 chosenKeys[UsualKey(other)] = mine;
         chosenKeys[UsualKey(action)] = key;
@@ -172,7 +199,7 @@ internal sealed class StartupControls
 
     internal Buttons ButtonFor(StartupAction action) => PadBindings.First(binding => binding.Value == action).Key;
     internal Keys KeyFor(StartupAction action) => chosenKeys.GetValueOrDefault(UsualKey(action), UsualKey(action));
-    private Keys UsualKey(StartupAction action) => KeyboardBindings.First(binding => binding.Value == action).Key;
+    private Keys UsualKey(StartupAction action) => action == StartupAction.Map ? UsualMapKey : KeyboardBindings.First(binding => binding.Value == action).Key;
 
     /// <summary>The key the games are told of for a pressed one, or null for none.</summary>
     internal Keys? Known(Keys pressed) => knownKeys.TryGetValue(pressed, out var known) ? known : pressed;
@@ -203,6 +230,8 @@ internal sealed class StartupControls
 
     internal static string Label(Buttons button) => button switch
     {
+        Buttons.LeftTrigger => "LT",
+        Buttons.RightTrigger => "RT",
         Buttons.LeftShoulder => "LB",
         Buttons.RightShoulder => "RB",
         Buttons.DPadUp => "D-pad up",
@@ -223,13 +252,14 @@ internal sealed class StartupControls
         {
             foreach (var key in currentKeys.GetPressedKeys())
             {
-                if (key is not (ScaledGame.FullScreenKey or ScaledGame.LeaveKey) && keyboard.IsKeyUp(key) && Known(key) is { } known && !onKey(known) &&
+                if (key is not (ScaledGame.FullScreenKey or ScaledGame.LeaveKey) && keyboard.IsKeyUp(key) && Known(key) is { } known &&
+                    !(hasMap && known == UsualMapKey) && !onKey(known) &&
                     KeyboardBindings.TryGetValue(known, out var action))
                     onAction(action, false);
             }
             foreach (var (button, action) in PadBindings.ToArray())
             {
-                if (currentPad.IsButtonDown(button) && pad.IsButtonUp(button))
+                if (action != StartupAction.Map && currentPad.IsButtonDown(button) && pad.IsButtonUp(button))
                     onAction(action, true);
             }
             if (currentMouse.LeftButton == ButtonState.Pressed && mouse.LeftButton == ButtonState.Released &&

@@ -8,7 +8,7 @@ internal readonly record struct Ultima1Choice(char Key, string Label);
 internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Action<Ultima1SoundCue> playCue)
 {
     private const int PollInterval = 3;
-    private static readonly TimeSpan DosTick = TimeSpan.FromTicks(549_254);
+    internal static readonly TimeSpan DosTick = TimeSpan.FromTicks(549_254);
     private const int AimPollLimit = 1500;
     private static readonly Ultima1Choice[] Commands =
     [
@@ -125,6 +125,17 @@ internal sealed partial class Ultima1SurfaceClient(Ultima1Session session, Actio
             };
         return IsCommand ? Commands : [];
     }
+
+    /// <summary>
+    /// The program looks for a key now, as it does all the time in flight. It does not after a death, in the chamber's scenes, during the countdown, or while the
+    /// jump to light speed and the pages of the flight are drawn.
+    /// </summary>
+    internal bool KeepsTime => IsHandoff || session.IsAlive && (session.Space is { } space ? !DrawsFlight(space) : session.Mondain?.SceneRuns != true);
+
+    /// <summary>Whether the command to save and quit would save now: at the outdoor prompt.</summary>
+    internal bool CanSaveCopy => IsCommand && session is { HasQuit: false, AreaEntry: null, Space: null, Mondain: null, OverlayTransfer: null };
+
+    private bool DrawsFlight(Ultima1SpaceFlight space) => space.Stage == Ultima1SpaceStage.LiftOff || flightMarks.Count > 0 || VitessePageDrawing;
 
     internal bool Advance(int ticks) => Advance(ticks, DosTick * ticks);
 

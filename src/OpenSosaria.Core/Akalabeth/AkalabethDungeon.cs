@@ -139,6 +139,26 @@ public sealed class AkalabethDungeon
     public int PendingHitPoints { get; private set; }
     public AkalabethChestReward? LastChestReward { get; private set; }
 
+    internal AkalabethDungeonSave ToSave() => new()
+    {
+        Depth = Depth, X = Position.X, Y = Position.Y, FacingX = Facing.X, FacingY = Facing.Y, PendingHitPoints = PendingHitPoints,
+        Tiles = [.. tiles],
+        Monsters = [.. monsters.Select(monster => new AkalabethMonsterSave(monster.Type, monster.Position.X, monster.Position.Y, monster.HitPoints, monster.Active))]
+    };
+
+    internal void Restore(AkalabethDungeonSave save)
+    {
+        // The rules look one cell ahead without asking, so the player stands inside the outer wall.
+        if (save.Depth < 0 || save.X is < 1 or >= Size - 1 || save.Y is < 1 or >= Size - 1 || Math.Abs(save.FacingX) + Math.Abs(save.FacingY) != 1 ||
+            save.Tiles.Length != tiles.Length || save.Monsters.Length != monsters.Length ||
+            save.Monsters.Any(monster => monster.X is < 0 or >= Size || monster.Y is < 0 or >= Size))
+            throw new InvalidDataException("The saved dungeon is damaged.");
+        (Depth, Position, Facing, PendingHitPoints) = (save.Depth, (save.X, save.Y), (save.FacingX, save.FacingY), save.PendingHitPoints);
+        save.Tiles.CopyTo(tiles, 0);
+        for (var i = 0; i < monsters.Length; i++)
+            monsters[i] = new(save.Monsters[i].Type, (save.Monsters[i].X, save.Monsters[i].Y), save.Monsters[i].HitPoints, save.Monsters[i].Active);
+    }
+
     internal void Enter((int X, int Y) entrance)
     {
         Depth = 1;

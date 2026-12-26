@@ -22,6 +22,8 @@ public sealed partial class Ultima4TitleSession
     internal Ultima4TitleSession(IUltima4Files files, Ultima4Text text, Ultima4TitleRules rules, Ultima4Random random) =>
         (this.files, this.text, this.rules, this.random) = (files, text, rules, random);
 
+    /// <summary>The map of what was seen, or null when the player does without.</summary>
+    public Automap? Automap { get; set; }
     public Ultima4TitleWait Waiting { get; private set; }
     public Ultima4TitleOutcome Outcome { get; private set; }
     public Ultima4TitleInput Expects { get; private set; }

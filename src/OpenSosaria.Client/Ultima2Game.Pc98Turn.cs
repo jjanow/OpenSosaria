@@ -96,7 +96,7 @@ internal sealed partial class Ultima2Game
             pc98Turn.Add(new(end, step, view is null ? null : step.AtTarget ? before ?? view : view,
                 step.AtTarget ? direction : default));
         }
-        pc98Audio?.Play(steps);
+        pc98Audio?.Play(steps, Pace);
         AdvancePc98Turn(TimeSpan.Zero);
     }
 

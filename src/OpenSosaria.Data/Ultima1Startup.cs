@@ -67,6 +67,8 @@ public sealed class Ultima1Startup
     public IReadOnlyList<string?> RosterNames { get; }
     public Ultima1CharacterCreation? Creation { get; private set; }
     public Ultima1OverworldStart? Overworld { get; private set; }
+    /// <summary>The folder with the characters.</summary>
+    public string RosterDirectory => rosterDirectory;
     public Ultima1Session? Session { get; private set; }
     public Exception? FileError { get; private set; }
     public bool AllocationCue { get; private set; }

@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using OpenSosaria.Core;
 using OpenSosaria.Data;
 
 namespace OpenSosaria.Client;
@@ -23,9 +24,34 @@ internal sealed partial class Ultima4Game : PromptedGame
         this.display = display;
         amigaSound = amigaAudio is null ? null :
             new(amigaAudio) { MusicOff = ClientSettings.Current.IsOn(GameCatalog.Ultima4, GameCatalog.MusicOff) };
-        host = new(module, new Ultima4PlayerFiles(module, playerDirectory), display, periods => speaker.Play(periods, speed),
+        host = new(module, new Ultima4PlayerFiles(module, playerDirectory), display, periods => speaker.Play(periods, speed, Pace),
             () => Ultima3Game.Seed(DateTime.Now), () => (byte)System.Random.Shared.Next(256), amigaSound);
+        Autosaver = new(playerDirectory, () => host is { KeepsTime: true, Session.CanSaveCopy: true }, () =>
+        {
+            var copy = new CapturedFiles();
+            host.Session!.SaveCopy(copy);
+            return WithMap(copy.Written, host.Session.CopyAutomap());
+        });
         Window.Title = "OpenSosaria | Ultima IV";
+        OfferAutomap(GameCatalog.Ultima4, playerDirectory);
+        UseAutomap();
+    }
+
+    /// <summary>Makes another display of the same graphics, from which the map takes its tiles.</summary>
+    internal Func<IUltima4Display>? MapDisplay { get; init; }
+    private protected override void UseAutomap() => host.Automap = Automap;
+
+    private protected override AutomapArt CreateMapArt()
+    {
+        const int tiles = 128;
+        var drawn = MapDisplay!();
+        return new AutomapViewArt(Ultima4Screen.TileSize, tiles, numbers =>
+        {
+            drawn.Show(new Ultima4ViewEvent([.. numbers.Select(number => (byte)number)]));
+            var pixels = new uint[Ultima4Screen.Width * Ultima4Screen.Height];
+            Ultima3Canvas.Paint(drawn.Pixels, drawn.Palette, pixels);
+            return (pixels, Ultima4Screen.Width, Ultima4Screen.ViewLeft, drawn.ViewTop);
+        });
     }
 
     protected override void LoadContent()
@@ -40,9 +66,14 @@ internal sealed partial class Ultima4Game : PromptedGame
         const double longestStep = 0.25;
         var seconds = gameTime.ElapsedGameTime.TotalSeconds;
         if (PollControls(seconds))
-            host.Advance(Math.Min(seconds, longestStep));
+        {
+            Pass(() => host.Advance(Math.Min(seconds, longestStep)));
+            Autosaver?.Pass(seconds);
+        }
         amigaSound?.Update();
     }
+
+    private protected override bool KeepsTime => host.KeepsTime;
 
     protected override void Draw(GameTime gameTime)
     {

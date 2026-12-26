@@ -13,6 +13,7 @@ internal sealed class Ultima5Game : PromptedGame
     private readonly Ultima5TownsSound? townsSound;
     private readonly IUltima5Display display;
     private readonly Ultima5Host host;
+    private readonly List<Ultima5Sound> passage = [];
     private SpriteBatch? sprites;
     private Ultima3Canvas? canvas;
 
@@ -24,8 +25,34 @@ internal sealed class Ultima5Game : PromptedGame
         this.townsSound = townsSound;
         this.display = display;
         var files = new Ultima5PlayerFiles(module, playerDirectory, ultima4Directory);
-        host = townsSound is null ? new(module, files, display, speaker.Play) : new(module, files, display, _ => { }, townsSound.Hear);
+        host = townsSound is null ? new(module, files, display, passage.AddRange) : new(module, files, display, _ => { }, townsSound.Hear);
+        Autosaver = new(playerDirectory, () => host is { KeepsTime: true, Session.CanSaveCopy: true }, () =>
+        {
+            var copy = new CapturedFiles();
+            host.Session.SaveCopy(copy);
+            return WithMap(copy.Written, host.Session.CopyAutomap());
+        });
         Window.Title = "OpenSosaria | Ultima V";
+        OfferAutomap(GameCatalog.Ultima5, playerDirectory);
+        UseAutomap();
+    }
+
+    /// <summary>Makes another display of the same graphics, from which the map takes its tiles.</summary>
+    internal Func<IUltima5Display>? MapDisplay { get; init; }
+    private protected override void UseAutomap() => host.Automap = Automap;
+
+    private protected override AutomapArt CreateMapArt()
+    {
+        const int tiles = 256;
+        var drawn = MapDisplay!();
+        var scale = drawn.Width / Ultima5Screen.Width;
+        return new AutomapViewArt(Ultima5Screen.TileSize * scale, tiles, numbers =>
+        {
+            drawn.Show(new Ultima5ViewEvent([.. numbers.Select(number => (ushort)number)]));
+            var pixels = new uint[drawn.Width * drawn.Height];
+            drawn.Paint(pixels);
+            return (pixels, drawn.Width, Ultima5Screen.ViewLeft * scale, Ultima5Screen.ViewTop * scale + drawn.RowsAbove);
+        });
     }
 
     protected override void LoadContent()
@@ -40,9 +67,18 @@ internal sealed class Ultima5Game : PromptedGame
         const double longestStep = 0.25;
         var seconds = gameTime.ElapsedGameTime.TotalSeconds;
         if (PollControls(seconds))
-            host.Advance(Math.Min(seconds, longestStep));
+        {
+            var passed = Pass(() => host.Advance(Math.Min(seconds, longestStep)));
+            // What the speaker does in a frame is played together, as much shorter as the game was faster.
+            if (passage.Count > 0)
+                speaker.Play(passage, passed == 1 && host.KeepsTime ? 1 : Pace);
+            passage.Clear();
+            Autosaver?.Pass(seconds);
+        }
         townsSound?.Update();
     }
+
+    private protected override bool KeepsTime => host.KeepsTime;
 
     protected override void Draw(GameTime gameTime)
     {

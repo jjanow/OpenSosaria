@@ -53,12 +53,11 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// Between the words of the slumber and the shout the DOS edition sweeps for more than eleven seconds, and again for each member who is brought back. This
-    /// edition is silent there and goes on at once, as monitor points in the original showed, so Lord British's song begins that much sooner. A spell's flash
-    /// keeps its time, and so does all when the pack has no sounds and the speaker plays.
+    /// The FM Towns program does not wait for the speaker and its pauses are empty, as monitor points in the original showed. With the pack's sounds the game
+    /// goes on at once. When the pack has none the speaker plays and all keeps its time.
     /// </summary>
     [Fact]
-    public void Sweeps_that_are_silent_take_no_time()
+    public void What_the_speaker_does_takes_no_time_with_sounds_of_the_pack()
     {
         const double longest = 1;
         if (Start() is not var (_, files, display))
@@ -70,7 +69,11 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
         files.Written["SAVED.GAM"] = Ultima5PaceTests.Party(module, 0, 12);
         files.Written["SAVED.OOL"] = new byte[0x200];
         Assert.True(GoesOn(new(module, files, display, _ => { }, _ => { }), "sweep", 1, 3000, 50000, 1, 4400));
-        Assert.False(GoesOn(new(module, files, display, _ => { }, _ => { }), "spell", 8));
+        Assert.True(GoesOn(new(module, files, display, _ => { }, _ => { }), "spell", 8));
+        Assert.True(GoesOn(new(module, files, display, _ => { }, _ => { }), "noise", 20000, 60000, 1));
+        Assert.True(GoesOn(new(module, files, display, _ => { }, _ => { }), "tone", 3000, 165));
+        Assert.False(GoesOn(new(module, files, display, _ => { }), "spell", 8));
+        Assert.False(GoesOn(new(module, files, display, _ => { }), "tone", 3000, 165));
         Assert.False(GoesOn(new(module, files, display, _ => { }), "sweep", 1, 3000, 50000, 1, 4400));
         Assert.False(GoesOn(new(module, files, new Ultima5Display(module, Ultima5PresentationChoice.Dos), _ => { }), "sweep", 1, 3000, 50000, 1, 4400));
 
@@ -86,6 +89,108 @@ public sealed class Ultima5TownsReplayTests(ITestOutputHelper output)
             Assert.Null(host.Failure);
             return host.Session.CursorStep != shown;
         }
+    }
+
+    /// <summary>A spell turns the view over for 76 ms in the original, about five pictures of the screen. It must not go unseen.</summary>
+    [Fact]
+    public void A_spells_flash_is_seen()
+    {
+        const int viewCorner = 90 * Ultima5TownsScreen.Width + 20;
+        if (Start() is not var (_, files, display))
+            return;
+        var module = Ultima5DosModule.Load(Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE")!);
+        files.Written["SAVED.GAM"] = Ultima5PaceTests.Party(module, 0, 12);
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        Ultima5Host host = new(module, files, display, _ => { }, _ => { });
+        host.LoadGame();
+        Ultima5HostTests.Settle(host);
+        Ultima5HostTests.Pass(host, 2);
+        var pixels = new uint[display.Width * display.Height];
+        display.Paint(pixels);
+        // A black pixel of the ground is white while the view is turned over.
+        var place = Array.FindIndex(pixels, viewCorner, pixel => pixel == 0xFF000000);
+        host.Perform(session => session.RunSound("spell", 8));
+        var seen = 0;
+        for (var picture = 0; picture < 60; picture++)
+        {
+            host.Advance(1 / 60.0);
+            display.Paint(pixels);
+            if (pixels[place] == 0xFFFFFFFF)
+                seen++;
+        }
+        Assert.InRange(seen, 3, 6);
+    }
+
+    /// <summary>A hit has no pause of its own in this edition, but must stay for several pictures of the screen, and go again.</summary>
+    [Fact]
+    public void A_hit_is_seen()
+    {
+        if (Start() is not var (_, files, display))
+            return;
+        var module = Ultima5DosModule.Load(Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE")!);
+        files.Written["SAVED.GAM"] = Ultima5PaceTests.Party(module, 0, 12);
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        Ultima5Host host = new(module, files, display, _ => { }, _ => { });
+        host.LoadGame();
+        Ultima5HostTests.Settle(host);
+        Ultima5HostTests.Pass(host, 2);
+        host.Perform(session => session.RunShared("flash", [session.State.Y, session.State.X], ""));
+        List<bool> marked = [];
+        uint[]? plain = null;
+        for (var picture = 0; picture < 60; picture++)
+        {
+            host.Advance(1 / 60.0);
+            var pixels = new uint[display.Width * display.Height];
+            display.Paint(pixels);
+            var cell = MiddleOfView(pixels, display.Width);
+            marked.Add(!cell.SequenceEqual(plain ??= cell));
+        }
+        Assert.InRange(marked.Count(mark => mark), 4, 10);
+        Assert.False(marked[^1]);
+    }
+
+    /// <summary>The cell of the party, in the middle of the view's eleven.</summary>
+    private static uint[] MiddleOfView(uint[] pixels, int width)
+    {
+        const int cell = 32, left = 16 + 5 * cell, top = 80 + 5 * cell;
+        return [.. Enumerable.Range(top, cell).SelectMany(y => pixels.AsSpan(y * width + left, cell).ToArray())];
+    }
+
+    /// <summary>
+    /// From the moongate's sound to the song the original takes 0.77 s without the time in which it reads its disc: a view, the party that goes pair by pair,
+    /// another view, and no pauses while the gate sinks. The speaker's edition takes over four seconds.
+    /// </summary>
+    [Fact]
+    public void A_moongate_takes_the_time_of_its_edition()
+    {
+        const byte gate = 0xDC;
+        const int stoneLocations = 0x5840, stones = 8;
+        if (Start() is not var (_, files, display))
+            return;
+        var module = Ultima5DosModule.Load(Environment.GetEnvironmentVariable("OPENSOSARIA_U5_MODULE")!);
+        files.Written["SAVED.GAM"] = Ultima5PaceTests.Party(module, 0, 12);
+        files.Written["SAVED.OOL"] = new byte[0x200];
+        var clock = 0.0;
+        double? began = null, sang = null;
+        Ultima5Host host = new(module, files, display, _ => { }, value =>
+        {
+            if (value is Ultima5SweepEvent)
+                began = clock;
+            if (value is Ultima5MusicEvent && began is not null)
+                sang ??= clock;
+        });
+        host.LoadGame();
+        Ultima5HostTests.Settle(host);
+        Ultima5HostTests.Pass(host, 2);
+        // The saved game has no moonstones in the ground, so that a day's turns are short.
+        for (var stone = 0; stone < stones; stone++)
+            host.Session.State.At(stoneLocations + stone) = 0;
+        host.Session.State.Cell(host.Session.State.Y, host.Session.State.X) = gate;
+        host.Perform(session => session.EnterGate());
+        for (; clock < 5 && sang is null; clock += 1 / 60.0)
+            host.Advance(1 / 60.0);
+        Assert.Null(host.Failure);
+        Assert.InRange(sang!.Value - began!.Value, 0.7, 0.9);
     }
 
     private static void Save(Ultima5TownsDisplay display, string name)

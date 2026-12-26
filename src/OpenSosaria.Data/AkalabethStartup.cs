@@ -91,6 +91,22 @@ public sealed class AkalabethStartup
     public AkalabethStartupSession StartSession(ApplesoftRandom? random = null, AkalabethOptions options = default) =>
         new(this, random ?? new ApplesoftRandom(), options);
 
+    /// <summary>Goes on with a saved game.</summary>
+    /// <exception cref="InvalidDataException">The saved game is damaged or belongs to another module.</exception>
+    public AkalabethStartupSession Resume(AkalabethSave save)
+    {
+        AkalabethCharacterCreation creation;
+        try
+        {
+            creation = AkalabethCharacterCreation.Restore(save, CreationRules);
+        }
+        catch (ArgumentOutOfRangeException exception)
+        {
+            throw new InvalidDataException("The saved game is damaged.", exception);
+        }
+        return new(this, creation, AkalabethSurface.Restore(save, creation, ShopOffers, FoodItemKey));
+    }
+
     private static (AkalabethCreationRules, IReadOnlyList<IReadOnlyList<ModuleTextToken>>) ReadCreation(
         JsonElement table, ModuleStrings strings)
     {
@@ -146,6 +162,9 @@ public sealed class AkalabethStartupSession
         Startup = startup;
         Creation = new AkalabethCharacterCreation(random, startup.CreationRules, options);
     }
+
+    internal AkalabethStartupSession(AkalabethStartup startup, AkalabethCharacterCreation creation, AkalabethSurface surface) =>
+        (Startup, Creation, this.surface) = (startup, creation, surface);
 
     public AkalabethStartup Startup { get; }
     public AkalabethCharacterCreation Creation { get; private set; }

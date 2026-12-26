@@ -5,6 +5,35 @@ namespace OpenSosaria.Core.Tests;
 public sealed class Ultima2InteriorTests
 {
     [Fact]
+    public void TheAutomapShowsTheLitCorridorAndASecretDoorAsAWall()
+    {
+        var map = InteriorMap();
+        map.SetCell(0, 7, 5, 0x50);             // A ladder up over a chest.
+        map.SetCell(0, 6, 4, 0xC0);             // A door on the left.
+        map.SetCell(0, 6, 6, 0xA0);             // A wall that gives way on the right.
+        map.SetCell(0, 9, 5, 0xE0);             // Another one ahead.
+        var live = Start(map, combat: new(0x60, 0x60, 0, 0, 1, 0));
+        var seen = new Automap("test");
+        live.Observe(seen, Ultima2Sight.Dos);
+        Assert.Equal((20, 20), (seen.Position!.X, seen.Position.Y));
+        Assert.False(seen.Position.Place.IsDungeon);
+        // The view of 20 by 10 cells, and nothing beside it.
+        Assert.Equal(200, Enumerable.Range(0, 64 * 64).Count(cell => seen[seen.Position.Place, cell % 64, cell / 64] is not null));
+
+        live.Step(Ultima2SurfaceCommand.Enter);
+        live.Observe(seen, Ultima2Sight.Dos);
+        var place = seen.Position!.Place;
+        Assert.Equal((1, 1), (place.Level, seen.Position.Facing));
+        Assert.Equal(1, Enumerable.Range(0, 256).Count(cell => seen[place, cell % 16, cell / 16] is not null));
+        Assert.Equal(Ultima2SurfaceResult.TorchLit, live.Step(Ultima2SurfaceCommand.Ignite));
+        live.Observe(seen, Ultima2Sight.Dos);
+        AutomapCell At(int x, int y) => (AutomapCell)(seen[place, x, y] ?? 0);
+        Assert.Equal(AutomapCell.Floor | AutomapCell.LadderUp, At(7, 5));
+        Assert.Equal((AutomapCell.Door, AutomapCell.Wall, AutomapCell.Wall, AutomapCell.None), (At(6, 4), At(6, 6), At(9, 5), At(10, 5)));
+        Assert.Equal((AutomapCell.Floor, AutomapCell.None), (At(8, 4), At(9, 4)));
+    }
+
+    [Fact]
     public void NegateFreezesMonstersOutsideTheNeighboringSquaresAndOnOtherFloors()
     {
         var map = InteriorMap();

@@ -46,6 +46,8 @@ internal sealed class LauncherGame : ScaledGame
 
     private protected override bool AsksToLeave => false;
 
+    private protected override bool KeepsTime => true;
+
     private protected override void WindowChanged() => launcher.Refresh();
 
     protected override void LoadContent()

@@ -83,8 +83,54 @@ public sealed class AkalabethSurface
         Step = CanRedraw() ? AkalabethSurfaceStep.Command : AkalabethSurfaceStep.RestartRequired;
     }
 
+    /// <summary>Whether the whole game can be kept now: at a command prompt, outdoors or in a dungeon.</summary>
+    public bool CanSave => Step is AkalabethSurfaceStep.Command or AkalabethSurfaceStep.DungeonCommand;
+
+    /// <summary>The whole game. Reading it changes nothing.</summary>
+    public AkalabethSave ToSave()
+    {
+        if (!CanSave)
+            throw new InvalidOperationException("The game cannot be saved now.");
+        var roll = Attributes;
+        return new()
+        {
+            Random = random.State, LuckyNumber = luckyNumber, Difficulty = Difficulty,
+            PlaybookDifficultyScaling = options.PlaybookDifficultyScaling, KillOnlyExitHitPoints = options.KillOnlyExitHitPoints,
+            RepeatableLuckyNumberZero = options.RepeatableLuckyNumberZero,
+            World = [.. World.Tiles.ToArray().Select(tile => (byte)tile)], TownX = World.StartingTown.X, TownY = World.StartingTown.Y,
+            X = Position.X, Y = Position.Y, PauseEnabled = PauseEnabled,
+            Status = Status is { } status ? [status.Food, status.HitPoints, status.Gold] : null,
+            Class = player.Class, Attributes = [roll.HitPoints, roll.Strength, roll.Dexterity, roll.Stamina, roll.Wisdom, roll.Gold],
+            Name = PlayerName, QuestTask = QuestTask, Inventory = new(Inventory), UnlistedInventory = player.UnlistedInventory,
+            Dungeon = Dungeon?.ToSave()
+        };
+    }
+
+    /// <summary>Goes on with a saved game, at the prompt where it was saved.</summary>
+    /// <exception cref="InvalidDataException">The saved game is damaged or belongs to another module.</exception>
+    internal static AkalabethSurface Restore(AkalabethSave save, AkalabethCharacterCreation creation, IEnumerable<AkalabethShopOffer> offers, string foodItemKey)
+    {
+        var player = new AkalabethPlayer(creation.Class!.Value, creation.Roll!.Value, offers);
+        player.Restore(save);
+        var surface = new AkalabethSurface(AkalabethOverworld.Restore(save.World, (save.TownX, save.TownY)), player, creation.Random, creation.Rules,
+            creation.Options, foodItemKey, save.LuckyNumber, save.Difficulty) { Position = (save.X, save.Y), PauseEnabled = save.PauseEnabled };
+        if (!surface.CanRedraw() || save.Status is { Length: not 3 })
+            throw new InvalidDataException("The saved game is damaged.");
+        if (save.Status is { } status)
+            surface.Status = new(status[0], status[1], (int)status[2]);
+        if (save.Dungeon is { } floor)
+        {
+            surface.Dungeon = new(creation.Random, player, save.LuckyNumber, save.Difficulty, creation.Options);
+            surface.Dungeon.Restore(floor);
+        }
+        surface.Step = surface.Dungeon is { Depth: > 0 } ? AkalabethSurfaceStep.DungeonCommand : AkalabethSurfaceStep.Command;
+        return surface;
+    }
+
     public AkalabethOverworld World { get; }
     public string FoodItemKey { get; }
+    /// <summary>What the world was made from.</summary>
+    internal string WorldName => FormattableString.Invariant($"{luckyNumber}/{Difficulty}");
     public (int X, int Y) Position { get; private set; }
     public AkalabethRoll Attributes => player.Attributes;
     public string PlayerName => player.Name;

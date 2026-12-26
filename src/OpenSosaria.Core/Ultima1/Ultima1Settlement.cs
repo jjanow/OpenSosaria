@@ -101,8 +101,7 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
         var frames = new ushort[layout.Width * layout.Height];
         for (var i = 0; i < frames.Length; i++)
         {
-            var tile = layout.Tiles[i];
-            frames[i] = tile >= Ultima1SettlementTile.FirstWalkableMarker ? Ultima1SettlementTile.Floor : tile;
+            frames[i] = LooksLike(layout.Tiles[i]);
         }
 
         for (var slot = actors.Length - 1; slot >= 0; slot--)
@@ -114,6 +113,9 @@ internal sealed class Ultima1Settlement(Ultima1SettlementEntry entry, Ultima1Ran
         frames[player.Y * layout.Width + player.X] = (ushort)Player;
         return new(layout.Width, layout.Height, frames);
     }
+
+    /// <summary>A cell without who stands there. Counters, caches and locks are marked in the layout only and look like floor.</summary>
+    internal static byte LooksLike(byte tile) => tile >= Ultima1SettlementTile.FirstWalkableMarker ? Ultima1SettlementTile.Floor : tile;
 
     internal void BeginCommand()
     {

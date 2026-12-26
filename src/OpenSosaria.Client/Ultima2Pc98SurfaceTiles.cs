@@ -85,6 +85,19 @@ internal static class Ultima2Pc98SurfaceTiles
         bool IsSignAt(int column) => column >= 0 && column < map.Width && IsSign(Dos(column));
     }
 
+    /// <summary>The ground and the coast of a cell of the map of what was seen.</summary>
+    /// <param name="code">The code of the cell at a distance across and down, or -1 for one that was not seen.</param>
+    internal static Ultima2Pc98SurfaceCell MapCell(Func<int, int, int> code)
+    {
+        var dos = code(0, 0) / 2;
+        var ground = dos == DosLetterI && !IsSignAt(-1) && !IsSignAt(1) ? LockedDoor : Records[dos];
+        var coast = ground != Water ? 0 : Coasts[(IsLand(0, -1) ? 1 : 0) | (IsLand(1, 0) ? 2 : 0) | (IsLand(0, 1) ? 4 : 0) | (IsLand(-1, 0) ? 8 : 0)];
+        return new(ground, coast, 0);
+
+        bool IsSignAt(int across) => code(across, 0) >= 0 && IsSign(code(across, 0) / 2);
+        bool IsLand(int across, int down) => code(across, down) > 0;
+    }
+
     // DOS shows a locked door with the letter I. Signs are written across, and no door has a sign beside it.
     private static bool IsSign(Ultima2SurfaceView view, int column, int row) =>
         IsSign(view.GroundAt(column, row) / 2);

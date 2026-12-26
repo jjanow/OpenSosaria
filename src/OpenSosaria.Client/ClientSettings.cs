@@ -27,6 +27,13 @@ internal sealed class ClientSettings
         PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate
     };
 
+    /// <summary>Whether the games write an autosave beside the player's saved games every few minutes.</summary>
+    public bool Autosave { get; set; }
+    /// <summary>Whether Akalabeth goes on with the game kept in its folder when it is started next.</summary>
+    public bool Resumes { get; set; }
+
+    internal static IReadOnlyList<int> Paces { get; } = [1, 2, 4];
+
     /// <summary>The settings of this process.</summary>
     internal static ClientSettings Current { get; set; } = new();
 
@@ -37,6 +44,10 @@ internal sealed class ClientSettings
     public bool FullScreen { get; set; }
     /// <summary>Whether the full screen shows whole multiples of the picture only, sharp but with more black around it.</summary>
     public bool WholeMultiples { get; set; }
+    /// <summary>How many times as fast a game goes on while the player waits for it, one of <see cref="Paces"/>.</summary>
+    public int Pace { get; set; } = 1;
+    /// <summary>The colours of every picture, one of <see cref="ColorLook.Names"/>.</summary>
+    public string Look { get; set; } = ColorLook.Plain;
     public int Volume { get; set; } = FullVolume;
     /// <summary>The key that stands for each action, where it is not the usual one.</summary>
     public Dictionary<string, string> Keyboard { get; init; } = new(StringComparer.Ordinal);
@@ -69,6 +80,10 @@ internal sealed class ClientSettings
                 throw new InvalidDataException($"'{path}' is empty.");
             settings.WindowScale = Math.Clamp(settings.WindowScale, 1, LargestScale);
             settings.Volume = Math.Clamp(settings.Volume, 0, FullVolume);
+            if (!ColorLook.Names.Contains(settings.Look))
+                settings.Look = ColorLook.Plain;
+            if (!Paces.Contains(settings.Pace))
+                settings.Pace = 1;
             settings.File = path;
             return settings;
         }
@@ -77,6 +92,10 @@ internal sealed class ClientSettings
             throw new InvalidDataException($"'{path}' is damaged. {exception.Message}", exception);
         }
     }
+
+    /// <summary>The value after another in a list of choices, or with -1 the one before.</summary>
+    internal static T After<T>(IReadOnlyList<T> values, T now, int by = 1) =>
+        values[((values.ToList().IndexOf(now) + by) % values.Count + values.Count) % values.Count];
 
     /// <summary>Keeps a change made while a game runs, if the settings came from a file.</summary>
     internal void Keep()

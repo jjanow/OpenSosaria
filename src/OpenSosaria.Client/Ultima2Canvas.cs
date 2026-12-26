@@ -21,6 +21,7 @@ internal sealed partial class Ultima2Canvas : IDisposable
     private const int FieldTileIndex = FieldDisplayCode / 2;
     private static readonly SKColor[] Palette =
         [SKColors.Black, new(0, 170, 170), new(170, 0, 170), new(170, 170, 170)];
+    internal static SKColor PaletteColor(int index) => Palette[index];
     private static readonly uint[] PalettePixels =
         [.. Palette.Select(color => MemoryMarshal.Read<uint>(new byte[] { color.Red, color.Green, color.Blue, color.Alpha }))];
     private readonly SKBitmap bitmap = new(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Opaque));

@@ -26,9 +26,24 @@ internal sealed class GameLibrary(string root)
 
     internal string PlayerFolder(string game, ClientSettings settings)
     {
-        var chosen = settings.Games.GetValueOrDefault(game)?.Options.GetValueOrDefault(GameCatalog.SaveFolder);
-        var number = int.TryParse(chosen, out var value) && value > 0 && value <= GameCatalog.Find(game).SaveFolders ? value : 1;
-        return Path.Combine(Root, Saves, game, number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return PlayerFolder(game, SlotOf(game, settings));
+    }
+
+    internal string PlayerFolder(string game, int slot) =>
+        Path.Combine(Root, Saves, game, slot.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>The number of the folder for saved games that is chosen.</summary>
+    internal static int SlotOf(string game, ClientSettings settings) =>
+        int.TryParse(settings.Games.GetValueOrDefault(game)?.Options.GetValueOrDefault(GameCatalog.SaveFolder), out var value) && value > 0 &&
+            value <= GameCatalog.Find(game).SaveFolders ? value : 1;
+
+    /// <summary>Puts a slot's autosave, with everything that is in it, in the place of what another slot or the same one holds.</summary>
+    internal void Restore(string game, int from, int to)
+    {
+        var files = AutosaveFolder.Read(AutosaveFolder.For(PlayerFolder(game, from)));
+        if (files.Count == 0)
+            throw new IOException("There is no autosave.");
+        AutosaveFolder.Exchange(PlayerFolder(game, to), files, keeps: true);
     }
 
     /// <summary>
@@ -81,7 +96,7 @@ internal sealed class GameLibrary(string root)
         return sources;
     }
 
-    /// <summary>Puts back a module that an exchange was cut off from.</summary>
+    /// <summary>Puts back a module or saved games that an exchange was cut off from.</summary>
     internal void Repair()
     {
         foreach (var game in GameCatalog.All)
@@ -89,6 +104,11 @@ internal sealed class GameLibrary(string root)
             var module = Path.Combine(Root, Modules, game.Id, Name);
             if (!Directory.Exists(module) && File.Exists(Path.Combine(module + Old, "module.json")))
                 Directory.Move(module + Old, module);
+            for (var slot = 1; slot <= game.SaveFolders; slot++)
+            {
+                AutosaveFolder.Repair(PlayerFolder(game.Id, slot), keeps: true);
+                AutosaveFolder.Repair(AutosaveFolder.For(PlayerFolder(game.Id, slot)));
+            }
         }
     }
 

@@ -175,6 +175,9 @@ internal sealed partial class Ultima3Game
             if (amigaSound is not null)
                 Add(string.Format(CultureInfo.CurrentCulture, Own("music"), Own(amigaSound.MusicOff ? "off" : "on")),
                     () => amigaSound.MusicOff = !amigaSound.MusicOff);
+            Add(string.Format(CultureInfo.CurrentCulture, Own("automap"), Own(Automap is null ? "off" : "on")), ToggleAutomap);
+            foreach (var option in SharedOption.All)
+                Add(option.Label, option.Next);
             Add(Own("back"), () => optionsOpen = false);
             Add(Own("restart"), Restart);
             Add(Own("quit"), Exit);

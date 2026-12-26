@@ -11,6 +11,12 @@ public sealed partial class Ultima5Session
     /// <summary>The texts of ENDMSG.DAT in their order.</summary>
     private enum EndingText { Greeting, HasBox, HasItIndeed, BoxOpens, Orb1, Orb2, Orb3, Orb4, Orb5, OrbGoes, WithoutBox }
 
+    /// <summary>
+    /// Whether only drawing takes time and the program does not pause, as in the FM Towns edition with its sound. That one looks at the king for fewer turns.
+    /// </summary>
+    public bool HasDrawnPace { get; set; }
+    private int LongLook => HasDrawnPace ? 15 : 40;
+
     private void PrintEnding(EndingText number) => Print(ListedText(EndingTexts, (int)number));
 
     /// <summary>
@@ -29,11 +35,11 @@ public sealed partial class Ultima5Session
         var british = State.Object(KingObject);
         Show(british, king);
         (british.X, british.Y, british.Animation) = (middle, 8, 0);
-        Watch(40);
+        Watch(LongLook);
         WalkTo(3, middle, KingObject);
         for (var member = 0; member < State.PartyCount; member++)
             JoinKing(member);
-        Watch(40);
+        Watch(LongLook);
         PrintEnding(EndingText.Greeting);
         Print(State.Character(0).Name);
         PrintText("ending-name-end");
@@ -131,7 +137,7 @@ public sealed partial class Ultima5Session
     private async Task StayForEver()
     {
         PrintText("ending-i-see");
-        Watch(40);
+        Watch(LongLook);
         PrintEnding(EndingText.WithoutBox);
         State.Object(0).Y--;
         SoundWatchedStep();
@@ -191,7 +197,7 @@ public sealed partial class Ultima5Session
         (thing.X, thing.Y, thing.Animation) = (column, row, 0);
         PrintEnding(EndingText.BoxOpens);
         PlayMusic(Ultima5Music.Rescue);
-        Watch(40);
+        Watch(LongLook);
         PrintText("ending-he-says");
         for (var part = EndingText.Orb1; part <= EndingText.OrbGoes; part++)
         {

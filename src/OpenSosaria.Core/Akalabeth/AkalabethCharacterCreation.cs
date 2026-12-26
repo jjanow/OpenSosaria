@@ -80,6 +80,24 @@ public sealed class AkalabethCharacterCreation
     public AkalabethRoll? Roll { get; private set; }
     public AkalabethClass? Class { get; private set; }
 
+    /// <summary>The finished character of a saved game.</summary>
+    internal static AkalabethCharacterCreation Restore(AkalabethSave save, AkalabethCreationRules rules)
+    {
+        if (save.Attributes.Length != 6)
+            throw new InvalidDataException("The saved character is damaged.");
+        var random = new ApplesoftRandom(save.Random);
+        return new(random, rules, new()
+        {
+            PlaybookDifficultyScaling = save.PlaybookDifficultyScaling,
+            KillOnlyExitHitPoints = save.KillOnlyExitHitPoints,
+            RepeatableLuckyNumberZero = save.RepeatableLuckyNumberZero
+        })
+        {
+            Step = AkalabethCreationStep.Complete, LuckyNumber = save.LuckyNumber, Difficulty = save.Difficulty, Class = save.Class,
+            Roll = new(save.Attributes[0], save.Attributes[1], save.Attributes[2], save.Attributes[3], save.Attributes[4], (int)save.Attributes[5])
+        };
+    }
+
     /// <summary>Submits the contents of the active numeric field. Returns true when it is accepted.</summary>
     public bool SubmitNumber(string field)
     {

@@ -158,6 +158,11 @@ the fix. See also [differences from the original games](original-game-difference
 
 ## OpenSosaria fixes
 
+- **2026-12-26, Ultima IV and V options.** Pressing an option such as "Colours" or "Pace" with Enter or the gamepad moved the marker back to "Sound", so the
+  next press turned the sound off instead. The marker now stays on the option.
+- **2026-12-25, Ultima V pauses and moongates with the FM Towns edition.** With its graphics and sound a moongate took 5.4 s from its sound to the song, where Fujitsu's program takes 0.8 s and its disc's time. Pauses, noises and tones of the
+  DOS edition's speaker passed in silence elsewhere too, and the ending looked at the king for 40 turns, not 15. All now take the time measured with Fujitsu's edition in an emulator, and the party goes into the gate pair by pair. Without the
+  pack's sounds nothing changes. [Details](re/ultima5/fmtowns-audio.md#beside-the-original)
 - **2026-12-25, Ultima V silent waits with the FM Towns edition.** With its graphics and sound the game stood still in silence for as long as the PC speaker of the DOS edition would sweep: for over eleven seconds at death before
   "Someone shouts", for another eight while a party of six is brought back, and for two after a victory. In the original, run in an emulator, it goes on at once, and so does OpenSosaria now, so the next song begins that much sooner. The
   DOS edition's graphics and speaker are as before. No setting. [Details](re/ultima5/fmtowns-audio.md)

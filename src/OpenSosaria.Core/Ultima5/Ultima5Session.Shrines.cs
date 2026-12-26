@@ -354,6 +354,7 @@ public sealed partial class Ultima5Session
         files.Read(BritanniaObjectsFile).AsSpan(0, worldObjects).CopyTo(State.Away);
         files.Write(SavedGameFile, State.Save);
         files.Write(SavedObjectsFile, State.Away);
+        SaveAutomap();
         PrintText("save-done");
     }
 }

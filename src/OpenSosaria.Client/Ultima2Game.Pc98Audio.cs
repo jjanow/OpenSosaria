@@ -78,13 +78,13 @@ internal sealed partial class Ultima2Game
     partial void PlayPc98HudSound(int effect)
     {
         if (!pc98SoundOff)
-            pc98Audio?.Play((Ultima2Pc98Effect)effect);
+            pc98Audio?.Play((Ultima2Pc98Effect)effect, KeepsTime ? 1 : Pace);
     }
 
     private void PlayPc98Stars(IReadOnlyList<double> departures, TimeSpan length, bool stream = true)
     {
         if (!pc98SoundOff)
-            pc98Audio?.PlayStars(departures, length, stream);
+            pc98Audio?.PlayStars(departures, length, stream, KeepsTime ? 1 : Pace);
     }
 
     /// <summary>The ending's own sounds, once at the start of the tremor and once at the start of the collapse.</summary>
@@ -96,9 +96,9 @@ internal sealed partial class Ultima2Game
         if (pc98SoundOff)
             return;
         if (ending.Step == Ultima2Pc98EndingStep.Tremor)
-            pc98Audio?.Play([Ultima2Pc98Turn.Step(Ultima2Pc98SoundEvent.MinaxDefeated)]);
+            pc98Audio?.Play([Ultima2Pc98Turn.Step(Ultima2Pc98SoundEvent.MinaxDefeated)], Pace);
         else if (ending.Step == Ultima2Pc98EndingStep.Collapse)
             pc98Audio?.Play([.. Enumerable.Repeat(new Ultima2Pc98TurnStep(Ultima2Pc98EndingSequence.CellTime,
-                Ultima2Pc98Effects.Steps(Ultima2Pc98SoundEvent.CastleTileCollapses)), Ultima2Pc98EndingSequence.Cells)]);
+                Ultima2Pc98Effects.Steps(Ultima2Pc98SoundEvent.CastleTileCollapses)), Ultima2Pc98EndingSequence.Cells)], Pace);
     }
 }

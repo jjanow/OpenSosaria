@@ -37,8 +37,11 @@ internal interface IUltima5Display
     /// <see cref="Show"/> all the same.
     /// </summary>
     bool LeavesOut(Ultima5Event value) => false;
-    /// <summary>Whether the speaker's sweeps take their time. With sounds of its own an edition passes over them at once, except while the view is turned over.</summary>
-    bool SweepsTakeTime => true;
+    /// <summary>
+    /// The pace of an edition whose program neither pauses nor waits for the speaker, or null where it does. It holds only with sounds of its own;
+    /// without them the speaker is heard and keeps its time.
+    /// </summary>
+    Ultima5DrawnPace? DrawnPace => null;
     /// <summary>Takes a key for itself, to show the next of several pages where the DOS edition has one.</summary>
     bool TakesKey() => false;
     /// <summary>The rows of its own above those of the DOS edition's screen.</summary>
@@ -46,3 +49,10 @@ internal interface IUltima5Display
     /// <summary>Time passes for what moves by itself.</summary>
     void Advance(double seconds);
 }
+
+/// <summary>How long what the player watches lasts where the program does not pause and only its drawing takes time, in seconds.</summary>
+/// <param name="View">From one view to the next when a number of them is watched.</param>
+/// <param name="TurnedOver">From turning the view over to what follows.</param>
+/// <param name="Falls">The sound of a river's falls, for whose end the program waits.</param>
+/// <param name="Arrival">Until a figure or a gate that comes pair by pair is whole. The game stands still meanwhile.</param>
+internal sealed record Ultima5DrawnPace(double View, double TurnedOver, double Arrival, double Falls);

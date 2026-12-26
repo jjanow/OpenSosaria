@@ -101,7 +101,12 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
 
     // What this edition leaves out
 
-    public bool SweepsTakeTime => false;
+    /// <summary>
+    /// Measured in Tsugaru: docs/re/ultima5/fmtowns-audio.md. The title and its show keep the pace at which they were compared; the speaker's sweeps take no
+    /// time there either, but none is heard.
+    /// </summary>
+    private static readonly Ultima5DrawnPace drawnPace = new(View: 0.2165, TurnedOver: 0.0765, Arrival: 0.518, Falls: 1.860);
+    public Ultima5DrawnPace? DrawnPace => mode == Mode.Game ? drawnPace : null;
 
     public bool LeavesOut(Ultima5Event value) => mode switch
     {
@@ -717,14 +722,16 @@ internal sealed class Ultima5TownsDisplay : IUltima5Display
     {
         const int pairsInStep = Ultima5TownsScreen.PairsInTile / 256, steps = 0x100;
         var (left, top) = PlaceOf(column, row, isInShow);
-        if (!isInShow)
+        // The party goes into a moongate pair by pair. Others who arrive were seen to be there from one picture to the next.
+        const int gate = 0xDC;
+        if (!isInShow && tile != gate)
         {
             if (step == 0)
                 screen.DrawTile(tile, left, top);
             return;
         }
         for (var i = 0; i < pairsInStep; i++)
-            screen.ShowPairOfTile(tile, left, top - 1, pairs[step * pairsInStep + i]);
+            screen.ShowPairOfTile(tile, left, isInShow ? top - 1 : top, pairs[step * pairsInStep + i]);
         // The next one comes in another order, but one that follows earlier goes on with this.
         if (step == steps - 1)
             random.Shuffle(pairs);

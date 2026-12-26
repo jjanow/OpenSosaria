@@ -6,12 +6,28 @@ for defects corrected in OpenSosaria or in its ports of the originals.
 
 ## Implemented differences
 
+- **2026-12-25, all games: colours.** The launcher's settings and the options in Akalabeth and Ultima II to V can show every game in greyscale, sepia, warmer or cooler colours, or as on a green
+  monitor. Only the finished picture changes. Off by default.
+- **2026-12-25, all games: pace.** The launcher's settings and the same options let a game go on twice or four times as fast while you wait for it: titles, texts, delays, effects, the moves of others,
+  the jump to light speed and the endings. While a game waits for your key, time runs as in the original, so turns that pass by themselves, limits on an answer, held keys and moving water stay as they are;
+  so do Ultima I's and II's flights, which look for keys all the time. The rules and the random numbers are the same at every pace. Music keeps its speed, and Ultima III waits for the Amiga's two
+  fanfares. Effects that a game stands still for are as much shorter, at the same pitch; the recorded effects of the Amiga, FM Towns and IIgs editions, which play beside the game, stay whole and give way
+  to the next one as before. Normal by default.
+- **2026-12-25, all games: slots and autosave.** The launcher shows for each of the nine folders for saved games when it was saved and by whom. With the setting Autosave the games also write a copy of
+  the whole folder with the present game in it every three minutes of play, beside your own (`1.auto` beside `1`), at the next command prompt where the original's own command would save: outdoors on
+  foot in Ultima II (on Earth) and in Ultima I and III, in Britannia and dungeons in Ultima IV, everywhere but in fights in Ultima V. It takes no turn and no random number and shows nothing. The launcher offers to go on
+  from it, and asks before it takes the place of a saved game of yours, which then stays beside it (`1.replaced`) until the next time. Off by default.
+- **2026-12-25, all games: automap.** With the option, F2, the gamepad's left trigger or a click at the upper right shows a map of what you have already seen, outdoors, in places and in dungeons, over the
+  game, which stands still meanwhile. It leaves out people, creatures, traps and secret doors and changes no rule, turn or random number. It is kept beside the saved game in a file of its own, and an autosave has
+  its own copy. No original has such a map. Details: [automap](automap.md). Off by default.
+- **2026-12-25, Akalabeth: keeping a game.** The Apple II original saves nothing. With "Keep the game when leaving", OpenSosaria writes the whole game, its random numbers included, into a file of its
+  own when you leave, as it was at the last command prompt, and the launcher can go on from there. A lost game is not kept, and what was kept before stays. The autosave works here at every command prompt. Off by default.
 - **2026-12-24, Ultima V FM Towns graphics.** They go with the rules, the texts and the pace of Origin's 1988 DOS edition (1.16). The first page of the statistics and the lines of messages keep the DOS edition's
   layout, and the transfer from Ultima IV asks for the letter of a drive, not for any key ([list](differences/ultima5.md#layout-with-fm-towns-graphics)). Any key turns a page of the introduction, where Fujitsu's edition wants Return. Its message that the disc is read never comes, as nothing is read. The introduction's small letters come from the
   computer's own memory: without a dump of it (`--fmtowns-font`) the disc's letters of 8 by 8 stand in at twice their height. `--dos-presentation`, `--cga-presentation` and `--tandy-presentation` give the DOS edition's graphics and speaker.
   [Details](re/ultima5/fmtowns-screen.md)
-- **2026-12-24, Ultima V FM Towns music and effects.** They go with the rules and the pace of Origin's 1988 DOS edition (1.16), but for the speaker's sweeps, which take no time, as in Fujitsu's; only the flash of a spell, a healer or a blessing lasts as long as in the DOS edition. Where that edition has a sound and Fujitsu's has none, as for
-  missiles and sweeping spells, there is silence. A song goes on while the original would stand still for a fade, a fall or its disc, and the next begins without a pause for the disc. A saved game goes on with the song of the party's
+- **2026-12-24, Ultima V FM Towns music and effects.** They go with the rules and the pace of Origin's 1988 DOS edition (1.16), but for what the speaker does and pauses, which take no time, as in Fujitsu's. Views that are watched, flashes and moongates have the times measured with that edition in an emulator; walking and waiting keep the DOS edition's pace. Where that edition has a sound and Fujitsu's has none, as for
+  missiles and sweeping spells, there is silence. A song goes on while the original would stand still for a fade or its disc, and the next begins without a pause for the disc. A saved game goes on with the song of the party's
   place, since DOS's saved games do not name one. Leaving a place while somebody plays the harpsichord does not bring the place's song along. ^S turns the effects off as in the DOS edition; the music has a switch in the options.
   Without the player's FM Towns disc the PC speaker is heard. [Details](re/ultima5/fmtowns-audio.md)
 - **2026-12-23, Ultima V bugs of the original.** All known mistakes of Origin's 1988 DOS edition (1.16) are corrected, always. What a player may notice: every command takes a turn; creatures and people stay when the party flees from

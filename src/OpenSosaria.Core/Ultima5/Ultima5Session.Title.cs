@@ -501,6 +501,7 @@ public sealed partial class Ultima5Session
         files.Read(SavedGameFile).AsSpan(0, Ultima5State.SaveLength).CopyTo(State.Save);
         if (State.Character(0).Name.Length == 0)
             return false;
+        LoadAutomap();
         files.Read(SavedObjectsFile).AsSpan(0, State.Away.Length).CopyTo(State.Away);
         files.Write(BritanniaObjectsFile, State.Away.AsSpan(0, half));
         files.Write(UnderworldObjectsFile, State.Away.AsSpan(half, half));

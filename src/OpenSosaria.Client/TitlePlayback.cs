@@ -37,6 +37,9 @@ internal sealed class TitlePlayback(Apple2TitlePack pack)
         return true;
     }
 
+    /// <summary>Leaves the title out, for a saved game.</summary>
+    internal void Skip() => (Started, frame) = (true, StartupFrame);
+
     internal void Advance(TimeSpan delta)
     {
         if (!Started || Stage == TitleStage.Startup)

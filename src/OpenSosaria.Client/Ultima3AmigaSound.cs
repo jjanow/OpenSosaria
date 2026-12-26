@@ -72,6 +72,9 @@ internal sealed class Ultima3AmigaSound(Ultima3AmigaAudio audio) : IDisposable
         }
     };
 
+    /// <summary>Whether it is one of the two fanfares, which the game waits for.</summary>
+    internal static bool IsFanfare(Ultima3SoundEvent sound) => EffectFor(sound) is ConflictEffect or VictoryEffect;
+
     /// <summary>Sounds what the game reports and returns the seconds it keeps the program from going on.</summary>
     internal double Play(Ultima3SoundEvent sound) => EffectFor(sound) switch
     {

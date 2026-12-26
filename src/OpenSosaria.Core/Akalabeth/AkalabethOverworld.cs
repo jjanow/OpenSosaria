@@ -55,6 +55,11 @@ public sealed class AkalabethOverworld
         }
     }
 
+    internal static AkalabethOverworld Restore(byte[] cells, (int X, int Y) startingTown) =>
+        cells.Length == Size * Size && cells.All(cell => cell <= (byte)AkalabethOverworldTile.Castle)
+            ? new([.. cells.Select(cell => (AkalabethOverworldTile)cell)], startingTown)
+            : throw new InvalidDataException("The saved map is damaged.");
+
     internal static AkalabethOverworld Generate(ApplesoftRandom random, double luckyNumber, AkalabethOptions options)
     {
         options.SeedStartup(random, luckyNumber);

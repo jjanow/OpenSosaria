@@ -67,6 +67,8 @@ internal sealed class Ultima3Journey
     internal Ultima3Session Session { get; }
     /// <summary>Everything the session reported has been shown.</summary>
     internal bool CaughtUp => events.Count == 0;
+    /// <summary>A key is looked for, or nothing more comes. While it shows what happened the player waits for it.</summary>
+    internal bool KeepsTime => CaughtUp && (waiting || Session.Waiting == Ultima3Wait.None);
     internal bool PlanShown => planShown;
     /// <summary>A picture is up in place of the view.</summary>
     internal bool PictureShown => pictured is not null;

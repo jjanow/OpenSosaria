@@ -414,6 +414,42 @@ public sealed class AkalabethDungeonCombatTests
         Assert.Equal(AfterHit, random.State);
     }
 
+    [Fact]
+    public void TheAutomapKeepsPassagesAndTrapsToItself()
+    {
+        var (surface, dungeon, _) = EnterDungeon();
+        var map = new Automap("test");
+        surface.Observe(map);
+        var place = map.Position!.Place;
+        Assert.Equal((1, 1, 1, 1), (place.Level, map.Position.X, map.Position.Y, map.Position.Facing));
+        var turns = 0;
+        for (var step = 0; step < 60 && surface.Step == Step.DungeonCommand; step++)
+        {
+            surface.TakeDungeonCommand(step % 3 == 2 ? Action.TurnRight : Action.Forward);
+            if (surface.Step != Step.DungeonCommand || dungeon.Depth != 1)
+                break;
+            surface.Observe(map);
+            turns++;
+            for (var y = 0; y < AkalabethDungeon.Size; y++)
+                for (var x = 0; x < AkalabethDungeon.Size; x++)
+                    if (map[place, x, y] is { } seen)
+                    {
+                        // A chest and the monsters that look like one, and nothing for what the view does not draw.
+                        AutomapCell[] expected = (dungeon[x, y] % 10) switch
+                        {
+                            1 or 3 => [AutomapCell.Wall],
+                            4 => [AutomapCell.Door],
+                            7 => [AutomapCell.Floor | AutomapCell.LadderDown],
+                            8 => [AutomapCell.Floor | AutomapCell.LadderUp],
+                            9 => [AutomapCell.Floor | AutomapCell.HoleBelow],
+                            _ => [AutomapCell.Floor]
+                        };
+                        Assert.Contains((AutomapCell)seen & ~AutomapCell.Chest, expected.Append(AutomapCell.Floor));
+                    }
+        }
+        Assert.True(turns > 0);
+    }
+
     private static (AkalabethSurface Surface, AkalabethDungeon Dungeon, ApplesoftRandom Random) EnterDungeon(
         AkalabethClass playerClass = AkalabethClass.Fighter, Weapon weapon = Weapon.Hands,
         AkalabethOptions options = default, int difficulty = 1)

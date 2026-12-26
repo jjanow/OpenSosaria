@@ -166,6 +166,14 @@ public sealed partial class Ultima1MondainEncounter
         }
     }
 
+    /// <summary>Whether a scene runs that no key ends: the notice of the victory, the ending's picture or the defeat.</summary>
+    public bool SceneRuns => Stage switch
+    {
+        Ultima1MondainStage.Victory => sceneTicks < VictoryNoticeTicks,
+        Ultima1MondainStage.EndingImage or Ultima1MondainStage.Defeat => true,
+        _ => false
+    };
+
     /// <summary>Advances the input loop by one poll, including animation where it runs in DOS.</summary>
     public void Poll()
     {

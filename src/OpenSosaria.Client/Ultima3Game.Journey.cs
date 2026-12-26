@@ -13,7 +13,9 @@ internal sealed partial class Ultima3Game
         page = Page.Journey;
         focus = 0;
         amigaSound?.StopMusic();
-        journey = new(module.CreateSession(files, Seed(DateTime.Now), forAmiga: amigaArt is not null), screen, module.GameText(),
+        var game = module.CreateSession(files, Seed(DateTime.Now), forAmiga: amigaArt is not null);
+        game.UseAutomap(Automap);
+        journey = new(game, screen, module.GameText(),
             new Buffer(this), name => module.OriginalFile(name)!, Spend, Play, amigaArt, NoticeOccasion,
             number => amigaSound?.PlayEffect(number));
         songs = new();

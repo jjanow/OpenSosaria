@@ -36,12 +36,19 @@ internal sealed class Ultima5Host
     private readonly Ultima5Pace pace;
     private readonly Action<IReadOnlyList<Ultima5Sound>> play;
     private readonly Action<Ultima5Event>? hear;
-    private bool viewIsTurnedOver;
+    /// <summary>Since when the view is watched that no pause has followed yet, and when the last one ended, for an edition whose program does not pause.</summary>
+    private double? viewBegan;
+    private double viewEnded;
+    /// <summary>Something arrives in the view, or something that flies was just drawn.</summary>
+    private bool isArriving, hasFlown;
+    /// <summary>The picture of a hit stands in the view until the next one is drawn over it.</summary>
+    private bool showsHit;
     private readonly Queue<Action> work = new();
     private readonly Queue<ushort> keys = new();
     private readonly List<Ultima5Sound> passage = [];
     private double now, freeAt;
     private int tone;
+    private bool waitsForKey;
     private ushort noise = 0x7664;
     /// <summary>The first letter that the driver draws switches the noise of what appears dot by dot off for good, so only the title has it.</summary>
     private bool dotsAreHeard;
@@ -57,6 +64,17 @@ internal sealed class Ultima5Host
     }
 
     internal Ultima5Session Session { get; private set; } = null!;
+    /// <summary>The map of what is seen, or null.</summary>
+    internal Automap? Automap
+    {
+        get;
+        set
+        {
+            field = value;
+            Session.UseAutomap(value);
+        }
+    }
+
     /// <summary>Why the game could not go on. What was saved is still there.</summary>
     internal string? Failure { get; private set; }
     /// <summary>The program has come to its end and shows its last screen.</summary>
@@ -64,13 +82,15 @@ internal sealed class Ultima5Host
     /// <summary>The cell of the view that directions start from.</summary>
     internal (int Row, int Column) StandingCell => Session.StandingCell;
     internal bool HasKeys => keys.Count > 0;
+    /// <summary>A key is waited for, or nothing more comes. While something is shown or sounded the player waits for the program.</summary>
+    internal bool KeepsTime => waitsForKey || Failure is not null || HasEnded;
     /// <summary>Whether what was reported is still being shown.</summary>
     internal bool IsBusy => work.Count > 0 || now < freeAt;
 
     /// <summary>Starts the program. What is saved stays. A key given to it at once goes on with the saved game.</summary>
     internal void Restart(ushort? key = null)
     {
-        (Failure, freeAt, tone, dotsAreHeard) = (null, now, Ultima5Sound.Off, true);
+        (Failure, freeAt, tone, dotsAreHeard, waitsForKey) = (null, now, Ultima5Sound.Off, true, false);
         work.Clear();
         keys.Clear();
         display.Reset();
@@ -78,6 +98,9 @@ internal sealed class Ultima5Host
         if (key is { } typed)
             keys.Enqueue(typed);
         Session = module.CreateSession(files, (ushort)Random.Shared.Next(0x10000), display.Adapter, display.Layout);
+        Session.HasDrawnPace = hear is not null && display.Layout == Ultima5Layout.FmTowns;
+        Automap?.Close();
+        Session.UseAutomap(Automap);
         Run(Session.Begin);
     }
 
@@ -117,6 +140,7 @@ internal sealed class Ultima5Host
                 // The program throws away what was typed ahead, unless the player wants it kept.
                 if (!Session.KeepsKeys)
                     keys.Clear();
+                waitsForKey = false;
                 Spend(TakingKey, tone);
                 Run(() => Session.Press(key));
                 return true;
@@ -126,6 +150,7 @@ internal sealed class Ultima5Host
             case Ultima5Wait.None:
                 return false;
             default:
+                waitsForKey = !Session.OnlyPauses;
                 WaitTicks(1);
                 work.Enqueue(() => Run(Session.Tick));
                 return true;
@@ -181,19 +206,26 @@ internal sealed class Ultima5Host
         }
         if (value is Ultima5MusicEvent or Ultima5CueEvent or Ultima5NoiseEvent or Ultima5SweepEvent)
             hear?.Invoke(value);
-        FollowView(value);
+        if (hear is not null && display.DrawnPace is { } drawn && ShowDrawn(value, drawn))
+            return;
         switch (value)
         {
             case Ultima5MusicEvent or Ultima5CueEvent: break;
-            case Ultima5PauseEvent pause: WaitTicks(pause.Ticks); break;
-            case Ultima5CountEvent count: Spend(count.Count * Count, tone); break;
+            // A turn that passed by itself has something to show.
+            case Ultima5PauseEvent pause:
+                waitsForKey = false;
+                WaitTicks(pause.Ticks);
+                break;
+            case Ultima5CountEvent count:
+                waitsForKey = false;
+                Spend(count.Count * Count, tone);
+                break;
             case Ultima5ToneEvent sound:
                 tone = Ultima5Speaker.ClocksOf(sound.Frequency);
                 Spend(ToneStart, tone);
                 break;
             case Ultima5SilenceEvent: Silence(); break;
             case Ultima5NoiseEvent sound: Noise(sound); break;
-            case Ultima5SweepEvent when hear is not null && !display.SweepsTakeTime && !viewIsTurnedOver: break;
             case Ultima5SweepEvent sound: Sweep(sound); break;
             case Ultima5ViewEvent view: DoFirst(DrawRows(view)); break;
             case Ultima5DrawEvent { Operation: Ultima5Drawing.Dissolve, Numbers: [var left, var top, var right, var bottom, 0] }:
@@ -215,14 +247,59 @@ internal sealed class Ultima5Host
         }
     }
 
-    /// <summary>A flash of the view lasts as long as the sweeps between turning it over and back, so these keep their time in every edition.</summary>
-    private void FollowView(Ultima5Event value)
+    /// <summary>
+    /// In an edition whose program neither pauses nor waits for the speaker, only drawing takes time. Views that are watched, a view turned over and what
+    /// arrives take that edition's; all else keeps the pace of the DOS edition.
+    /// </summary>
+    /// <returns>Whether that was all there is to do for this.</returns>
+    private bool ShowDrawn(Ultima5Event value, Ultima5DrawnPace drawn)
     {
-        const int start = 8, end = 0xB7;
-        if (value is Ultima5DrawEvent { Operation: Ultima5Drawing.Area, Numbers: [start, start, end, end, 1] })
-            viewIsTurnedOver = !viewIsTurnedOver;
-        else if (value is Ultima5ViewEvent)
-            viewIsTurnedOver = false;
+        const int start = 8, end = 0xB7, lastStep = 0xFF, hit = 0;
+        switch (value)
+        {
+            case Ultima5DrawEvent { Operation: Ultima5Drawing.Dissolve, Numbers: [_, _, _, var step, not 0] }:
+                isArriving = step < lastStep;
+                display.Show(value);
+                Spend(drawn.Arrival / (lastStep + 1), tone);
+                return true;
+            // The game does not go on until all is there, so nothing is drawn between.
+            case Ultima5ViewEvent or Ultima5WorkEvent or Ultima5DrawEvent when isArriving: return true;
+            case Ultima5DrawEvent { Operation: Ultima5Drawing.Tile, Numbers: [_, hit] }:
+                showsHit = true;
+                return false;
+            case Ultima5ViewEvent:
+                if (showsHit)
+                    // The view reaches a cell after half of its time, more or less.
+                    Spend(drawn.View / 2, tone);
+                showsHit = false;
+                var begins = Math.Max(freeAt, now - 1.0 / 30);
+                // What the program does before the next view is part of that one's time.
+                viewBegan = begins - viewEnded < drawn.View / 4 ? viewEnded : begins;
+                return false;
+            case Ultima5PauseEvent:
+                if (viewBegan is { } began && began + drawn.View - freeAt is > 0 and var rest)
+                    Spend(rest, tone);
+                if (viewBegan is not null)
+                    viewEnded = freeAt;
+                viewBegan = null;
+                return true;
+            case Ultima5CueEvent { Cue: Ultima5Cue.WaterFalls }:
+                Spend(drawn.Falls, tone);
+                return true;
+            case Ultima5FlightEvent:
+                hasFlown = true;
+                return false;
+            // Between two pictures of what flies the drawing itself takes time, and it could not be seen without.
+            case Ultima5CountEvent when hasFlown:
+                hasFlown = false;
+                return false;
+            case Ultima5CountEvent or Ultima5ToneEvent or Ultima5SilenceEvent or Ultima5NoiseEvent or Ultima5SweepEvent: return true;
+            case Ultima5DrawEvent { Operation: Ultima5Drawing.Area, Numbers: [start, start, end, end, 1] }:
+                display.Show(value);
+                Spend(drawn.TurnedOver, tone);
+                return true;
+            default: return false;
+        }
     }
 
     private void Spend(double seconds, int sound)

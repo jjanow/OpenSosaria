@@ -93,6 +93,7 @@ public sealed partial class Ultima5Session
         files.Read("INIT.OOL").AsSpan(0, half).CopyTo(State.Away.AsSpan(half));
         files.Write(SavedObjectsFile, State.Away);
         files.Write(SavedGameFile, State.Save);
+        BeginAutomap();
     }
 
     /// <summary>A virtue that is still in and had no turn in this round (FONT_eb78).</summary>

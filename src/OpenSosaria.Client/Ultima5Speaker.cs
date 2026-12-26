@@ -20,6 +20,7 @@ internal sealed class Ultima5Speaker(bool enabled = true) : IDisposable
     private const int TimerRate = 0x1234DE;
     private const short Loudness = 4096;
     private DynamicSoundEffectInstance? stream;
+    private readonly SoundShortener shortener = new();
     private bool unavailable = !enabled;
     private readonly Ultima5SquareWave wave = new();
 
@@ -67,21 +68,30 @@ internal sealed class Ultima5Speaker(bool enabled = true) : IDisposable
     /// Plays a passage after the last one. The game gives them a frame at a time and up to a frame late, so the first one starts a little later,
     /// and a pause between two is played too.
     /// </summary>
-    internal void Play(IReadOnlyList<Ultima5Sound> sounds)
+    /// <param name="pace">How many times as fast the game goes on meanwhile. The passage is as much shorter.</param>
+    internal void Play(IReadOnlyList<Ultima5Sound> sounds, int pace = 1)
     {
         const double start = 0.035, longestPause = 0.1;
         if (unavailable || Muted)
             return;
         var isSilent = sounds.All(sound => sound.Clocks == Ultima5Sound.Off);
         var isPlaying = stream is { PendingBufferCount: > 0 };
-        if (isSilent && (!isPlaying || sounds.Sum(sound => sound.Seconds) > longestPause))
+        if (isSilent && (!isPlaying || sounds.Sum(sound => sound.Seconds) / pace > longestPause))
         {
             wave.Set(Ultima5Sound.Off);
             return;
         }
         if (!isPlaying)
             wave.Unfinished = default;
-        var samples = Synthesize(isPlaying ? sounds : sounds.Prepend(new(Ultima5Sound.Off, start)), wave);
+        byte[] lead = [];
+        if (!isPlaying && pace > 1)
+        {
+            wave.Set(Ultima5Sound.Off);
+            lead = new byte[(int)(start * PcSpeaker.SampleRate) * sizeof(short)];
+        }
+        var samples = Synthesize(isPlaying || pace > 1 ? sounds : sounds.Prepend(new(Ultima5Sound.Off, start)), wave);
+        if (pace > 1)
+            samples = [.. lead, .. shortener.Shorten(samples, pace, isPlaying)];
         if (samples.Length == 0)
             return;
         try

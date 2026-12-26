@@ -45,6 +45,8 @@ internal sealed class Launcher
     internal Launcher(GameLibrary library, ClientSettings settings, StartupControls controls, string? message = null)
     {
         (this.library, this.settings, this.controls, Message) = (library, settings, controls, message);
+        // The page of keys offers that of the map, whichever games have it switched on.
+        controls.HasMap = true;
         Open(HomePage);
         var last = GameCatalog.All.TakeWhile(game => game.Id != settings.LastGame).Count();
         if (last < GameCatalog.All.Count)
@@ -236,16 +238,23 @@ internal sealed class Launcher
             rows.Add(new(Own("module-unusable", problem!)));
         else
         {
-            rows.Add(new(Own("play"), Activate: () =>
+            var keeps = GameCatalog.KeepsGames(game, settings);
+            var slot = GameLibrary.SlotOf(game.Id, settings);
+            var kept = keeps ? SaveSlots.In(game.Id, library.PlayerFolder(game.Id, slot)) : null;
+            if (game.Id == GameCatalog.Akalabeth && kept is not null)
             {
-                settings.LastGame = game.Id;
-                // The game and its choices are read from the file.
-                if (Save())
-                    Outcome = LauncherOutcome.Play;
-            }));
-            if (game.SaveFolders > 0)
-                rows.Add(Choice(chosen, GameCatalog.SaveFolder,
-                    [.. Enumerable.Range(1, game.SaveFolders).Select(number => number.ToString(CultureInfo.InvariantCulture))], value => value));
+                rows.Add(new(Own("resume"), Activate: () => Play(game, resumes: true)));
+                rows.Add(new(Own("new-game"), Activate: () => Open(() => NewGamePage(game, kept))));
+            }
+            else
+                rows.Add(new(Own("play"), Activate: () => Play(game)));
+            if (keeps)
+            {
+                if (SaveSlots.In(game.Id, AutosaveFolder.For(library.PlayerFolder(game.Id, slot))) is { } autosave)
+                    rows.Add(new(Own("autosave-continue"), Described(autosave), () => Open(() => AutosavePage(game, slot)), Help: Own("autosave-continue-help")));
+                rows.Add(new(Own("option-" + GameCatalog.SaveFolder), Slot(slot, kept), () => Open(() => SlotsPage(game)),
+                    by => ChooseSlot(game, Wrap(slot - 1 + by, game.SaveFolders) + 1), Own($"option-{GameCatalog.SaveFolder}-help")));
+            }
             var art = GameCatalog.ArtFor(game, packs);
             if (art.Count > 0)
                 rows.Add(Choice(chosen, GameCatalog.Art, [.. art.Select(choice => choice.Name)], value => Own("art-" + value)));
@@ -259,6 +268,96 @@ internal sealed class Launcher
         rows.Add(BackRow());
         return new(GameName(game.Id), rows);
     }
+
+    private void Play(GameEntry game, bool resumes = false)
+    {
+        (settings.LastGame, settings.Resumes) = (game.Id, resumes);
+        // The game and its choices are read from the file.
+        if (Save())
+            Outcome = LauncherOutcome.Play;
+    }
+
+    private void ChooseSlot(GameEntry game, int slot)
+    {
+        settings.Game(game.Id).Options[GameCatalog.SaveFolder] = slot.ToString(CultureInfo.InvariantCulture);
+        Save();
+    }
+
+    private static string Slot(int number, SavedGame? saved) => Own("slot", number, saved is null ? Own("slot-empty") : Described(saved));
+
+    /// <summary>When a game was saved and by whom.</summary>
+    private static string Described(SavedGame saved)
+    {
+        var date = saved.SavedAt.ToString("g", CultureInfo.CurrentCulture);
+        return saved.Names.Count == 0 ? date : Own("slot-saved", date, string.Join(", ", saved.Names));
+    }
+
+    /// <summary>All folders for saved games, with what is in each, and the autosaves beside them.</summary>
+    private LauncherPage SlotsPage(GameEntry game)
+    {
+        List<LauncherRow> rows = [];
+        for (var number = 1; number <= game.SaveFolders; number++)
+        {
+            var slot = number;
+            var folder = library.PlayerFolder(game.Id, slot);
+            rows.Add(new(Slot(slot, SaveSlots.In(game.Id, folder)), Activate: () =>
+            {
+                ChooseSlot(game, slot);
+                Return();
+            }, Help: Own($"option-{GameCatalog.SaveFolder}-help")));
+            if (SaveSlots.In(game.Id, AutosaveFolder.For(folder)) is { } autosave)
+                rows.Add(new("   " + Own("autosave-of", Described(autosave)), Activate: () => Open(() => AutosavePage(game, slot)), Help: Own("autosave-continue-help")));
+        }
+        rows.Add(BackRow());
+        return new(Own("option-" + GameCatalog.SaveFolder), rows);
+    }
+
+    /// <summary>Asks where an autosave goes. The player's own saved game is only replaced if that is chosen here.</summary>
+    private LauncherPage AutosavePage(GameEntry game, int slot)
+    {
+        List<LauncherRow> rows = [];
+        var folder = library.PlayerFolder(game.Id, slot);
+        if (SaveSlots.In(game.Id, AutosaveFolder.For(folder)) is { } autosave)
+        {
+            rows.Add(new(Own("autosave-of", Described(autosave))));
+            if (SaveSlots.In(game.Id, folder) is { } own)
+                rows.Add(new(Own("autosave-own", slot, Described(own))));
+            var free = Enumerable.Range(1, game.SaveFolders).Where(number => SaveSlots.IsFree(library.PlayerFolder(game.Id, number))).ToArray();
+            if (SaveSlots.IsFree(folder))
+                rows.Add(new(Own("autosave-play"), Activate: () => Restore(slot)));
+            else
+            {
+                if (free.Length > 0)
+                    rows.Add(new(Own("autosave-to-free", free[0]), Activate: () => Restore(free[0])));
+                rows.Add(new(Own("autosave-replace", slot), Activate: () => Restore(slot)));
+            }
+        }
+        rows.Add(BackRow());
+        return new(Own("autosave-continue"), rows);
+
+        void Restore(int to)
+        {
+            try
+            {
+                library.Restore(game.Id, slot, to);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Message = Own("not-saved", exception.Message);
+                return;
+            }
+            ChooseSlot(game, to);
+            Play(game, resumes: true);
+        }
+    }
+
+    /// <summary>A new game of Akalabeth takes the place of the kept one when the player leaves it, so it is asked for.</summary>
+    private LauncherPage NewGamePage(GameEntry game, SavedGame kept) => new(Own("new-game"),
+    [
+        new(Own("new-game-replaces", Described(kept))),
+        new(Own("new-game-start"), Activate: () => Play(game)),
+        BackRow()
+    ]);
 
     private static HashSet<string>? PacksOf(string module, out string? problem)
     {
@@ -306,6 +405,21 @@ internal sealed class Launcher
                 settings.WholeMultiples = !settings.WholeMultiples;
                 Save();
             }, Help: Own("whole-multiples-help")),
+            new(Own("look"), Own("look-" + settings.Look), Change: by =>
+            {
+                settings.Look = ClientSettings.After(ColorLook.Names, settings.Look, by);
+                Save();
+            }, Help: Own("look-help")),
+            new(Own("pace"), Own("pace-" + settings.Pace), Change: by =>
+            {
+                settings.Pace = ClientSettings.After(ClientSettings.Paces, settings.Pace, by);
+                Save();
+            }, Help: Own("pace-help")),
+            new(Own("autosave"), OnOff(settings.Autosave), Change: _ =>
+            {
+                settings.Autosave = !settings.Autosave;
+                Save();
+            }, Help: Own("autosave-help")),
             new(Own("volume"), Own("percent", settings.Volume), Change: by =>
             {
                 settings.Volume = Wrap(settings.Volume / ClientSettings.VolumeStep + by, ClientSettings.FullVolume / ClientSettings.VolumeStep + 1) *

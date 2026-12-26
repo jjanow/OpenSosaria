@@ -14,6 +14,7 @@ internal sealed class StartupTextView : IDisposable
     internal const int ScreenHeight = Apple2HighResolution.Height * 2;
     internal const int Height = ScreenHeight + 48;
     internal const int CharacterHeight = ScreenHeight + 72;
+    internal static int OptionsHeight => OptionBounds(StartupPreview.OptionsMenuChoices).Bottom;
     internal const int ShopHeight = 608;
     internal const int StatisticsHeight = 528;
     internal const int SurfaceHeight = ScreenHeight + 72;
@@ -24,7 +25,7 @@ internal sealed class StartupTextView : IDisposable
     private const int KeyPitch = 32;
     private const int Margin = 24;
     private const int MapLeft = 130;
-    private const int TileSize = 100;
+    internal const int TileSize = 100;
 
     private static readonly AkalabethSurfaceAction[] SurfaceButtons =
     [
@@ -153,9 +154,9 @@ internal sealed class StartupTextView : IDisposable
 
     internal static Rectangle WelcomeOptionsBounds => new(296, ScreenHeight + 6, 248, 34);
 
-    internal static Rectangle OptionBounds(int index) => new(Margin, 76 + index * 58, Width - 2 * Margin, 48);
+    internal static Rectangle OptionBounds(int index) => new(Margin, 72 + index * 52, Width - 2 * Margin, 46);
 
-    private static Rectangle TileBounds(int column, int row) =>
+    internal static Rectangle TileBounds(int column, int row) =>
         new(MapLeft + column * TileSize, row * TileSize, TileSize, TileSize);
 
     private static Rectangle SurfaceButtonBounds(int index)
@@ -216,7 +217,7 @@ internal sealed class StartupTextView : IDisposable
         var padConfirm = controls.PadLabel(StartupAction.Confirm);
 
         if (preview.ShowingOptions)
-            DrawOptions(preview.Creation.Options, choiceIndex, padConfirm);
+            DrawOptions(preview.Creation.Options, preview.AutomapIsOn, choiceIndex, padConfirm);
         else if (preview.InCastle)
             {
             if (preview.HasRetailCastle)
@@ -263,22 +264,28 @@ internal sealed class StartupTextView : IDisposable
         }
     }
 
-    private void DrawOptions(AkalabethOptions options, int selected, string padConfirm)
+    private void DrawOptions(AkalabethOptions options, bool automap, int selected, string padConfirm)
     {
         Label(CharacterText("OptionsTitle"), Margin, 48, SKColors.White, SKTextAlign.Left, headingFont);
         DrawOption(0, "PlaybookDifficulty", options.PlaybookDifficultyScaling, selected);
         DrawOption(1, "KillOnlyExitHp", options.KillOnlyExitHitPoints, selected);
         DrawOption(2, "RepeatableZero", options.RepeatableLuckyNumberZero, selected);
+        DrawOption(StartupPreview.AutomapOption, "Automap", automap, selected);
+        for (var index = 0; index < SharedOption.All.Count; index++)
+            DrawOption(StartupPreview.FirstSharedOption + index, SharedOption.All[index].Name, null, SharedOption.All[index].Value, selected);
         var back = StartupPreview.OptionsMenuChoices - 1;
         DrawChoice(OptionBounds(back), CharacterText("Back"), selected == back);
-        Label(CharacterText("ChoiceHelp", padConfirm), Width / 2, 340, SurfaceMuted);
+        Label(CharacterText("ChoiceHelp", padConfirm), Width / 2, OptionBounds(back).Bottom + 28, SurfaceMuted);
     }
 
-    private void DrawOption(int index, string entry, bool enabled, int selected)
+    private void DrawOption(int index, string entry, bool enabled, int selected) =>
+        DrawOption(index, CharacterText(entry), CharacterText(entry + "Detail"), CharacterText(enabled ? "On" : "Off"), selected);
+
+    private void DrawOption(int index, string label, string? detail, string value, int selected)
     {
         var bounds = OptionBounds(index);
-        DrawChoice(bounds, CharacterText(entry), selected == index, CharacterText(entry + "Detail"));
-        Label(CharacterText(enabled ? "On" : "Off"), bounds.Right - 12, bounds.Top + 16,
+        DrawChoice(bounds, label, selected == index, detail);
+        Label(value, bounds.Right - 12, bounds.Top + (detail is null ? 24 : 16),
             SKColors.White, SKTextAlign.Right);
     }
 

@@ -37,13 +37,22 @@ internal sealed partial class Ultima1Game : ScaledGame
     private bool showAllocationCue;
 
     internal Ultima1Game(Ultima1Startup startup, Ultima1DosArt art,
-        Func<Ultima1SoundCue, Ultima1SoundSample?>? presentationAudio = null) : base(Ultima1Canvas.Width, Ultima1Canvas.Height)
+        Func<Ultima1SoundCue, Ultima1SoundSample?>? presentationAudio = null, string? rosterDirectory = null) : base(Ultima1Canvas.Width, Ultima1Canvas.Height)
     {
         this.startup = startup;
         this.art = art;
         labels = startup.ReadCharacterLabels();
         sound = new(presentationAudio ?? new PcSpeaker(startup.ReadDosAudio()).GetSample);
         Window.Title = $"OpenSosaria | {Ui("GameTitle")}";
+        if (rosterDirectory is not null)
+            Autosaver = new(rosterDirectory, () => surface is { CanSaveCopy: true }, () =>
+            {
+                using var stream = new MemoryStream();
+                surface!.Session.CaptureCharacter().WriteTo(stream);
+                return WithMap(new() { [$"PLAYER{startup.Overworld!.Slot}.U1"] = stream.ToArray() },
+                    Automap?.Copy(MapSlot, [surface.Session.AutomapOwner], surface.Session.Turns));
+            });
+        OfferAutomap(GameCatalog.Ultima1, startup.RosterDirectory);
         Window.TextInput += (_, input) =>
         {
             if (TakesTyping && EditingName && !char.IsControl(input.Character))
@@ -69,11 +78,23 @@ internal sealed partial class Ultima1Game : ScaledGame
             Refresh();
         controls.Poll(IsActive, HandleKey, HandleAction, Click);
 
-        clockRemainder += gameTime.ElapsedGameTime;
+        Pass(() => LetPass(gameTime.ElapsedGameTime));
+        if (IsActive)
+            Autosaver?.Pass(gameTime.ElapsedGameTime.TotalSeconds);
+
+        if (dirty)
+            Refresh();
+        sound.Update();
+        UpdateIigsMusic();
+    }
+
+    private void LetPass(TimeSpan elapsed)
+    {
+        clockRemainder += elapsed;
         var ticks = (int)(clockRemainder.Ticks / DosTick.Ticks);
         clockRemainder -= ticks * DosTick;
         if (IigsAttract)
-            dirty |= AdvanceIigsAttract(gameTime.ElapsedGameTime);
+            dirty |= AdvanceIigsAttract(elapsed);
         else if (surface is null)
         {
             var previous = startup.Stage;
@@ -83,13 +104,13 @@ internal sealed partial class Ultima1Game : ScaledGame
             dirty |= AdvanceDosTitle();
         }
         else if (IsActive)
-            dirty |= surface.Advance(ticks, gameTime.ElapsedGameTime) | AdvanceIigsAnimation(gameTime.ElapsedGameTime);
-
-        if (dirty)
-            Refresh();
-        sound.Update();
-        UpdateIigsMusic();
+            dirty |= surface.Advance(ticks, elapsed) | AdvanceIigsAnimation(elapsed);
     }
+
+    /// <summary>The attract panels are waited for, and what the surface client says.</summary>
+    private protected override bool KeepsTime => !IsActive || (surface?.KeepsTime ?? startup.Stage >= Ultima1StartupStage.Menu);
+
+    private void Play(Ultima1SoundCue cue) => sound.Play(cue, KeepsTime ? 1 : Pace);
 
     protected override void Draw(GameTime gameTime)
     {
@@ -107,6 +128,27 @@ internal sealed partial class Ultima1Game : ScaledGame
         view?.Dispose();
         base.UnloadContent();
     }
+
+    private Ultima1Session? mapped;
+    /// <summary>The folder holds a map for each of the roster's characters.</summary>
+    private string MapSlot => startup.Overworld!.Slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private protected override void Record()
+    {
+        if (Automap is null)
+            return;
+        if (surface?.Session is not { } session)
+        {
+            Automap.Close();
+            return;
+        }
+        if (session != mapped || !Automap.IsRunning)
+            Automap.Load(MapSlot, [session.AutomapOwner], session.Turns);
+        mapped = session;
+        session.Observe(Automap, art.Iigs?.Dungeon is null ? Ultima1Session.DosSight : Ultima1Session.VitesseSight);
+    }
+
+    private protected override AutomapArt CreateMapArt() => new Ultima1AutomapArt(art);
 
     private bool EditingName => startup.Creation?.Step == Ultima1CreationStep.Name;
 
@@ -252,6 +294,7 @@ internal sealed partial class Ultima1Game : ScaledGame
             IigsFlightInput(() => play.Input(key));
             if (play.Session.HasQuit)
             {
+                Automap?.Save(MapSlot, [play.Session.AutomapOwner], play.Session.Turns);
                 startup.ReturnAfterQuit();
                 surface = null;
             }
@@ -275,7 +318,7 @@ internal sealed partial class Ultima1Game : ScaledGame
         if (startup.AllocationCue)
         {
             showAllocationCue = true;
-            sound.Play(Ultima1SoundCue.Allocation);
+            Play(Ultima1SoundCue.Allocation);
         }
         if (previous != startup.Creation?.Step)
         {
@@ -283,7 +326,7 @@ internal sealed partial class Ultima1Game : ScaledGame
             alphabetPage = 0;
         }
         if (startup.Stage == Ultima1StartupStage.Overworld)
-            surface = new(startup.StartSession(), sound.Play)
+            surface = new(startup.StartSession(), Play)
             {
                 DosPresentation = art.Iigs is null,
                 FlightText = art.FlightText,

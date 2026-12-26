@@ -312,7 +312,7 @@ public sealed class Ultima1DosSave
         return ((hoursAndMinutes + secondsAndHundredths) ^ 0x91eb) & 0xfff;
     }
 
-    internal static string? ReadRosterName(Stream source)
+    public static string? ReadRosterName(Stream source)
     {
         Span<byte> name = stackalloc byte[NameFieldLength];
         if (source.ReadAtLeast(name, NameFieldLength, throwOnEndOfStream: false) != NameFieldLength)

@@ -13,6 +13,8 @@ internal sealed partial class Ultima2Pc98Canvas(Ultima2Pc98Art art) : IDisposabl
         new SKColor((byte)((index & 2) != 0 ? 255 : 0), (byte)((index & 4) != 0 ? 255 : 0),
             (byte)((index & 1) != 0 ? 255 : 0))).ToArray();
 
+    internal static SKColor PaletteColor(int index) => Palette[index];
+
     private readonly SKPaint fill = new() { IsAntialias = false };
     private SKImage? origin;
     private readonly SKImage?[] titleFrames = new SKImage?[art.TitleFrames.Length];

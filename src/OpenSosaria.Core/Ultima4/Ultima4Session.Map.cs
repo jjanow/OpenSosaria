@@ -251,6 +251,7 @@ public sealed partial class Ultima4Session
             FindVisible();
         else
             View.CopyTo(Shown, 0);
+        ObserveView();
         ShowView();
 
         void Place(byte x, byte y, byte tile)

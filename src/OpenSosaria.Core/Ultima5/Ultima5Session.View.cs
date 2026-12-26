@@ -488,6 +488,7 @@ public sealed partial class Ultima5Session
             State.Shown[row * ShownStride + column] = thing.Shown;
             cell = 0;
         }
+        ObserveView();
         Report(new Ultima5WorkEvent(Ultima5Work.Objects));
     }
 

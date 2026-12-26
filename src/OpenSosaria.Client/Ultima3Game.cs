@@ -29,7 +29,7 @@ internal sealed partial class Ultima3Game : ScaledGame
     private Ultima3Startup? startup;
     private Page page;
     // Game time and the moment the original's program is free again, in 4.77 MHz clocks.
-    private long now, busyUntil;
+    private long now, busyUntil, musicUntil;
     private SpriteBatch? sprites;
     private Ultima3Canvas? canvas;
 
@@ -51,6 +51,13 @@ internal sealed partial class Ultima3Game : ScaledGame
             screen = new(module.Font(), new(module.Tiles()));
             title = new Ultima3TitleSequence(screen, Ultima3TitleArt.Load(module), () => keys.Count > 0, RandomByte);
         }
+        Autosaver = new(playerDirectory, () => page == Page.Journey && journey is { KeepsTime: true, Session.CanSaveCopy: true }, () =>
+        {
+            var copy = new CapturedFiles();
+            session!.SaveCopy(copy);
+            return WithMap(copy.Written, session.CopyAutomap());
+        });
+        OfferAutomap(GameCatalog.Ultima3, playerDirectory);
         Restart();
         Window.Title = "OpenSosaria | Ultima III";
     }
@@ -61,10 +68,31 @@ internal sealed partial class Ultima3Game : ScaledGame
         speaker.Stop();
         amigaSound?.Stop();
         journey = null;
+        Automap?.Close();
         keys.Clear();
         titleSteps?.Dispose();
         titleSteps = title.Play().GetEnumerator();
         (page, busyUntil, viewDraws, optionsOpen, startup) = (Page.Title, now, 0, false, null);
+    }
+
+    private void ToggleAutomap()
+    {
+        SwitchAutomap();
+        session?.UseAutomap(Automap);
+        startup?.Automap = Automap;
+    }
+
+    private protected override AutomapArt CreateMapArt()
+    {
+        const int terrain = 64, left = Ultima3Hud.ViewLeft, top = 8;
+        var drawn = amigaArt is null ? new Ultima3Screen(module.Font(), new(module.Tiles())) : new Ultima3AmigaScreen(amigaArt, RandomByte);
+        return new AutomapViewArt(Ultima3Tiles.Size, terrain, tiles =>
+        {
+            drawn.DrawTiles([.. tiles.Select(tile => (byte)tile)], Ultima3Hud.ViewSize, left, top);
+            var pixels = new uint[Ultima3Screen.Width * Ultima3Screen.Height];
+            Ultima3Canvas.Paint(drawn.Pixels, drawn.Palette, pixels);
+            return (pixels, Ultima3Screen.Width, left, top);
+        });
     }
 
     private static string Own(string name) => CommandText.GetString("ultima3-" + name) ?? CommandText.GetString(name)!;
@@ -83,11 +111,23 @@ internal sealed partial class Ultima3Game : ScaledGame
         {
             // A long stall is not made up for.
             const double longestStep = 0.25;
-            now += (long)(Math.Min(gameTime.ElapsedGameTime.TotalSeconds, longestStep) * Ultima1DosAudio.ClockRate);
-            while (now >= busyUntil && Advance()) { }
+            Pass(() =>
+            {
+                now += (long)(Math.Min(gameTime.ElapsedGameTime.TotalSeconds, longestStep) * Ultima1DosAudio.ClockRate);
+                while (now >= busyUntil && Advance()) { }
+            });
+            Autosaver?.Pass(gameTime.ElapsedGameTime.TotalSeconds);
         }
         amigaSound?.Update();
     }
+
+    private protected override bool KeepsTime => now < musicUntil || page switch
+    {
+        Page.Title => false,
+        // The demonstration beside the menu goes on until a key comes. Only the menu's sounds are waited for.
+        Page.Startup => viewDraws > 0 || startup!.Stage == Ultima3StartupStage.View || now >= busyUntil,
+        _ => journey!.KeepsTime
+    };
 
     protected override void Draw(GameTime gameTime)
     {
@@ -125,14 +165,18 @@ internal sealed partial class Ultima3Game : ScaledGame
     {
         // The Amiga plays an effect while the game goes on. Only its two fanfares hold the game up.
         if (amigaSound is not null)
+        {
             Spend((long)(amigaSound.Play(sound) * Ultima1DosAudio.ClockRate));
+            if (Ultima3AmigaSound.IsFanfare(sound))
+                musicUntil = busyUntil;
+        }
         else
             Play(Ultima3Speaker.Periods(sound.Cue, sound.Argument, RandomByte));
     }
 
     private void Play(int[] periods)
     {
-        speaker.Play(periods);
+        speaker.Play(periods, Pace);
         Spend(periods.Sum(period => (long)period));
     }
 
@@ -142,7 +186,7 @@ internal sealed partial class Ultima3Game : ScaledGame
         {
             var step = titleSteps.Current;
             if (step.Sound is { } sound)
-                speaker.Play(sound);
+                speaker.Play(sound, Pace);
             if (step.Noise is { } noise)
                 amigaSound?.Play(noise);
             if (step.Effect is { } effect)
@@ -160,7 +204,8 @@ internal sealed partial class Ultima3Game : ScaledGame
 
     private void OpenStartup(bool atMenu = false)
     {
-        startup = new(files, module.StartupText(), atMenu);
+        startup = new(files, module.StartupText(), atMenu) { Automap = Automap };
+        Automap?.Close();
         amigaSound?.PlayDemo();
         page = Page.Startup;
         screen.Write(startup.Screen);

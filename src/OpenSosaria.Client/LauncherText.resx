@@ -50,6 +50,8 @@
   <data name="option-kill-only-hit-points-help" xml:space="preserve"><value>Only a hit that kills a monster adds to the hit points awarded on leaving a dungeon.</value></data>
   <data name="option-repeatable-zero" xml:space="preserve"><value>Repeatable lucky number zero</value></data>
   <data name="option-repeatable-zero-help" xml:space="preserve"><value>Zero as the lucky number always gives the same first roll and the same world.</value></data>
+  <data name="option-automap" xml:space="preserve"><value>Automap</value></data>
+  <data name="option-automap-help" xml:space="preserve"><value>A map of what you have seen, over the game: F2, or the gamepad's left trigger, or a click on the mark at the upper right. It is kept with the saved game.</value></data>
   <data name="option-character-rom" xml:space="preserve"><value>Apple II character ROM</value></data>
   <data name="option-character-rom-help" xml:space="preserve"><value>A file of 2,048 bytes from your own Apple II Plus, for the original letters.</value></data>
   <data name="option-adapter-font" xml:space="preserve"><value>DOS adapter font</value></data>
@@ -64,6 +66,37 @@
   <data name="full-screen-help" xml:space="preserve"><value>{0} changes between window and full screen at any time. {1}, holding {2} on the gamepad, or the mark in the upper right corner quits a game.</value></data>
   <data name="whole-multiples" xml:space="preserve"><value>Sharp full screen</value></data>
   <data name="whole-multiples-help" xml:space="preserve"><value>Shows the picture at a whole multiple of its size only, with more black around it.</value></data>
+  <data name="look" xml:space="preserve"><value>Colours</value></data>
+  <data name="look-help" xml:space="preserve"><value>The colours of every game and of this window. The games themselves stay as they are.</value></data>
+  <data name="look-plain" xml:space="preserve"><value>As they are</value></data>
+  <data name="look-greyscale" xml:space="preserve"><value>Greyscale</value></data>
+  <data name="look-sepia" xml:space="preserve"><value>Sepia</value></data>
+  <data name="look-warm" xml:space="preserve"><value>Warm</value></data>
+  <data name="look-cool" xml:space="preserve"><value>Cool</value></data>
+  <data name="look-green-screen" xml:space="preserve"><value>Green monitor</value></data>
+  <data name="pace" xml:space="preserve"><value>Pace</value></data>
+  <data name="pace-help" xml:space="preserve"><value>How fast a game goes on while you wait for it: texts, titles, effects and the moves of others. At its prompts time runs as always, and music keeps its speed.</value></data>
+  <data name="pace-1" xml:space="preserve"><value>Normal</value></data>
+  <data name="pace-2" xml:space="preserve"><value>Twice as fast</value></data>
+  <data name="pace-4" xml:space="preserve"><value>Four times as fast</value></data>
+  <data name="autosave" xml:space="preserve"><value>Autosave</value></data>
+  <data name="autosave-help" xml:space="preserve"><value>Every three minutes of play, where the game itself could save, a copy is put beside your saved games. Your own saved games are never touched.</value></data>
+  <data name="autosave-continue" xml:space="preserve"><value>Continue from the autosave</value></data>
+  <data name="autosave-continue-help" xml:space="preserve"><value>You are asked where to put it before anything of yours is replaced.</value></data>
+  <data name="autosave-of" xml:space="preserve"><value>Autosave: {0}</value></data>
+  <data name="autosave-own" xml:space="preserve"><value>Your own saved game in {0}: {1}</value></data>
+  <data name="autosave-play" xml:space="preserve"><value>Play from it</value></data>
+  <data name="autosave-to-free" xml:space="preserve"><value>Put it in {0}, which is empty, and play</value></data>
+  <data name="autosave-replace" xml:space="preserve"><value>Put it in place of your own saved games in {0}, which stay in the folder {0}.replaced, and play</value></data>
+  <data name="slot" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="slot-empty" xml:space="preserve"><value>empty</value></data>
+  <data name="slot-saved" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="resume" xml:space="preserve"><value>Continue the kept game</value></data>
+  <data name="new-game" xml:space="preserve"><value>New game</value></data>
+  <data name="new-game-start" xml:space="preserve"><value>Start a new game</value></data>
+  <data name="new-game-replaces" xml:space="preserve"><value>Kept now: {0}. A new game takes its place when you leave it, if games are kept.</value></data>
+  <data name="option-keep-game" xml:space="preserve"><value>Keep the game when leaving</value></data>
+  <data name="option-keep-game-help" xml:space="preserve"><value>The original saves nothing. With this, OpenSosaria keeps your game when you leave, and you can go on from there. A lost game is not kept.</value></data>
   <data name="volume" xml:space="preserve"><value>Volume</value></data>
   <data name="keys" xml:space="preserve"><value>Keyboard keys</value></data>
   <data name="keys-help" xml:space="preserve"><value>The letters are the games' own commands and stay as they are.</value></data>
@@ -83,6 +116,7 @@
   <data name="key-Pass" xml:space="preserve"><value>Space, pass</value></data>
   <data name="key-ShopHistoryOlder" xml:space="preserve"><value>Page up</value></data>
   <data name="key-ShopHistoryNewer" xml:space="preserve"><value>Page down</value></data>
+  <data name="key-Map" xml:space="preserve"><value>Automap, if it is on</value></data>
   <data name="key-Options" xml:space="preserve"><value>Options in a game</value></data>
   <data name="pad-Previous" xml:space="preserve"><value>Up, forward</value></data>
   <data name="pad-Next" xml:space="preserve"><value>Down, back</value></data>
@@ -95,6 +129,7 @@
   <data name="pad-Statistics" xml:space="preserve"><value>Statistics</value></data>
   <data name="pad-ShopHistoryOlder" xml:space="preserve"><value>Previous command, page up</value></data>
   <data name="pad-Attack" xml:space="preserve"><value>Next command, page down, attack</value></data>
+  <data name="pad-Map" xml:space="preserve"><value>Automap, if it is on</value></data>
   <data name="pad-Options" xml:space="preserve"><value>Options in a game</value></data>
   <data name="not-saved" xml:space="preserve"><value>The settings could not be saved. {0}</value></data>
   <data name="drives" xml:space="preserve"><value>Drives</value></data>
@@ -130,6 +165,11 @@
   <data name="prompt" xml:space="preserve"><value>{0}, {1}: move   {2}, {3}: change   {4}: choose   {5}: back</value></data>
   <data name="prompt-capture" xml:space="preserve"><value>Wait a moment, or click, to leave it as it is</value></data>
   <data name="game-stopped" xml:space="preserve"><value>The game stopped with error {0}.</value></data>
+  <data name="map-title" xml:space="preserve"><value>Map</value></data>
+  <data name="map-level" xml:space="preserve"><value>Map of level {0}</value></data>
+  <data name="map-none" xml:space="preserve"><value>There is no map of this place.</value></data>
+  <data name="map-help" xml:space="preserve"><value>{0}, {1}, {2}, {3} or the mouse move the map</value></data>
+  <data name="map-close" xml:space="preserve"><value>{0} or {1}: back to the game</value></data>
   <data name="leave" xml:space="preserve"><value>Quit the game?</value></data>
   <data name="leave-help" xml:space="preserve"><value>What the game has not saved is lost.</value></data>
   <data name="leave-stay" xml:space="preserve"><value>Go on playing</value></data>

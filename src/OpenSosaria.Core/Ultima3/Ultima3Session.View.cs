@@ -40,6 +40,7 @@ public sealed partial class Ultima3Session
         for (var cell = view.Length - 1; cell >= 0; cell--)
             if (IsHidden(cell))
                 view[cell] = VoidTile;
+        ObserveView();
         ShowView();
     }
 

@@ -93,6 +93,7 @@ public sealed partial class Ultima4Session
     private void LoadPlaceFile(string name)
     {
         var file = files.Read(name);
+        placeFile = name;
         file.AsSpan(0, Cells.Length).CopyTo(Cells);
         Objects = new(file.AsSpan(Cells.Length, Ultima4Objects.Length));
     }

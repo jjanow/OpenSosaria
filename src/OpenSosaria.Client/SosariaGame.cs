@@ -23,16 +23,63 @@ internal sealed class SosariaGame : ScaledGame
     private int padKey = -1;
     private int choiceIndex;
 
-    public SosariaGame(StartupPreview preview) : base(Apple2HighResolution.Width, StartupTextView.Height)
+    private readonly string? folder;
+    private AkalabethSave? lastPrompt;
+    private int promptRevision = -1;
+
+    /// <param name="folder">Where the game is kept, if the player wants that, and its autosave stands beside.</param>
+    public SosariaGame(StartupPreview preview, string? folder = null) : base(Apple2HighResolution.Width, StartupTextView.Height)
     {
         this.preview = preview;
+        this.folder = folder;
+        if (folder is not null)
+            Autosaver = new(folder, () => preview.Surface is { CanSave: true }, () =>
+                WithMap(new() { [SaveSlots.AkalabethFile] = AkalabethGameFile.ToBytes(preview.Surface!.ToSave()) },
+                    Automap?.Copy("", [AkalabethAutomap.OwnerOf(preview.Surface!)])));
         Window.TextInput += (_, input) =>
         {
             if (TakesTyping)
                 preview.Type(input.Character);
         };
         Window.Title = "OpenSosaria | Akalabeth";
+        resumed = preview.Surface;
+        // Without a folder the map lasts as long as the session.
+        OfferAutomap(GameCatalog.Akalabeth, folder);
+        preview.AutomapIsOn = Automap is not null;
+        preview.SwitchAutomap = () =>
+        {
+            SwitchAutomap();
+            preview.AutomapIsOn = Automap is not null;
+        };
     }
+
+    private protected override bool KeepsTime => preview.KeepsTime;
+
+    /// <summary>A kept game that was taken up has its map beside it. Any other character begins with an empty one.</summary>
+    private readonly AkalabethSurface? resumed;
+    private AkalabethSurface? mapped;
+
+    private protected override void Record()
+    {
+        if (Automap is null)
+            return;
+        if (preview.Surface is not { } surface)
+        {
+            Automap.Close();
+            return;
+        }
+        if (surface != mapped || !Automap.IsRunning)
+        {
+            if (surface == resumed)
+                Automap.Load("", [AkalabethAutomap.OwnerOf(surface)]);
+            else
+                Automap.FromFile(null, []);
+        }
+        mapped = surface;
+        surface.Observe(Automap);
+    }
+
+    private protected override AutomapArt CreateMapArt() => new AkalabethAutomapArt(preview.OverworldArt);
 
     protected override void LoadContent()
     {
@@ -43,16 +90,47 @@ internal sealed class SosariaGame : ScaledGame
 
     private protected override void Advance(GameTime gameTime)
     {
-        preview.Advance(gameTime.ElapsedGameTime);
+        Pass(() => preview.Advance(gameTime.ElapsedGameTime));
         controls.Poll(IsActive, HandlePromptKey, HandleAction, HandleClick);
+        if (IsActive)
+            Autosaver?.Pass(gameTime.ElapsedGameTime.TotalSeconds);
+        NotePrompt();
         PlaySpeakerCues(preview.Hud);
-        Resize(Apple2HighResolution.Width, preview.Restarting ? StartupTextView.RestartHeight(preview) :
+        Resize(Apple2HighResolution.Width, preview.ShowingOptions ? StartupTextView.OptionsHeight : preview.Restarting ? StartupTextView.RestartHeight(preview) :
             preview.InCastle && preview.HasRetailCastle ? StartupTextView.RetailCastleHeight(preview) :
             preview.InShop ? StartupTextView.ShopHeight :
             preview.EditingStatistics ? StartupTextView.StatisticsHeight :
             preview.InDungeonView ? StartupTextView.DungeonHeight :
             preview.ChoosingCharacter ? StartupTextView.CharacterHeight :
             preview.Surface?.Step == AkalabethSurfaceStep.Command ? StartupTextView.SurfaceHeight : StartupTextView.Height);
+    }
+
+    /// <summary>Remembers the game at each prompt, so that it can be kept when the player leaves in the middle of something. A lost game is not.</summary>
+    private void NotePrompt()
+    {
+        if (folder is null || promptRevision == preview.Revision || !ClientSettings.Current.IsOn(GameCatalog.Akalabeth, GameCatalog.KeepGame))
+            return;
+        promptRevision = preview.Revision;
+        if (preview.Surface is { CanSave: true } surface)
+            lastPrompt = surface.ToSave();
+        else if (preview.Surface is null || preview.Restarting)
+            lastPrompt = null;
+    }
+
+    private void KeepGame()
+    {
+        if (lastPrompt is null)
+            return;
+        try
+        {
+            AkalabethGameFile.Write(folder!, lastPrompt);
+            if (preview.Surface is { } surface)
+                Automap?.Save("", [AkalabethAutomap.OwnerOf(surface)]);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"The game was not kept. {exception.Message}");
+        }
     }
 
     private void PlaySpeakerCues(MixedModeHud hud)
@@ -424,6 +502,7 @@ internal sealed class SosariaGame : ScaledGame
 
     protected override void UnloadContent()
     {
+        KeepGame();
         speaker?.Dispose();
         textView?.Dispose();
         plateTexture?.Dispose();

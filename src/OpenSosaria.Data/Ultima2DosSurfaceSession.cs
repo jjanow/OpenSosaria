@@ -108,6 +108,10 @@ public sealed class Ultima2DosSurfaceSession
     public IReadOnlyList<int> SpaceSpeakerDivisors => surface.SpaceSpeakerDivisors;
     public IReadOnlyList<Ultima2WarpFrame> TakeWarpFrames() => surface.TakeWarpFrames();
     public IReadOnlyList<byte> SurfaceView() => surface.SurfaceView();
+    /// <summary>What tells this character's map from another's.</summary>
+    public string AutomapOwner => surface.AutomapOwner;
+    /// <summary>Records on the map what the view shows. It changes nothing in the game.</summary>
+    public void Observe(Automap map, Ultima2Sight sight) => surface.Observe(map, sight);
     /// <summary>The view on the square of the last time door used, before the journey.</summary>
     public IReadOnlyList<byte>? DepartureView { get; private set; }
 
@@ -185,15 +189,26 @@ public sealed class Ultima2DosSurfaceSession
         return CaptureDiskWrite(surface, includeMap: true);
     }
 
+    /// <summary>What Quit would save now, on foot on Earth. Nothing in the session changes, not even the maps it keeps for later saves.</summary>
+    public Ultima2DosCampaignSave CaptureCopy()
+    {
+        if (!CanSave || SharedPrompt is not null || MerchantPrompt is not null)
+            throw new InvalidOperationException("The game cannot be saved now.");
+        return Ultima2DosCampaignSave.FromPlayer(start.Character.WithSurface(surface),
+            [.. savedMaps.Values.Where(map => map.World != surface.World), CaptureMap(surface)]);
+    }
+
+    private static Ultima2DosSavedMap CaptureMap(Ultima2Surface state)
+    {
+        var actors = state.Map.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
+            actor.Tile, actor.Ground, actor.Selector, actor.DeltaX, actor.DeltaY)).ToArray();
+        return new(state.World, (byte[])state.Map.Cells.Clone(), actors);
+    }
+
     private Ultima2DosCampaignSave CaptureDiskWrite(Ultima2Surface state, bool includeMap)
     {
         if (includeMap)
-        {
-            var map = state.Map;
-            var actors = map.Actors.Select(actor => new Ultima2DosActor(actor.X, actor.Y, actor.HitPoints,
-                actor.Tile, actor.Ground, actor.Selector, actor.DeltaX, actor.DeltaY)).ToArray();
-            savedMaps[state.World] = new(state.World, (byte[])map.Cells.Clone(), actors);
-        }
+            savedMaps[state.World] = CaptureMap(state);
         return Ultima2DosCampaignSave.FromPlayer(start.Character.WithSurface(state), savedMaps.Values.ToArray());
     }
 

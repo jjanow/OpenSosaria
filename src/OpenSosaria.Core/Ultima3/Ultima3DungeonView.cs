@@ -148,7 +148,8 @@ internal sealed class Ultima3DungeonArt
         data = file.ToArray();
     }
 
-    internal Ultima3DungeonView View(Ultima3Dungeon dungeon, int level, int x, int y, int facing)
+    /// <param name="look">Is told of each cell in sight: its place, which can lie beyond the edge, what it holds, and whether ladders and chests in it are drawn.</param>
+    internal Ultima3DungeonView View(Ultima3Dungeon dungeon, int level, int x, int y, int facing, Action<int, int, byte, bool>? look = null)
     {
         var shapes = new List<Ultima3DungeonShape>();
         var sights = new List<Ultima3DungeonSight>();
@@ -198,6 +199,7 @@ internal sealed class Ultima3DungeonArt
             for (var turn = 0; turn < facing; turn++)
                 (right, down) = (-down, right);
             var content = dungeon[level, x + right, y + down];
+            look?.Invoke(x + right, y + down, content, cell < FurnishedCells && data[LadderStart + cell * LadderLength] < 0x80 && data[ChestStart + cell * ChestLength] < 0x80);
             if (content >= Wall)
             {
                 Add(cell, () => AddWall(shapes, cell, facing));

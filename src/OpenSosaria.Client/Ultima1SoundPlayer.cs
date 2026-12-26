@@ -64,7 +64,7 @@ internal sealed class Ultima1CueQueue<T>(Action<T> start, Func<bool> playing)
 internal sealed class Ultima1SoundPlayer : IDisposable
 {
     private readonly Func<Ultima1SoundCue, Ultima1SoundSample?> getSample;
-    private readonly Dictionary<Ultima1SoundCue, (SoundEffect Effect, bool Queued)?> effects = [];
+    private readonly Dictionary<(Ultima1SoundCue Cue, int Pace), (SoundEffect Effect, bool Queued)?> effects = [];
     private readonly Ultima1CueQueue<SoundEffect> queue;
     private SoundEffectInstance? current;
     private bool unavailable;
@@ -75,21 +75,22 @@ internal sealed class Ultima1SoundPlayer : IDisposable
         queue = new(Start, () => current?.State == SoundState.Playing);
     }
 
-    internal void Play(Ultima1SoundCue cue)
+    /// <param name="pace">How many times as fast the game goes on meanwhile. A sound that others wait for is as much shorter.</param>
+    internal void Play(Ultima1SoundCue cue, int pace = 1)
     {
         if (unavailable)
             return;
 
         try
         {
-            if (!effects.TryGetValue(cue, out var effect))
+            if (!effects.TryGetValue((cue, pace), out var effect))
             {
                 // A cue the pack lacks falls back to a broader cue the pack may have.
                 var sample = getSample(cue) ?? (cue == Ultima1SoundCue.SettlementBlocked
                     ? getSample(Ultima1SoundCue.BlockedMove) : null);
                 effect = sample is { } pcm
-                    ? (new SoundEffect(pcm.Pcm, pcm.SampleRate, AudioChannels.Mono), pcm.Queued) : null;
-                effects.Add(cue, effect);
+                    ? (new SoundEffect(pcm.Queued ? new SoundShortener().Shorten(pcm.Pcm, pace, follows: false) : pcm.Pcm, pcm.SampleRate, AudioChannels.Mono), pcm.Queued) : null;
+                effects.Add((cue, pace), effect);
             }
             if (effect is { } playable)
                 queue.Play(playable.Effect, playable.Queued);

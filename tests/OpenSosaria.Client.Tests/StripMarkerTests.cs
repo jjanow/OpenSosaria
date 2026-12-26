@@ -50,6 +50,18 @@ public sealed class StripMarkerTests
         Assert.Equal(3, marker.Index);
     }
 
+    [Fact]
+    public void The_marker_stays_on_an_option_whose_value_changes()
+    {
+        var marker = new StripMarker();
+        marker.Offer([("Sound: ON", null), ("Colours: Warm", null), ("Back", null)], false);
+        marker.Move(1);
+        marker.Offer([("Sound: ON", null), ("Colours: Cool", null), ("Back", null)], false);
+        Assert.Equal(1, marker.Index);
+        marker.Offer([("Back to the title", null)], false);
+        Assert.Equal(0, marker.Index);
+    }
+
     /// <summary>All prompts of Ultima IV are such, its commands too.</summary>
     [Fact]
     public void Other_prompts_begin_at_their_first_button_and_keep_the_marker_between_letters()

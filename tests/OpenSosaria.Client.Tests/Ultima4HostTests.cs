@@ -10,7 +10,7 @@ public sealed class Ultima4HostTests(ITestOutputHelper output)
 {
     private const double Frame = 1.0 / 60;
 
-    private sealed class Files(Ultima4DosModule module) : IUltima4Files
+    internal sealed class Files(Ultima4DosModule module) : IUltima4Files
     {
         internal Ultima4DosModule Module => module;
         internal Dictionary<string, byte[]> Written { get; } = [];
@@ -18,7 +18,7 @@ public sealed class Ultima4HostTests(ITestOutputHelper output)
         public void Write(string name, ReadOnlySpan<byte> content) => Written[name] = content.ToArray();
     }
 
-    private static (Ultima4Host Host, Files Files, Ultima4Screen Screen)? Start(int seed = 4, Ultima4AmigaSound? amiga = null)
+    internal static (Ultima4Host Host, Files Files, Ultima4Screen Screen)? Start(int seed = 4, Ultima4AmigaSound? amiga = null)
     {
         if (Environment.GetEnvironmentVariable("OPENSOSARIA_U4_MODULE") is not { } directory)
             return null;
