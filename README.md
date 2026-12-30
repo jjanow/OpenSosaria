@@ -4,6 +4,9 @@ An open-source, cross-platform engine for **Akalabeth: World of Doom** and **Ult
 and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jjanow/OpenPhantasie) and
 [OpenGoldBox](https://github.com/jjanow/OpenGoldBox) and is built the same way.
 
+**Questions, ideas, or just retro RPG talk?** Join the Discord server
+[Disassemble Your Party](https://discord.gg/EWZm3q2znf).
+
 ## Goals
 
 - **Six games, one engine.** Akalabeth, Ultima I: The First Age of Darkness, Ultima II: The Revenge of the
