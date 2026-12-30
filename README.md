@@ -28,6 +28,20 @@ and MonoGame. It is the sister project of [OpenPhantasie](https://github.com/jja
 - **Your character across the series**, as far as the originals allowed it: Ultima V takes yours from Ultima IV.
 - **Cross-platform**: Linux, Windows and macOS.
 
+## Screenshots
+
+Everything below is drawn from a player's own copies of the games (Origin's 1987 and 1988 DOS editions). None of the games' pictures or text
+ship with OpenSosaria.
+
+| | |
+|---|---|
+| ![Ultima V outdoors: the hero south of the stone hut, with the party and the last commands on the right](docs/images/ultima5-outdoors.png) | ![Ultima V: the hut where the game begins](docs/images/ultima5-hut.png) |
+| **Ultima V**: outside the hut | **Ultima V**: where the game begins |
+| ![Ultima IV: the hero beside a castle on the map of Britannia](docs/images/ultima4-britannia.png) | ![Ultima IV: the cards Compassion and Honor above one of the questions](docs/images/ultima4-virtues.png) |
+| **Ultima IV**: the first steps in Britannia | **Ultima IV**: the questions that make your character |
+| ![The title and menu of Ultima V](docs/images/ultima5-title.png) | ![The title of Ultima III: Exodus above its moving map](docs/images/ultima3-title.png) |
+| **Ultima V**: the title | **Ultima III**: the title, in the CGA's colours |
+
 ## Status
 
 **[OpenSosaria v5.2.0](https://github.com/jjanow/OpenSosaria/releases/tag/v5.2.0) plays Akalabeth and Ultima I, II, III, IV and V.**
